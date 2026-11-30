@@ -814,6 +814,36 @@ export class UI {
     this.hide('owSheet');
   }
 
+  // a luminary's card (Earth's Sun or the Moon): what it is, and the way into its trial
+  lumRowHTML(mid) {
+    const S = this.app.save, M = MISSIONS[mid], open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
+    return `<div class="label">Luminary trial</div><div class="missions trials"><button class="mrow trial ${M.trial} ${open ? 'sel' : 'locked'}" data-m="${mid}" ${open ? '' : 'disabled'}>
+      <span class="mnum">${M.trial === 'sun' ? '☀' : '☾'}</span>
+      <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Win ' + MISSIONS[M.requires].name + ' on Earth to open it'}</small></span>
+      <span class="mstars">${open ? stars(st) : '🔒'}</span></button></div>`;
+  }
+
+  openLuminary(mid) {
+    const app = this.app, S = app.save, M = MISSIONS[mid], sun = M.trial === 'sun';
+    const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+    app.selMission = mid;
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3>${sun ? 'Sun' : 'Moon'}</h3><p>${sun ? "Earth's lamp of the day. It dances with the Moon over the land, and rings of fire burn at its heart." : 'The lamp of the night: cold plasma that mirrors the Earth.'}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+      <div class="fact"><small>REAL FACT</small><span>${sun ? 'Sunlight takes about 8 minutes and 20 seconds to reach Earth.' : 'The Moon always shows Earth the same face.'}</span></div>
+      ${this.lumRowHTML(mid)}
+      <div class="sheet-btns">${open ? `<button class="btn primary big" id="owLum">${sun ? '☀ Enter the Sun' : '☾ Enter the Mirror'}</button>` : ''}</div>`;
+    if ($('owLum')) $('owLum').onclick = () => app.launchMission(mid);
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      this.hideWorldTitle();
+      $('owHint').classList.remove('hidden');
+      app.overworld?.select(null);
+    };
+    this.show('owSheet');
+  }
+
   // the camera pad in the far views (universe, Source, every universe)
   farCam(on) {
     if (this.app.overworld && this.app.overworld.inWorld) return;
@@ -899,7 +929,12 @@ export class UI {
           ${req}
           ${w.teaser ? `<div class="teaser"><small>WHAT AWAITS</small><span>${w.teaser}</span></div>` : ''}
         </div>
-        <div class="sheet-btns">${w.id === 'inner' ? '<button class="btn primary" id="owBelow">◐ Look beneath</button>' : ''}${app.overworld?.inWorld ? '' : `<button class="btn primary big" id="owInside">⤵ Go inside ${w.name}</button>`}</div>`;
+        ${w.id === 'moon' ? this.lumRowHTML('EM') : ''}
+        <div class="sheet-btns stack">${w.id === 'moon' && (S.stars[MISSIONS.EM.requires] || 0) > 0 ? '<button class="btn primary big" id="owLum">☾ Enter the Mirror</button>' : ''}${w.id === 'inner' ? '<button class="btn primary" id="owBelow">◐ Look beneath</button>' : ''}${app.overworld?.inWorld ? '' : `<button class="btn ${w.id === 'moon' ? '' : 'primary'} big" id="owInside">⤵ Go inside ${w.name}</button>`}</div>`;
+      if ($('owLum')) $('owLum').onclick = () => {
+        app.selMission = 'EM';
+        app.launchMission('EM');
+      };
       if (w.id === 'inner') $('owBelow').onclick = () => app.overworld?.lookBelow();
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
     } else {

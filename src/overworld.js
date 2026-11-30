@@ -1546,6 +1546,11 @@ export class Overworld {
     sun.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xffe2a8, 1.45) })));
     const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.85), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     sg.scale.setScalar(r * 0.36);
+    if (earth) {
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(disc * 2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+      sun.add(pick);
+      this.sunPick = pick;
+    }
     const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.16), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     sg2.scale.setScalar(r * 0.65);
     sun.add(sg2);
@@ -2544,6 +2549,15 @@ export class Overworld {
     }
   }
 
+  // Earth's sun: its own card, with the way into its trial
+  inspectSun() {
+    if (this.atDome !== null || this.trip) return;
+    if (this.sel !== 'earth') this.inspect('earth');
+    this.app.ui.worldTitle({ name: 'Sun', tag: "Earth's luminary", lore: 'The lamp of the day. It dances with the Moon over the land; rings of fire burn at its heart.', open: true });
+    this.app.ui.openLuminary('ES');
+    this.app.sfx.play('rare');
+  }
+
   // the on-screen camera pad far out: hold to keep turning or tilting the view
   camHold(y, p) {
     this.camSpin = { y, p };
@@ -2936,6 +2950,10 @@ export class Overworld {
     }
     // Inner Earth's well sits inside Earth's own pick sphere, so it is tested first
     if (!this.seaBlocks(this.island('earth').g.position)) {
+      if (this.sunPick && this.raycaster.intersectObject(this.sunPick, false).length) {
+        this.inspectSun();
+        return;
+      }
       for (const pk of [this.moonPick, this.innerPick]) {
         if (pk && this.raycaster.intersectObject(pk, false).length) {
           this.goTo(pk.userData.id);
@@ -3009,7 +3027,7 @@ export class Overworld {
     this.inWorld = true;
     this.app.insideWorld = id;
     this.app.ui.closeSheet();
-    for (const isl of this.islands) isl.label.style.display = 'none';
+    for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none';
     for (const O of this.outerWorlds) O.label.style.display = 'none';
     this.worldMap.enter();
     if (!instant) {
@@ -3150,7 +3168,7 @@ export class Overworld {
     this.domeView = null;
     this.app.ui.closeSheet();
     this.app.ui.hideWorldTitle();
-    for (const isl of this.islands) isl.label.style.display = 'none';
+    for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none';
     this.inner.enter(instant);
     if (!instant) {
       this.app.ui.warp();
@@ -3526,9 +3544,33 @@ export class Overworld {
     }
     this.homeLabel.querySelector('small').textContent = this.atDome === null ? 'home · you are here' : 'home';
     place(this.homeLabel, this._dp.set(0, 26, 0), uni);
+    if (!this.sunTag) {
+      this.sunTag = document.createElement('div');
+      this.sunTag.className = 'wlabel side suntag tappable';
+      this.sunTag.innerHTML = '<b>☀ Sun</b><small>Earth\'s luminary</small>';
+      this.sunTag.onpointerdown = (ev) => ev.stopPropagation();
+      this.sunTag.onclick = (ev) => {
+        ev.stopPropagation();
+        this.inspectSun();
+      };
+      this.labels.appendChild(this.sunTag);
+    }
     if (uni || this.zoom > 4.5 || this.trip || this.domeView !== null) {
-      for (const isl of this.islands) isl.label.style.display = 'none';
+      for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none';
+      this.sunTag.style.display = 'none';
       return;
+    }
+    {
+      // the tag sits beside Earth's sun; it only whispers while you inspect Earth or the Moon
+      const E = this.island('earth');
+      const sv = this._sv || (this._sv = new THREE.Vector3());
+      sv.copy(E.lum ? E.lum.U.uSunW.value : E.g.position);
+      const hidden = !E.lum || this.seaBlocks(E.g.position);
+      sv.project(this.camera);
+      const vis = !hidden && sv.z < 1 && Math.abs(sv.x) < 1.1 && Math.abs(sv.y) < 1.1;
+      this.sunTag.style.display = vis ? 'block' : 'none';
+      if (vis) this.sunTag.style.transform = `translate(${(sv.x * 0.5 + 0.5) * this.vw}px, ${(-sv.y * 0.5 + 0.5) * this.vh}px) translate(18px, -50%)`;
+      this.sunTag.classList.toggle('ghost', !!this.sel && (this.sel === 'earth' || !!this.island(this.sel).w.onEarth));
     }
     // compact labels (name only) when the whole globe is small on screen
     this.labels.classList.toggle('far', this.dist > 110);

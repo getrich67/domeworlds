@@ -242,6 +242,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .wlabel.below::after { top: auto; bottom: 100%; background: linear-gradient(rgba(127, 224, 160, 0), rgba(127, 224, 160, 0.7)); }
 /* a tag beside its place (the Moon, dancing over Earth) */
 .wlabel.side { padding: 2px 8px; }
+.wlabel.suntag { border-color: rgba(255, 210, 122, 0.55); color: #ffe6b0; box-shadow: 0 0 12px rgba(255, 190, 90, 0.25); }
+.wlabel.suntag small { color: #ffd27a; }
 /* while you inspect Earth, the Moon and Inner Earth only whisper their names */
 .wlabel.ghost { background: none; border-color: transparent; box-shadow: none; padding: 0 4px; opacity: 0.8; }
 .wlabel.ghost small { display: none; }
