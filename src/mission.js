@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
@@ -324,6 +324,11 @@ export class Mission {
     sc.add(this.frostDisc, this.frostRim);
     this.hitstop = 0;
     this.dustT = 0;
+    this.dmgBy = {}; // damage dealt, by weapon (for the run report)
+    this.takenBy = {}; // damage taken, by what dealt it (for the death recap)
+    this.lastHit = null;
+    this.src = null; // the weapon dealing damage right now
+    this.syn = new Set();
     this.dustColor = new THREE.Color(this.theme.ground[1]).multiplyScalar(1.4);
     this.twists = new Twists(this);
     // what casts real shadows (on High quality)
@@ -595,6 +600,7 @@ export class Mission {
     this.updateEnemies(dt);
     this.updateBoss(dt);
     this.updateShots(dt);
+    this.endShots();
     this.updateEBullets(dt);
     this.updatePickups(dt);
     this.updateSpires(dt);
@@ -835,6 +841,11 @@ export class Mission {
     P.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
     this.rings.spawn(P.x, P.z, 2.2, this.heroCol, 0.3);
     this.particles.burst(P.x, 0.4, P.z, this.heroCol, 10, 4, 0.12, 0.35, 0.6);
+    if (this.weapons.mine) {
+      const s = WEAPONS.mine.stats(this.weapons.mine);
+      this.mines.push({ x: P.x, z: P.z, t: 0, arm: s.arm, r: s.r * this.stats.area, dmg: s.dmg });
+      if (this.mines.length > s.max + 2) this.mines.shift();
+    }
     this.kick(0.03);
     this.app.sfx.play('whoosh');
     return true;
@@ -872,9 +883,11 @@ export class Mission {
     }
   }
 
-  damagePlayer(d) {
+  damagePlayer(d, by) {
     const P = this.player;
     if (P.invuln > 0 || P.dead || this.phase !== 'play') return;
+    const B = this.boss;
+    by = by || (B && B.active && !B.dead ? B.name : 'The swarm');
     if (this.powers.shield > 0) {
       // the Light Shield turns the hit aside
       P.invuln = 0.3;
@@ -888,6 +901,8 @@ export class Mission {
     this.app.sfx.play('hurt');
     this.app.ui.hurt();
     const taken = d * this.stats.armor;
+    this.takenBy[by] = (this.takenBy[by] || 0) + taken;
+    this.lastHit = { by, dmg: Math.round(taken) };
     this.hitstop = Math.max(this.hitstop, taken >= 15 ? 0.05 : 0.025);
     this.rings.spawn(P.x, P.z, 2.4, 0xff3050, 0.3);
     this.particles.burst(P.x, 1.2, P.z, 0xff4060, 8, 4.5, 0.12, 0.4, 2);
@@ -906,6 +921,7 @@ export class Mission {
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1);
+    this.src = 'halo';
     if (W.bolt) {
       const s = WEAPONS.bolt.stats(W.bolt);
       this.timers.bolt -= dt;
@@ -954,6 +970,7 @@ export class Mission {
         }
       }
     } else for (const m of this.haloMeshes) m.visible = false;
+    this.src = 'pulse';
     if (W.pulse) {
       const s = WEAPONS.pulse.stats(W.pulse);
       this.timers.pulse -= dt;
@@ -962,6 +979,7 @@ export class Mission {
         this.doPulse(P.x, P.z, s.r * this.stats.area, s.dmg, 0xffb86b);
       }
     }
+    this.src = 'arc';
     if (W.arc) {
       const s = WEAPONS.arc.stats(W.arc);
       this.timers.arc -= dt;
@@ -984,6 +1002,7 @@ export class Mission {
     }
     const area = this.stats.area, echo = this.stats.echo;
     // Sun Spear: piercing beams of light
+    this.src = 'spear';
     if (W.spear) {
       const s = WEAPONS.spear.stats(W.spear);
       this.timers.spear = (this.timers.spear ?? 0.5) - dt;
@@ -1033,6 +1052,7 @@ export class Mission {
       }
     }
     // Frost Field: a slowing aura
+    this.src = 'frost';
     if (W.frost) {
       const s = WEAPONS.frost.stats(W.frost);
       const r = s.r * area;
@@ -1056,6 +1076,7 @@ export class Mission {
         if (Math.random() < 0.5) this.particles.burst(P.x + rand(-r, r) * 0.7, 0.4, P.z + rand(-r, r) * 0.7, 0xbfefff, 3, 1, 0.08, 0.6, 1);
       }
     } else this.frostDisc.visible = this.frostRim.visible = false;
+    this.src = null;
     // Light Mines: dropped where you run; a foe that steps on one sets it off
     if (W.mine) {
       const s = WEAPONS.mine.stats(W.mine);
@@ -1128,6 +1149,7 @@ export class Mission {
 
   // enemy lobs, acid puddles, meteor strikes, chakrams, spear beams
   updateExtras(dt) {
+    this.src = 'meteor';
     const P = this.player;
     for (const L of this.lobs) {
       L.t += dt;
@@ -1144,7 +1166,7 @@ export class Mission {
       p.tick -= dt;
       if (p.tick <= 0 && dist2(P.x, P.z, p.x, p.z) < p.r * p.r) {
         p.tick = 0.5;
-        this.damagePlayer((p.fire ? 6 : 4) * this.diff.dmg);
+        this.damagePlayer((p.fire ? 6 : 4) * this.diff.dmg, p.fire ? 'Fire spit' : 'Acid spit');
       }
     }
     this.puddles = this.puddles.filter((p) => p.life > 0);
@@ -1158,6 +1180,7 @@ export class Mission {
       }
     }
     this.strikes = this.strikes.filter((s) => !s.done);
+    this.src = 'chakram';
     for (const c of this.chakrams) {
       c.spin += dt * 18;
       const sp = 15;
@@ -1188,6 +1211,7 @@ export class Mission {
     }
     this.chakrams = this.chakrams.filter((c) => !c.done);
     const B = this.boss;
+    this.src = 'mine';
     // mines: armed after a moment; the first foe to touch one sets it off
     for (const m of this.mines) {
       m.t += dt;
@@ -1203,6 +1227,7 @@ export class Mission {
       }
     }
     this.mines = this.mines.filter((m) => !m.done);
+    this.src = 'wisp';
     // wisps: each picks a foe and curves onto it
     for (const w of this.wisps) {
       w.life -= dt;
@@ -1224,7 +1249,10 @@ export class Mission {
         if (d < (w.tgt.r || 0.5) + 0.35) {
           w.done = true;
           if (w.tgt === B) this.hitBoss(w.dmg);
-          else this.hit(w.tgt, w.dmg, (w.vx / w.sp) * 2, (w.vz / w.sp) * 2);
+          else {
+            this.hit(w.tgt, w.dmg, (w.vx / w.sp) * 2, (w.vz / w.sp) * 2);
+            if (this.syn.has('storm') && !w.tgt.dead) this.doArc(w.tgt, { chain: 3, dmg: w.dmg * 0.6 });
+          }
           this.particles.burst(w.x, 1, w.z, 0xb8ffcf, 4, 3, 0.09, 0.3, 1);
           continue;
         }
@@ -1234,6 +1262,7 @@ export class Mission {
       if (Math.random() < 0.25) this.particles.burst(w.x, 1, w.z, 0xb8ffcf, 1, 0.4, 0.07, 0.25, 0.2);
     }
     this.wisps = this.wisps.filter((w) => !w.done);
+    this.src = 'gravity';
     // wells: drag foes in, sting them, then burst
     for (const g of this.wells) {
       g.t += dt;
@@ -1258,10 +1287,12 @@ export class Mission {
       if (g.t >= g.life) {
         g.done = true;
         this.blast(g.x, g.z, g.r * 0.8, 0, g.dmg * this.stats.dmg);
+        if (this.syn.has('collapse')) this.strikes.push({ x: g.x, z: g.z, r: 2.8 * this.stats.area, dmg: WEAPONS.meteor.stats(this.weapons.meteor || 1).dmg, t: 0, delay: 0.3 });
         if (B && B.active && dist2(B.x, B.z, g.x, g.z) < (g.r * 0.8 + B.r) ** 2) this.hitBoss(g.dmg);
       }
     }
     this.wells = this.wells.filter((g) => !g.done);
+    this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
       b.t += dt;
@@ -1276,7 +1307,7 @@ export class Mission {
     const air = tgt === this.boss && this.boss.flying;
     for (let i = 0; i < s.n; i++) {
       const a = base + (i - (s.n - 1) / 2) * (air ? 0.06 : 0.16);
-      this.shots.push({ x, z, y: air ? 2.6 : 1.1, vx: Math.sin(a) * s.speed, vz: Math.cos(a) * s.speed, dmg: s.dmg, life: 1.1, pierce: s.pierce, last: null, c: s.big ? LANCE_C : BOLT_C, air, big: s.big });
+      this.shots.push({ x, z, y: air ? 2.6 : 1.1, vx: Math.sin(a) * s.speed, vz: Math.cos(a) * s.speed, dmg: s.dmg, life: 1.1, pierce: s.pierce, last: null, c: s.big ? LANCE_C : BOLT_C, air, big: s.big, src: 'bolt' });
     }
     this.app.sfx.play('shoot');
   }
@@ -1287,7 +1318,7 @@ export class Mission {
     for (const e of near) {
       if (e.dead) continue;
       const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 0.01;
-      if (d < r + e.r) this.hit(e, dmg, (dx / d) * 8, (dz / d) * 8);
+      if (d < r + e.r) this.hit(e, dmg * (e.frozen > 0 && this.syn.has('thermal') ? 1.6 : 1), (dx / d) * 8, (dz / d) * 8);
     }
     const B = this.boss;
     if (B && B.active && dist2(B.x, B.z, x, z) < (r + B.r) * (r + B.r)) this.hitBoss(dmg);
@@ -1347,7 +1378,7 @@ export class Mission {
         if (tgt) {
           s.cd = s.rate;
           const a = Math.atan2(tgt.x - s.x, tgt.z - s.z);
-          this.shots.push({ x: s.x, z: s.z, y: 1.6, vx: Math.sin(a) * 19, vz: Math.cos(a) * 19, dmg: s.dmg, life: 0.9, pierce: 0, last: null, c: SPIRE_C });
+          this.shots.push({ x: s.x, z: s.z, y: 1.6, vx: Math.sin(a) * 19, vz: Math.cos(a) * 19, dmg: s.dmg, life: 0.9, pierce: 0, last: null, c: SPIRE_C, src: 'spire' });
         } else s.cd = 0.15;
       }
     }
@@ -1381,7 +1412,7 @@ export class Mission {
     }
     B.cd = 0.55;
     const a = Math.atan2(tgt.x - B.x, tgt.z - B.z);
-    this.shots.push({ x: B.x, z: B.z, y: 2.4, vx: Math.sin(a) * 18, vz: Math.cos(a) * 18, dmg: 12, life: 0.7, pierce: 1, last: null, c: BOLT_C });
+    this.shots.push({ x: B.x, z: B.z, y: 2.4, vx: Math.sin(a) * 18, vz: Math.cos(a) * 18, dmg: 12, life: 0.7, pierce: 1, last: null, c: BOLT_C, src: 'beacon' });
   }
 
   // ---------------------------------------------------------------- ultimate
@@ -1404,6 +1435,7 @@ export class Mission {
   }
 
   solarFlash(intro) {
+    this.src = 'ult';
     const P = this.player;
     for (const e of this.enemies) {
       if (!e.dead && dist2(e.x, e.z, P.x, P.z) < 30 * 30) {
@@ -1473,7 +1505,7 @@ export class Mission {
     if (hpR < 0.35) return [Math.random() < 0.5 ? 'shield' : 'mend', 'Your light is fading'];
     if (crowd >= 14) return [Math.random() < 0.6 ? 'shockwave' : 'stasis', 'Surrounded'];
     if (B && B.active && !B.dead) return [Math.random() < 0.5 ? 'overdrive' : 'frenzy', 'Boss fight'];
-    if (this.pickups.filter((p) => p.kind === 'xp' && !p.mag).length > 30) return ['haste', 'Light everywhere'];
+    if (this.pickups.filter((p) => p.kind === 'xp' && !p.mag).length > 30) return [Math.random() < 0.6 ? 'vacuum' : 'haste', 'Light everywhere'];
     return [pick(['haste', 'overdrive', 'frenzy', 'stasis']), ''];
   }
 
@@ -1504,6 +1536,7 @@ export class Mission {
 
   activatePower(id) {
     const U = POWERUPS[id], P = this.player;
+    this.src = 'power';
     const col = new THREE.Color(U.color).getHex();
     this.rings.spawn(P.x, P.z, 4, col, 0.5);
     this.particles.burst(P.x, 1.2, P.z, col, 26, 7, 0.14, 0.6, 3);
@@ -1522,6 +1555,11 @@ export class Mission {
       this.rings.spawn(P.x, P.z, 9, 0xffffff, 0.5);
       this.shake = Math.max(this.shake, 0.6);
       this.app.sfx.play('boom');
+    }
+    if (id === 'vacuum') {
+      // every light on the field flies to you
+      for (const p of this.pickups) if (p.kind === 'xp' || p.kind === 'cry') p.mag = true;
+      this.app.sfx.play('vortex');
     }
     if (id === 'mend') {
       this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.4);
@@ -1733,7 +1771,7 @@ export class Mission {
             if (F.tick <= 0) {
               F.tick = 0.3;
               const px = P.x - e.x, pz = P.z - e.z;
-              if (px * px + pz * pz < 6.2 * 6.2 && Math.abs(angleLerp(0, Math.atan2(px, pz) - F.a, 1)) < 0.42) this.damagePlayer(e.dmg * 0.8);
+              if (px * px + pz * pz < 6.2 * 6.2 && Math.abs(angleLerp(0, Math.atan2(px, pz) - F.a, 1)) < 0.42) this.damagePlayer(e.dmg * 0.8, 'Fire breath');
             }
           } else {
             e.fire = null;
@@ -1813,7 +1851,7 @@ export class Mission {
             U.s = 'up';
             U.t = 0;
             e.under = false;
-            if (dist2(P.x, P.z, e.x, e.z) < 2.1 * 2.1) this.damagePlayer(e.dmg * 0.85);
+            if (dist2(P.x, P.z, e.x, e.z) < 2.1 * 2.1) this.damagePlayer(e.dmg * 0.85, ENEMIES[e.type].name);
             this.particles.burst(e.x, 0.4, e.z, 0xff7a1a, 18, 7, 0.18, 0.6, 4);
             this.rings.spawn(e.x, e.z, 3, 0xff7a1a, 0.4);
             for (let i = 0; i < 5; i++) {
@@ -1946,7 +1984,7 @@ export class Mission {
       const pr = e.r + 0.45;
       if (e.cd <= 0 && e.dmg && !e.under && dist2(e.x, e.z, P.x, P.z) < pr * pr) {
         e.cd = 0.8;
-        this.damagePlayer(e.dmg);
+        this.damagePlayer(e.dmg, ENEMIES[e.type].name);
       }
     }
   }
@@ -1954,7 +1992,7 @@ export class Mission {
   // an explosion: hurts the player (playerDmg) and foes (enemyDmg) inside r
   blast(x, z, r, playerDmg, enemyDmg) {
     const P = this.player;
-    if (playerDmg > 0 && dist2(P.x, P.z, x, z) < r * r) this.damagePlayer(playerDmg);
+    if (playerDmg > 0 && dist2(P.x, P.z, x, z) < r * r) this.damagePlayer(playerDmg, 'An explosion');
     if (enemyDmg > 0) {
       for (const o of this.query(x, z, r + 1).slice()) {
         if (o.dead) continue;
@@ -1991,6 +2029,7 @@ export class Mission {
       }
     }
     e.hp -= d;
+    this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + Math.min(d, e.hp + d);
     e.flash = 0.08;
     e.sq = 1;
     if (e.runner && e.dropCd <= 0 && this.phase === 'play') {
@@ -2852,6 +2891,7 @@ export class Mission {
     // once its armour is broken the exposed core takes extra damage
     const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1);
     B.hp -= d;
+    this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + d;
     B.flash = 0.06;
     if (crit) this.crits++;
     this.floater(B.x, B.y + (B.flying ? 1.5 : 3.5), B.z, d, crit);
@@ -2890,6 +2930,7 @@ export class Mission {
     const B = this.boss;
     for (const s of this.shots) {
       if (s.life <= 0) continue;
+      this.src = s.src || 'bolt';
       s.x += s.vx * dt;
       s.z += s.vz * dt;
       s.life -= dt;
@@ -2915,6 +2956,10 @@ export class Mission {
           } else {
             this.hit(e, s.dmg, s.vx * 0.12, s.vz * 0.12);
             this.particles.burst(s.x, 0.9, s.z, s.c, 3, 3, 0.07, 0.22, 1);
+            if (s.src === 'spire' && this.syn.has('cryo') && !e.dead) {
+              e.frozen = Math.max(e.frozen || 0, 0.8);
+              e.slow = Math.max(e.slow || 0, 0.45);
+            }
           }
           if (s.pierce > 0) {
             s.pierce--;
@@ -2931,6 +2976,11 @@ export class Mission {
         s.life = 0;
       }
     }
+  }
+
+  // (the shots' ledger closes here)
+  endShots() {
+    this.src = null;
   }
 
   updateEBullets(dt) {
@@ -3149,7 +3199,8 @@ export class Mission {
       this.app.sfx.play('evolve');
       this.app.ui.banner('EVOLUTION!', WEAPONS[c.id].evo.name, 2.2);
     } else if (c.kind === 'w') this.weapons[c.id] = c.level;
-    else if (c.kind === 'p') {
+    if (c.kind === 'w' || c.kind === 'evo') this.checkSynergies();
+    if (c.kind === 'p') {
       this.passives[c.id] = c.level;
       this.recalc();
       if (c.id === 'vital') this.hp = Math.min(this.stats.maxHp, this.hp + 30 * (c.gain || 1));
@@ -3158,6 +3209,20 @@ export class Mission {
     if (r && c.kind !== 'evo') {
       if (r.cry) this.crystalsGot += r.cry;
       if (r.heal) this.hp = this.stats.maxHp;
+    }
+  }
+
+  // two weapons that work together: the first time both are yours, the effect switches on
+  checkSynergies() {
+    for (const S of SYNERGIES) {
+      if (this.syn.has(S.id) || !this.weapons[S.a] || !this.weapons[S.b]) continue;
+      this.syn.add(S.id);
+      const P = this.player;
+      setTimeout(() => {
+        this.app.ui.banner('SYNERGY · ' + S.name.toUpperCase(), S.desc, 2.6);
+        this.app.sfx.play('combo');
+        this.rings.spawn(P.x, P.z, 6, 0xd8b8ff, 0.6);
+      }, 400);
     }
   }
 
@@ -3347,6 +3412,9 @@ export class Mission {
         crystals: this.crystalsGot + (won ? (20 + stars * 10) * this.diff.cry : 4), found: this.crystalsGot, diff: this.diffIdx,
         reason: this.reason || '', combo: this.bestCombo, evolutions: this.evolutions,
         crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal,
+        dmgBy: Object.entries(this.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6),
+        recap: !won && this.lastHit ? { last: this.lastHit, most: Object.entries(this.takenBy).sort((a, b) => b[1] - a[1])[0] } : null,
+        syn: [...this.syn],
         hpRatio: hpR, progress, tip: tips[Math.floor(Math.random() * tips.length)],
         bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id,
       };

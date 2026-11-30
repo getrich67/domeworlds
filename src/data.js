@@ -95,7 +95,7 @@ export const WEAPONS = {
   // for kiting: lay a trail and lead the swarm over it
   mine: {
     name: 'Light Mines', icon: '✳', color: '#ffe36b', max: 5,
-    desc: ['Drops a mine of light where you run; a foe that touches it sets it off.', '+1 mine at once.', 'Bigger blasts.', 'Mines come faster, +1 mine.', '+60% damage, +1 mine.'],
+    desc: ['Drops a mine of light where you run (and where you dash); a foe that touches it sets it off.', '+1 mine at once.', 'Bigger blasts.', 'Mines come faster, +1 mine.', '+60% damage, +1 mine.'],
     evo: { with: 'swift', name: 'Starfield Trail', icon: '✴', desc: 'Every few steps a star falls behind you and bursts.' },
     stats: (l) => (l >= 6
       ? { max: 10, cd: 0.35, r: 3.2, dmg: 70, arm: 0.2 }
@@ -120,6 +120,14 @@ export const WEAPONS = {
       : { n: l >= 5 ? 2 : 1, r: [3.4, 4.0, 4.0, 4.2, 4.4][l - 1], pull: [4, 5.5, 5.5, 6, 6.5][l - 1], dmg: [40, 44, 66, 70, 74][l - 1], tick: [2, 2, 3, 3, 4][l - 1], cd: [6, 6, 5.6, 4.4, 4.2][l - 1], life: 1.6 }),
   },
 };
+
+// Synergies: two weapons that work together. Owning both switches on an extra effect.
+export const SYNERGIES = [
+  { id: 'collapse', a: 'gravity', b: 'meteor', name: 'Collapse', desc: 'Every Gravity Well that bursts calls a falling star onto the crowd.' },
+  { id: 'thermal', a: 'frost', b: 'pulse', name: 'Thermal Shock', desc: 'Solar Pulse deals +60% to frozen foes.' },
+  { id: 'storm', a: 'wisp', b: 'arc', name: 'Will-o-Storm', desc: 'A wisp that strikes sparks lightning through three more foes.' },
+  { id: 'cryo', a: 'spire', b: 'frost', name: 'Cryo Spires', desc: 'Crystal Spire shots freeze what they hit.' },
+];
 
 // Card rarity: higher tiers give more levels and bonus rewards.
 export const RARITY = [
@@ -966,6 +974,7 @@ export const POWERUPS = {
   stasis: { name: 'Stasis', icon: '❄', color: '#bfefff', dur: 5, desc: 'Every foe slows to a crawl' },
   shockwave: { name: 'Shockwave', icon: '◎', color: '#ffffff', dur: 0, desc: 'Blasts every foe near you away' },
   mend: { name: 'Mending Light', icon: '✚', color: '#ff8fb0', dur: 0, desc: 'Heals 40% and repairs the beacon' },
+  vacuum: { name: 'Vacuum', icon: '⊛', color: '#a8ffef', dur: 0, desc: 'Every light on the field flies to you' },
 };
 
 // Elite traits: from stage 2 on, golden elites carry traits that call for a plan, not just damage.

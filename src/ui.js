@@ -1,4 +1,4 @@
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -80,6 +80,8 @@ export class UI {
         <div class="rprog" id="rProg"><div class="rbar"><i></i></div><small></small></div>
         <div class="badges" id="rBadges"></div>
         <div class="rstats" id="rStats"></div>
+        <div class="rrecap hidden" id="rRecap"></div>
+        <div class="rdmg" id="rDmg"></div>
         <div class="rtip" id="rTip"></div>
         <div class="btns" id="rBtns"></div>
       </div></div>
@@ -497,6 +499,17 @@ export class UI {
     return { icon, name, desc, color, tag, hint, r, bonus };
   }
 
+  // a weapon card names the weapon it works with: lit when you already own it
+  synChip(c, m) {
+    if (c.kind !== 'w' || !m) return '';
+    const S = SYNERGIES.find((x) => (x.a === c.id || x.b === c.id) && !(m.syn && m.syn.has(x.id)));
+    if (!S) return '';
+    const other = S.a === c.id ? S.b : S.a, W = WEAPONS[other], owned = !!m.weapons[other];
+    return owned
+      ? `<span class="synchip on">✦ Synergy: ${S.name} — with ${W.icon} ${W.name}</span>`
+      : `<span class="synchip">Pairs with ${W.icon} ${W.name}</span>`;
+  }
+
   // ------------------------------------------------------------ level up
   showLevelUp(choices, h, m) {
     this.banishMode = false;
@@ -521,7 +534,7 @@ export class UI {
             <div class="cmeta">${isNew ? '<em class="newtag">NEW</em>' : ''}<em class="ctype">${type}</em>${this.pips(c)}</div>
             ${isNew || c.kind === 'evo' ? `<small>${info.desc}</small>` : ''}
             <div class="cstats">${stats}</div>
-            ${this.evoChip(c, m)}${info.bonus}
+            ${this.evoChip(c, m)}${this.synChip(c, m)}${info.bonus}
           </div>`;
         btn.onclick = () => {
           if (this.banishMode) {
@@ -808,6 +821,22 @@ export class UI {
     };
     requestAnimationFrame(tick);
     $('rTip').textContent = !r.won && r.tip ? 'Tip: ' + r.tip : r.pods ? `Explorers rescued: ${r.rescued}/${r.pods}` : '';
+    // what took you down, plainly
+    const rc = $('rRecap');
+    rc.classList.toggle('hidden', !r.recap);
+    if (r.recap) {
+      const most = r.recap.most;
+      rc.innerHTML = `<small>WHAT TOOK YOU DOWN</small><span>Last hit: <b>${r.recap.last.by}</b> (−${r.recap.last.dmg})</span>${most && most[0] !== r.recap.last.by ? `<span>Most damage: <b>${most[0]}</b> (−${Math.round(most[1])})</span>` : ''}`;
+    }
+    // the run report: damage by weapon
+    const H2 = HEROES[r.hero] || HEROES.lyra;
+    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], other: ['Other', '·', '#9fb3d4'] };
+    const list = (r.dmgBy || []).map(([id, v]) => {
+      const W = WEAPONS[id], n = names[id] || [id, '·', '#9fb3d4'];
+      return { name: W ? W.name : n[0], icon: W ? W.icon : n[1], color: W ? W.color : n[2], v };
+    });
+    const top = list.length ? list[0].v : 1;
+    $('rDmg').innerHTML = list.length ? `<small>DAMAGE BY WEAPON${(r.syn || []).length ? ' · synergies: ' + r.syn.length : ''}</small>` + list.map((x) => `<div class="drow"><i style="color:${x.color}">${x.icon}</i><span>${x.name}</span><em><b style="width:${Math.max(3, (x.v / top) * 100)}%;background:${x.color}"></b></em><strong>${x.v >= 10000 ? (x.v / 1000).toFixed(1) + 'k' : Math.round(x.v)}</strong></div>`).join('') : '';
     const btns = $('rBtns');
     btns.innerHTML = '';
     for (const a of actions) {
