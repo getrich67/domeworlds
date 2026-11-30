@@ -103,7 +103,7 @@ export class UI {
       </div></div>
       <div class="layer hidden" id="ow">
         <div class="ow-top">
-          <div class="logo small" id="owLogo" title="Home">DOMEWORLDS</div>
+          <div class="logo small" id="owLogo" title="Back to our dome">DOMEWORLDS</div>
           <div class="ow-right">
             <div class="cry"><b>◆</b><span id="owCry">0</span></div>
             <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
@@ -113,7 +113,7 @@ export class UI {
         </div>
         <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
         <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
-        <button class="icon-btn homebtn hidden" id="owHome" title="Home: back to our dome" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.4V20h4.4v-5.6h3.6V20h4.4V9.4"/></svg></button>
+        <button class="icon-btn homebtn" id="owHome" title="Home: The Lightworkers" aria-label="Home: The Lightworkers"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.4V20h4.4v-5.6h3.6V20h4.4V9.4"/></svg></button>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
           <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
@@ -197,7 +197,10 @@ export class UI {
     };
     $('arkClose').onclick = () => this.hide('ark');
     $('owSave').onclick = () => this.openAccount();
-    $('owHome').onclick = () => app.overworld && app.overworld.goHome();
+    $('owHome').onclick = () => {
+      app.saveNow();
+      location.href = 'https://thelightworkers.co.uk/';
+    };
     $('owLogo').onclick = () => app.overworld && app.overworld.goHome();
     $('owDome').onclick = () => {
       const ow = app.overworld;
@@ -1007,9 +1010,8 @@ export class UI {
   }
 
   // the camera pad in the far views (universe, Source, every universe)
-  homeBtn(on) {
-    $('owHome').classList.toggle('hidden', !on);
-  }
+  // the house is always there (it leads to the platform's home page), so nothing to toggle
+  homeBtn() {}
 
   farCam(on) {
     if (this.app.overworld && this.app.overworld.inWorld) return;
