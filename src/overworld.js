@@ -2723,6 +2723,26 @@ export class Overworld {
   }
 
   // back to the centre, the usual angle
+  // Home: back to the start, our dome seen from the usual height with nothing picked
+  // (from another dome, the journey home)
+  goHome() {
+    if (this.trip || this.flight || this.launching || this.inSource || this.inHeart) return;
+    if (this.inWorld) this.exitWorld();
+    if (this.inside) this.exitDome(true);
+    if (this.atDome !== null) {
+      this.travelTo({ home: true });
+      return;
+    }
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.select(null);
+    this.domeView = null;
+    this.camReset();
+    this.zoomGoal = 1;
+    this.zoomPan = new THREE.Vector3();
+    this.app.sfx.play('whoosh');
+  }
+
   camReset() {
     this.pan.set(0, 0, 0);
     this.userView = false;
@@ -3382,6 +3402,12 @@ export class Overworld {
   // ------------------------------------------------------------ frame
   update(dt) {
     this.t += dt;
+    const away = !this.trip && !this.flight && !this.launching && !this.inSource && !this.inHeart && !this.inWorld && !this.inside
+      && (this.zoom > 2.2 || this.pan.lengthSq() > 900 || this.domeView !== null || this.atDome !== null);
+    if (away !== this.homeShown) {
+      this.homeShown = away;
+      this.app.ui.homeBtn(away);
+    }
     if (this.inSource) {
       this.source.update(dt);
       return;

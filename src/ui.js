@@ -103,7 +103,7 @@ export class UI {
       </div></div>
       <div class="layer hidden" id="ow">
         <div class="ow-top">
-          <div class="logo small">DOMEWORLDS</div>
+          <div class="logo small" id="owLogo" title="Home">DOMEWORLDS</div>
           <div class="ow-right">
             <div class="cry"><b>◆</b><span id="owCry">0</span></div>
             <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
@@ -113,6 +113,7 @@ export class UI {
         </div>
         <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
         <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
+        <button class="btn homebtn hidden" id="owHome" title="Back home: our dome">⌂ Home</button>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
           <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
@@ -196,6 +197,8 @@ export class UI {
     };
     $('arkClose').onclick = () => this.hide('ark');
     $('owSave').onclick = () => this.openAccount();
+    $('owHome').onclick = () => app.overworld && app.overworld.goHome();
+    $('owLogo').onclick = () => app.overworld && app.overworld.goHome();
     $('owDome').onclick = () => {
       const ow = app.overworld;
       if (!ow) return;
@@ -1000,6 +1003,10 @@ export class UI {
   }
 
   // the camera pad in the far views (universe, Source, every universe)
+  homeBtn(on) {
+    $('owHome').classList.toggle('hidden', !on);
+  }
+
   farCam(on) {
     if (this.app.overworld && this.app.overworld.inWorld) return;
     $('camCtl').classList.toggle('hidden', !on);
