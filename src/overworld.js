@@ -3464,6 +3464,8 @@ export class Overworld {
       cam.fov = (this.portrait ? 58 : 45) + 24 * Math.sin(Math.PI * k);
       cam.updateProjectionMatrix();
     }
+    // the tags follow this frame's camera, not the last one, so they stay pinned to their worlds
+    cam.updateMatrixWorld();
     this.updateLabels();
   }
 
@@ -3534,7 +3536,7 @@ export class Overworld {
       }
       const family = (w) => w.id === 'earth' || !!w.onEarth;
       const ghost = !!this.sel && family(isl.w) && family(this.island(this.sel).w);
-      const below = !!isl.w.vortex, side = isl.w.onEarth && !below;
+      const below = !!isl.w.vortex, side = !!isl.w.onEarth && !below;
       v.copy(isl.g.position);
       v.y += below ? 0.75 : side ? 1.0 : isl.w.r * 0.45 + 0.5; // just above the land; the label stem points down to it
       v.project(this.camera);
