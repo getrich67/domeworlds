@@ -7,7 +7,7 @@ import { GateRun, GATE } from './gate.js';
 const LAND_REWARD = 120; // crystals for the first landing in each dome
 import { makeLightShip, makeTrafficHull } from './ships.js';
 import { InnerMap } from './innermap.js';
-import { WorldMap, earthMapCanvas } from './worldmap.js';
+import { WorldMap, earthMapCanvas, earthSky, lemXZ, earthSiteXZ, MAP_HALF } from './worldmap.js';
 import { crystalPoint, crystalCluster, crystalMaterial } from './crystal.js';
 import { SolHeart, heartbeat } from './solheart.js';
 import { SourceRealm } from './source.js';
@@ -16,8 +16,8 @@ import { OUTER, outerInfo } from './outer.js';
 import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor } from './util.js';
 
 const ROUTES = [
-  ['earth', 'mars'], ['earth', 'moon'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
-  ['mars', 'draco'], ['moon', 'venus'], ['maldek', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
+  ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
+  ['mars', 'draco'], ['earth', 'venus'], ['maldek', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
   ['pleiades', 'sirius'], ['saturn', 'draco'], ['sirius', 'nibiru'], ['lyra', 'nibiru'], ['venus', 'orion'],
 ];
 
@@ -321,6 +321,23 @@ function softGlowTexture() {
   x.fillRect(0, 0, S, S);
   glowTex = new THREE.CanvasTexture(cv);
   return glowTex;
+}
+
+// Each world's land is lit by its own sun and moon: full day under the sun, a silver glow under
+// the moon, dusk everywhere else. U holds the two lights' places (world space) for this world.
+function lumPatch(mat, U) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vLumW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vLumW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform vec3 uSunW; uniform vec3 uMoonW; uniform float uSunR; uniform float uMoonR; uniform float uNight; varying vec3 vLumW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float lSun = 1.0 - smoothstep(uSunR * 0.3, uSunR, distance(vLumW.xz, uSunW.xz));
+      float lMoon = 1.0 - smoothstep(uMoonR * 0.25, uMoonR, distance(vLumW.xz, uMoonW.xz));
+      outgoingLight *= mix(uNight, 1.0, max(lSun, lMoon * 0.7));
+      outgoingLight += diffuseColor.rgb * (vec3(1.0, 0.8, 0.48) * lSun * 0.42 + vec3(0.55, 0.72, 1.0) * lMoon * 0.24);
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'lum';
+  mat.needsUpdate = true;
 }
 
 function sealTexture() {
@@ -1119,7 +1136,7 @@ export class Overworld {
     // the dome's inner radius at a given height (it is a squashed hemisphere)
     const domeR = (y) => 34 * Math.sqrt(Math.max(0, 1 - (y / (34 * 0.62)) ** 2));
     for (const isl of this.islands) {
-      if (isl.w.vortex || isl.w.under) continue;
+      if (isl.w.vortex || isl.w.under || isl.w.onEarth) continue;
       const radial = new THREE.Vector3(isl.base.x, 0, isl.base.z);
       if (radial.lengthSq() < 0.01) radial.set(1, 0, 0);
       radial.normalize();
@@ -1332,21 +1349,28 @@ export class Overworld {
         : [{ x: 0, z: 0, r, y: 0 }];
       for (const p of parts) this.terrainDisc(g, p, pal, seed + p.x * 5, rockMat, w);
     }
+    // every world has its own sun and moon, dancing a figure of eight over the land and lighting it
+    const lum = !w.under && !w.onEarth ? this.makeLuminaries(w, g, r, rockMat) : null;
 
     const gold = new THREE.MeshStandardMaterial({ color: 0xe0b85c, roughness: 0.35, metalness: 0.5 });
     if (w.id === 'earth' || w.id === 'mars') {
       for (let i = 0; i < 3; i++) {
         const p = new THREE.Mesh(new THREE.ConeGeometry(0.34 - i * 0.06, 0.45 - i * 0.07, 4), gold);
         p.rotation.y = Math.PI / 4;
-        p.position.set(-0.9 + i * 0.5, 0.42, 0.9 - i * 0.28);
+        if (w.id === 'earth') {
+          // at Giza, beside the first stage
+          const [gx, gz] = earthSiteXZ('E1', r);
+          p.scale.setScalar(0.6);
+          p.position.set(gx + 0.35 + i * 0.26, 0.3, gz + 0.3 - i * 0.12);
+        } else p.position.set(-0.9 + i * 0.5, 0.42, 0.9 - i * 0.28);
         g.add(p);
       }
     }
     if (w.id === 'earth') {
-      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.9 });
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.72 });
       for (let i = 0; i < 7; i++) {
-        const c = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.3, 0.55), 1), cloudMat);
-        c.scale.y = 0.5;
+        const c = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.2, 0.36), 1), cloudMat);
+        c.scale.y = 0.4;
         const a = rand(0, TAU), rr = rand(1, r * 0.85);
         c.position.set(Math.cos(a) * rr, 1.3 + rand(0, 0.5), Math.sin(a) * rr);
         g.add(c);
@@ -1446,7 +1470,7 @@ export class Overworld {
     const pins = [];
     if (w.sites && w.open) {
       for (const mid of w.missions) {
-        const [px, pz] = w.sites[mid];
+        const [px, pz] = w.id === 'earth' ? earthSiteXZ(mid, r) : w.sites[mid];
         const pg = new THREE.Group();
         pg.position.set(px, 0.55, pz);
         const gemMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.5) });
@@ -1477,7 +1501,80 @@ export class Overworld {
     pick.userData.id = w.id;
     g.add(pick);
     this.pickables.push(pick);
-    return { w, g, halo, shield, seal, pins, moon, crown, base: g.position.clone(), phase: Math.random() * 10 };
+    if (w.onEarth) {
+      // the Moon flies inside Earth's own grid: no shield or ring of its own
+      shield.visible = false;
+      halo.visible = false;
+      this.moonPick = pick;
+      // its light on Earth's land comes from Earth's own day and night now, not from a lamp
+      g.traverse((o) => o.isPointLight && (o.visible = false));
+    }
+    return { w, g, halo, shield, seal, pins, moon, crown, lum, base: g.position.clone(), phase: Math.random() * 10 };
+  }
+
+  // a small sun and moon for one world (Earth's moon is the Moon itself)
+  makeLuminaries(w, g, r, rockMat) {
+    const earth = w.id === 'earth';
+    const U = { uSunW: { value: new THREE.Vector3() }, uMoonW: { value: new THREE.Vector3() }, uSunR: { value: r * (earth ? 0.62 : 0.7) }, uMoonR: { value: r * (earth ? 0.5 : 0.46) }, uNight: { value: earth ? 0.3 : 0.42 } };
+    g.traverse((o) => {
+      if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material !== rockMat) lumPatch(o.material, U);
+    });
+    const tex = softGlowTexture();
+    const sunCol = w.id === 'sirius' ? 0xd8ecff : 0xffd890;
+    const sun = new THREE.Group();
+    const disc = earth ? WORLDS.find((x) => x.id === 'moon').r * 0.65 : r * 0.065;
+    sun.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xfff4d0, 2.6) })));
+    const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sg.scale.setScalar(r * 0.5);
+    const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.22), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sg2.scale.setScalar(r * 0.95);
+    sun.add(sg2);
+    sun.add(sg);
+    g.add(sun);
+    let moon = null;
+    if (w.id !== 'earth') {
+      moon = new THREE.Group();
+      moon.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xe4ecff, 1.8) })));
+      const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(0x9fc0ff, 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      mg.scale.setScalar(r * 0.4);
+      moon.add(mg);
+      g.add(moon);
+    }
+    const a = r * (earth ? 300 / MAP_HALF : 0.62), h = r * 0.78, pts = [];
+    for (let i = 0; i <= 160; i++) {
+      const s = (i / 160) * TAU, d = 1 + Math.sin(s) ** 2;
+      pts.push(new THREE.Vector3((a * Math.cos(s)) / d, 0, (a * Math.sin(s) * Math.cos(s)) / d));
+    }
+    const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: glow(0xffe6b0, 1.2), transparent: true, opacity: 0.3, depthWrite: false }));
+    path.position.y = h;
+    g.add(path);
+    return { U, sun, moon, path, moonLocal: new THREE.Vector3(), a, h, r, ph: rand(0, TAU), sp: 0.12 };
+  }
+
+  // the sun and moon chase each other round a figure of eight (a lemniscate), always opposite
+  danceLuminaries(isl, t) {
+    const L = isl.lum, k = t * L.sp + L.ph;
+    const fig = (u, out) => {
+      const s = Math.sin(u), c = Math.cos(u), dd = 1 + s * s;
+      return out.set((L.a * c) / dd, L.h + Math.cos(u * 2) * L.h * 0.08, (L.a * s * c) / dd);
+    };
+    if (isl.w.id === 'earth') {
+      // Earth's sky keeps the same clock as its map inside: the sun and the Moon stand where they stand there
+      const K = earthSky(performance.now() / 1000, this._sky || (this._sky = {})), sc = L.r / MAP_HALF;
+      const [sx, sz] = lemXZ(K.s, K.phi, L.a / sc), [mx, mz] = lemXZ(K.s + Math.PI / 2, K.phi, L.a / sc);
+      L.sun.position.set(sx * sc, L.h, sz * sc);
+      L.moonLocal.set(mx * sc, L.h * 0.92, mz * sc);
+      L.path.rotation.y = K.phi;
+    } else {
+      fig(k, L.sun.position);
+      fig(k + Math.PI, L.moonLocal);
+    }
+    L.sun.getWorldPosition(L.U.uSunW.value);
+    if (L.moon) {
+      L.moon.position.copy(L.moonLocal);
+      L.moon.getWorldPosition(L.U.uMoonW.value);
+    } else isl.g.localToWorld(L.U.uMoonW.value.copy(L.moonLocal));
+    if (isl.w.id === 'earth') (this.earthMoonW || (this.earthMoonW = new THREE.Vector3())).copy(L.U.uMoonW.value);
   }
 
   // the Moon is no rock: it is the luminary of the night, a lamp of cold plasma that
@@ -1627,7 +1724,16 @@ export class Overworld {
   // a floating disc of land: noise terrain on top, rocky roots below
   terrainDisc(g, p, pal, seed, rockMat, w) {
     const r = p.r;
-    const top = new THREE.RingGeometry(0.001, r, 72, 18);
+    // Earth is drawn from the real continents, exactly as on its map inside
+    let earthM = null;
+    if (w.id === 'earth') {
+      const N = 256, md = earthMapCanvas(N).getContext('2d').getImageData(0, 0, N, N).data;
+      earthM = (x, z) => {
+        const px = clamp(Math.round((x / r) * 0.5 * N + N / 2), 0, N - 1), pz = clamp(Math.round((z / r) * 0.5 * N + N / 2), 0, N - 1);
+        return md[(pz * N + px) * 4] / 255;
+      };
+    }
+    const top = earthM ? new THREE.RingGeometry(0.001, r, 144, 44) : new THREE.RingGeometry(0.001, r, 72, 18);
     const fq = 0.55 * clamp(2.4 / r, 1, 2.6), hMax = 0.75 * clamp(r / 3.2, 0.4, 1), rock = new THREE.Color(0x6e6a72);
     top.rotateX(-Math.PI / 2);
     const pos = top.attributes.position;
@@ -1638,7 +1744,9 @@ export class Overworld {
       const x = pos.getX(i), z = pos.getZ(i);
       const d = Math.hypot(x, z) / r;
       let h = fbm(x * fq + seed, z * fq - seed, 4);
-      h -= Math.max(0, d - 0.75) * 0.9; // edges sink to the shore
+      const em = earthM ? earthM(x, z) : 0;
+      if (earthM) h = em > 0.5 ? sea + 0.015 + (em - 0.5) * 2 * (0.72 - sea) * (0.3 + 0.7 * h) : sea * em * 0.95;
+      else h -= Math.max(0, d - 0.75) * 0.9; // edges sink to the shore
       let y;
       if (h < sea) {
         y = 0.02;
@@ -1651,6 +1759,8 @@ export class Overworld {
         else if (k < 0.88) c.copy(pal[3]).lerp(rock, (0.35 * (k - 0.55)) / 0.33);
         else c.copy(pal[4]).lerp(pal[3], 0.25);
       }
+      // the ice wall all round the rim of Earth
+      if (earthM && em > 0.5 && d > 0.84) c.set(0xeef4f8);
       // fine grain, so the land is never one flat colour
       c.multiplyScalar(0.86 + 0.26 * fbm(x * 3.1 - seed, z * 3.1 + seed, 2));
       if (d > 0.985) y = -0.05;
@@ -2464,7 +2574,7 @@ export class Overworld {
     const dist = (isl.w.r * 2.6 + 6.5) * (this.portrait ? 1.25 : 1);
     const cam = new THREE.Vector3(), seg = new THREE.Vector3(), rel = new THREE.Vector3();
     // worlds of the hollow realm are seen from low angles, so the camera stays under the sea
-    const pitches = isl.w.under ? [0.1, 0.22, 0.34] : isl.w.vortex ? [0.95, 1.1, 1.25] : [0.5, 0.7, 0.9];
+    const pitches = isl.w.under ? [0.1, 0.22, 0.34] : isl.w.onEarth ? [0.95, 1.1, 1.25] : [0.5, 0.7, 0.9];
     let best = this.yaw, bestPitch = pitches[0], bestScore = Infinity;
     for (let j = 0; j < 24 * 3; j++) {
       const i = j % 24, pitch = pitches[Math.floor(j / 24)];
@@ -2476,7 +2586,7 @@ export class Overworld {
       seg.divideScalar(len);
       let blocked = 0;
       for (const o of this.islands) {
-        if (o === isl || (isl.w.vortex && o.w.id === 'earth')) continue;
+        if (o === isl || (isl.w.onEarth && (o.w.id === 'earth' || o.w.onEarth))) continue;
         rel.subVectors(o.base, cam);
         const along = rel.dot(seg);
         if (along < 0 || along > len) continue;
@@ -2772,9 +2882,13 @@ export class Overworld {
       return;
     }
     // Inner Earth's well sits inside Earth's own pick sphere, so it is tested first
-    if (this.innerPick && !this.seaBlocks(this.island('inner').g.position) && this.raycaster.intersectObject(this.innerPick, false).length) {
-      this.goTo('inner');
-      return;
+    if (!this.seaBlocks(this.island('earth').g.position)) {
+      for (const pk of [this.moonPick, this.innerPick]) {
+        if (pk && this.raycaster.intersectObject(pk, false).length) {
+          this.goTo(pk.userData.id);
+          return;
+        }
+      }
     }
     // the sea is solid: from above you can only tap upper worlds, from below only the hollow realm
     const picks = this.pickables.filter((p) => !this.seaBlocks(this.island(p.userData.id).g.position));
@@ -3056,10 +3170,15 @@ export class Overworld {
         const E = this.island('earth');
         isl.g.position.copy(E.g.position);
         isl.g.rotation.y = E.g.rotation.y;
+      } else if (isl.w.onEarth) {
+        // the Moon is Earth's own luminary, dancing over Earth opposite Earth's sun
+        if (this.earthMoonW) isl.g.position.copy(this.earthMoonW).y -= 1.0;
+        isl.g.rotation.y += dt * 0.1;
       } else {
         isl.g.position.y = isl.base.y + Math.sin(t * 0.8 + isl.phase) * 0.25;
         isl.g.rotation.y += dt * 0.04;
       }
+      if (isl.lum) this.danceLuminaries(isl, t);
       if (isl.moon) isl.moon.uniforms.uTime.value = t;
       if (isl.crown) isl.crown.rotation.y += dt * 0.12;
       const s = isl.w.id === this.sel ? 1.0 + Math.sin(t * 4) * 0.06 : 1;
@@ -3339,19 +3458,22 @@ export class Overworld {
     // compact labels (name only) when the whole globe is small on screen
     this.labels.classList.toggle('far', this.dist > 110);
     for (const isl of this.islands) {
-      if (isl.w.vortex || this.seaBlocks(isl.g.position)) {
+      if (this.seaBlocks(isl.g.position)) {
         isl.label.style.display = 'none';
         continue;
       }
+      const below = !!isl.w.vortex, side = isl.w.onEarth && !below;
       v.copy(isl.g.position);
-      v.y += isl.w.r * 0.45 + 0.5; // just above the land; the label stem points down to it
+      v.y += below ? 0.75 : side ? 1.0 : isl.w.r * 0.45 + 0.5; // just above the land; the label stem points down to it
       v.project(this.camera);
       const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       isl.label.style.display = vis ? 'block' : 'none';
       if (vis) {
         const x = (v.x * 0.5 + 0.5) * this.vw, y = (-v.y * 0.5 + 0.5) * this.vh;
-        isl.label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+        isl.label.style.transform = side ? `translate(${x}px, ${y}px) translate(18px, -50%)` : `translate(${x}px, ${y}px) translate(-50%, ${below ? '14px' : '-100%'})`;
+        isl.label.classList.toggle('side', side);
         isl.label.classList.toggle('sel', isl.w.id === this.sel);
+        isl.label.classList.toggle('below', below);
       }
     }
   }

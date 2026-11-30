@@ -131,7 +131,7 @@ export class InnerMap {
     rim.rotation.x = Math.PI / 2;
     sc.add(rim);
 
-    for (const w of WORLDS) if (!w.under && !w.vortex) this.lands.push(this.makeLand(w));
+    for (const w of WORLDS) if (!w.under && !w.onEarth) this.lands.push(this.makeLand(w));
     this.lands.filter((L) => !L.w.vortex).slice(0, 16).forEach((L, i) => this.seaMat.uniforms.uLands.value[i].set(L.c.x, L.c.z, L.R, 1));
     this.buildIsles();
     this.buildRoutes();

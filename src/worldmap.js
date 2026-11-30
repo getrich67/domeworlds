@@ -45,6 +45,41 @@ const geo = (lat, lon) => {
   return [Math.sin(a) * r, Math.cos(a) * r];
 };
 
+// Earth's sky, shared by the map inside and the small Earth on the globe: the sun and the Moon
+// dance along a figure-eight (the infinity path, A wide) that slowly turns. One loop a minute, one
+// turn in six; when the game starts the sun stands over Giza.
+export const MAP_HALF = HALF;
+export function lemXZ(s, phi, A = 300) {
+  const d = 1 + Math.sin(s) ** 2;
+  const x = (A * Math.cos(s)) / d, z = (A * Math.sin(s) * Math.cos(s)) / d;
+  return [x * Math.cos(phi) + z * Math.sin(phi), -x * Math.sin(phi) + z * Math.cos(phi)];
+}
+let SKY0 = null;
+export function earthSky(time, out = {}) {
+  if (!SKY0) {
+    SKY0 = { s: 0, phi: 0 };
+    const [gx, gz] = geo(30, 31);
+    let best = 1e9;
+    for (let s = 0; s < TAU; s += 0.05) for (let phi = 0; phi < TAU; phi += 0.1) {
+      const [x, z] = lemXZ(s, phi);
+      const d = Math.hypot(x - gx, z - gz);
+      if (d < best) {
+        best = d;
+        SKY0.s = s;
+        SKY0.phi = phi;
+      }
+    }
+  }
+  out.s = SKY0.s + time * (TAU / 60);
+  out.phi = SKY0.phi + time * (TAU / 360);
+  return out;
+}
+// where an Earth stage sits on the small Earth of the globe (disc radius r)
+export function earthSiteXZ(mid, r) {
+  const ll = PLACES.earth.sites[mid];
+  return ll ? geo(...ll).map((v) => (v * r) / HALF) : [0, 0];
+}
+
 // Earth's continents, white on black, in the dome projection (mirror: reversed, as the Moon shows them)
 export function earthMapCanvas(N = 512, mirror = false) {
   const cv = document.createElement('canvas');
@@ -995,8 +1030,9 @@ export class WorldMap {
     if (this.dn) {
       // one loop of the infinity in a minute; the whole figure turns once in six, so every land gets day
       const D = this.dn;
-      D.s += dt * (TAU / 60);
-      D.phi += dt * (TAU / 360);
+      const K = earthSky(performance.now() / 1000, this._sky || (this._sky = {}));
+      D.s = K.s;
+      D.phi = K.phi;
       const S = this.lemPos(D.s, D.phi, this._sp || (this._sp = new THREE.Vector2()));
       const M = this.lemPos(D.s + Math.PI / 2, D.phi, this._mp || (this._mp = new THREE.Vector2()));
       D.path.rotation.y = D.phi;

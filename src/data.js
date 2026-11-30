@@ -337,7 +337,7 @@ export const WORLDS = [
     lore: 'The Face of Cydonia looks up from the red dust. The Mantid hive lies under it.',
     teaser: 'Mantid hives · the Face of Cydonia · red dust storms',
   },
-  { id: 'moon', name: 'Moon', color: 0x9aa0ab, land: 0xc9ced8, pos: [7, 6.5, 9], r: 2.0, lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.' },
+  { id: 'moon', name: 'Moon', color: 0x9aa0ab, land: 0xc9ced8, pos: [0, 3.2, 3], r: 0.9, onEarth: true, lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.' },
   { id: 'saturn', name: 'Saturn', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6, lore: 'Hexagon storms and ringed citadels.' },
   { id: 'maldek', name: 'Maldek Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6, lore: 'The shattered world. Its shards still remember.' },
   { id: 'venus', name: 'Venus', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6, lore: 'Cloud cities of the high ones.' },
@@ -347,7 +347,7 @@ export const WORLDS = [
   { id: 'draco', name: 'Draco', color: 0x2e6b33, land: 0x4f9a46, pos: [-21, 6.6, 6], r: 3.4, lore: 'Homeworld of the swarm.' },
   { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [-12, 8.2, -20], r: 2.4, lore: 'Cradle of the first travellers.' },
   {
-    id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, color: 0x2a6a4a, land: 0x7fe0a0,
+    id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
     pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
     teaser: 'Crystal cities · an inner sun · forgotten races',
   },
