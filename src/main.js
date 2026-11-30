@@ -1,0 +1,533 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Mission } from './mission.js';
+import { Overworld } from './overworld.js';
+import { UI } from './ui.js';
+import { Input } from './input.js';
+import { Sfx } from './audio.js';
+import * as Save from './save.js';
+import { Cloud } from './cloud.js';
+import { MISSIONS, HEROES, ARK } from './data.js';
+
+const params = new URLSearchParams(location.search);
+const QUALITY = {
+  high: { bloom: true, dpr: 2, label: 'High' },
+  medium: { bloom: true, dpr: 1.5, label: 'Medium' },
+  low: { bloom: false, dpr: 1.25, label: 'Low' },
+};
+
+class App {
+  constructor() {
+    this.root = document.getElementById('game');
+    this.canvas = document.getElementById('view');
+    if (params.has('reset')) {
+      Save.reset();
+      history.replaceState(null, '', location.pathname);
+    }
+    this.save = Save.load();
+    this.isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.isMobile, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
+    // tighter, cleaner glow: only truly bright things bloom, and the halo stays small
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.22, 1.05);
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloom);
+    // passing through a stargate: rings ripple out over the screen like a disturbed water surface
+    this.ripplePass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uK: { value: 0 }, uAsp: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uC; uniform float uK; uniform float uAsp; varying vec2 vUv;
+        void main(){
+          vec2 d = vUv - uC;
+          d.x *= uAsp;
+          float r = length(d);
+          float front = 0.05 + uK * 1.25;
+          float band = exp(-pow((r - front) * 7.0, 2.0)) + 0.5 * exp(-pow((r - front * 0.6) * 9.0, 2.0));
+          float fade = (1.0 - uK) * (1.0 - uK);
+          float wave = sin((r - front) * 60.0) * band * fade;
+          vec2 dir = r > 0.0001 ? d / r : vec2(0.0);
+          dir.x /= uAsp;
+          vec4 col = texture2D(tDiffuse, vUv + dir * wave * 0.03);
+          col.rgb += vec3(0.35, 0.6, 0.8) * max(0.0, wave) * 0.35;
+          gl_FragColor = col;
+        }`,
+    });
+    this.ripplePass.enabled = false;
+    this.composer.addPass(this.ripplePass);
+    this.composer.addPass(new OutputPass());
+
+    this.sfx = new Sfx();
+    this.sfx.muted = this.save.muted;
+    this.sfx.style = this.save.musicStyle;
+    this.sfx.musicVol = this.save.musicVol;
+    this.sfx.sfxVol = this.save.sfxVol;
+    this.ui = new UI(this);
+    this.input = new Input(this.canvas, this);
+
+    const q = params.get('q') || this.save.quality;
+    this.autoQuality = !QUALITY[q];
+    this.quality = QUALITY[q] ? q : this.isMobile ? 'medium' : 'high';
+    this.perfT = 0;
+    this.perfN = 0;
+    this.perfSum = 0;
+
+    this.mode = 'boot';
+    this.mission = null;
+    this.overworld = null;
+    this.paused = false;
+    this.selMission = 'E1';
+    this.clockLast = performance.now();
+
+    window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.save.lastSeen = Date.now();
+        Save.save();
+        if (this.mode === 'mission' && this.mission && this.mission.phase === 'play' && !this.paused) this.pause(true);
+      }
+    });
+    const unlock = () => this.sfx.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    this.resize();
+
+    // account saves through the WordPress site, when the game is embedded there (off otherwise)
+    this.cloud = new Cloud(this);
+
+    // first visit: straight into the action, no menus
+    const skip = params.has('map');
+    if (!this.save.seenIntro && !skip) this.startMission('E1', { surge: true });
+    else this.goOverworld(true);
+    // ?source: a preview of the last stage, the return to the Source
+    if (params.has('source')) setTimeout(() => this.overworld && this.overworld.enterSource(true), 700);
+    this.cloud.init();
+
+    const loading = document.getElementById('loading');
+    loading.classList.add('gone');
+    setTimeout(() => loading.remove(), 800);
+    this.loop = this.loop.bind(this);
+    requestAnimationFrame(this.loop);
+  }
+
+  // ------------------------------------------------------------ sizing & quality
+  resize() {
+    const w = this.root.clientWidth || window.innerWidth;
+    const h = this.root.clientHeight || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].dpr);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(dpr);
+    this.composer.setSize(w, h);
+    this.bloom.resolution.set(w * 0.5, h * 0.5);
+    this.w = w;
+    this.h = h;
+    if (this.mission) this.mission.resize(w, h);
+    if (this.overworld) this.overworld.resize(w, h);
+  }
+  setQuality(q) {
+    this.quality = q;
+    this.resize();
+    if (this.mission) this.mission.applyShadows(q === 'high');
+  }
+  cycleQuality() {
+    const order = ['auto', 'high', 'medium', 'low'];
+    const cur = this.autoQuality ? 'auto' : this.quality;
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    this.autoQuality = next === 'auto';
+    this.save.quality = next;
+    Save.save();
+    this.setQuality(next === 'auto' ? (this.isMobile ? 'medium' : 'high') : next);
+  }
+  qualityLabel() {
+    return this.autoQuality ? 'Auto (' + QUALITY[this.quality].label + ')' : QUALITY[this.quality].label;
+  }
+  perf(dt) {
+    if (!this.autoQuality || (this.mode === 'mission' && this.paused) || document.hidden) return;
+    this.perfSum += dt;
+    this.perfN++;
+    this.perfT += dt;
+    if (this.perfT >= 3) {
+      const avg = this.perfSum / this.perfN;
+      if (avg > 1 / 38) {
+        if (this.quality === 'high') this.setQuality('medium');
+        else if (this.quality === 'medium') this.setQuality('low');
+      }
+      this.perfT = this.perfSum = this.perfN = 0;
+    }
+  }
+
+  // ------------------------------------------------------------ loop
+  loop(now) {
+    requestAnimationFrame(this.loop);
+    const dt = Math.min((now - this.clockLast) / 1000, 1 / 20);
+    this.clockLast = now;
+    if (dt <= 0) return;
+    this.frame(dt);
+    this.perf(dt);
+  }
+  frame(dt) {
+    this.update(dt);
+    this.render();
+  }
+  // a ripple across the screen (x, y from 0 to 1, from the bottom left)
+  ripple(x = 0.5, y = 0.5) {
+    this.rip = { t: 0, dur: 1.15 };
+    const u = this.ripplePass.uniforms;
+    u.uC.value.set(x, y);
+    u.uAsp.value = this.w && this.h ? this.w / this.h : 1;
+    this.ripplePass.enabled = true;
+  }
+
+  update(dt) {
+    if (this.rip) {
+      this.rip.t += dt;
+      this.ripplePass.uniforms.uK.value = Math.min(1, this.rip.t / this.rip.dur);
+      if (this.rip.t >= this.rip.dur) {
+        this.rip = null;
+        this.ripplePass.enabled = false;
+      }
+    }
+    if (this.mode === 'overworld' && this.overworld) this.overworld.update(dt);
+    if (this.mode === 'mission' && this.mission) {
+      const m = this.mission;
+      if (!this.paused) {
+        m.update(dt);
+        if (m.chestsPending > 0 && m.phase === 'play') {
+          // let the slow-motion pillar play before the reveal (real time)
+          m.chestWait = (m.chestWait || 0) + dt;
+          if (m.chestWait > 0.6) {
+            m.chestWait = 0;
+            this.openChest();
+          }
+        } else if (m.pendingLevels > 0 && m.phase === 'play') this.openLevelUp();
+        if (m.done && !this.resultsShown) this.missionEnd(m.done);
+      }
+      this.ui.updateHUD(m);
+      this.ui.updateFloaters(this.paused ? null : m);
+    }
+  }
+  render() {
+    // inside the dome the map has its own scene and camera
+    const ow = this.overworld;
+    const view = this.mode === 'mission' ? this.mission : ow && ow.inSource ? ow.source : ow && ow.inHeart ? ow.heart : ow && ow.inWorld ? ow.worldMap : ow && ow.inside ? ow.inner : ow;
+    if (!view) return;
+    // the low setting skips the glow, but a stargate ripple still plays
+    if (QUALITY[this.quality].bloom || this.rip) {
+      this.bloom.enabled = QUALITY[this.quality].bloom;
+      this.renderPass.scene = view.scene;
+      this.renderPass.camera = view.camera;
+      this.composer.render();
+    } else this.renderer.render(view.scene, view.camera);
+  }
+
+  // ------------------------------------------------------------ input hooks
+  acceptsMove() {
+    return this.mode === 'mission' && !this.paused;
+  }
+  onKey(code) {
+    if (this.mode !== 'mission') return;
+    const lv = document.getElementById('lvlup');
+    if (!lv.classList.contains('hidden')) {
+      const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[code];
+      const cards = lv.querySelectorAll('.card');
+      if (n !== undefined && cards[n]) cards[n].click();
+      if (code === 'KeyR') document.getElementById('lvReroll').click();
+      return;
+    }
+    const ch = document.getElementById('chest');
+    if (!ch.classList.contains('hidden')) {
+      if (code === 'Space' || code === 'Enter') {
+        const ok = document.getElementById('chestOk');
+        if (!ok.classList.contains('hidden')) ok.click();
+      }
+      return;
+    }
+    if (code === 'Space' || code === 'KeyE') this.useUlt();
+    if (code === 'Escape' || code === 'KeyP') this.pause(!this.paused);
+  }
+  useUlt() {
+    if (this.mission && !this.paused) this.mission.useUlt();
+  }
+  flash(k) {
+    const f = document.getElementById('flash');
+    f.style.transition = 'none';
+    f.style.opacity = String(Math.min(1, k));
+    void f.offsetWidth;
+    f.style.transition = 'opacity 0.9s ease-out';
+    f.style.opacity = '0';
+  }
+
+  // ------------------------------------------------------------ flow
+  startMission(id, opts = {}) {
+    if (this.overworld) {
+      this.overworld.dispose();
+      this.overworld = null;
+    }
+    if (this.mission) this.mission.dispose();
+    this.ui.hideOverworld();
+    this.selMission = id;
+    const hero = this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra';
+    this.mode = 'mission';
+    this.paused = false;
+    this.resultsShown = false;
+    if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
+    this.mission = new Mission(this, id, hero, opts);
+    this.mission.resize(this.w, this.h);
+    this.ui.showHUD(this.mission);
+    this.sfx.startPad({ giza: 55, ice: 49, atlantis: 41 }[MISSIONS[id].theme]);
+  }
+
+  // from the world map: cinematic dive, then start
+  launchMission(id) {
+    if (this.overworld && !this.overworld.launching) this.overworld.launch(id, () => this.startMission(id));
+    else if (!this.overworld) this.startMission(id);
+  }
+
+  saveNow() {
+    Save.save();
+  }
+
+  // the save was replaced by a merge (save code or account): refresh what is on screen
+  onSaveReplaced() {
+    this.sfx.setMuted(this.save.muted);
+    this.sfx.setVolumes(this.save.musicVol, this.save.sfxVol);
+    if (this.sfx.style !== this.save.musicStyle) this.sfx.setStyle(this.save.musicStyle);
+    if (this.mode === 'overworld' && this.overworld && !this.overworld.trip && !this.overworld.flight) {
+      const sel = this.overworld.sel;
+      this.goOverworld();
+      if (sel && sel !== 'earth') this.overworld.select(sel);
+    }
+  }
+
+  // highest difficulty unlocked for a mission: Hard after a clear, Nightmare after a Hard clear
+  maxDiff(id) {
+    const S = this.save;
+    const cleared = (S.diffs && S.diffs[id]) || ((S.stars[id] || 0) > 0 ? 1 : 0);
+    return Math.min(2, cleared);
+  }
+
+  openLevelUp() {
+    const m = this.mission;
+    if (this.save.autoPick) {
+      // auto-pick (like Vampire Survivors' option): no pause, just a popup
+      const c = m.autoChoose(m.rollChoices());
+      m.applyChoice(c);
+      const info = this.ui.cardInfo(c, m);
+      this.ui.autoGain(`<b>${info.icon}</b> ${info.name} <em>${c.kind === 'evo' ? 'EVOLVED!' : info.tag}</em>`, info.color);
+      this.sfx.play(c.kind === 'evo' ? 'evolve' : 'level');
+      return;
+    }
+    this.paused = true;
+    this.input.release();
+    this.sfx.play('level');
+    this.ui.showLevelUp(m.rollChoices(), {
+      pick: (c) => {
+        m.applyChoice(c);
+        this.paused = false;
+      },
+      reroll: () => m.reroll(),
+      banish: (c) => m.banish(c),
+      skip: () => {
+        m.skip();
+        this.paused = false;
+      },
+    }, m);
+  }
+
+  openChest() {
+    const m = this.mission;
+    if (this.save.autoPick) {
+      const res = m.openChest();
+      for (const c of res.rewards) {
+        const info = this.ui.cardInfo(c, m);
+        this.ui.autoGain(`<b>${info.icon}</b> ${info.name} <em>${c.kind === 'evo' ? 'EVOLVED!' : 'TREASURE'}</em>`, info.color);
+      }
+      this.ui.autoGain(`<b>◆</b> +${res.cry} crystals`, '#58e6ff');
+      this.sfx.play('burst');
+      return;
+    }
+    this.paused = true;
+    this.input.release();
+    const res = m.openChest();
+    this.ui.showChest(res, m, () => {
+      this.paused = false;
+    });
+  }
+
+  pause(v) {
+    if (this.mode !== 'mission' || this.resultsShown) return;
+    if (!document.getElementById('lvlup').classList.contains('hidden')) return;
+    if (!document.getElementById('chest').classList.contains('hidden')) return;
+    this.paused = v;
+    this.input.release();
+    this.ui.showPause(v);
+  }
+
+  quitMission() {
+    this.ui.showPause(false);
+    this.goOverworld();
+  }
+
+  missionEnd(r) {
+    this.resultsShown = true;
+    this.paused = true;
+    const m = this.mission;
+    // one second chance per mission (the natural slot for a rewarded ad later)
+    if (!r.won && !m.revived) {
+      this.ui.showResults(r, [
+        { label: 'Revive ❤', primary: true, fn: () => {
+          m.revive();
+          this.resultsShown = false;
+          this.paused = false;
+        } },
+        { label: 'Give up', fn: () => this.finishMission(r) },
+      ], { title: 'YOUR LIGHT FADES', sub: 'Rise again with 60% health — once per mission' });
+      return;
+    }
+    this.finishMission(r);
+  }
+
+  finishMission(r) {
+    this.resultsShown = true;
+    this.paused = true;
+    const S = this.save;
+    S.runs++;
+    S.crystals += r.crystals;
+    const firstClear = r.won && !(S.stars[r.id] > 0);
+    if (r.won) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
+    S.diffs = S.diffs || {};
+    const prevDiff = this.maxDiff(r.id);
+    if (r.won) S.diffs[r.id] = Math.max(S.diffs[r.id] || 0, (r.diff || 0) + 1);
+    const newDiff = this.maxDiff(r.id) > prevDiff ? ['', 'HARD', 'NIGHTMARE'][this.maxDiff(r.id)] : '';
+    if (this.mission.opts.surge) S.seenIntro = true;
+    const unlocked = [];
+    for (const h of Object.values(HEROES)) {
+      if (h.unlock && !S.heroes.includes(h.id) && (S.stars[h.unlock.mission] || 0) > 0) {
+        S.heroes.push(h.id);
+        unlocked.push(h);
+      }
+    }
+    S.lastSeen = Date.now();
+    Save.save();
+    const order = Object.keys(MISSIONS);
+    const next = order[order.indexOf(r.id) + 1];
+    const actions = [];
+    if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
+    if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
+    actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
+    if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
+    const badges = [];
+    if (firstClear) badges.push('FIRST CLEAR');
+    if (r.won && r.stars === 3) badges.push('★★★ PERFECT');
+    S.best = S.best || {};
+    if ((r.combo || 0) > (S.best.combo || 0)) {
+      if (S.best.combo) badges.push('NEW BEST COMBO');
+      S.best.combo = r.combo;
+    }
+    if (r.evolutions) badges.push('EVOLVED');
+    if (r.pods && r.rescued === r.pods) badges.push('ALL RESCUED');
+    if (unlocked.length) badges.push('NEW HERO');
+    if (newDiff) badges.push(newDiff + ' MODE UNLOCKED');
+    if (r.won && r.diff) badges.push(['', 'HARD', 'NIGHTMARE'][r.diff] + ' CLEAR');
+    r.badges = badges;
+    Save.save();
+    this.ui.showResults(r, actions);
+    if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
+    else if (firstClear && !next) setTimeout(() => this.ui.toast('Earth is free — <b>Mars</b> awaits in the next chapter', 4), 600);
+  }
+
+  goOverworld(boot = false) {
+    if (this.mission) {
+      this.mission.dispose();
+      this.mission = null;
+    }
+    this.paused = false;
+    this.mode = 'overworld';
+    this.overworld = new Overworld(this);
+    this.overworld.resize(this.w, this.h);
+    if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
+    this.ui.showOverworld();
+    this.sfx.startPad(65);
+    // open Earth straight away: one tap from PLAY (back inside the dome if that is where you were)
+    if (this.insideWorld) {
+      // back inside the world you played in
+      const w = this.insideWorld;
+      if (this.insideDome) this.overworld.enterDome(true);
+      this.overworld.enterWorld(w, true);
+      if (w !== 'sol' && !String(w).startsWith('outer:')) this.ui.openWorld(w);
+    } else if (this.awayDome != null) {
+      // still visiting another dome
+      this.overworld.viewDome(this.awayDome);
+    } else if (this.insideDome) {
+      this.overworld.enterDome(true);
+      this.overworld.inner.select('earth');
+    } else {
+      this.overworld.select('earth');
+      this.ui.openWorld('earth');
+    }
+    if (boot) this.idleReward();
+  }
+
+  idleReward() {
+    const S = this.save;
+    if (S.lastSeen > 0) {
+      const away = Math.min(Date.now() - S.lastSeen, 8 * 3600e3);
+      const gain = Math.floor(away / (6 * 60e3));
+      if (gain > 0) {
+        S.crystals += gain;
+        setTimeout(() => this.ui.toast(`Welcome back! Your Ark gathered <b>${gain} ◆</b> while you were away`, 4.5), 500);
+        this.ui.showOverworld();
+        this.ui.openWorld('earth');
+      }
+    }
+    S.lastSeen = Date.now();
+    Save.save();
+  }
+
+  selectHero(id) {
+    if (!this.save.heroes.includes(id)) return;
+    this.save.hero = id;
+    Save.save();
+  }
+
+  buyArk(k) {
+    const S = this.save, a = ARK[k], lvl = S.ark[k] || 0;
+    if (lvl >= a.costs.length || S.crystals < a.costs[lvl]) return;
+    S.crystals -= a.costs[lvl];
+    S.ark[k] = lvl + 1;
+    Save.save();
+    this.sfx.play('level');
+  }
+
+  toggleSound() {
+    this.save.muted = !this.save.muted;
+    this.sfx.setMuted(this.save.muted);
+    Save.save();
+  }
+
+  debugState() {
+    return { mode: this.mode, paused: this.paused, quality: this.quality, mission: this.mission ? this.mission.debugState() : null, save: this.save };
+  }
+}
+
+const app = new App();
+// test hook: step the simulation without relying on animation frames
+window.__dw = {
+  app,
+  state: () => app.debugState(),
+  step: (sec = 1, dt = 1 / 60) => {
+    const n = Math.round(sec / dt);
+    for (let i = 0; i < n; i++) app.update(dt);
+    app.render();
+    return app.debugState();
+  },
+};

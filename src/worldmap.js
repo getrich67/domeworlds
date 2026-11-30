@@ -1,0 +1,1090 @@
+// Inside one world: zoom into a world (or Sol) and it opens up as a big map of its own, in 3D
+// or as a flat 2D map. Earth is drawn from real continent outlines in the dome style: the north
+// pole in the middle, Antarctica as the ice wall round the rim. Other places are generated from
+// their own palette and named regions. Drag to pan, wheel or pinch to zoom; zoom out to leave.
+import * as THREE from 'three';
+import { WORLDS, MISSIONS, FACTIONS } from './data.js';
+import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor } from './util.js';
+import { makeLightShip } from './ships.js';
+import { outerInfo } from './outer.js';
+import { crystalCluster, crystalMaterial } from './crystal.js';
+import { heartbeat } from './solheart.js';
+
+const W = 800; // the map is W × W world units
+const HALF = W / 2;
+const H_MIN = 40, H_MAX = 520;
+
+// ---------------------------------------------------------------- Earth, from real outlines
+// [lat, lon] outlines, simplified; drawn in an azimuthal projection centred on the north pole.
+export const CONTINENTS = [
+  // North America
+  [[71, -156], [69, -125], [70, -95], [64, -87], [58, -93], [54, -82], [60, -77], [59, -64], [52, -56], [46, -53], [44, -66], [40, -74], [35, -76], [30, -81], [25, -80], [29, -84], [29, -93], [26, -97], [19, -96], [21, -87], [15, -84], [9, -79], [8, -77], [14, -91], [19, -105], [23, -110], [31, -114], [33, -118], [38, -123], [48, -125], [55, -132], [60, -146], [57, -157], [60, -165], [66, -164]],
+  // Greenland
+  [[83, -35], [82, -60], [78, -72], [76, -68], [70, -54], [64, -52], [60, -44], [63, -41], [68, -32], [70, -22], [76, -19], [81, -12]],
+  // South America
+  [[12, -72], [11, -64], [8, -60], [5, -52], [-1, -48], [-5, -35], [-13, -38], [-23, -42], [-29, -49], [-34, -53], [-39, -62], [-42, -64], [-47, -66], [-52, -69], [-55, -67], [-54, -72], [-47, -75], [-40, -73], [-30, -71], [-18, -70], [-14, -76], [-5, -81], [-1, -80], [3, -78], [8, -77], [11, -75]],
+  // Europe
+  [[71, 28], [70, 20], [65, 14], [60, 5], [58, 6], [57, 8], [54, 9], [53, 5], [51, 2], [49, -1], [48, -5], [44, -1], [43, -9], [37, -9], [36, -6], [37, -2], [39, 0], [41, 3], [43, 5], [44, 9], [40, 15], [38, 16], [40, 18], [42, 14], [45, 13], [42, 19], [40, 20], [37, 22], [38, 24], [41, 26], [41, 29], [45, 29], [46, 37], [50, 40], [55, 38], [60, 30], [66, 24], [70, 32]],
+  // Asia
+  [[70, 32], [69, 40], [67, 45], [69, 60], [73, 70], [72, 80], [77, 104], [73, 113], [72, 130], [71, 150], [69, 161], [66, 179], [62, 179], [60, 170], [56, 162], [51, 157], [59, 155], [59, 143], [54, 137], [48, 140], [43, 135], [39, 128], [35, 127], [37, 122], [31, 122], [25, 119], [22, 114], [21, 108], [16, 108], [10, 107], [9, 105], [13, 100], [7, 100], [1, 104], [5, 101], [10, 99], [16, 98], [16, 95], [21, 92], [22, 89], [19, 85], [15, 80], [8, 77], [13, 74], [20, 73], [22, 69], [25, 62], [25, 57], [27, 56], [24, 52], [30, 48], [24, 50], [22, 59], [17, 55], [13, 44], [18, 40], [24, 38], [28, 35], [31, 32], [36, 36], [37, 27], [41, 29], [45, 29], [46, 37], [50, 40], [55, 38], [60, 30], [66, 24]],
+  // Africa
+  [[37, -10], [35, -6], [36, 10], [33, 11], [31, 20], [32, 32], [30, 33], [22, 37], [15, 40], [12, 43], [11, 51], [2, 46], [-4, 40], [-10, 40], [-15, 41], [-20, 35], [-25, 33], [-34, 26], [-34, 18], [-29, 16], [-22, 14], [-17, 12], [-12, 14], [-6, 12], [0, 9], [4, 8], [5, -2], [4, -8], [7, -13], [11, -16], [15, -17], [21, -17], [27, -13], [32, -9]],
+  // Australia
+  [[-11, 132], [-12, 137], [-17, 141], [-11, 142], [-19, 146], [-25, 153], [-32, 153], [-38, 150], [-39, 146], [-38, 140], [-35, 137], [-32, 134], [-34, 123], [-35, 117], [-32, 115], [-26, 113], [-22, 114], [-20, 119], [-15, 125], [-14, 129]],
+  // Britain, Japan, Madagascar, New Zealand, the big islands of the south-east
+  [[58, -5], [56, -2], [53, 0], [51, 1], [50, -5], [52, -5], [54, -3], [55, -6], [58, -7]],
+  [[45, 142], [41, 141], [35, 140], [33, 131], [34, 130], [38, 138], [41, 140]],
+  [[-12, 49], [-25, 47], [-25, 44], [-16, 44]],
+  [[-35, 173], [-41, 175], [-46, 170], [-44, 168], [-40, 172]],
+  [[5, 95], [-6, 106], [-8, 114], [-8, 125], [-3, 119], [1, 109], [4, 117], [-2, 110]],
+  [[-1, 131], [-6, 141], [-10, 148], [-6, 150], [-3, 145]],
+];
+// lat/lon → map position: the pole at the centre, the far south at the rim
+const geo = (lat, lon) => {
+  const r = ((90 - lat) / 180) * HALF * 0.98, a = (lon * Math.PI) / 180;
+  return [Math.sin(a) * r, Math.cos(a) * r];
+};
+
+// Earth's continents, white on black, in the dome projection (mirror: reversed, as the Moon shows them)
+export function earthMapCanvas(N = 512, mirror = false) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const x = cv.getContext('2d');
+  const toPx = (wx, wz) => [((wx + HALF) / W) * N, ((wz + HALF) / W) * N];
+  x.fillStyle = '#000';
+  x.fillRect(0, 0, N, N);
+  x.fillStyle = '#fff';
+  for (const poly of CONTINENTS) {
+    x.beginPath();
+    poly.forEach(([la, lo], i) => {
+      const [px, py] = toPx(...geo(la, mirror ? -lo : lo));
+      if (i) x.lineTo(px, py);
+      else x.moveTo(px, py);
+    });
+    x.closePath();
+    x.fill();
+  }
+  x.beginPath();
+  x.arc(N / 2, N / 2, (N / 2) * 0.99, 0, TAU);
+  x.arc(N / 2, N / 2, (N / 2) * 0.86, 0, TAU, true);
+  x.fill();
+  const b = document.createElement('canvas');
+  b.width = b.height = N;
+  const bx = b.getContext('2d');
+  bx.filter = 'blur(2px)';
+  bx.drawImage(cv, 0, 0);
+  return b;
+}
+
+// named places per world: [name, lat, lon] for Earth, [name, x, z] (in -1..1) for the rest
+const PLACES = {
+  earth: {
+    sea: 0.5, real: true,
+    regions: [['Arctic Centre', 88, 0], ['Europe', 52, 15], ['Asia', 50, 95], ['Africa', 6, 20], ['The Americas', 40, -100], ['South America', -12, -58], ['Australia', -25, 134], ['Atlantic', 25, -42], ['Pacific', 10, -150], ['The Ice Wall', -78, 60]],
+    sites: { E1: [30, 31], E2: [-72, -10], E3: [31, -38] },
+    stageRegions: { E1: 'Africa', E2: 'The Ice Wall', E3: 'Atlantic' }, // where each stage belongs
+  },
+  mars: { sea: 0.62, regions: [['Cydonia', -0.35, -0.3], ['Olympus Mons', 0.45, -0.2], ['Valles Marineris', 0.1, 0.25], ['Hellas Basin', -0.4, 0.5], ['Elysium', 0.6, 0.45]] },
+  moon: { sea: 0.5, real: true, mirror: true, regions: [['The Glass Pole', 88, 0], ['Silver Europe', 52, 15], ['Silver Asia', 50, 95], ['Silver Africa', 6, 20], ['Silver Americas', 40, -100], ['The Far Side Bases', -30, 150]] },
+  saturn: { sea: 0.4, regions: [['The Hexagon', 0, 0], ['Ring Citadel', 0.55, -0.35], ['Council Hall', -0.45, 0.3], ['Storm Coast', 0.3, 0.6]] },
+  maldek: { sea: 0.3, regions: [['The Shattered Belt', 0, 0], ['Core Fragment', -0.4, -0.2], ['Remnant Fleets', 0.5, 0.4]] },
+  venus: { sea: 0.55, regions: [['Cloud Cities', 0.1, -0.2], ['Sentinel Towers', -0.45, 0.3], ['Golden Plains', 0.5, 0.45]] },
+  pleiades: { sea: 0.35, regions: [['Alcyone', 0, 0], ['Maia', 0.5, -0.3], ['Electra', -0.5, -0.3], ['Taygete', 0.45, 0.45], ['Merope', -0.45, 0.45], ['Celaeno', 0, -0.6], ['Sterope', 0, 0.65]] },
+  sirius: { sea: 0.5, regions: [['Sirius A Peak', -0.2, -0.1], ['Sirius B Hollow', 0.4, 0.3], ['The Warden Gate', -0.5, 0.5]] },
+  orion: { sea: 0.5, regions: [['Alnitak', -0.4, 0.1], ['Alnilam', 0, 0], ['Mintaka', 0.4, -0.1], ['Syndicate Docks', 0.3, 0.55]] },
+  draco: { sea: 0.6, regions: [['Throne of Scales', 0, -0.1], ['The Hatcheries', -0.45, 0.35], ['War-Forges', 0.5, 0.3], ['Shed Skins', -0.3, -0.55]] },
+  lyra: { sea: 0.45, regions: [['Vega Shore', 0.3, 0.2], ['The First Harbour', -0.35, -0.2], ['Elder Arches', 0.1, -0.5]] },
+  nibiru: { sea: 0.65, regions: [["The Wanderer's Throne", 0, 0], ['Red Wastes', -0.5, 0.3], ['Rift Gate', 0.55, -0.4]] },
+  inner: { sea: 0.45, regions: [['The Vortex Road', 0, 0], ['Glowing Caves', -0.4, 0.3], ['Root Halls', 0.4, -0.3]] },
+  crystal: { sea: 0.45, regions: [['The Singing Spire', 0, 0], ['Light-Forges', 0.45, 0.3], ['Prism Fields', -0.45, -0.25]] },
+  giants: { sea: 0.4, regions: [['The Great Hall', 0, 0], ['Sleeping Titans', -0.45, 0.35], ['Colossal Gate', 0.5, -0.3]] },
+  telepaths: { sea: 0.5, regions: [['The Quiet Garden', 0, 0], ['Spore Valley', 0.4, 0.4], ['Mirror Lake', -0.45, -0.2]] },
+  keepers: { sea: 0.35, regions: [['Deepwood Heart', 0, 0], ['Hidden Trails', -0.45, 0.3], ['Old Roots', 0.45, -0.35]] },
+  raptors: { sea: 0.55, regions: [['Bone Towers', 0, 0], ['Night Hunts', 0.45, 0.35], ['The Warrens', -0.4, -0.3]] },
+  sol: { sea: 0.66, regions: [['The Eclipse Ring', 0, 0], ['Corona Gate', 0.5, -0.35], ['Stargate Core', -0.45, 0.35]] },
+};
+// Sol: dark obsidian isles over a sea of light
+const SOL_PAL = [0xff9a3a, 0x3a2a3a, 0x241a28, 0x3c2c44, 0xffb070, 0.66];
+
+export class WorldMap {
+  constructor(ow, id, deps) {
+    this.ow = ow;
+    this.app = ow.app;
+    this.id = id;
+    this.deps = deps;
+    this.w = WORLDS.find((x) => x.id === id) || { id: 'sol', name: 'Sol', open: false, lore: 'The black sun. A stargate to every dome. Something beats at its heart.' };
+    this.P = PLACES[id] || PLACES.mars;
+    this.O = String(id).startsWith('outer:') ? outerInfo(id) : null;
+    if (this.O) {
+      const T = this.O.T, spots = [[-0.35, -0.3], [0.45, -0.2], [0.1, 0.38], [-0.42, 0.45]];
+      this.w = { id, name: this.O.name, open: false, lore: this.O.teaser, tag: T.dome };
+      this.P = { sea: T.sea, regions: T.regions.map((n, i) => [n, ...spots[i % spots.length]]) };
+      // seen from afar (you are not in that dome) it is only a scan; names are known once you have landed there
+      this.scan = ow.atDome !== this.O.di;
+      this.known = ow.app.save.landed.includes(this.O.di);
+    }
+    this.t = 0;
+    this.mode2d = false;
+    // a seed from the whole id, so every world (each dome world too) has its own land
+    let h = 7;
+    for (const ch of String(id)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+    this.seed = h;
+    this.so = (h % 1000) / 37;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
+    this.focus = new THREE.Vector3();
+    this.focusTarget = new THREE.Vector3();
+    this.h = H_MAX;
+    this.hTarget = 330;
+    this.pointers = new Map();
+    this.raycaster = new THREE.Raycaster();
+    this.labels = [];
+    this.pins = [];
+    // the view: turn (yaw) and tilt (pitch) as well as pan and zoom
+    this.yaw = 0;
+    this.tilt = 0.95;
+    this.spin = { y: 0, p: 0 };
+    this.build();
+  }
+
+  // a point on the turning infinity path: parameter s along it, the whole figure turned by phi
+  lemPos(s, phi, out) {
+    const A = this.dn.A, d = 1 + Math.sin(s) ** 2;
+    const x = (A * Math.cos(s)) / d, z = (A * Math.sin(s) * Math.cos(s)) / d;
+    return out.set(x * Math.cos(phi) + z * Math.sin(phi), -x * Math.sin(phi) + z * Math.cos(phi));
+  }
+
+  // lat/lon on this world's map (the Moon shows the Earth reversed)
+  gp(la, lo) {
+    return geo(la, this.P.mirror ? -lo : lo);
+  }
+
+  pal() {
+    if (this.O) return this.O.T.pal;
+    if (this.id === 'sol') return SOL_PAL;
+    return this.deps.PAL[this.id] || this.deps.PAL.moon;
+  }
+
+  // ---------------------------------------------------------------- the land mask
+  // white = land; drawn on a canvas, then blurred so coasts are soft
+  makeMask() {
+    const N = 1024, cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const x = cv.getContext('2d');
+    const toPx = (wx, wz) => [((wx + HALF) / W) * N, ((wz + HALF) / W) * N];
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, N, N);
+    x.fillStyle = '#fff';
+    if (this.P.real) {
+      for (const poly of CONTINENTS) {
+        x.beginPath();
+        poly.forEach(([la, lo], i) => {
+          const [px, py] = toPx(...this.gp(la, lo));
+          if (i) x.lineTo(px, py);
+          else x.moveTo(px, py);
+        });
+        x.closePath();
+        x.fill();
+      }
+      // Antarctica: the ice wall all round the rim
+      x.beginPath();
+      x.arc(N / 2, N / 2, (N / 2) * 0.99, 0, TAU);
+      x.arc(N / 2, N / 2, (N / 2) * 0.86, 0, TAU, true);
+      x.fill();
+      // sunken Atlantis: a small isle in the Atlantic
+      if (!this.P.mirror) {
+        const [ax, az] = toPx(...geo(31, -38));
+        x.beginPath();
+        x.arc(ax, az, 14, 0, TAU);
+        x.fill();
+      }
+    } else {
+      // generated land: warped noise, cut at this world's sea level, faded at the rim
+      // (computed at half resolution, then scaled up: the blur hides the difference)
+      const G = 512, small = document.createElement('canvas');
+      small.width = small.height = G;
+      const sx = small.getContext('2d');
+      const img = sx.createImageData(G, G), d = img.data;
+      const seed = this.seed % 97;
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+        const u = i / G - 0.5, v = j / G - 0.5, r = Math.hypot(u, v) * 2;
+        const wx = fbm(u * 3 + seed, v * 3, 3) * 1.4, wz = fbm(u * 3, v * 3 - seed, 3) * 1.4;
+        let n = fbm(u * 4 + wx + seed, v * 4 + wz, 5);
+        n -= Math.max(0, r - 0.7) * 1.2; // the sea at the edge
+        const on = n > 1 - this.P.sea * 1.05 ? 255 : 0;
+        const k = (j * G + i) * 4;
+        d[k] = d[k + 1] = d[k + 2] = on;
+        d[k + 3] = 255;
+      }
+      sx.putImageData(img, 0, 0);
+      x.drawImage(small, 0, 0, N, N);
+      // make sure each named region stands on land
+      for (const [, rx, rz] of this.P.regions) {
+        const [px, py] = toPx(rx * HALF * 0.8, rz * HALF * 0.8);
+        x.beginPath();
+        x.arc(px, py, 52, 0, TAU);
+        x.fill();
+      }
+    }
+    // soften the coasts
+    const b = document.createElement('canvas');
+    b.width = b.height = N;
+    const bx = b.getContext('2d');
+    bx.filter = 'blur(5px)';
+    bx.drawImage(cv, 0, 0);
+    this.maskCanvas = b;
+    this.mask = bx.getImageData(0, 0, N, N).data;
+    this.maskN = N;
+  }
+
+  maskAt(wx, wz) {
+    const N = this.maskN, M = this.mask;
+    const fx = clamp(((wx + HALF) / W) * N - 0.5, 0, N - 1.001), fz = clamp(((wz + HALF) / W) * N - 0.5, 0, N - 1.001);
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const at = (a, b) => M[(b * N + a) * 4] / 255;
+    return lerp(lerp(at(i, j), at(i + 1, j), u), lerp(at(i, j + 1), at(i + 1, j + 1), u), v);
+  }
+
+  heightAt(wx, wz) {
+    const m = this.maskAt(wx, wz);
+    if (m < 0.35) return -2;
+    const k = (m - 0.35) / 0.65;
+    const n = fbm(wx * 0.012 + 3 + this.so, wz * 0.012 - 7, 5);
+    const ridge = 1 - Math.abs(fbm(wx * 0.02 - this.so, wz * 0.02 + 11, 3) * 2 - 1);
+    return 0.6 + k * (n * 7 + Math.pow(ridge, 3) * 18);
+  }
+
+  // ---------------------------------------------------------------- building the world
+  build() {
+    const sc = this.scene, pal = this.pal().map((c, i) => (i < 5 ? new THREE.Color(c) : c));
+    const sol = this.id === 'sol';
+    const lum = !!this.P.mirror; // the Moon: a luminary of silver plasma
+    const T = this.O && this.O.T;
+    const skyC = T ? T.sky : sol ? 0x120a10 : lum ? 0x04060e : 0x0b1626;
+    sc.background = new THREE.Color(skyC);
+    sc.fog = new THREE.FogExp2(T || lum ? skyC : sol ? 0x1a0e14 : 0x0b1626, 0.0009);
+    const hemi = new THREE.HemisphereLight(sol ? 0xffc890 : lum ? 0xbcd4ff : 0xdcecff, sol ? 0x2a1010 : lum ? 0x10182a : 0x223344, 1.0);
+    sc.add(hemi);
+    const sun = new THREE.DirectionalLight(lum ? 0xcfe0ff : 0xfff1d6, lum ? 1.3 : 2.0);
+    sun.position.set(-260, 420, 200);
+    sc.add(sun);
+    // Earth has day and night. The sun and the Moon are lamps over the map: they dance along a
+    // figure-eight (the infinity path) that slowly turns round the pole. Under the sun it is day;
+    // everywhere else is night, with a silver pool of light under the Moon. Each throws a cone of
+    // light, and the edge of the ground it lights glows.
+    if (this.id === 'earth') {
+      hemi.intensity = 0.16;
+      sun.intensity = 0.08;
+      const sl = new THREE.SpotLight(0xfff1d6, 4.2, 0, 0.64, 0.4, 0);
+      const ml = new THREE.SpotLight(0x9fb8ff, 0.9, 0, 0.62, 0.7, 0);
+      sc.add(sl, sl.target, ml, ml.target);
+      const sunBall = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xffe0a0, 4), fog: false }));
+      const moonBall = new THREE.Mesh(new THREE.SphereGeometry(6, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xd8e4ff, 2.2), fog: false }));
+      const cone = (top, bottom, h, col, op) => {
+        // a soft shaft of light: brightest near the lamp and along its edges, fading toward the ground
+        const mat = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+          uniforms: { uC: { value: new THREE.Color(col) }, uOp: { value: op } },
+          vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+          fragmentShader: 'uniform vec3 uC; uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.5); float a = uOp * (0.15 + 0.85 * pow(vUv.y, 1.6)) * (0.35 + edge); gl_FragColor = vec4(uC * a, 1.0); }',
+        });
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 56, 1, true), mat);
+        m.userData.h = h;
+        return m;
+      };
+      const sunCone = cone(8, 205, 140, 0xffd890, 0.03), moonCone = cone(5, 150, 120, 0x9fb8ff, 0.025);
+      // the infinity path itself, faintly drawn in the sky
+      const A = 300, pts = [];
+      for (let i = 0; i <= 240; i++) {
+        const s = (i / 240) * TAU, d = 1 + Math.sin(s) ** 2;
+        pts.push(new THREE.Vector3((A * Math.cos(s)) / d, 0, (A * Math.sin(s) * Math.cos(s)) / d));
+      }
+      const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: glow(0xffe6b0, 1.2), transparent: true, opacity: 0.35, fog: false }));
+      path.position.y = 130;
+      sc.add(sunBall, moonBall, sunCone, moonCone, path);
+      this.dn = { sl, ml, sunBall, moonBall, sunCone, moonCone, path, A, s: 0, phi: 0 };
+      // start with the sun over Giza, where the first battle is
+      const [gx, gz] = geo(30, 31), p = new THREE.Vector2();
+      let best = 1e9;
+      for (let s = 0; s < TAU; s += 0.05) for (let phi = 0; phi < TAU; phi += 0.1) {
+        this.lemPos(s, phi, p);
+        const d = Math.hypot(p.x - gx, p.y - gz);
+        if (d < best) {
+          best = d;
+          this.dn.s = s;
+          this.dn.phi = phi;
+        }
+      }
+    }
+    this.makeMask();
+
+    // the terrain
+    const segs = this.app.isMobile ? 170 : 300;
+    const g = new THREE.PlaneGeometry(W, W, segs, segs).rotateX(-Math.PI / 2);
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+    const rockC = new THREE.Color(0x857a68);
+    const ice = new THREE.Color(0xeef4f8), sand = new THREE.Color(0xd9be82), jungle = new THREE.Color(0x2a7a34);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const y = this.heightAt(x, z);
+      pos.setY(i, y);
+      const r = Math.hypot(x, z) / HALF;
+      if (y < 0.4) c.copy(pal[0]);
+      else if (y < 1.4) c.copy(pal[1]);
+      else if (y < 9) c.copy(pal[2]);
+      else if (y < 14) c.copy(pal[3]);
+      else if (y < 20) c.copy(pal[3]).lerp(rockC, 0.65);
+      else c.copy(pal[4]);
+      if (this.P.real && !lum && y > 0.4) {
+        // Earth's climate bands: snow at the pole and on the ice wall, sand in the dry belts
+        const lat = 90 - (r / 0.98) * 180;
+        const dry = (lat > 14 && lat < 36) || (lat < -18 && lat > -32);
+        const n2 = fbm(x * 0.02 + 40, z * 0.02, 3);
+        if (dry && y < 15 && n2 > 0.38) c.lerp(sand, clamp((n2 - 0.38) * 4, 0, 0.9));
+        if (lat > 8 && lat < 14 && y < 8) c.lerp(sand, 0.35);
+        if (Math.abs(lat) < 10 && y < 8) c.lerp(jungle, 0.5);
+        if (r < 0.12 || r > 0.84 || lat > 66) c.lerp(ice, 0.85);
+      }
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    sc.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, emissive: lum ? 0x18223a : 0x000000 })));
+
+    // the sea, with shallows near the coasts (read from the mask) and a map grid
+    const tex = new THREE.CanvasTexture(this.maskCanvas);
+    this.seaMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uMask: { value: tex }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : 0x1f8fa0) },
+        uSun: { value: new THREE.Vector2() }, uMoonP: { value: new THREE.Vector2() }, uDN: { value: this.dn ? 1 : 0 } },
+      vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime; uniform sampler2D uMask; uniform float u2D; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec2 uSun; uniform vec2 uMoonP; uniform float uDN; varying vec3 vP; varying vec2 vUv; ${this.deps.NOISE_GLSL}
+        void main(){
+          vec2 uv = vUv; // the canvas texture is already flipped to match the land
+          float near = 0.0;
+          for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.785;
+            near = max(near, texture2D(uMask, uv + vec2(cos(a), sin(a)) * 0.012).r);
+          }
+          float c1 = fb(vec3(vP.xz * 0.02, uTime * 0.06));
+          float caust = pow(max(0.0, 1.0 - abs(c1 - 0.5) * 2.0), 6.0);
+          vec3 c = mix(uDeep, uShallow, near * 0.7) + uShallow * caust * 0.15;
+          // the map grid: rings and meridians, stronger in the 2D view
+          float r = length(vP.xz) / ${HALF.toFixed(1)};
+          float ang = atan(vP.z, vP.x);
+          float g = (1.0 - smoothstep(0.0, 0.012, abs(fract(r * 6.0 + 0.5) - 0.5))) + (1.0 - smoothstep(0.0, 0.02, abs(fract(ang / 6.2831853 * 12.0 + 0.5) - 0.5))) * step(0.08, r);
+          c += vec3(0.6, 0.85, 1.0) * g * (0.05 + u2D * 0.12) * (1.0 - smoothstep(0.98, 1.0, r));
+          // day under the sun, night elsewhere, a silver pool of moonlight on the night side
+          float day = 1.0 - smoothstep(150.0, 235.0, length(vP.xz - uSun));
+          float moonL = 1.0 - smoothstep(40.0, 220.0, length(vP.xz - uMoonP));
+          c = mix(c, c * mix(0.1, 1.0, day) + vec3(0.05, 0.08, 0.17) * moonL * (1.0 - day), uDN);
+          float sunEdge = exp(-pow((length(vP.xz - uSun) - 205.0) / 5.0, 2.0));
+          float moonEdge = exp(-pow((length(vP.xz - uMoonP) - 150.0) / 4.0, 2.0));
+          c += (vec3(1.0, 0.8, 0.45) * sunEdge * 0.45 + vec3(0.55, 0.7, 1.0) * moonEdge * 0.3 * (1.0 - day)) * uDN;
+          c = mix(c, vec3(0.03, 0.05, 0.1), smoothstep(0.995, 1.02, r));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(W * 4, W * 4).rotateX(-Math.PI / 2), this.seaMat);
+    // the plane is bigger than the map: rescale its uv so the mask lines up with the land
+    const uv = sea.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * 4 + 0.5, (uv.getY(i) - 0.5) * 4 + 0.5);
+    sea.position.y = 0;
+    sc.add(sea);
+
+    this.scatter(pal);
+    this.places();
+    if (this.O) this.buildSignal();
+    // your light-ship, over the land
+    const L = makeLightShip();
+    L.ship.scale.setScalar(10);
+    sc.add(L.ship);
+    this.ship = L.ship;
+    this.shipBody = L.body;
+  }
+
+  // forests, rocks and crystals where the land allows: thousands of them, instanced
+  scatter(pal) {
+    const sc = this.scene, n = this.app.isMobile ? 1400 : 2600;
+    const crystal = ['crystal', 'pleiades', 'sirius', 'sol', 'moon'].includes(this.id) || (this.O && this.O.T.key === 'violet');
+    const crystalCol = { moon: 0xd8e4ff, sol: 0xffb070, pleiades: 0x9fc4ff, sirius: 0xbfeaff }[this.id] || (this.O ? 0xb08aff : 0x9ff0ff);
+    const tree = new THREE.InstancedMesh(crystal ? crystalCluster(5, 3, 3.4) : new THREE.ConeGeometry(1, 2.6, 6), crystal ? crystalMaterial(crystalCol, 1) : new THREE.MeshStandardMaterial({ color: pal[3].clone().lerp(new THREE.Color(0x1f4a24), 0.5), roughness: 0.8, flatShading: true }), n);
+    const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: pal[3].clone().multiplyScalar(0.8), roughness: 0.95, flatShading: true }), Math.floor(n / 3));
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    let ti = 0, ri = 0, seed = 12345;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < n * 4 && (ti < n || ri < rock.count); k++) {
+      const x = (rnd() - 0.5) * W, z = (rnd() - 0.5) * W;
+      const y = this.heightAt(x, z);
+      if (y < 1.8) continue;
+      const r = Math.hypot(x, z) / HALF;
+      if (this.P.real && !this.P.mirror) {
+        const lat = 90 - (r / 0.98) * 180;
+        if (r < 0.12 || r > 0.84 || lat > 66) continue; // no forests on the ice
+        if (((lat > 14 && lat < 36) || (lat < -18 && lat > -32)) && fbm(x * 0.02 + 40, z * 0.02, 3) > 0.42) continue; // nor in the deserts
+      }
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * TAU);
+      if (y < 14 && ti < n) {
+        const sz = 1.2 + rnd() * 1.6;
+        tree.setMatrixAt(ti++, m4.compose(p.set(x, crystal ? y - 0.3 : y + sz, z), q, s.set(sz, sz, sz)));
+      } else if (ri < rock.count) {
+        const sz = 1 + rnd() * 2.5;
+        rock.setMatrixAt(ri++, m4.compose(p.set(x, y + sz * 0.4, z), q, s.set(sz, sz * 0.7, sz)));
+      }
+    }
+    tree.count = ti;
+    rock.count = ri;
+    sc.add(tree, rock);
+  }
+
+  // named regions, settlements and mission sites
+  places() {
+    const sc = this.scene;
+    const lit = new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 2.2) });
+    const houseGeo = new THREE.BoxGeometry(1.4, 1.4, 1.4);
+    const houses = new THREE.InstancedMesh(houseGeo, new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.8 }), 400);
+    const lights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.45, 6, 4), lit, 400);
+    let hi = 0;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const posOf = (a, b) => (this.P.real ? this.gp(a, b) : [a * HALF * 0.8, b * HALF * 0.8]);
+    for (const [name, a, b] of this.P.regions) {
+      const [x, z] = posOf(a, b);
+      // a little town of lit houses round each named place (none in open water)
+      if (this.heightAt(x, z) > 0.4) {
+        for (let i = 0; i < 26 && hi < 400; i++) {
+          const ang = i * 2.399, rr = 3 + Math.sqrt(i) * 4;
+          const hx = x + Math.cos(ang) * rr, hz = z + Math.sin(ang) * rr, hy = this.heightAt(hx, hz);
+          if (hy < 0.5) continue;
+          const sz = 0.8 + (i % 3) * 0.35;
+          houses.setMatrixAt(hi, m4.compose(p.set(hx, hy + sz * 0.7, hz), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), s.set(sz, sz * (1 + (i % 4) * 0.4), sz)));
+          lights.setMatrixAt(hi, m4.compose(p.set(hx, hy + sz * 1.8, hz), q, s.setScalar(1)));
+          hi++;
+        }
+      }
+      const hid = this.O && !this.known;
+      this.regionPts = this.regionPts || [];
+      this.regionPts.push({ name, x, z });
+      this.label(hid ? 'Unknown place' : name, x, z, hid ? 'region unknown' : 'region', undefined, { name, x, z, hid });
+    }
+    houses.count = lights.count = hi;
+    sc.add(houses, lights);
+
+    // landmarks
+    if (this.id === 'earth') {
+      const [gx, gz] = geo(30, 31);
+      const gold = new THREE.MeshStandardMaterial({ color: 0xe0b85c, roughness: 0.5, metalness: 0.3, flatShading: true });
+      for (let i = 0; i < 3; i++) {
+        const pyr = new THREE.Mesh(new THREE.ConeGeometry(4 - i, 5 - i, 4), gold);
+        pyr.position.set(gx + i * 5 - 5, this.heightAt(gx, gz) + 2.4 - i * 0.5, gz + i * 2);
+        pyr.rotation.y = Math.PI / 4;
+        sc.add(pyr);
+      }
+      // the Antarctic gate: a ring standing in the ice wall
+      const [ax, az] = geo(-72, -10);
+      const gate = new THREE.Mesh(new THREE.TorusGeometry(7, 0.9, 10, 40), new THREE.MeshStandardMaterial({ color: 0x8aa0b8, roughness: 0.4 }));
+      gate.position.set(ax, this.heightAt(ax, az) + 8, az);
+      gate.lookAt(0, gate.position.y, 0);
+      sc.add(gate);
+      const swirl = this.deps.swirlMaterial(0x3388ff, 0xdff2ff);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(6.2, 40), swirl);
+      disc.position.copy(gate.position);
+      disc.rotation.copy(gate.rotation);
+      sc.add(disc);
+      this.swirl = swirl;
+      // sunken Atlantis: glowing ruins round a lagoon
+      const [tx, tz] = geo(31, -38);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 5, 8), new THREE.MeshStandardMaterial({ color: 0xbfe8f0, emissive: 0x1a5a6a }));
+        col.position.set(tx + Math.cos(a) * 6, 1.8, tz + Math.sin(a) * 6);
+        sc.add(col);
+      }
+    }
+    if (this.id === 'sol') {
+      // the eclipse at the heart: a black disc ringed with fire, hanging over the centre
+      // its face is black obsidian, but veins of light pulse under it with every heartbeat
+      this.coreMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uBeat: { value: 0 } },
+        vertexShader: 'varying vec3 vL; varying vec3 vN; varying vec3 vV; void main(){ vL = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader: `uniform float uTime; uniform float uBeat; varying vec3 vL; varying vec3 vN; varying vec3 vV; ${this.deps.NOISE_GLSL}
+          void main(){
+            float n = fb(vL * 3.0 + vec3(0.0, uTime * 0.05, 0.0));
+            float vein = 1.0 - smoothstep(0.0, 0.035, abs(n - 0.5));
+            float vein2 = 1.0 - smoothstep(0.0, 0.025, abs(fb(vL * 7.0 - uTime * 0.03) - 0.5));
+            float rim = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 3.0);
+            vec3 c = vec3(0.01, 0.005, 0.01) + vec3(1.0, 0.55, 0.2) * (vein * 0.9 + vein2 * 0.5) * (0.25 + uBeat * 1.6) + vec3(1.0, 0.7, 0.35) * rim * (0.5 + uBeat);
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+      });
+      const core = new THREE.Mesh(new THREE.SphereGeometry(24, 48, 32), this.coreMat);
+      core.position.set(0, 70, 0);
+      sc.add(core);
+      this.solCore = core;
+      // sparks of light spiralling in, as if something inside is breathing them in
+      const N = 700, sd = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) sd.set([Math.random(), Math.random() * TAU, (Math.random() - 0.5) * 2], i * 3);
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      sg.setAttribute('aSeed', new THREE.BufferAttribute(sd, 3));
+      sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 70, 0), 200);
+      this.sparkMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `uniform float uTime; attribute vec3 aSeed; varying float vA;
+          void main(){
+            float k = fract(aSeed.x + uTime * 0.08);
+            float r = mix(140.0, 26.0, k * k);
+            float a = aSeed.y + k * 7.0;
+            vec3 p = vec3(cos(a) * r, 70.0 + aSeed.z * 50.0 * (1.0 - k), sin(a) * r);
+            vA = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.92, 1.0, k));
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = 3.0 * (300.0 / -mv.z);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(1.0, 0.78, 0.4) * smoothstep(0.5, 0.0, d) * vA, 1.0); }',
+      });
+      sc.add(new THREE.Points(sg, this.sparkMat));
+      this.label('✦ The Heart of Sol · tap to go inside', 0, 0, 'heart', 70 + 34, { heart: true });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(26, 2.4, 10, 80), new THREE.MeshBasicMaterial({ color: glow(0xffb070, 2.6) }));
+      ring.position.copy(core.position);
+      ring.rotation.x = Math.PI / 2.4;
+      sc.add(ring);
+      this.solRing = ring;
+    }
+
+    if (this.O) this.themeLandmarks(this.O.T);
+
+    // mission sites: tall pillars of light you can tap
+    const w = this.w;
+    if (w.missions) {
+      for (const mid of w.missions) {
+        let x, z;
+        if (this.P.sites && this.P.sites[mid]) [x, z] = geo(...this.P.sites[mid]);
+        else [x, z] = posOf(...this.P.regions[0].slice(1));
+        const y = Math.max(0, this.heightAt(x, z));
+        const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2, 70, 12, 1, true), beamMat);
+        beam.position.set(x, y + 35, z);
+        sc.add(beam);
+        const gemMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.6) });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), gemMat);
+        gem.scale.y = 1.7;
+        gem.position.set(x, y + 52, z);
+        sc.add(gem);
+        this.pins.push({ mid, p: new THREE.Vector3(x, y, z), gem, gemMat, beamMat });
+        this.label(MISSIONS[mid].name, x, z, 'site', y + 60, { mid });
+      }
+    }
+  }
+
+  // each dome builds on a grand scale: forges, crystal temples, gold spires, giant trees, arks
+  themeLandmarks(T) {
+    const sc = this.scene, kind = T.landmark;
+    const solidN = { forge: 46, temple: 34, towers: 150, trees: 70, arks: 14 }[kind];
+    let seed = 777;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const shapes = {
+      forge: [new THREE.CylinderGeometry(0.5, 1.1, 1, 6), 0x2a1a18, new THREE.OctahedronGeometry(0.9, 0), glow(0xff7a2a, 2.6)],
+      temple: [new THREE.CylinderGeometry(0.4, 0.5, 1, 6), 0xd9c8ff, crystalCluster(9, 6, 2.6), glow(0xb08aff, 2.2)],
+      towers: [new THREE.CylinderGeometry(0.25, 0.6, 1, 6), 0xe8c870, new THREE.SphereGeometry(0.5, 8, 6), glow(0xfff2c0, 3)],
+      trees: [new THREE.CylinderGeometry(0.5, 0.9, 1, 7), 0x5a3a24, new THREE.IcosahedronGeometry(1, 1), new THREE.Color(0x3f9a3a)],
+      arks: [new THREE.BoxGeometry(4, 1, 1.4), 0xe0e8f0, new THREE.SphereGeometry(0.6, 8, 6), glow(0x8ff0ff, 3)],
+    }[kind];
+    const solid = new THREE.InstancedMesh(shapes[0], new THREE.MeshStandardMaterial({ color: shapes[1], roughness: 0.6, flatShading: true }), solidN);
+    const top = new THREE.InstancedMesh(shapes[2], kind === 'trees' ? new THREE.MeshStandardMaterial({ color: shapes[3], roughness: 0.8, flatShading: true }) : kind === 'temple' ? crystalMaterial(0xb08aff, 1.2) : new THREE.MeshBasicMaterial({ color: shapes[3] }), solidN);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const regionAt = this.P.regions.map(([, a, b]) => [a * HALF * 0.8, b * HALF * 0.8]);
+    let n = 0;
+    for (let k = 0; k < solidN * 30 && n < solidN; k++) {
+      // gold spires crowd round the named places (cities); the rest spread over the land
+      let x, z;
+      if (kind === 'towers' && rnd() < 0.8) {
+        const [cx, cz] = regionAt[Math.floor(rnd() * regionAt.length)];
+        const a = rnd() * TAU, rr = Math.sqrt(rnd()) * 40;
+        x = cx + Math.cos(a) * rr;
+        z = cz + Math.sin(a) * rr;
+      } else {
+        x = (rnd() - 0.5) * W * 0.9;
+        z = (rnd() - 0.5) * W * 0.9;
+      }
+      const y = this.heightAt(x, z);
+      if (kind === 'arks' ? y > -1 : y < 1.5) continue; // arks float on the sea; the rest stand on land
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * TAU);
+      if (kind === 'arks') {
+        const sz = 2.5 + rnd() * 2;
+        solid.setMatrixAt(n, m4.compose(p.set(x, 0.6 * sz, z), q, s.set(sz, sz, sz)));
+        top.setMatrixAt(n, m4.compose(p.set(x, 2.4 * sz, z), q, s.setScalar(sz * 0.6)));
+      } else {
+        const h = { forge: 14, temple: 10, towers: 18, trees: 22 }[kind] * (0.6 + rnd() * 0.9);
+        const w = { forge: 1.6, temple: 1.2, towers: 1.2, trees: 1.4 }[kind] * (0.8 + rnd() * 0.5);
+        solid.setMatrixAt(n, m4.compose(p.set(x, y + h / 2, z), q, s.set(w, h, w)));
+        const ts = kind === 'trees' ? h * 0.42 : kind === 'temple' ? 2 + rnd() : 1.4;
+        top.setMatrixAt(n, m4.compose(p.set(x, y + h + (kind === 'trees' ? ts * 0.5 : kind === 'temple' ? 0 : 0.8), z), q, s.set(ts, kind === 'temple' ? ts : ts * (kind === 'trees' ? 0.8 : 1), ts)));
+      }
+      n++;
+    }
+    solid.count = top.count = n;
+    sc.add(solid, top);
+    // the Golden Hive's Light Engine and the Crimson Reach's lava glow: a beam of light over the first place
+    if (kind === 'towers' || kind === 'forge') {
+      const [bx, bz] = regionAt[kind === 'towers' ? 1 : 2];
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(3, 8, 240, 20, 1, true), new THREE.MeshBasicMaterial({ color: glow(kind === 'towers' ? 0xffe08a : 0xff5a1a, 1.2), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.position.set(bx, 120, bz);
+      sc.add(beam);
+    }
+  }
+
+  label(text, x, z, kind, y, info) {
+    const el = document.createElement('div');
+    el.className = 'wlabel inner ' + kind;
+    el.innerHTML = `<b></b>`;
+    el.querySelector('b').textContent = text;
+    if (info) {
+      // a tap on the label opens what is there
+      el.classList.add('tappable');
+      el.onpointerdown = (ev) => ev.stopPropagation();
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        if (info.heart) this.diveHeart();
+        else if (info.signal) this.tapSignal();
+        else if (info.mid) {
+          this.app.selMission = info.mid;
+          this.app.ui.openWorld(this.id);
+        } else this.openPlace(info);
+      };
+    }
+    el.style.display = 'none';
+    this.ow.labels.appendChild(el);
+    this.labels.push({ el, p: new THREE.Vector3(x, y ?? Math.max(2, this.heightAt(x, z)) + 6, z) });
+    return el;
+  }
+
+  // ---------------------------------------------------------------- entering, leaving, 2D
+  enter() {
+    this.active = true;
+    // start high over the whole world and settle a little lower (on Earth, over the first mission)
+    const first = this.pins[0];
+    this.focusTarget.set(first ? first.p.x * 0.6 : 0, 0, first ? first.p.z * 0.6 : 0);
+    this.focus.set(0, 0, 0);
+    this.h = H_MAX;
+    this.hTarget = 330;
+    this.app.ui.worldTitle({ ...this.w, tag: (this.w.tag || this.w.name) + (this.scan ? ' · long-range scan' : ' · inside'), lore: this.w.lore, small: true });
+    this.app.ui.scanFx(!!this.scan, this.w.name);
+    // Q / E turn the view, R / F tilt it; the right mouse button drags to turn and tilt
+    const KEYS = { q: ['y', -1], e: ['y', 1], r: ['p', 1], f: ['p', -1] };
+    this.onKey = (ev) => {
+      const k = KEYS[ev.key.toLowerCase()];
+      if (!k || ev.target.tagName === 'INPUT') return;
+      this.spin[k[0]] = ev.type === 'keydown' ? k[1] : 0;
+      this.goal = null;
+    };
+    this.onCtx = (ev) => ev.preventDefault();
+    addEventListener('keydown', this.onKey);
+    addEventListener('keyup', this.onKey);
+    this.app.canvas.addEventListener('contextmenu', this.onCtx);
+  }
+
+  // a place on the map: glide over it and show its card
+  openPlace(info) {
+    if (this.launching || this.heartDive) return;
+    this.focusTarget.set(info.x, 0, info.z);
+    this.hTarget = Math.min(this.hTarget, 210);
+    // the stages whose sites lie nearest this place
+    const near = (p) => {
+      let best = null, d = 1e9;
+      for (const R of this.regionPts || []) {
+        const dd = Math.hypot(R.x - p.x, R.z - p.z);
+        if (dd < d) {
+          d = dd;
+          best = R.name;
+        }
+      }
+      return best;
+    };
+    const SR = this.P.stageRegions || {};
+    const stages = this.pins.filter((p) => (SR[p.mid] || near(p.p)) === info.name).map((p) => p.mid);
+    const ruler = this.O ? (this.known ? this.O.T.ruler.name : 'Unknown') : (FACTIONS[this.w.ruler] || {}).name || 'Unknown';
+    const status = this.scan ? 'Seen from afar' : this.O ? 'Landed' : this.w.open ? 'Open' : 'Sealed';
+    this.app.ui.openPlace({ world: this.w, name: info.name, hid: info.hid, stages, ruler, status });
+    this.app.sfx.play('click');
+  }
+
+  // ---------------------------------------------------------------- signals
+  // Every world of the far domes hides one signal. From afar a scan shows only a faint ping,
+  // roughly where it is. Landed, a beacon marks it: fly low over it to find what it is.
+  buildSignal() {
+    const O = this.O, S = this.app.save, id = `${O.di}:${O.wi}`;
+    let seed = (this.seed % 100000) + 17;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let x = 0, z = 0;
+    for (let k = 0; k < 400; k++) {
+      const a = rnd() * TAU, r = Math.sqrt(rnd()) * HALF * 0.7;
+      x = Math.cos(a) * r;
+      z = Math.sin(a) * r;
+      if (this.heightAt(x, z) > 2.5) break;
+    }
+    const [name, lore] = O.T.signals[O.wi];
+    const found = S.signals.includes(id);
+    const oa = rnd() * TAU, px = x + (this.scan ? Math.cos(oa) * 34 : 0), pz = z + (this.scan ? Math.sin(oa) * 34 : 0);
+    const y = Math.max(0, this.heightAt(px, pz));
+    const g = new THREE.Group();
+    g.position.set(px, y, pz);
+    this.scene.add(g);
+    const col = found ? 0xffd27a : 0x6fe7ff;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(6, 7.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(col, 2), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    ring.position.y = 0.8;
+    g.add(ring);
+    let beam = null;
+    if (!this.scan) {
+      beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.2, 90, 12, 1, true), new THREE.MeshBasicMaterial({ color: glow(col, 1.3), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.position.y = 45;
+      g.add(beam);
+    }
+    const text = found ? '✓ ' + name : this.scan ? 'Faint signal' : '? Unknown signal';
+    const el = this.label(text, px, pz, 'signal' + (found ? ' found' : ''), y + (this.scan ? 14 : 96), { signal: true });
+    this.sig = { id, name, lore, found, x, z, g, ring, beam, el, hover: 0 };
+  }
+
+  updateSignal(dt) {
+    const G = this.sig, k = (this.t * 0.6) % 1;
+    G.ring.scale.setScalar(0.6 + k * (this.scan ? 2.2 : 1.4));
+    G.ring.material.opacity = (1 - k) * (this.scan ? 0.6 : 0.9);
+    if (G.beam) G.beam.material.opacity = 0.28 + Math.sin(this.t * 3) * 0.1;
+    // flying low over it finds it
+    if (!this.scan && !G.found && !this.launching) {
+      const near = Math.hypot(this.focus.x - G.x, this.focus.z - G.z) < 34 && this.h < 200;
+      G.hover = near ? G.hover + dt : 0;
+      if (G.hover > 0.5) this.revealSignal();
+    }
+  }
+
+  tapSignal() {
+    const G = this.sig;
+    if (this.scan) {
+      this.app.ui.toast(G.found ? `You found it already: <b>${G.name}</b>.` : 'A faint signal. Travel to this dome and land to find what it is.', 3.5);
+      return;
+    }
+    if (G.found) {
+      this.app.ui.openSignal(this.signalCard(false, 0));
+      return;
+    }
+    // glide down over it, and it is found
+    this.focusTarget.set(G.x, 0, G.z);
+    this.hTarget = Math.min(this.hTarget, 150);
+  }
+
+  revealSignal() {
+    const G = this.sig, S = this.app.save;
+    if (G.found) return;
+    G.found = true;
+    if (!S.signals.includes(G.id)) S.signals.push(G.id);
+    S.crystals += 30;
+    // all five signals of a dome: its whole story, and a bonus
+    const inDome = S.signals.filter((s) => s.startsWith(this.O.di + ':')).length;
+    const bonus = inDome >= 5 ? 100 : 0;
+    S.crystals += bonus;
+    this.app.saveNow();
+    G.ring.material.color.copy(glow(0xffd27a, 2));
+    if (G.beam) G.beam.material.color.copy(glow(0xffd27a, 1.3));
+    G.el.classList.add('found');
+    G.el.querySelector('b').textContent = '✓ ' + G.name;
+    this.app.sfx.play('chest');
+    this.app.flash(0.3);
+    this.app.ui.openSignal(this.signalCard(true, bonus));
+  }
+
+  signalCard(fresh, bonus) {
+    const S = this.app.save;
+    return { name: this.sig.name, lore: this.sig.lore, world: this.O.name, dome: this.O.T.dome, found: S.signals.filter((s) => s.startsWith(this.O.di + ':')).length, fresh, bonus };
+  }
+
+  // Sol's heart: dive into the black sun
+  diveHeart() {
+    if (this.heartDive || this.launching || !this.solCore) return;
+    this.heartDive = { t: 0, from: this.camera.position.clone() };
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.app.sfx.play('portal');
+  }
+
+  // the on-screen buttons: hold to keep turning or tilting
+  camHold(y, p) {
+    this.spin.y = y;
+    this.spin.p = p;
+    this.goal = null;
+    // a tap still moves the view a little
+    this.yaw += y * 0.12;
+    this.tilt = clamp(this.tilt + p * 0.08, 0.3, 1.5);
+  }
+
+  camRelease() {
+    this.spin.y = this.spin.p = 0;
+  }
+
+  // face north again, at the usual tilt
+  camReset() {
+    this.goal = { yaw: Math.round(this.yaw / TAU) * TAU, tilt: 0.95 };
+  }
+
+  leave() {
+    this.active = false;
+    this.app.ui.scanFx(false);
+    if (this.onKey) {
+      removeEventListener('keydown', this.onKey);
+      removeEventListener('keyup', this.onKey);
+      this.app.canvas.removeEventListener('contextmenu', this.onCtx);
+    }
+    this.camRelease();
+    for (const L of this.labels) L.el.style.display = 'none';
+  }
+
+  toggle2D() {
+    this.mode2d = !this.mode2d;
+    this.seaMat.uniforms.u2D.value = this.mode2d ? 1 : 0;
+    return this.mode2d;
+  }
+
+  launch(mid, cb) {
+    const pin = this.pins.find((p) => p.mid === mid);
+    this.launching = { t: 0, cb, warped: false, pos: pin ? pin.p.clone() : new THREE.Vector3() };
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.app.sfx.play('whoosh');
+  }
+
+  // ---------------------------------------------------------------- input
+  down(e) {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey });
+  }
+
+  move(e) {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (this.pointers.size >= 2) {
+      const [a, b] = [...this.pointers.values()];
+      const before = Math.hypot(a.x - b.x, a.y - b.y), angB = Math.atan2(b.y - a.y, b.x - a.x), midB = (a.y + b.y) / 2;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      const after = Math.hypot(a.x - b.x, a.y - b.y), angA = Math.atan2(b.y - a.y, b.x - a.x), midA = (a.y + b.y) / 2;
+      if (before > 10 && after > 10) this.zoomBy(before / after);
+      // twist two fingers to turn the map, move both up or down to tilt it
+      let dA = angA - angB;
+      if (dA > Math.PI) dA -= TAU;
+      if (dA < -Math.PI) dA += TAU;
+      this.yaw += dA;
+      this.tilt = clamp(this.tilt + (midA - midB) * 0.004, 0.3, 1.5);
+      this.goal = null;
+      p.moved += 99;
+      return;
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+    p.moved += Math.abs(dx) + Math.abs(dy);
+    if (p.turn) {
+      this.yaw += dx * 0.006;
+      this.tilt = clamp(this.tilt + dy * 0.004, 0.3, 1.5);
+      this.goal = null;
+      return;
+    }
+    // pan along the view: right and forward turn with the map
+    const k = this.h * 0.0019, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), fz = dy * k * (this.mode2d ? 1 : 1.3);
+    this.focusTarget.x -= dx * k * cy + fz * sy;
+    this.focusTarget.z -= -dx * k * sy + fz * cy;
+    const d = Math.hypot(this.focusTarget.x, this.focusTarget.z);
+    if (d > HALF * 0.95) this.focusTarget.multiplyScalar((HALF * 0.95) / d);
+  }
+
+  up(e) {
+    const p = this.pointers.get(e.pointerId);
+    this.pointers.delete(e.pointerId);
+    if (p && p.moved < 8 && this.pointers.size === 0) this.tap(e.clientX, e.clientY);
+  }
+
+  wheel(e) {
+    this.zoomBy(wheelFactor(e, 0.0013));
+  }
+
+  zoomBy(f) {
+    this.hTarget *= f;
+    if (this.hTarget > H_MAX * 1.08) {
+      this.hTarget = H_MAX;
+      this.ow.exitWorld();
+      return;
+    }
+    // a scan cannot see close up: to land, you have to travel there
+    const lo = this.scan ? 170 : H_MIN;
+    if (this.scan && this.hTarget < lo && !this.warnedNear) {
+      this.warnedNear = true;
+      this.app.ui.toast('The signal is too weak to see closer. Travel there to land.', 3);
+    }
+    this.hTarget = clamp(this.hTarget, lo, H_MAX);
+    // in Sol: zooming right in near the core goes inside it
+    if (this.solCore && f < 1 && this.hTarget <= 75 && Math.hypot(this.focus.x, this.focus.z) < 110) this.diveHeart();
+  }
+
+  tap(x, y) {
+    if (this.launching) return;
+    const rect = this.app.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
+    if (this.solCore && this.raycaster.intersectObject(this.solCore, false)[0]) {
+      this.diveHeart();
+      return;
+    }
+    const hit = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return;
+    const pin = this.pins.find((p) => Math.hypot(hit.x - p.p.x, hit.z - p.p.z) < 16);
+    if (pin) {
+      this.app.selMission = pin.mid;
+      this.focusTarget.set(pin.p.x, 0, pin.p.z);
+      this.hTarget = 140;
+      this.app.ui.openWorld(this.id);
+      this.app.sfx.play('rare');
+      return;
+    }
+    // anywhere else: glide there
+    this.focusTarget.set(hit.x, 0, hit.z);
+  }
+
+  resize(w, h) {
+    this.camera.aspect = w / h;
+    this.camera.fov = w < h ? 58 : 45;
+    this.camera.updateProjectionMatrix();
+    this.vw = w;
+    this.vh = h;
+  }
+
+  // ---------------------------------------------------------------- frame
+  update(dt) {
+    this.t += dt;
+    const t = this.t;
+    this.seaMat.uniforms.uTime.value = t;
+    if (this.swirl) this.swirl.uniforms.uTime.value = t;
+    if (this.sig) this.updateSignal(dt);
+    if (this.solRing) {
+      const b = heartbeat(t);
+      this.solRing.rotation.z = t * 0.2;
+      this.solRing.scale.setScalar(1 + b * 0.04);
+      this.solRing.material.color.copy(glow(0xffb070, 2.4 + b * 1.6));
+      this.coreMat.uniforms.uTime.value = t;
+      this.coreMat.uniforms.uBeat.value = b;
+      this.sparkMat.uniforms.uTime.value = t;
+    }
+    for (const p of this.pins) {
+      const M = MISSIONS[p.mid];
+      const open = !M.requires || (this.app.save.stars[M.requires] || 0) > 0;
+      const cleared = (this.app.save.stars[p.mid] || 0) > 0;
+      const col = cleared ? 0xffd27a : open ? 0x6fe7ff : 0x6a7088;
+      p.gemMat.color.set(col).multiplyScalar(open ? 2.6 : 0.9);
+      p.beamMat.color.set(col).multiplyScalar(1.4);
+      p.gem.rotation.y += dt * (this.app.selMission === p.mid ? 3 : 1);
+    }
+    // the light-ship drifts over the land
+    const a = t * 0.12;
+    this.ship.position.set(Math.cos(a) * HALF * 0.35, 45, Math.sin(a) * HALF * 0.35);
+    this.ship.rotation.y = -a;
+    this.shipBody.rotation.z = 0.2;
+
+    // a full day over the map in four minutes
+    if (this.dn) {
+      // one loop of the infinity in a minute; the whole figure turns once in six, so every land gets day
+      const D = this.dn;
+      D.s += dt * (TAU / 60);
+      D.phi += dt * (TAU / 360);
+      const S = this.lemPos(D.s, D.phi, this._sp || (this._sp = new THREE.Vector2()));
+      const M = this.lemPos(D.s + Math.PI / 2, D.phi, this._mp || (this._mp = new THREE.Vector2()));
+      D.path.rotation.y = D.phi;
+      D.sl.position.set(S.x, 300, S.y);
+      D.sl.target.position.set(S.x, 0, S.y);
+      D.ml.position.set(M.x, 300, M.y);
+      D.ml.target.position.set(M.x, 0, M.y);
+      D.sunBall.position.set(S.x, 140, S.y);
+      D.moonBall.position.set(M.x, 120, M.y);
+      D.sunCone.position.set(S.x, 70, S.y);
+      D.moonCone.position.set(M.x, 60, M.y);
+      this.seaMat.uniforms.uSun.value.copy(S);
+      this.seaMat.uniforms.uMoonP.value.copy(M);
+    }
+
+    // turning and tilting
+    this.yaw += this.spin.y * dt * 1.4;
+    this.tilt = clamp(this.tilt + this.spin.p * dt * 0.9, 0.3, 1.5);
+    if (this.goal) {
+      this.yaw = damp(this.yaw, this.goal.yaw, 4, dt);
+      this.tilt = damp(this.tilt, this.goal.tilt, 4, dt);
+      if (Math.abs(this.yaw - this.goal.yaw) < 0.002) this.goal = null;
+    }
+    this.app.ui.camNeedle(this.yaw);
+    let pitch = this.mode2d ? 1.5 : this.tilt;
+    const L = this.launching;
+    if (L) {
+      L.t += dt;
+      this.focusTarget.copy(L.pos);
+      this.hTarget = lerp(140, 12, clamp(L.t / 0.9, 0, 1));
+      pitch = 0.95 + 0.4 * clamp(L.t / 0.9, 0, 1);
+      if (L.t > 0.55 && !L.warped) {
+        L.warped = true;
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+      }
+      if (L.t > 1.0 && !L.done) {
+        L.done = true;
+        setTimeout(L.cb, 0);
+      }
+    }
+    const k = L ? 5 : 3.2;
+    this.focus.x = damp(this.focus.x, this.focusTarget.x, k, dt);
+    this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
+    this.h = damp(this.h, this.hTarget, k, dt);
+    this.pitch = damp(this.pitch ?? pitch, pitch, 4, dt);
+    const cam = this.camera;
+    const cp = Math.cos(this.pitch) * this.h;
+    cam.position.set(this.focus.x + Math.sin(this.yaw) * cp, Math.sin(this.pitch) * this.h, this.focus.z + Math.cos(this.yaw) * cp);
+    // never inside a mountain when the view is tilted low
+    const ground = Math.max(0, this.heightAt(cam.position.x, cam.position.z)) + 6;
+    if (cam.position.y < ground) cam.position.y = ground;
+    cam.up.set(0, 1, 0);
+    cam.lookAt(this.focus.x, 0, this.focus.z);
+    if (this.heartDive) {
+      // diving into Sol: straight at the core, a warp, and we are inside
+      const D = this.heartDive, core = this.solCore.position;
+      D.t += dt;
+      const k = Math.min(1, D.t / 1.2), e = k * k * (3 - 2 * k);
+      cam.position.lerpVectors(D.from, core, e * 0.92);
+      cam.lookAt(core);
+      if (D.t > 0.7 && !D.warped) {
+        D.warped = true;
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+      }
+      if (D.t > 1.2 && !D.done) {
+        D.done = true;
+        setTimeout(() => this.ow.enterHeart(), 0);
+      }
+    }
+    this.updateLabels();
+  }
+
+  updateLabels() {
+    const v = new THREE.Vector3();
+    const big = this.h < 260;
+    for (const L of this.labels) {
+      v.copy(L.p).project(this.camera);
+      const vis = this.active && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      L.el.style.display = vis ? 'block' : 'none';
+      if (vis) {
+        L.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
+        L.el.classList.toggle('small', !big);
+      }
+    }
+  }
+
+  dispose() {
+    for (const L of this.labels) L.el.remove();
+    this.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+  }
+}

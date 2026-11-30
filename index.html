@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#05060f">
+  <title>Domeworlds</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game">
+    <canvas id="view"></canvas>
+    <div class="vignette"></div>
+    <div id="labels"></div>
+    <div id="joyBase" class="joy base"></div>
+    <div id="joyKnob" class="joy knob"></div>
+    <div id="cursorMark" class="cursor-mark"></div>
+    <div id="floaters"></div>
+    <div id="ui"></div>
+    <div id="flash"></div>
+    <div id="loading">
+      <div class="logo">DOMEWORLDS</div>
+      <div class="sub">waking the dome…</div>
+    </div>
+    <noscript><p class="noscript">This game needs JavaScript.</p></noscript>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

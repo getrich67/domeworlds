@@ -1,0 +1,1491 @@
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO } from './data.js';
+import * as Save from './save.js';
+import { MUSIC } from './audio.js';
+import * as THREE from 'three';
+
+const $ = (id) => document.getElementById(id);
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+export class UI {
+  constructor(app) {
+    this.app = app;
+    this.root = $('ui');
+    this.root.innerHTML = `
+      <div class="scanfx" id="scanFx"><i class="sweep"></i><i class="sf-c tl"></i><i class="sf-c tr"></i><i class="sf-c bl"></i><i class="sf-c br"></i>
+        <div class="sf-tag"><small>LONG-RANGE SCAN</small><b id="sfName"></b><span>signal weak · travel there to land</span></div></div>
+      <div class="layer hud hidden" id="hud">
+        <div class="hud-top">
+          <div class="hud-row">
+            <div class="lvl" id="hLvl">1</div>
+            <div class="bar xp"><i id="hXp"></i></div>
+            <button class="icon-btn" id="hPause" aria-label="Pause">❚❚</button>
+          </div>
+          <div class="hud-row">
+            <div class="bar hp"><i id="hHp"></i><span id="hHpT"></span></div>
+            <div class="cry"><b>◆</b><span id="hCry">0</span></div>
+          </div>
+          <div class="combo hidden" id="hCombo"><b id="hComboN">0</b><small>COMBO</small></div>
+          <div class="obj" id="hObj"></div>
+          <div class="bar wide boss hidden" id="hBoss"><i></i><span id="hBossName">BOSS</span></div>
+          <div class="bar wide beacon hidden" id="hBeacon"><i></i><span>BEACON</span></div>
+          <div class="kit" id="hKit"></div>
+          <div class="hpowers" id="hPowers"></div>
+        </div>
+        <button class="ult" id="hUlt"><span id="hUltT"></span></button>
+      </div>
+      <div class="layer banner" id="banner"><h1 id="bTitle"></h1><p id="bSub"></p></div>
+      <div class="layer streak" id="streak"><b id="stkCall"></b><small id="stkSub"></small></div>
+      <div class="layer modal hidden" id="lvlup"><div class="panel">
+        <h2>LEVEL UP</h2><p class="muted" id="lvlHint">Choose a gift of light</p>
+        <div id="lvLoadout"></div>
+        <div class="cards" id="cards"></div>
+        <div class="lvl-tools">
+          <button class="btn small" id="lvReroll">↻ Reroll <b id="lvRerollN"></b></button>
+          <button class="btn small" id="lvBanish">✕ Banish <b id="lvBanishN"></b></button>
+          <button class="btn small ghost" id="lvSkip">Skip <small>+15 ❤ +3 ◆</small></button>
+          <button class="btn small ghost" id="lvAuto" title="Pick upgrades automatically from now on — no more pauses">⚡ Auto</button>
+        </div>
+      </div></div>
+      <div class="layer modal hidden chestfx" id="chest">
+        <div class="chest-stage">
+          <div class="godrays"></div>
+          <div class="chest3d" id="chestBox">
+            <div class="lid"><i class="band"></i><i class="band b2"></i></div>
+            <div class="body"><i class="band"></i><i class="band b2"></i><i class="lock"></i></div>
+            <div class="inner-glow"></div>
+          </div>
+          <div class="coins" id="chestCoins"></div>
+        </div>
+        <h2 id="chestTitle">TREASURE!</h2>
+        <div class="chest-row" id="chestItems"></div>
+        <div class="chest-cry" id="chestCry"></div>
+        <div class="btns"><button class="btn primary big hidden" id="chestOk">Collect</button></div>
+        <small class="skip" id="chestSkip">tap to skip</small>
+      </div>
+      <div class="layer modal hidden" id="results"><div class="panel results">
+        <div class="remblem" id="rEmblem"></div>
+        <h2 id="rTitle"></h2><div class="stars" id="rStars"></div><p class="muted" id="rSub"></p>
+        <div class="rprog" id="rProg"><div class="rbar"><i></i></div><small></small></div>
+        <div class="badges" id="rBadges"></div>
+        <div class="rstats" id="rStats"></div>
+        <div class="rtip" id="rTip"></div>
+        <div class="btns" id="rBtns"></div>
+      </div></div>
+      <div class="layer modal hidden" id="pause"><div class="panel">
+        <h2>PAUSED</h2>
+        <div class="btns col">
+          <button class="btn primary" id="pResume">Resume</button>
+          <button class="btn" id="pSound"></button>
+          <button class="btn" id="pQuality"></button>
+          <button class="btn" id="pAuto"></button>
+          <button class="btn" id="pView"></button>
+          <button class="btn" id="pShake"></button>
+          <button class="btn" id="pGuide">How power works</button>
+          <button class="btn ghost" id="pQuit">Leave mission</button>
+        </div>
+      </div></div>
+      <div class="layer hidden" id="ow">
+        <div class="ow-top">
+          <div class="logo small">DOMEWORLDS</div>
+          <div class="ow-right">
+            <div class="cry"><b>◆</b><span id="owCry">0</span></div>
+            <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
+            <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account">☁</button>
+            <button class="icon-btn" id="owSound" aria-label="Sound"></button>
+          </div>
+        </div>
+        <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
+        <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
+        <div class="camctl hidden" id="camCtl">
+          <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
+          <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
+          <button class="icon-btn" id="camUp" title="Tilt up (R)" aria-label="Tilt up">▲</button>
+          <button class="icon-btn" id="camDn" title="Tilt down (F)" aria-label="Tilt down">▼</button>
+          <button class="icon-btn" id="camN" title="Face north" aria-label="Face north"><i id="camNeedle">N</i></button>
+        </div>
+        <div class="sheet hidden" id="owSheet"></div>
+        <button class="btn dome-btn" id="owDome">⤵ Enter the dome</button>
+        <button class="btn dome-btn map2d hidden" id="owMap2d">2D map</button>
+      </div>
+      <div class="layer modal hidden" id="ark"><div class="panel">
+        <h2>THE ARK</h2><p class="muted">Permanent upgrades. Your Ark also gathers crystals while you are away.</p>
+        <div id="arkRows"></div>
+        <div class="btns"><button class="btn primary" id="arkClose">Done</button></div>
+      </div></div>
+      <div class="layer modal hidden" id="guide"><div class="panel guide">
+        <h2>HOW POWER WORKS</h2>
+        <div id="guideBody"></div>
+        <div class="btns"><button class="btn primary" id="guideClose">Got it</button></div>
+      </div></div>
+      <div class="layer modal hidden" id="acct"><div class="panel acct">
+        <h2>YOUR PROGRESS</h2>
+        <div id="acctBody"></div>
+        <div class="btns"><button class="btn primary" id="acctClose">Done</button></div>
+      </div></div>
+      <div class="layer modal hidden" id="soundP"><div class="panel sound">
+        <h2>SOUND &amp; MUSIC</h2>
+        <div id="soundBody"></div>
+        <div class="btns"><button class="btn primary" id="soundClose">Done</button></div>
+      </div></div>
+      <div class="layer modal hidden" id="council"><div class="panel council">
+        <h2>THE GALACTIC COUNCIL</h2>
+        <div id="councilBody"></div>
+        <div class="btns"><button class="btn primary" id="councilClose">Close</button></div>
+      </div></div>
+      <div class="gatehud hidden" id="gateHud">
+        <div class="gh-top"><small>THE GATE WARDEN</small><b>Survive the crossing</b>
+          <div class="gh-bar"><i id="ghBar"></i></div>
+          <div class="gh-row"><span class="gh-hull" id="ghHull"></span><span class="gh-cry">◆ <b id="ghCry">0</b></span></div></div>
+        <div class="gh-hint" id="ghHint"></div>
+      </div>
+      <div class="gatemsg" id="gateMsg"></div>
+      <div class="sourceui hidden" id="sourceUI"><div class="src-white" id="srcWhite"></div><div class="src-line" id="srcLine"></div><div class="src-end hidden" id="srcEnd"></div><button class="btn src-skip" id="srcSkip">Skip ›</button></div>
+      <div class="warp" id="warp"></div>
+      <div class="cinebars" id="cineBars"><i></i><i></i></div>
+      <div class="autogains" id="autoGains"></div>
+      <div class="toast" id="toast"></div>
+      <div class="hurt" id="hurt"></div>
+    `;
+    this.cache = {};
+    this.bannerT = 0;
+    $('hPause').onclick = () => app.pause(true);
+    $('hUlt').onclick = () => app.useUlt();
+    $('pResume').onclick = () => app.pause(false);
+    $('pQuit').onclick = () => app.quitMission();
+    $('pSound').onclick = () => this.openSound();
+    $('pQuality').onclick = () => {
+      app.cycleQuality();
+      this.refreshPause();
+    };
+    $('owSound').onclick = () => this.openSound();
+    $('srcSkip').onclick = () => app.overworld && app.overworld.source && app.overworld.source.skip();
+    // turning and tilting the view inside a world: hold a button to keep going
+    const wm = () => app.overworld && app.overworld.inWorld && app.overworld.worldMap;
+    for (const [id, y, p] of [['camL', -1, 0], ['camR', 1, 0], ['camUp', 0, 1], ['camDn', 0, -1]]) {
+      const b = $(id);
+      b.onpointerdown = (e) => {
+        e.preventDefault();
+        if (wm()) wm().camHold(y, p);
+      };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => wm() && wm().camRelease();
+    }
+    $('camN').onclick = () => wm() && wm().camReset();
+    $('soundClose').onclick = () => {
+      this.hide('soundP');
+      if (this.soundFromPause) this.showPause(true);
+    };
+    $('arkClose').onclick = () => this.hide('ark');
+    $('owSave').onclick = () => this.openAccount();
+    $('owDome').onclick = () => {
+      const ow = app.overworld;
+      if (!ow) return;
+      if (ow.inHeart) ow.exitHeart();
+      else if (ow.inWorld) ow.exitWorld();
+      else if (ow.inside) ow.exitDome();
+      else ow.enterDome();
+    };
+    $('owMap2d').onclick = () => {
+      const ow = app.overworld;
+      if (!ow || !ow.inWorld) return;
+      $('owMap2d').textContent = ow.worldMap.toggle2D() ? '3D view' : '2D map';
+    };
+    $('acctClose').onclick = () => this.hide('acct');
+    $('owCouncil').onclick = () => this.openCouncil();
+    $('councilClose').onclick = () => this.hide('council');
+    $('guideClose').onclick = () => this.hide('guide');
+    $('pGuide').onclick = () => this.openGuide();
+    $('pAuto').onclick = () => {
+      app.save.autoPick = !app.save.autoPick;
+      app.saveNow();
+      this.refreshPause();
+    };
+    // camera distance: close / normal / wide
+    $('pView').onclick = () => {
+      const order = ['normal', 'wide', 'close'];
+      app.save.view = order[(order.indexOf(app.save.view || 'normal') + 1) % order.length];
+      if (app.mission) app.mission.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view];
+      app.saveNow();
+      this.refreshPause();
+    };
+    $('pShake').onclick = () => {
+      app.save.noShake = !app.save.noShake;
+      app.saveNow();
+      this.refreshPause();
+    };
+    this.floaterEls = [];
+    const fl = $('floaters');
+    for (let i = 0; i < 40; i++) {
+      const d = document.createElement('div');
+      d.className = 'fl';
+      fl.appendChild(d);
+      this.floaterEls.push(d);
+    }
+    this._v = new THREE.Vector3();
+    this.root.addEventListener('click', (e) => {
+      if (e.target.closest('button')) app.sfx.play('click');
+    });
+  }
+
+  show(id) {
+    $(id).classList.remove('hidden');
+  }
+  hide(id) {
+    $(id).classList.add('hidden');
+  }
+  set(id, key, val, fn) {
+    if (this.cache[id + key] === val) return;
+    this.cache[id + key] = val;
+    fn($(id), val);
+  }
+
+  // ------------------------------------------------------------ HUD
+  showHUD(m) {
+    this.cache = {};
+    this.cine(false);
+    for (const id of ['ow', 'owSheet', 'results', 'lvlup', 'pause', 'ark', 'chest', 'guide', 'hCombo']) this.hide(id);
+    for (const el of this.floaterEls) el.style.opacity = 0;
+    this.show('hud');
+    $('hUltT').innerHTML = m.heroDef.ultName;
+    $('hUlt').style.setProperty('--c', m.heroDef.color);
+    $('hBoss').classList.add('hidden');
+    $('hBeacon').classList.toggle('hidden', !m.beacon);
+  }
+  hideHUD() {
+    this.hide('hud');
+  }
+  updateHUD(m) {
+    this.set('hLvl', 't', m.level, (el, v) => (el.textContent = v));
+    this.set('hXp', 'w', Math.round((m.xp / m.need) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
+    this.set('hHp', 'w', Math.round((m.hp / m.stats.maxHp) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
+    this.set('hHpT', 't', Math.ceil(m.hp) + ' / ' + m.stats.maxHp, (el, v) => (el.textContent = v));
+    this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = v));
+    this.set('hObj', 't', m.objectiveText(), (el, v) => (el.textContent = v));
+    const ultP = Math.round(m.ult * 100);
+    this.set('hUlt', 'p', ultP, (el, v) => {
+      el.style.setProperty('--p', v + '%');
+      el.classList.toggle('ready', v >= 100);
+    });
+    this.set('hUlt', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
+    const B = m.boss;
+    this.set('hBoss', 'show', !!B && (B.active || B.dead), (el, v) => el.classList.toggle('hidden', !v));
+    if (B) {
+      this.set('hBoss', 'name', (B.mini ? 'MINI-BOSS · ' : '') + B.name, (el, v) => (el.querySelector('span').textContent = v));
+      this.set('hBoss', 'w', Math.round((B.hp / B.max) * 200) / 200, (el, v) => (el.querySelector('i').style.transform = `scaleX(${v})`));
+    }
+    if (m.beacon) this.set('hBeacon', 'w', Math.round((m.beacon.hp / m.beacon.max) * 200) / 200, (el, v) => (el.querySelector('i').style.transform = `scaleX(${v})`));
+    const kit = Object.entries(m.weapons).map(([id, l]) => `${id}${l}`).join() + '|' + Object.entries(m.passives).map(([id, l]) => `${id}${l}`).join();
+    this.set('hCombo', 'n', m.combo >= 5 ? m.combo : 0, (el, v) => {
+      el.classList.toggle('hidden', !v);
+      if (v) {
+        $('hComboN').textContent = v;
+        el.classList.remove('pop');
+        void el.offsetWidth;
+        el.classList.add('pop');
+        el.style.setProperty('--h', Math.min(1, v / 150));
+      }
+    });
+    // active power-ups: an icon with a draining bar each
+    const pk = Object.keys(m.powers || {}).join();
+    this.set('hPowers', 'k', pk, (el) => {
+      el.innerHTML = Object.keys(m.powers).map((id) => `<span style="--c:${POWERUPS[id].color}" data-p="${id}"><b>${POWERUPS[id].icon}</b><i></i></span>`).join('');
+    });
+    if (pk) for (const s of $('hPowers').children) {
+      const id = s.dataset.p;
+      if (m.powers[id] !== undefined) s.querySelector('i').style.transform = `scaleX(${Math.max(0, m.powers[id] / POWERUPS[id].dur)})`;
+    }
+    this.set('hKit', 'k', kit, (el) => {
+      const w = Object.entries(m.weapons).map(([id, l]) => (l >= 6
+        ? `<span class="evo" style="--c:#ffc94d">${WEAPONS[id].evo.icon}<sub>★</sub></span>`
+        : `<span style="--c:${WEAPONS[id].color}">${WEAPONS[id].icon}<sub>${l}</sub></span>`));
+      const p = Object.entries(m.passives).map(([id, l]) => `<span class="pas" style="--c:${PASSIVES[id].color}">${PASSIVES[id].icon}<sub>${l}</sub></span>`);
+      el.innerHTML = w.join('') + p.join('');
+    });
+  }
+
+  banner(title, sub = '', dur = 2) {
+    $('bTitle').textContent = title;
+    $('bSub').textContent = sub;
+    const b = $('banner');
+    b.classList.remove('on');
+    void b.offsetWidth;
+    b.classList.add('on');
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => b.classList.remove('on'), dur * 1000);
+  }
+
+  toast(msg, dur = 3) {
+    const t = $('toast');
+    t.innerHTML = msg;
+    t.classList.add('on');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => t.classList.remove('on'), dur * 1000);
+  }
+
+  hurt() {
+    const h = $('hurt');
+    h.classList.remove('on');
+    void h.offsetWidth;
+    h.classList.add('on');
+  }
+
+  // ------------------------------------------------------------ cards
+  // before → after numbers, like the genre's best level-up screens
+  statLines(c) {
+    const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+    const L = {
+      bolt: [['dmg', 'Damage'], ['n', 'Bolts'], ['cd', 'Shots/s', (v) => 1 / v], ['pierce', 'Pierce']],
+      halo: [['n', 'Orbs'], ['dmg', 'Damage'], ['r', 'Orbit']],
+      pulse: [['dmg', 'Damage'], ['r', 'Radius'], ['cd', 'Every', (v) => v, 's']],
+      arc: [['chain', 'Jumps'], ['dmg', 'Damage'], ['cd', 'Every', (v) => v, 's'], ['strikes', 'Strikes']],
+      spire: [['max', 'Spires'], ['dmg', 'Damage'], ['life', 'Lasts', (v) => v, 's'], ['rate', 'Shots/s', (v) => 1 / v]],
+      spear: [['dmg', 'Damage'], ['n', 'Lances'], ['width', 'Width'], ['cd', 'Every', (v) => v, 's']],
+      chakram: [['n', 'Discs'], ['dmg', 'Damage'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's']],
+      meteor: [['n', 'Stars'], ['dmg', 'Damage'], ['r', 'Blast'], ['cd', 'Every', (v) => v, 's']],
+      frost: [['r', 'Radius'], ['slow', 'Slow', (v) => Math.round(v * 100), '%'], ['dmg', 'Chill dmg'], ['vuln', 'Shatter', (v) => Math.round(v * 100), '%']],
+    };
+    const P = {
+      swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
+      amplify: ['Area', 12, '%'], aegis: ['Damage taken', 8, '%', '−'], wisdom: ['Light gained', 12, '%'],
+    };
+    if (c.kind === 'p') {
+      const lvB = c.level - (c.gain || 1);
+      if (c.id === 'echo') {
+        return [`Projectiles <s>+${lvB}</s> → <b>+${c.level}</b>`, 'Bolts, lances, discs, stars'];
+      }
+      const [name, per, unit, sign = '+'] = P[c.id];
+      return [`${name} <s>${sign}${lvB * per}${unit}</s> → <b>${sign}${c.level * per}${unit}</b>`];
+    }
+    if (c.kind !== 'w' && c.kind !== 'evo') return [];
+    const W = WEAPONS[c.id];
+    const from = c.kind === 'evo' ? 5 : c.level - (c.gain || 1);
+    const a = from ? W.stats(from) : null, b = W.stats(c.level);
+    const out = [];
+    for (const [k, name, f = (v) => v, unit = ''] of L[c.id]) {
+      const vb = f(b[k]);
+      if (!a) {
+        if (vb) out.push(`${name} <b>${fmt(vb)}${unit}</b>`);
+        continue;
+      }
+      const va = f(a[k]);
+      if (Math.abs(va - vb) > 1e-6) out.push(`${name} <s>${fmt(va)}${unit}</s> → <b>${fmt(vb)}${unit}</b>`);
+    }
+    return out.slice(0, 3);
+  }
+
+  pips(c) {
+    if (c.kind !== 'w' && c.kind !== 'p') return '';
+    const before = c.level - (c.gain || 1);
+    let s = '';
+    for (let i = 1; i <= 5; i++) s += `<i class="${i <= before ? 'on' : i <= c.level ? 'new' : ''}"></i>`;
+    return `<div class="pips5">${s}</div>`;
+  }
+
+  evoChip(c, m) {
+    if (c.kind === 'w') {
+      const W = WEAPONS[c.id], P = PASSIVES[W.evo.with];
+      const has = m && (m.passives[W.evo.with] || 0) > 0;
+      return `<div class="evochip" title="Max ${W.name} and own ${P.name}"><span style="--c:${W.color}">${W.icon}</span>+<span class="${has ? '' : 'dim'}" style="--c:${P.color}">${P.icon}</span>→<span class="evo">${W.evo.icon}</span></div>`;
+    }
+    if (c.kind === 'p') {
+      const id = Object.keys(WEAPONS).find((w) => WEAPONS[w].evo.with === c.id);
+      const W = WEAPONS[id];
+      const has = m && m.weapons[id];
+      return `<div class="evochip" title="Partner of ${W.name}"><span class="${has ? '' : 'dim'}" style="--c:${W.color}">${W.icon}</span>+<span style="--c:${PASSIVES[c.id].color}">${PASSIVES[c.id].icon}</span>→<span class="evo">${W.evo.icon}</span></div>`;
+    }
+    if (c.kind === 'evo') {
+      const W = WEAPONS[c.id], P = PASSIVES[W.evo.with];
+      return `<div class="evochip"><span style="--c:${W.color}">${W.icon}</span>+<span style="--c:${P.color}">${P.icon}</span>→<span class="evo">${W.evo.icon}</span></div>`;
+    }
+    return '';
+  }
+
+  loadout(m) {
+    const slot = (icon, color, lvl, evo) => `<span class="slot${evo ? ' evo' : ''}" style="--c:${color}">${icon}${lvl ? `<sub>${evo ? '★' : lvl}</sub>` : ''}</span>`;
+    const ws = Object.entries(m.weapons).map(([id, l]) => slot(l >= 6 ? WEAPONS[id].evo.icon : WEAPONS[id].icon, l >= 6 ? '#ffc94d' : WEAPONS[id].color, l, l >= 6));
+    const ps = Object.entries(m.passives).map(([id, l]) => slot(PASSIVES[id].icon, PASSIVES[id].color, l));
+    while (ws.length < 4) ws.push('<span class="slot empty"></span>');
+    while (ps.length < 4) ps.push('<span class="slot empty"></span>');
+    return `<div class="loadout"><div>${ws.join('')}</div><div>${ps.join('')}</div></div>`;
+  }
+
+  cardInfo(c, m) {
+    let icon, name, desc, color, tag, hint = '';
+    if (c.kind === 'evo') {
+      const W = WEAPONS[c.id];
+      icon = W.evo.icon; name = W.evo.name; color = '#ffc94d'; desc = W.evo.desc; tag = 'EVOLUTION';
+    } else if (c.kind === 'w') {
+      const W = WEAPONS[c.id];
+      icon = W.icon; name = W.name; color = W.color;
+      desc = c.gain > 1 ? `Jumps to level ${c.level}! ` + W.desc[c.level - 1] : W.desc[c.level - 1];
+      tag = (c.level - (c.gain || 1) === 0 ? 'NEW' : 'LV ' + c.level);
+      const owns = m && (m.passives[W.evo.with] || 0) > 0;
+      hint = `<span class="hint ${owns ? 'ok' : ''}">${owns ? '✓' : '⟡'} Evolves at LV 5 with ${PASSIVES[W.evo.with].name}</span>`;
+    } else if (c.kind === 'p') {
+      const P = PASSIVES[c.id];
+      icon = P.icon; name = P.name; color = P.color; desc = P.desc + (c.gain > 1 ? ' (×2)' : '');
+      tag = (c.level - (c.gain || 1) === 0 ? 'NEW' : 'LV ' + c.level);
+      const w = Object.keys(WEAPONS).find((id) => WEAPONS[id].evo.with === c.id);
+      const owns = m && m.weapons[w];
+      hint = `<span class="hint ${owns ? 'ok' : ''}">${owns ? '✓' : '⟡'} Evolves ${WEAPONS[w].name}</span>`;
+    } else {
+      icon = '✚'; name = 'Restore'; color = '#ff7a9a'; desc = 'Heal 40 health.'; tag = '';
+    }
+    const r = c.rarity || RARITY[0];
+    const bonus = c.kind !== 'evo' && (r.cry || r.heal) ? `<span class="bonus">${r.heal ? 'Full heal · ' : ''}+${r.cry} ◆</span>` : '';
+    return { icon, name, desc, color, tag, hint, r, bonus };
+  }
+
+  // ------------------------------------------------------------ level up
+  showLevelUp(choices, h, m) {
+    this.banishMode = false;
+    const draw = (list) => {
+      const wrap = $('cards');
+      wrap.innerHTML = '';
+      list.forEach((c, i) => {
+        const info = this.cardInfo(c, m);
+        const btn = document.createElement('button');
+        btn.className = `card r-${info.r.id}${c.kind === 'evo' ? ' evo' : ''}`;
+        btn.style.setProperty('--c', info.color);
+        btn.style.setProperty('--r', info.r.color);
+        btn.style.animationDelay = i * 0.09 + 's';
+        const isNew = info.tag === 'NEW';
+        const type = c.kind === 'w' ? 'WEAPON' : c.kind === 'p' ? 'PASSIVE' : '';
+        const stats = this.statLines(c).map((s) => `<span>${s}</span>`).join('');
+        const tag = c.kind === 'evo' ? '<span class="rtag">★ EVOLUTION</span>' : info.r.id !== 'common' ? `<span class="rtag">${info.r.name}</span>` : '';
+        btn.innerHTML = `${tag}<span class="key">${i + 1}</span>
+          <div class="cicon">${info.icon}</div>
+          <div class="ctext">
+            <b>${info.name}</b>
+            <div class="cmeta">${isNew ? '<em class="newtag">NEW</em>' : ''}<em class="ctype">${type}</em>${this.pips(c)}</div>
+            ${isNew || c.kind === 'evo' ? `<small>${info.desc}</small>` : ''}
+            <div class="cstats">${stats}</div>
+            ${this.evoChip(c, m)}${info.bonus}
+          </div>`;
+        btn.onclick = () => {
+          if (this.banishMode) {
+            const next = h.banish(c);
+            if (next) {
+              this.banishMode = false;
+              draw(next);
+            }
+            return;
+          }
+          this.hide('lvlup');
+          h.pick(c);
+        };
+        wrap.appendChild(btn);
+        setTimeout(() => this.app.sfx.play(info.r.id === 'common' ? 'tick' : 'rare'), i * 90);
+      });
+      $('lvLoadout').innerHTML = this.loadout(m);
+      this.lvlCards = list;
+      $('lvRerollN').textContent = m.rerolls;
+      $('lvBanishN').textContent = m.banishes;
+      $('lvReroll').disabled = m.rerolls <= 0;
+      $('lvBanish').disabled = m.banishes <= 0;
+      $('lvBanish').classList.remove('on');
+      $('lvlHint').textContent = 'Choose a gift of light';
+    };
+    $('lvReroll').onclick = () => {
+      const next = h.reroll();
+      if (next) draw(next);
+    };
+    $('lvBanish').onclick = () => {
+      this.banishMode = !this.banishMode;
+      $('lvBanish').classList.toggle('on', this.banishMode);
+      $('lvlHint').textContent = this.banishMode ? 'Tap a card to remove it for the rest of this run' : 'Choose a gift of light';
+    };
+    $('lvSkip').onclick = () => {
+      this.hide('lvlup');
+      h.skip();
+    };
+    $('lvAuto').onclick = () => {
+      this.app.save.autoPick = true;
+      this.app.saveNow();
+      this.hide('lvlup');
+      const c = m.autoChoose(m.choices || choices);
+      h.pick(c);
+      this.toast('Auto-pick is on — change it in the pause menu', 2.5);
+    };
+    draw(choices);
+    this.show('lvlup');
+  }
+
+  // ------------------------------------------------------------ treasure chest
+  // Treasure chest: build-up shake, burst of coins, rewards dealt out on light beams.
+  showChest(res, m, onDone) {
+    const root = $('chest'), box = $('chestBox'), items = $('chestItems'), ok = $('chestOk'), coins = $('chestCoins');
+    const tier = res.count >= 5 ? 'gold' : res.count >= 3 ? 'silver' : 'bronze';
+    root.className = `layer modal chestfx ${tier}`;
+    box.className = 'chest3d shake';
+    items.innerHTML = '';
+    coins.innerHTML = '';
+    $('chestCry').textContent = '';
+    $('chestTitle').textContent = '';
+    ok.classList.add('hidden');
+    $('chestSkip').classList.remove('hidden');
+    const sfx = this.app.sfx;
+    const timers = [];
+    const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+    let finished = false;
+    const icons = [...Object.values(WEAPONS).map((w) => w.icon), ...Object.values(PASSIVES).map((p) => p.icon)];
+
+    const cards = res.rewards.map((c, i) => {
+      const info = this.cardInfo(c, m);
+      const el = document.createElement('div');
+      el.className = `rcard r-${info.r.id}${c.kind === 'evo' ? ' evo' : ''}`;
+      el.style.setProperty('--c', info.color);
+      el.style.setProperty('--r', c.kind === 'evo' ? '#ffc94d' : info.r.color);
+      el.style.setProperty('--i', i);
+      const tag = c.kind === 'evo' ? '★ EVOLUTION' : info.r.id !== 'common' ? info.r.name : info.tag;
+      el.innerHTML = `<div class="beam"></div><div class="cicon">?</div><b>${info.name}</b><em>${tag}</em><small>${info.desc}</small>`;
+      return { el, info, c };
+    });
+
+    const reveal = (s, i) => {
+      if (s.shown) return;
+      s.shown = true;
+      clearInterval(s.spin);
+      s.el.querySelector('.cicon').textContent = s.info.icon;
+      s.el.classList.add('done');
+      sfx.play(s.c.kind === 'evo' ? 'evolve' : 'reveal', i);
+    };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      timers.forEach(clearTimeout);
+      box.className = 'chest3d open';
+      if (!items.children.length) cards.forEach((s) => items.appendChild(s.el));
+      cards.forEach((s, i) => {
+        s.el.classList.add('in');
+        reveal(s, i);
+      });
+      $('chestTitle').textContent = tier === 'gold' ? 'LEGENDARY TREASURE!' : tier === 'silver' ? 'GREAT TREASURE!' : 'TREASURE!';
+      $('chestCry').textContent = `+${res.cry} ◆`;
+      $('chestSkip').classList.add('hidden');
+      ok.classList.remove('hidden');
+    };
+
+    this.show('chest');
+    sfx.play('drum');
+    // 1) build-up: the chest shakes harder and glows through the seams
+    later(1000, () => {
+      // 2) burst
+      box.className = 'chest3d open';
+      this.app.flash(0.45);
+      sfx.play('burst');
+      $('chestTitle').textContent = tier === 'gold' ? 'LEGENDARY TREASURE!' : tier === 'silver' ? 'GREAT TREASURE!' : 'TREASURE!';
+      const n = tier === 'gold' ? 46 : tier === 'silver' ? 34 : 24;
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement('i');
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+        const d = 120 + Math.random() * 220;
+        s.style.setProperty('--dx', Math.cos(a) * d + 'px');
+        s.style.setProperty('--dy', Math.sin(a) * d * 0.9 + 'px');
+        s.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+        s.style.animationDelay = Math.random() * 0.15 + 's';
+        s.className = Math.random() < 0.35 ? 'gem' : 'coin';
+        coins.appendChild(s);
+      }
+      // 3) rewards fly out one by one, each reel spinning before it lands
+      cards.forEach((s, i) => {
+        later(250 + i * 430, () => {
+          items.appendChild(s.el);
+          void s.el.offsetWidth;
+          s.el.classList.add('in');
+          const icon = s.el.querySelector('.cicon');
+          s.spin = setInterval(() => {
+            icon.textContent = icons[Math.floor(Math.random() * icons.length)];
+          }, 60);
+          later(380, () => reveal(s, i));
+        });
+      });
+      later(250 + cards.length * 430 + 300, finish);
+    });
+    let shownAt = 0;
+    const collect = () => {
+      if (!finished) finish();
+      timers.forEach(clearTimeout);
+      root.onclick = null;
+      ok.onclick = null;
+      this.hide('chest');
+      onDone();
+    };
+    // first tap skips the show; once the rewards are out, a tap anywhere collects
+    // (a short guard so the skipping tap does not collect too)
+    root.onclick = (e) => {
+      if (e.target === ok) return;
+      if (!finished) {
+        finish();
+        shownAt = performance.now();
+      } else if (performance.now() - shownAt > 350) collect();
+    };
+    ok.onclick = (e) => {
+      e.stopPropagation();
+      collect();
+    };
+  }
+
+  // auto-pick mode: a small popup instead of a pausing screen
+  autoGain(text, color = '#ffd27a') {
+    const el = document.createElement('div');
+    el.className = 'autogain';
+    el.style.setProperty('--c', color);
+    el.innerHTML = text;
+    $('autoGains').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  streak(call, n, bonus) {
+    $('stkCall').textContent = call + '!';
+    $('stkSub').textContent = `${n} kill combo · +${bonus} light`;
+    const s = $('streak');
+    s.classList.remove('on');
+    void s.offsetWidth;
+    s.classList.add('on');
+  }
+
+  comboBurst(n, bonus) {
+    this.toast(`<b>${n} COMBO!</b> +${bonus} light`, 1.4);
+  }
+
+  // ------------------------------------------------------------ damage numbers
+  updateFloaters(m) {
+    const els = this.floaterEls;
+    const list = m ? m.floaters : [];
+    const w = this.app.w, h = this.app.h;
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i], f = list[i];
+      if (!f) {
+        if (el._on) {
+          el.style.opacity = 0;
+          el._on = false;
+        }
+        continue;
+      }
+      const v = this._v.set(f.x, f.y + f.t * 1.6, f.z).project(m.camera);
+      const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+      if (el._txt !== f.text || el._crit !== f.crit) {
+        el.textContent = f.text;
+        el.className = 'fl' + (f.crit ? ' crit' : '');
+        el._txt = f.text;
+        el._crit = f.crit;
+      }
+      const k = f.t / 0.75;
+      const s = f.crit ? 1.25 - Math.min(0.25, k) : 1;
+      el.style.opacity = String(1 - k * k);
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
+      el._on = true;
+    }
+  }
+
+  // ------------------------------------------------------------ guide
+  openGuide() {
+    const evo = Object.values(WEAPONS).map((W) => `<div class="grow"><span style="color:${W.color}">${W.icon} ${W.name}</span><i>LV 5 +</i><span style="color:${PASSIVES[W.evo.with].color}">${PASSIVES[W.evo.with].icon} ${PASSIVES[W.evo.with].name}</span><i>=</i><b>${W.evo.icon} ${W.evo.name}</b></div>`).join('');
+    const rar = RARITY.map((r) => `<span class="rchip" style="--r:${r.color}">${r.name}</span>`).join(' ');
+    $('guideBody').innerHTML = `
+      <div class="gsec"><h4>In a mission</h4>
+        <p>Defeated foes drop <b class="t-gold">light gems</b>. Fill the bar to level up and pick 1 of 3 gifts. Up to 4 weapons and 4 passives.</p>
+        <p>Cards come in ${rar}. Rarer cards give extra levels, crystals or a full heal.</p>
+        <p><b>↻ Reroll</b> new cards · <b>✕ Banish</b> a card for the run · <b>Skip</b> for a small heal.</p></div>
+      <div class="gsec"><h4>Evolutions</h4><p>Max a weapon (LV 5) and own its partner passive. The evolution appears in level-ups and chests.</p>${evo}</div>
+      <div class="gsec"><h4>Bonuses</h4>
+        <p><b class="t-gold">Golden elites</b> drop a treasure chest: 1, 3 or 5 upgrades.</p>
+        <p><b>Combos</b>: chain kills; 25 / 50 / 100+ kills give bonus light.</p>
+        <p><b>Light Vortex</b> (rare drop) pulls every gem to you. <b>Hearts</b> heal.</p>
+        <p><b>8%</b> of hits are critical (×2.2). Your ultimate charges with kills.</p></div>
+      <div class="gsec"><h4>Know your foes</h4>
+        <p><b>Draco Guards</b> block shots from the front until the shield cracks: hit them with area weapons. <b>Volatiles</b> swell red and explode: step away. <b>Acid Spitters</b> lob acid: leave the green stain. <b>Splitters</b> break into three. <b>Brutes</b> flash red, then charge.</p>
+        <p><b>Frost Field</b> slows foes; at LV 5 frozen foes take extra damage.</p>
+        <p><b>Draco Flamers</b> stop, glow, then breathe fire in a cone: step out of the red wedge on the ground.</p></div>
+      <div class="gsec"><h4>Power-ups</h4>
+        <p>Every 16-24 s a power-up drops near you: the one the moment calls for (surrounded, hurt, boss fight, beacon in danger). Walk to it before it fades. Elites drop one too.</p>
+        ${Object.values(POWERUPS).map((p) => `<p><b style="color:${p.color}">${p.icon} ${p.name}</b> · ${p.desc}${p.dur ? ` (${p.dur} s)` : ''}</p>`).join('')}</div>
+      <div class="gsec"><h4>Harder stage by stage</h4>
+        <p>Each stage is tougher than the last, and each new world a bigger step. From stage 2, golden elites carry traits:</p>
+        ${Object.values(AFFIXES).map((a) => `<p><b>${a.name}</b> · ${a.tip}</p>`).join('')}</div>
+      <div class="gsec"><h4>Between missions</h4>
+        <p>Crystals ◆ buy permanent <b>Ark</b> upgrades. Stars unlock the next mission and new heroes. Your Ark gathers crystals while you are away.</p></div>`;
+    this.show('guide');
+  }
+
+  // ------------------------------------------------------------ results
+  showResults(r, actions, opts = {}) {
+    const H = HEROES[r.hero] || HEROES.lyra;
+    $('rEmblem').innerHTML = `<i style="--c:${H.color}">${r.won ? '★' : '✦'}</i>`;
+    $('rEmblem').className = 'remblem ' + (r.won ? 'win' : 'lose');
+    $('rTitle').textContent = opts.title || (r.won ? 'MISSION COMPLETE' : 'MISSION FAILED');
+    $('rTitle').className = r.won ? 'win' : 'lose';
+    // stars pop in one by one
+    const st = $('rStars');
+    st.innerHTML = r.won ? [0, 1, 2].map((i) => `<span class="${i < r.stars ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.28}s">★</span>`).join('') : '';
+    if (r.won) for (let i = 0; i < r.stars; i++) setTimeout(() => this.app.sfx.play('rare'), 350 + i * 280);
+    $('rSub').textContent = opts.sub || (r.won ? MISSIONS[r.id].name : r.reason);
+    const pr = $('rProg');
+    pr.classList.toggle('hidden', !r.progress || r.won);
+    if (r.progress && !r.won) {
+      pr.querySelector('small').textContent = r.progress.label;
+      pr.querySelector('i').style.transform = `scaleX(${Math.max(0.02, r.progress.v)})`;
+    }
+    $('rBadges').innerHTML = (opts.badges || r.badges || []).map((b, i) => `<span style="animation-delay:${0.9 + i * 0.15}s">${b}</span>`).join('');
+    const t = Math.floor(r.time);
+    const cell = (v, label, cls = '', fmt = '') => `<div class="${cls}"><b data-to="${v}" data-fmt="${fmt}">0</b><small>${label}</small></div>`;
+    $('rStats').innerHTML =
+      cell(r.kills, 'defeated') + cell(r.level, 'level') + cell(t, 'time', '', 'time') +
+      cell(r.combo || 0, 'best combo') + cell(r.evolutions || 0, 'evolutions') + cell(r.crystals, 'crystals', 'c', 'cry');
+    // numbers count up
+    const els = [...$('rStats').querySelectorAll('b')];
+    const t0 = performance.now();
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / 900);
+      const e = 1 - Math.pow(1 - k, 3);
+      for (const el of els) {
+        const v = Math.round(+el.dataset.to * e);
+        el.textContent = el.dataset.fmt === 'time' ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}` : el.dataset.fmt === 'cry' ? `+${v} ◆` : String(v);
+      }
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    $('rTip').textContent = !r.won && r.tip ? 'Tip: ' + r.tip : r.pods ? `Explorers rescued: ${r.rescued}/${r.pods}` : '';
+    const btns = $('rBtns');
+    btns.innerHTML = '';
+    for (const a of actions) {
+      const b = document.createElement('button');
+      b.className = 'btn ' + (a.primary ? 'primary' : 'ghost');
+      b.textContent = a.label;
+      b.onclick = () => {
+        this.hide('results');
+        a.fn();
+      };
+      btns.appendChild(b);
+    }
+    this.show('results');
+  }
+
+  // ------------------------------------------------------------ pause
+  showPause(v) {
+    if (v) this.refreshPause();
+    $('pause').classList.toggle('hidden', !v);
+  }
+  refreshPause() {
+    $('pSound').textContent = 'Sound & music' + (this.app.sfx.muted ? ' (muted)' : '');
+    $('pQuality').textContent = 'Graphics: ' + this.app.qualityLabel();
+    $('pAuto').textContent = 'Upgrades: ' + (this.app.save.autoPick ? 'Auto-pick (no pause)' : 'Choose (pauses)');
+    $('pView').textContent = 'Camera: ' + ({ normal: 'Normal', wide: 'Wide', close: 'Close' }[this.app.save.view || 'normal']);
+    $('pShake').textContent = 'Screen shake: ' + (this.app.save.noShake ? 'Off' : 'On');
+  }
+  refreshSound() {
+    $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';
+  }
+
+  // ------------------------------------------------------------ overworld
+  showOverworld() {
+    this.hideHUD();
+    this.cine(false);
+    for (const id of ['lvlup', 'results', 'pause', 'chest', 'guide']) this.hide(id);
+    this.updateFloaters(null);
+    this.show('ow');
+    this.refreshSound();
+    $('owCry').textContent = this.app.save.crystals;
+  }
+  hideOverworld() {
+    this.hide('ow');
+    this.scanFx(false);
+    this.gateHud(false);
+  }
+
+  warp() {
+    const w = $('warp');
+    w.classList.remove('on');
+    void w.offsetWidth;
+    w.classList.add('on');
+    this.app.flash(0.5);
+    this.app.ripple();
+  }
+
+  closeSheet() {
+    this.hide('owSheet');
+  }
+
+  // the Enter / Leave the dome button and the hint under it
+  domeButton(inside, world, heart) {
+    if (heart) {
+      $('owMap2d').classList.add('hidden');
+      $('camCtl').classList.add('hidden');
+      $('owDome').classList.remove('hidden');
+      $('owDome').textContent = '⤴ Leave the Heart';
+      $('owHint').textContent = 'Drag to look round · pinch or scroll to zoom · zoom out to leave';
+      return;
+    }
+    $('owMap2d').classList.toggle('hidden', !world);
+    $('camCtl').classList.toggle('hidden', !world);
+    // away in another dome there is no dome of ours to enter
+    const away = this.app.overworld && this.app.overworld.atDome !== null && this.app.overworld.atDome !== undefined;
+    $('owDome').classList.toggle('hidden', !world && away);
+    $('owMap2d').textContent = '2D map';
+    if (world) {
+      $('owDome').textContent = '⤴ Leave ' + world;
+      $('owHint').textContent = 'Drag to explore · right-drag, two fingers or the buttons to turn and tilt · zoom out to leave';
+      return;
+    }
+    $('owDome').textContent = inside ? '⤴ Leave the dome' : '⤵ Enter the dome';
+    $('owHint').textContent = inside ? 'Drag to explore · pinch or scroll to zoom · tap a land' : 'Tap a world · drag down to see Sol · tap a far dome to travel · zoom out for the whole universe';
+  }
+
+  cine(on) {
+    $('cineBars').classList.toggle('on', !!on);
+  }
+
+  worldTitle(w) {
+    $('owtTag').textContent = w.tag || (w.open ? 'Open world' : w.next ? 'Next chapter' : 'Sealed world');
+    $('owtName').textContent = w.name;
+    $('owtLore').textContent = w.lore;
+    const el = $('owTitle');
+    el.className = 'owtitle ' + (w.open ? 'open' : w.next ? 'next' : 'sealed') + (w.small ? ' small' : '');
+    void el.offsetWidth;
+    el.classList.add('on');
+    this.titleShown = true;
+  }
+
+  // the compass needle on the Face-north button
+  camNeedle(yaw) {
+    const n = $('camNeedle');
+    if (n) n.style.transform = `rotate(${(-yaw * 180) / Math.PI}deg)`;
+  }
+
+  hideWorldTitle() {
+    $('owTitle').classList.remove('on');
+    this.titleShown = false;
+  }
+
+  openWorld(id) {
+    const app = this.app, S = app.save;
+    const w = WORLDS.find((x) => x.id === id);
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    $('owCry').textContent = S.crystals;
+    if (!w.open) {
+      let req = '';
+      if (w.need) {
+        const src = WORLDS.find((x) => x.id === w.need.world);
+        const have = src.missions.reduce((s, m) => s + (S.stars[m] || 0), 0);
+        const pct = Math.min(100, Math.round((have / w.need.stars) * 100));
+        req = `<div class="req"><span>Break the seal</span><div class="rbar"><i style="width:${pct}%"></i></div>
+          <small>★ ${have} / ${w.need.stars} on ${src.name}${have >= w.need.stars ? ' — the seal is weakening. Opens in the next update.' : ''}</small></div>`;
+      } else req = `<div class="req"><span>A future chapter</span><small>Free the worlds before it to reach ${w.name}.</small></div>`;
+      sheet.innerHTML = `
+        <div class="sheet-head"><div><h3>${w.name}</h3></div><button class="icon-btn x" id="owClose">✕</button></div>
+        ${this.rulerHTML(w)}${this.factHTML(w)}
+        <div class="seal ${w.next ? 'next' : ''}">
+          <div class="sealicon">⟁</div>
+          <b>${w.next ? 'NEXT CHAPTER' : 'SEALED'}</b>
+          ${req}
+          ${w.teaser ? `<div class="teaser"><small>WHAT AWAITS</small><span>${w.teaser}</span></div>` : ''}
+        </div>
+        <div class="sheet-btns">${w.id === 'inner' ? '<button class="btn primary" id="owBelow">◐ Look beneath</button>' : ''}${app.overworld?.inWorld ? '' : `<button class="btn primary big" id="owInside">⤵ Go inside ${w.name}</button>`}</div>`;
+      if (w.id === 'inner') $('owBelow').onclick = () => app.overworld?.lookBelow();
+      if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
+    } else {
+      if (!w.missions.includes(app.selMission)) app.selMission = this.firstOpenMission(w);
+      const rows = w.missions.map((mid) => {
+        const M = MISSIONS[mid];
+        const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+        const st = S.stars[mid] || 0;
+        return `<button class="mrow ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+          <span class="mnum">${M.num}</span>
+          <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear the mission before it'}</small></span>
+          <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
+      }).join('');
+      const heroes = Object.values(HEROES).map((h) => {
+        const have = S.heroes.includes(h.id);
+        return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${h.color}">
+          <i></i><b>${h.name}</b><small>${have ? h.title : '🔒 ' + h.unlock.text}</small></button>`;
+      }).join('');
+      const md = app.maxDiff(app.selMission);
+      if ((app.selDiff || 0) > md) app.selDiff = md;
+      const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');
+      sheet.innerHTML = `
+        <div class="sheet-head"><div><h3>${w.name}</h3><p>${w.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+        ${this.rulerHTML(w)}${this.factHTML(w)}
+        <div class="missions">${rows}</div>
+        <div class="label">Difficulty</div>
+        <div class="dpills">${diffs}</div>
+        <div class="label">Hero</div>
+        <div class="heroes">${heroes}</div>
+        <div class="sheet-btns"><button class="btn ghost" id="owGuide" aria-label="How power works">?</button><button class="btn ghost" id="owArk">Ark ◆</button>${app.overworld?.inWorld ? '' : '<button class="btn ghost" id="owInside" title="Go inside">⤵</button>'}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
+      if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
+      sheet.querySelectorAll('.mrow').forEach((b) => (b.onclick = () => {
+        app.selMission = b.dataset.m;
+        this.openWorld(id);
+      }));
+      sheet.querySelectorAll('.dpill').forEach((b) => (b.onclick = () => {
+        app.selDiff = +b.dataset.d;
+        this.openWorld(id);
+      }));
+      sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
+        app.selectHero(b.dataset.h);
+        this.openWorld(id);
+      }));
+      $('owPlay').onclick = () => app.launchMission(app.selMission);
+      $('owArk').onclick = () => this.openArk();
+      $('owGuide').onclick = () => this.openGuide();
+    }
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      this.hideWorldTitle();
+      $('owHint').classList.remove('hidden');
+      app.overworld?.select(null);
+    };
+    this.show('owSheet');
+  }
+
+  // ------------------------------------------------------------ sound & music
+  openSound() {
+    // from the pause menu: the pause panel steps aside and comes back on Done
+    this.soundFromPause = !$('pause').classList.contains('hidden');
+    if (this.soundFromPause) this.showPause(false);
+    this.renderSound();
+    this.show('soundP');
+  }
+
+  renderSound() {
+    const app = this.app, S = app.save;
+    const styles = Object.entries(MUSIC).filter(([, M]) => !M.hidden).map(([id, M]) => `<button class="mstyle ${S.musicStyle === id ? 'sel' : ''}" data-m="${id}"><b>${M.name}</b><small>${M.desc}</small></button>`).join('');
+    $('soundBody').innerHTML = `
+      <div class="asec"><h4>Music</h4><div class="mstyles">${styles}</div></div>
+      <div class="asec"><h4>Volume</h4>
+        <label class="vol"><span>Music</span><input type="range" min="0" max="100" value="${Math.round(S.musicVol * 100)}" id="volMusic"><em id="volMusicV">${Math.round(S.musicVol * 100)}</em></label>
+        <label class="vol"><span>Effects</span><input type="range" min="0" max="100" value="${Math.round(S.sfxVol * 100)}" id="volSfx"><em id="volSfxV">${Math.round(S.sfxVol * 100)}</em></label>
+      </div>
+      <div class="btns"><button class="btn" id="muteAll">${S.muted ? '🔈 Unmute all' : '🔇 Mute all'}</button></div>`;
+    $('soundBody').querySelectorAll('.mstyle').forEach((b) => (b.onclick = () => {
+      S.musicStyle = b.dataset.m;
+      app.sfx.unlock();
+      app.sfx.setStyle(S.musicStyle);
+      app.saveNow();
+      this.renderSound();
+    }));
+    const slider = (id, key) => {
+      $(id).oninput = (e) => {
+        S[key] = +e.target.value / 100;
+        $(id + 'V').textContent = e.target.value;
+        app.sfx.setVolumes(S.musicVol, S.sfxVol);
+      };
+      $(id).onchange = () => {
+        app.saveNow();
+        if (key === 'sfxVol') app.sfx.play('pickup');
+      };
+    };
+    slider('volMusic', 'musicVol');
+    slider('volSfx', 'sfxVol');
+    $('muteAll').onclick = () => {
+      app.toggleSound();
+      this.refreshSound();
+      this.renderSound();
+    };
+  }
+
+  // ------------------------------------------------------------ save & account
+  openAccount() {
+    this.renderAccount();
+    this.show('acct');
+  }
+
+  refreshAccount() {
+    if (!$('acct').classList.contains('hidden')) this.renderAccount();
+  }
+
+  renderAccount() {
+    const app = this.app, S = app.save, C = app.cloud;
+    const stars = Object.values(S.stars).reduce((a, b) => a + b, 0);
+    const ago = (t) => {
+      const s = Math.round((Date.now() - t) / 1000);
+      return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago';
+    };
+    let acct = '';
+    if (!C || C.state === 'off') acct = '<p>Play on the Domeworlds website while signed in, and your progress follows you to every device.</p>';
+    else if (C.state === 'checking') acct = '<p>Checking your account…</p>';
+    else if (C.state === 'error') acct = '<p>Your account could not be reached. Your progress is safe on this device.</p>';
+    else if (C.state === 'guest') {
+      acct = `<p>Sign in to keep your progress on every device.</p>
+        <div class="btns"><button class="btn primary" id="acctIn">Sign in</button>${C.registerUrl ? '<button class="btn" id="acctReg">Create account</button>' : ''}</div>
+        <p class="muted small" id="acctLeave"></p>`;
+    } else {
+      acct = `<p>Signed in as <b id="acctName"></b> · ${C.lastSync ? 'synced ' + ago(C.lastSync) : 'not synced yet'}</p>
+        <div class="btns"><button class="btn" id="acctSync">${C.busy ? 'Syncing…' : 'Sync now'}</button></div>`;
+    }
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+    $('acctBody').innerHTML = `
+      <p class="muted">★ ${stars} stars · ◆ ${S.crystals} crystals · ${S.runs} runs · saved on this device</p>
+      <div class="asec"><h4>Account</h4>${acct}</div>
+      <div class="asec"><h4>Move to another device</h4>
+        <p>Copy this code, then paste it on the other device under “Load a save code”.</p>
+        <textarea id="codeOut" readonly rows="3"></textarea>
+        <div class="btns"><button class="btn" id="codeCopy">Copy code</button></div></div>
+      <div class="asec"><h4>Load a save code</h4>
+        <textarea id="codeIn" rows="3" placeholder="Paste a DW1… code here"></textarea>
+        <div class="btns" id="codeBtns"><button class="btn" id="codeLoad">Load</button></div>
+        <p class="small" id="codeMsg"></p></div>
+      ${ios ? '<p class="muted small">On iPhone or iPad, add this page to your Home Screen so Safari keeps your save.</p>' : ''}`;
+    if ($('acctName')) $('acctName').textContent = C.name; // the name comes from the site: never as HTML
+    $('codeOut').value = Save.exportCode(S);
+    $('codeCopy').onclick = async () => {
+      const t = $('codeOut');
+      t.focus();
+      t.select();
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(t.value);
+        ok = true;
+      } catch (e) {
+        try {
+          ok = document.execCommand('copy');
+        } catch (e2) { /* no clipboard in this frame */ }
+      }
+      $('codeCopy').textContent = ok ? 'Copied ✓' : 'Selected — press Ctrl+C';
+    };
+    $('codeLoad').onclick = () => {
+      const r = Save.parseCode($('codeIn').value);
+      const msg = $('codeMsg');
+      if (!r.ok) {
+        msg.textContent = r.error;
+        msg.className = 'small bad';
+        return;
+      }
+      const theirs = Object.values(r.save.stars).reduce((a, b) => a + b, 0);
+      msg.textContent = `This code has ★ ${theirs} stars and ◆ ${r.save.crystals} crystals. It will be merged with this device (nothing is lost, and your current save is backed up).`;
+      msg.className = 'small';
+      $('codeBtns').innerHTML = '<button class="btn primary" id="codeYes">Merge it</button><button class="btn" id="codeNo">Cancel</button>';
+      $('codeNo').onclick = () => this.renderAccount();
+      $('codeYes').onclick = () => {
+        Save.backup();
+        Save.adopt(Save.merge(app.save, r.save));
+        app.onSaveReplaced();
+        this.renderAccount();
+        $('codeMsg').textContent = 'Save code loaded ✓';
+      };
+    };
+    const leave = (reg) => {
+      $('acctLeave').textContent = 'You will leave the game for the sign-in page. Your progress is saved and will be merged after you sign in.';
+      $(reg ? 'acctReg' : 'acctIn').textContent = 'Continue →';
+      $(reg ? 'acctReg' : 'acctIn').onclick = () => C.signIn(reg);
+    };
+    if ($('acctIn')) $('acctIn').onclick = () => leave(false);
+    if ($('acctReg')) $('acctReg').onclick = () => leave(true);
+    if ($('acctSync')) $('acctSync').onclick = () => C.sync().then(() => this.renderAccount());
+  }
+
+  // ------------------------------------------------------------ the Galactic Council
+  // A chamber in Saturn's rings: friendly powers on the left benches, hostile on the right,
+  // undecided in the centre. Earth's seats change sides when it is freed, and the stars you
+  // earn sway undecided seats toward the Alliance.
+  openCouncil() {
+    const S = this.app.save;
+    const stars = Object.values(S.stars).reduce((a, b) => a + b, 0);
+    const freed = (S.stars[LIBERATED_BY.earth] || 0) > 0;
+    const side = (id) => ({ ally: 'left', enemy: 'right' }[FACTIONS[id].stance] || 'centre');
+    const groups = { left: [], centre: [], right: [] };
+    for (const id in COUNCIL.seats) groups[side(id)].push({ id, n: COUNCIL.seats[id], color: FACTIONS[id].color, name: FACTIONS[id].name, note: FACTIONS[id].note });
+    const earth = { id: 'earth', n: COUNCIL.earthSeats, color: '#4fa8ff', name: freed ? 'Earth (free)' : 'Earth (held by the Draco)', note: freed ? 'Your home world speaks for itself again.' : 'While the Draco hold Earth, its seats vote with them.' };
+    groups[freed ? 'left' : 'right'][freed ? 'unshift' : 'push'](earth);
+    const centreTotal = groups.centre.reduce((a, g) => a + g.n, 0);
+    const sway = Math.min(centreTotal, Math.floor(stars / COUNCIL.starsPerSway));
+    // seats in chamber order: left benches, centre, right benches
+    const order = [...groups.left, ...groups.centre, ...groups.right];
+    const seats = [];
+    for (const g of order) for (let i = 0; i < g.n; i++) seats.push(g);
+    // hemicycle layout: rows of seats on arcs, filled from the left end round to the right
+    const N = seats.length, ROWS = 6, r0 = 0.42;
+    const radii = Array.from({ length: ROWS }, (_, i) => r0 + ((1 - r0) * i) / (ROWS - 1));
+    const sum = radii.reduce((a, b) => a + b, 0);
+    let per = radii.map((r) => Math.round((N * r) / sum));
+    per[ROWS - 1] += N - per.reduce((a, b) => a + b, 0);
+    const pos = [];
+    radii.forEach((r, i) => {
+      for (let j = 0; j < per[i]; j++) {
+        const th = Math.PI * (1 - (per[i] > 1 ? j / (per[i] - 1) : 0.5));
+        pos.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, th });
+      }
+    });
+    pos.sort((a, b) => b.th - a.th || a.y - b.y);
+    const W = 320, H = 170, cx = W / 2, cy = H - 8, R = 150;
+    let leanLeft = sway; // centre seats nearest the left benches lean to the Alliance first
+    let dots = '';
+    pos.forEach((p, i) => {
+      const g = seats[i];
+      const isCentre = groups.centre.includes(g);
+      const lean = isCentre && leanLeft > 0;
+      if (lean) leanLeft--;
+      dots += `<circle cx="${(cx + p.x * R).toFixed(1)}" cy="${(cy - p.y * R).toFixed(1)}" r="5.2" fill="${g.color}"${lean ? ` stroke="${COUNCIL.left.color}" stroke-width="2"` : ''}><title>${g.name}</title></circle>`;
+    });
+    const total = (k) => groups[k].reduce((a, g) => a + g.n, 0);
+    const L = total('left') + sway, C = total('centre') - sway, Rt = total('right');
+    const col = (k, title) => `<div class="cbench ${k}"><h4 style="color:${COUNCIL[k].color}">${title}</h4>${groups[k]
+      .map((g) => `<div class="cchip" title=""><i class="rpip" style="--c:${g.color}"></i><b>${g.name}</b><span>${g.n}</span><small>${g.note}</small></div>`)
+      .join('')}</div>`;
+    $('councilBody').innerHTML = `
+      <p class="muted small">Every power keeps a seat in the rings of Saturn, the one place where rivals meet in peace.</p>
+      <svg class="chamber" viewBox="0 0 ${W} ${H}" role="img" aria-label="Seats of the Galactic Council">${dots}
+        <text x="${cx}" y="${cy - 14}" text-anchor="middle" class="ctxt">SATURN</text></svg>
+      <div class="cbar"><i style="flex:${L};background:${COUNCIL.left.color}"></i><i style="flex:${C};background:#5a6480"></i><i style="flex:${Rt};background:${COUNCIL.right.color}"></i></div>
+      <div class="ccount"><span style="color:${COUNCIL.left.color}">Alliance ${L}</span><span>Undecided ${C}</span><span style="color:${COUNCIL.right.color}">Coalition ${Rt}</span></div>
+      <p class="small">${freed ? 'Earth is free and sits with the Alliance.' : 'Free Earth to bring its seats over to the Alliance.'} Every ${COUNCIL.starsPerSway} ★ you earn sways one undecided seat your way (${sway} so far).</p>
+      <div class="cbenches">${col('left', 'Left benches · ' + COUNCIL.left.name)}${col('centre', 'Centre · ' + COUNCIL.centre.name)}${col('right', 'Right benches · ' + COUNCIL.right.name)}</div>`;
+    this.show('council');
+  }
+
+  // who holds this world (and whether you have freed it)
+  // a real fact about the world, under who holds it
+  factHTML(w) {
+    return w.fact ? `<div class="fact"><small>REAL FACT</small><span>${w.fact}</span></div>` : '';
+  }
+
+  rulerHTML(w) {
+    const F = FACTIONS[w.ruler];
+    if (!F) return '';
+    const by = LIBERATED_BY[w.id];
+    const freed = by && (this.app.save.stars[by] || 0) > 0;
+    const stance = { enemy: 'Hostile', ally: 'Friendly', neutral: 'Neutral', unknown: 'Unknown' }[F.stance];
+    return `<div class="ruler ${freed ? 'freed' : F.stance}" style="--c:${F.color}">
+      <i class="rpip"></i>
+      <div><small>${freed ? 'FREED FROM' : 'HELD BY'}</small><b>${F.name}</b><em>${freed ? 'Liberated' : stance}</em>
+      <p>${freed ? 'You drove them out. They will want it back.' : F.note}</p></div></div>`;
+  }
+
+  // one of the worlds inside another dome
+  openOuterWorld(O, T, { away, known, locked, charted, label, onInside, onTravel }) {
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3></h3><p></p></div><button class="icon-btn x" id="owClose">✕</button></div>
+      <div class="seal next ${away ? '' : 'scan'}">
+        <div class="sealicon">${away ? '◉' : '⌖'}</div>
+        <b>A WORLD OF ${T.dome.toUpperCase()}</b>
+        <div class="req"><span>${away ? 'You are in this dome' : 'Seen from afar'}</span><small>${away ? 'Go inside to explore it. Its battles come in a later chapter.' : 'From here you can only scan it. Travel there to land and learn its secrets.'}</small></div>
+        ${this.outerRulerHTML(T, known)}
+        <div class="teaser"><small>ITS PLACES</small><span>${known ? T.regions.join(' · ') : 'Unknown'}</span></div>
+      </div>
+      <div class="sheet-btns stack">${away ? '<button class="btn primary big" id="owInside">⤵ Go inside</button>' : `<button class="btn big" id="owInside">⌖ Scan it from afar</button>${this.travelHTML(locked, charted, label)}`}</div>`;
+    sheet.querySelector('h3').textContent = O.name;
+    sheet.querySelector('.sheet-head p').textContent = O.teaser;
+    $('owInside').onclick = () => onInside();
+    const tb = $('owTravel');
+    if (tb) {
+      tb.onclick = () => {
+        this.hide('owSheet');
+        this.hideWorldTitle();
+        onTravel();
+      };
+    }
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      this.hideWorldTitle();
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
+  // another dome of the universe: a teaser of a future chapter, reachable through Sol (or the rift)
+  openDome(info, { away, viaRift, T, known, locked, charted, onTravel, onHome, signals = 0 }) {
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    $('owCry').textContent = this.app.save.crystals;
+    const label = away ? '⟲ Return home' : viaRift ? '⟿ Through the rift' : '◐ Travel through Sol';
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3>${info.name}</h3></div><button class="icon-btn x" id="owClose">✕</button></div>
+      <div class="seal next">
+        <div class="sealicon">◐</div>
+        <b>${away ? 'YOU CROSSED THE VOID' : 'ANOTHER DOME'}</b>
+        <div class="req"><span>A future chapter</span><small>${info.sub}</small></div>
+        ${this.outerRulerHTML(T, known)}
+        <div class="teaser"><small>WHAT AWAITS</small><span>${info.teaser}</span></div>
+        <div class="teaser sigline"><small>SIGNALS FOUND</small><span>${signals} / 5 · one is hidden on each of its worlds</span></div>
+        <div class="teaser"><small>ITS FIVE WORLDS</small><span>${away ? 'Each glowing isle in this dome is a world of its own. Tap one, or zoom in on it, to go inside.' : 'Each glowing isle is a world of its own. From here you can only scan them: zoom in on one to look. To land, travel there.'}</span></div>
+        <div class="teaser"><small>HOW TO GET THERE</small><span>${viaRift ? 'Nibiru’s rift gate opens straight into this dome — the same road the invaders use.' : 'Dive through the Inner Earth vortex to Sol, the black sun under your dome. Sol is a stargate to every other dome.'}</span></div>
+      </div>
+      <div class="sheet-btns stack">${away ? `<button class="btn primary big" id="owTravel">${label}</button>` : this.travelHTML(locked, charted, label)}</div>`;
+    const tb = $('owTravel');
+    if (tb) {
+      tb.onclick = () => {
+        this.hide('owSheet');
+        this.hideWorldTitle();
+        (away ? onHome : onTravel)();
+      };
+    }
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      this.hideWorldTitle();
+      $('owHint').classList.remove('hidden');
+      this.app.overworld?.select(null);
+    };
+    this.show('owSheet');
+  }
+
+  // who holds a world of another dome: unknown until you have landed in that dome
+  outerRulerHTML(T, known) {
+    if (!known) {
+      return `<div class="ruler unknown" style="--c:#8ff0e0"><i class="rpip"></i>
+        <div><small>HELD BY</small><b>Unknown</b><em>No signal</em><p>Land in this dome to learn who rules it.</p></div></div>`;
+    }
+    const F = T.ruler, stance = { enemy: 'Hostile', ally: 'Friendly', neutral: 'Neutral' }[F.stance];
+    return `<div class="ruler ${F.stance}" style="--c:${F.color}"><i class="rpip"></i>
+      <div><small>HELD BY</small><b>${F.name}</b><em>${stance}</em><p>${F.note}</p></div></div>`;
+  }
+
+  // inside Sol
+  openHeart(J) {
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3>The Heart of Sol</h3><p>Inside the black sun</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+      <div class="seal next heartseal">
+        <div class="sealicon">✺</div>
+        <b>THE LIFE FORCE</b>
+        <div class="req"><span>How it flows</span><small>It rises through the centre, pours out over the top, falls round the outside and is drawn back in, again and again, round a heart that beats.</small></div>
+        <div class="teaser"><small>THE STREAMS</small><span>Six streams carry it out: one to each of the five far domes, and one home to yours.</span></div>
+      </div>
+      <div class="seal sourceseal ${J && J.done ? 'open' : ''}">
+        <div class="sealicon">✧</div>
+        <b>THE SOURCE</b>
+        <div class="req"><span>${J && J.done ? 'The way home is open' : 'Sealed'}</span><small>${J && J.done ? 'Tap the point of light above the heart. Your journey ends where every world began.' : 'Above the heart shines the Source, where every world comes from, outside this universe. It opens when your journey is complete.'}</small></div>
+        ${J ? `<div class="pc-stats"><div><small>STAGES WON</small><b>${J.won} / ${J.stages}</b></div><div><small>FAR DOMES LANDED</small><b>${J.landed} / ${J.domes}</b></div></div>` : ''}
+      </div>
+      <div class="fact"><small>REAL FACT</small><span>The core of our own Sun is about 15 million °C. Every second it turns some 4 million tonnes of matter into light.</span></div>`;
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
+  // ------------------------------------------------------------ the return to the Source
+  sourceUI(on, hard) {
+    $('sourceUI').classList.toggle('hidden', !on);
+    $('srcEnd').classList.add('hidden');
+    $('srcLine').className = 'src-line';
+    $('srcWhite').style.opacity = '0';
+    $('srcSkip').classList.toggle('hidden', !on);
+    if (hard) $('srcEnd').innerHTML = '';
+  }
+
+  sourceLine(text) {
+    const el = $('srcLine');
+    el.textContent = text;
+    el.className = 'src-line';
+    void el.offsetWidth;
+    el.className = 'src-line on';
+  }
+
+  sourceWhite(k) {
+    $('srcWhite').style.opacity = String(Math.max(0, Math.min(1, k)));
+  }
+
+  sourceEnd(st, { again, back }) {
+    $('srcSkip').classList.add('hidden');
+    $('srcLine').className = 'src-line';
+    const el = $('srcEnd');
+    el.innerHTML = `
+      <small>${st.preview ? 'A GLIMPSE OF THE END' : 'THE JOURNEY HOME'}</small>
+      <h2>${st.preview ? 'Not yet.' : 'You are home.'}</h2>
+      <p>${st.preview ? 'This is where the journey ends: back at the Source, where every world began. Win every stage and land in every far dome to make this journey for real.' : 'Every world you freed and every crossing you survived was part of the way back. You came from the Source, and to the Source you return.'}</p>
+      <div class="src-stats">
+        <div><b>★ ${st.stars}</b><span>STARS</span></div>
+        <div><b>◆ ${st.crystals}</b><span>CRYSTALS</span></div>
+        <div><b>${st.domes} / 5</b><span>DOMES</span></div>
+        <div><b>${st.runs}</b><span>BATTLES</span></div>
+      </div>
+      <div class="btns"><button class="btn" id="srcAgain">Watch again</button><button class="btn primary" id="srcBack">Return to the worlds</button></div>`;
+    el.classList.remove('hidden');
+    $('srcAgain').onclick = again;
+    $('srcBack').onclick = back;
+  }
+
+  // a signal found on a far world: what it is and the piece of the story it holds
+  openSignal(c) {
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    $('owCry').textContent = this.app.save.crystals;
+    sheet.innerHTML = `
+      <div class="placecard signal">
+        <div class="pc-top"><small>${c.fresh ? 'SIGNAL FOUND' : 'A SIGNAL YOU FOUND'}</small><button class="icon-btn x" id="owClose">✕</button></div>
+        <h3></h3>
+        <div class="pc-stats">
+          <div><small>WORLD</small><b>${c.world}</b></div>
+          <div><small>DOME</small><b>${c.dome}</b></div>
+          <div><small>REWARD</small><b>${c.fresh ? '+30 ◆' : 'Claimed'}</b></div>
+          <div><small>FOUND IN THIS DOME</small><b>${c.found} / 5</b></div>
+        </div>
+        <p class="sig-lore"></p>
+        ${c.bonus ? `<div class="fact"><small>THE WHOLE STORY</small><span>All five signals of ${c.dome} found. +${c.bonus} ◆</span></div>` : ''}
+      </div>`;
+    sheet.querySelector('h3').textContent = c.name;
+    sheet.querySelector('.sig-lore').textContent = '“' + c.lore + '”';
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
+  // a place on a world's map: what it is, a real fact, and the stages there
+  openPlace({ world, name, hid, stages, ruler, status }) {
+    const S = this.app.save, info = PLACE_INFO[name];
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    const desc = hid ? 'Something is down there, but from this far away the scan cannot make it out. Travel there to land and see.' : info ? info[0] : `A region of ${world.name}.`;
+    const rows = stages.map((mid) => {
+      const M = MISSIONS[mid], st = S.stars[mid] || 0, open = !M.requires || (S.stars[M.requires] || 0) > 0;
+      return `<button class="pstage ${open ? '' : 'locked'}" data-m="${mid}"><i>${M.num}</i><div><b>${M.name}</b><small>${open ? (st ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Not played yet') : 'Locked: win the stage before it'}</small></div><em>${open ? 'Open ›' : '🔒'}</em></button>`;
+    }).join('');
+    sheet.innerHTML = `
+      <div class="placecard ${hid ? 'hid' : ''}">
+        <div class="pc-top"><small>${hid ? 'LONG-RANGE SCAN' : 'A PLACE ON ' + world.name.toUpperCase()}</small><button class="icon-btn x" id="owClose">✕</button></div>
+        <h3></h3>
+        <div class="pc-stats">
+          <div><small>WORLD</small><b>${world.name}</b></div>
+          <div><small>HELD BY</small><b>${ruler || 'Unknown'}</b></div>
+          <div><small>STAGES</small><b>${hid ? '?' : stages.length || 'None yet'}</b></div>
+          <div><small>STATUS</small><b>${status || ''}</b></div>
+        </div>
+        <p>${desc}</p>
+        ${!hid && info && info[1] ? `<div class="fact"><small>REAL FACT</small><span>${info[1]}</span></div>` : ''}
+        <div class="pc-sec"><small>STAGES HERE</small>${rows || `<span class="none">${hid ? 'Unknown' : 'No stages here yet. They come in a later chapter.'}</span>`}</div>
+      </div>`;
+    sheet.querySelector('h3').textContent = hid ? 'Unknown place' : name;
+    sheet.querySelectorAll('.pstage:not(.locked)').forEach((b) => {
+      b.onclick = () => {
+        this.app.selMission = b.dataset.m;
+        this.openWorld(world.id);
+      };
+    });
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
+  // the travel button: shut until Earth's chapter is won; the first crossing is guarded
+  travelHTML(locked, charted, label) {
+    if (locked) {
+      return `<div class="travel"><button class="btn big locked" disabled>🔒 ${label}</button>
+        <small class="lockwhy">Win <b>${MISSIONS[LIBERATED_BY.earth].name}</b> on Earth to open the way between domes.</small></div>`;
+    }
+    return `<div class="travel"><button class="btn primary big" id="owTravel">${label}</button>
+      <small class="lockwhy">${charted ? 'Route charted · a quick trip' : 'First crossing: the Gate Warden guards the road. Survive it to chart the route.'}</small></div>`;
+  }
+
+  // inside a world of another dome: a long-range scan, or the world you landed on
+  openOuterInside(O, { scan, known, locked, charted, landed, label, onTravel, signal }) {
+    const T = O.T, sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    $('owCry').textContent = this.app.save.crystals;
+    const first = landed && landed.first;
+    const head = scan ? 'LONG-RANGE SCAN' : first ? 'FIRST LANDING' : 'YOU HAVE LANDED';
+    const note = scan
+      ? known ? 'You have landed here before, but from this far away it is only a scan.' : 'Too far away to see clearly. Who rules here, its places and its secrets are unknown.'
+      : first ? `The first ship from Earth ever to land here. <b class="gain">+${landed.reward} ◆</b>` : 'You crossed the void and landed.';
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3></h3><p></p></div><button class="icon-btn x" id="owClose">✕</button></div>
+      <div class="seal next ${scan ? 'scan' : 'landed'}">
+        <div class="sealicon">${scan ? '⌖' : '◉'}</div>
+        <b>${head}</b>
+        <div class="req"><span>${T.dome}</span><small>${note}</small></div>
+        ${this.outerRulerHTML(T, known)}
+        <div class="teaser"><small>ITS PLACES</small><span>${known ? T.regions.join(' · ') : 'Unknown'}</span></div>
+        <div class="teaser"><small>A SECRET</small><span>${known ? T.secret : 'Unknown'}</span></div>
+        ${signal ? `<div class="teaser sigline ${signal.found ? 'found' : ''}"><small>SIGNAL</small><span>${signal.found ? '✓ Found: ' + signal.name : scan ? 'A faint signal pings somewhere on this world. Land in this dome to find what it is.' : 'A beacon marks a signal on this world. Fly low over it to find what it is.'}</span></div>` : ''}
+        <div class="teaser"><small>MISSIONS</small><span>${known ? 'None yet. The battles of this dome come in a later chapter.' : 'Unknown'}</span></div>
+      </div>
+      ${scan ? `<div class="sheet-btns stack">${this.travelHTML(locked, charted, label)}</div>` : ''}`;
+    sheet.querySelector('h3').textContent = O.name;
+    sheet.querySelector('.sheet-head p').textContent = O.teaser;
+    const tb = $('owTravel');
+    if (tb) {
+      tb.onclick = () => {
+        this.hide('owSheet');
+        this.hideWorldTitle();
+        onTravel();
+      };
+    }
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
+  // ------------------------------------------------------------ the Gate Warden crossing
+  gateHud(on) {
+    $('gateHud').classList.toggle('hidden', !on);
+    if (on) {
+      $('gateHud').classList.remove('hitfx');
+      this._gate = '';
+      $('ghHint').textContent = matchMedia('(pointer: coarse)').matches
+        ? 'Drag to steer · fly through the gaps in the fire · dodge the shards'
+        : 'Steer with the mouse or the arrow keys · fly through the gaps in the fire · dodge the shards';
+    }
+  }
+
+  gateUpdate(k, hull, orbs) {
+    $('ghBar').style.width = (k * 100).toFixed(1) + '%';
+    const key = hull + ':' + orbs;
+    if (key === this._gate) return;
+    this._gate = key;
+    $('ghHull').innerHTML = [0, 1, 2].map((i) => `<i class="${i < hull ? '' : 'off'}"></i>`).join('');
+    $('ghCry').textContent = orbs * 2;
+  }
+
+  gateHit() {
+    const el = $('gateHud');
+    el.classList.remove('hitfx');
+    void el.offsetWidth;
+    el.classList.add('hitfx');
+  }
+
+  gateMsg(title, sub, cls = '', dur = 2.4) {
+    const el = $('gateMsg');
+    el.innerHTML = '<b></b><span></span>';
+    el.querySelector('b').textContent = title;
+    el.querySelector('span').textContent = sub;
+    el.className = 'gatemsg on ' + cls;
+    clearTimeout(this._gm);
+    this._gm = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+
+  // a far world seen through the long-range scanner: tinted, grainy, framed
+  scanFx(on, name) {
+    document.body.classList.toggle('scan', !!on);
+    if (on) $('sfName').textContent = name || '';
+  }
+
+  firstOpenMission(w) {
+    const S = this.app.save;
+    let pick = w.missions[0];
+    for (const mid of w.missions) {
+      const M = MISSIONS[mid];
+      const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+      if (open) pick = mid;
+      if (open && !(S.stars[mid] > 0)) return mid;
+    }
+    return pick;
+  }
+
+  openArk() {
+    const S = this.app.save;
+    const rows = Object.entries(ARK).map(([k, a]) => {
+      const lvl = S.ark[k] || 0;
+      const max = lvl >= a.costs.length;
+      const cost = max ? 0 : a.costs[lvl];
+      const pips = a.costs.map((_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      return `<div class="arow"><div><b>${a.name}</b><small>${a.desc}</small><div class="pips">${pips}</div></div>
+        <button class="btn ${!max && S.crystals >= cost ? 'primary' : 'ghost'}" data-k="${k}" ${max || S.crystals < cost ? 'disabled' : ''}>${max ? 'MAX' : cost + ' ◆'}</button></div>`;
+    }).join('');
+    $('arkRows').innerHTML = `<div class="arkcry">◆ ${S.crystals}</div>` + rows;
+    $('arkRows').querySelectorAll('button[data-k]').forEach((b) => (b.onclick = () => {
+      this.app.buyArk(b.dataset.k);
+      this.openArk();
+      $('owCry').textContent = S.crystals;
+    }));
+    this.show('ark');
+  }
+}

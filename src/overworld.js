@@ -1,0 +1,3316 @@
+// The world map: floating worlds under a great glass dome.
+// A small light-ship flies the routes between worlds; the camera chases it.
+import * as THREE from 'three';
+import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY } from './data.js';
+import { GateRun, GATE } from './gate.js';
+
+const LAND_REWARD = 120; // crystals for the first landing in each dome
+import { makeLightShip, makeTrafficHull } from './ships.js';
+import { InnerMap } from './innermap.js';
+import { WorldMap, earthMapCanvas } from './worldmap.js';
+import { crystalPoint, crystalCluster, crystalMaterial } from './crystal.js';
+import { SolHeart, heartbeat } from './solheart.js';
+import { SourceRealm } from './source.js';
+
+import { OUTER, outerInfo } from './outer.js';
+import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor } from './util.js';
+
+const ROUTES = [
+  ['earth', 'mars'], ['earth', 'moon'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
+  ['mars', 'draco'], ['moon', 'venus'], ['maldek', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
+  ['pleiades', 'sirius'], ['saturn', 'draco'], ['sirius', 'nibiru'], ['lyra', 'nibiru'], ['venus', 'orion'],
+];
+
+// terrain colours per world: water, shore, land, high ground, peaks, sea level
+const PAL = {
+  earth: [0x1f6fc4, 0xe6d49a, 0x4fae4f, 0x3d7d3a, 0xf2f4f6, 0.5],
+  mars: [0x7a2a14, 0xb5532c, 0xd0703a, 0x9a4426, 0xe9b48a, 0.32],
+  moon: [0x5d6270, 0x8a8f9c, 0xa7acb8, 0xc8ccd6, 0xe9ecf2, 0.36],
+  saturn: [0xa78a5a, 0xc9a46a, 0xe0c48a, 0xf0dcab, 0xfff2d0, 0.34],
+  maldek: [0x3b3550, 0x4b4560, 0x5b5570, 0x6b6580, 0x8a84a0, 0.3],
+  venus: [0xc9973a, 0xe0b85a, 0xf0d58a, 0xfff0c0, 0xffffff, 0.42],
+  pleiades: [0x3c62d8, 0xbfd2ff, 0x8fb0ff, 0xd6e2ff, 0xffffff, 0.46],
+  sirius: [0x2a8fd0, 0xd6f4ff, 0x7fd6ff, 0xbfeaff, 0xffffff, 0.5],
+  orion: [0x283c9a, 0x6a7dd8, 0x5b6fd0, 0x9aa9f0, 0xe0e6ff, 0.45],
+  draco: [0x123a18, 0x2e6b33, 0x3f8a3a, 0x24502a, 0x9dff6a, 0.4],
+  lyra: [0x5a3fb0, 0xd9cbff, 0xa58bff, 0xc9b6ff, 0xffffff, 0.46],
+  nibiru: [0x3a0d0d, 0x6a1e1e, 0xa8452f, 0x5a1a14, 0xff7a3a, 0.36],
+  // the hollow realm under the sea
+  crystal: [0x2a6a8a, 0x9ff0ff, 0x6fd0e8, 0xbff6ff, 0xffffff, 0.4],
+  giants: [0x4a3a2a, 0x8a7458, 0xa08a6a, 0x7a6650, 0xd8c8a8, 0.32],
+  telepaths: [0x3a2a6a, 0x8a6ac0, 0x9a7ad8, 0x6a4aa8, 0xe0d0ff, 0.42],
+  keepers: [0x12301a, 0x2e5a2a, 0x3f7a3a, 0x2a4a28, 0x8fd07a, 0.38],
+  raptors: [0x3a1a10, 0x6a3a20, 0x8a4a2a, 0x5a2a18, 0xd08a5a, 0.3],
+};
+
+// ---------------------------------------------------------------------------
+// Star gates: every world builds its own, in its civilisation's style.
+// All rings are centred 1.62 above the base, about 1.3 in radius.
+// ---------------------------------------------------------------------------
+const GATE_STYLES = {
+  earth: { ring: 'stone', metal: 0x2b2f3d, trim: 0xd9ac55, node: 0x6fe7ff, sw: [0x3388ff, 0xdff2ff], base: 'steps', stone: 0x6d6478, open: true },
+  mars: { ring: 'tri', metal: 0x6a2a18, trim: 0xe08a52, node: 0xff8a3a, sw: [0xff5a2a, 0xffe0b0], base: 'pyramid', stone: 0x8a3a22 },
+  moon: { ring: 'stone', metal: 0x8d939e, trim: 0xe9ecf2, node: 0xffffff, sw: [0x9fb0d0, 0xffffff], base: 'craters', stone: 0x6d727c },
+  saturn: { ring: 'gyro', metal: 0x8a6a3a, trim: 0xf0d9a8, node: 0xffd27a, sw: [0xffb84d, 0xfff2d0], base: 'hex', stone: 0x7a6448 },
+  maldek: { ring: 'broken', metal: 0x3b3550, trim: 0x8a7bff, node: 0xb59bff, sw: [0x7a4dff, 0xe0d0ff], base: 'rocks', stone: 0x4b4560 },
+  venus: { ring: 'petal', metal: 0xc9973a, trim: 0xfff0c0, node: 0xffe7a0, sw: [0xffc44d, 0xfff8e0], base: 'clouds', stone: 0xf2ead8 },
+  pleiades: { ring: 'crystal', metal: 0x3c62d8, trim: 0xbfd2ff, node: 0x9fc4ff, sw: [0x4d7dff, 0xe6f0ff], base: 'stars', stone: 0x5a6aa8 },
+  sirius: { ring: 'twin', metal: 0xc6d8e8, trim: 0x7fd6ff, node: 0x7fd6ff, sw: [0x6fd8ff, 0xffffff], base: 'steps', stone: 0x8aa0b8 },
+  orion: { ring: 'arch', metal: 0x2a3270, trim: 0x9aa9f0, node: 0xaab8ff, sw: [0x4d5dff, 0xd8dcff], base: 'steps', stone: 0x3e4680 },
+  draco: { ring: 'spiked', metal: 0x1f2a1f, trim: 0x4f9a46, node: 0x6dff7a, sw: [0x2aff5a, 0xd0ffd8], base: 'spikes', stone: 0x2a3a2a, open: true },
+  lyra: { ring: 'lyre', metal: 0x5a3fb0, trim: 0xd9cbff, node: 0xd9cbff, sw: [0x9a6aff, 0xf0e8ff], base: 'steps', stone: 0x5a4a80 },
+  nibiru: { ring: 'jagged', metal: 0x2a0a0a, trim: 0xa8452f, node: 0xff4a2a, sw: [0xff2a1a, 0xffc0a0], base: 'rocks', stone: 0x3a1a14, open: true },
+};
+
+function swirlMaterial(a, b) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float uTime; uniform vec3 uA; uniform vec3 uB; varying vec2 vUv;
+      void main(){
+        vec2 p = vUv - 0.5; float r = length(p) * 2.0; float a = atan(p.y, p.x);
+        float s = sin(a * 3.0 + r * 14.0 - uTime * 6.0) * 0.5 + 0.5;
+        float ripple = sin(r * 30.0 - uTime * 8.0) * 0.5 + 0.5;
+        vec3 c = mix(uA, uB, s * 0.6 + ripple * 0.3);
+        gl_FragColor = vec4(c * 1.6, (1.0 - smoothstep(0.7, 1.05, r)) * (0.55 + s * 0.35));
+      }`,
+  });
+}
+
+function buildGate(st, runeTex) {
+  const g = new THREE.Group();
+  const top = new THREE.Group();
+  top.position.y = 1.62;
+  g.add(top);
+  const metal = new THREE.MeshStandardMaterial({ color: st.metal, roughness: 0.35, metalness: 0.75 });
+  const trim = new THREE.MeshStandardMaterial({ color: st.trim, roughness: 0.3, metalness: 0.8, emissive: new THREE.Color(st.trim).multiplyScalar(0.08) });
+  const stone = new THREE.MeshStandardMaterial({ color: st.stone, roughness: 0.9, flatShading: true });
+  const nodeMat = new THREE.MeshBasicMaterial({ color: glow(st.node, 0.5) });
+  const spin = [];
+  const add = (geo, mat, x = 0, y = 0, z = 0, parent = top) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
+  const nodes = (n, r, phase = Math.PI / 2, s = 1, parent = top) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + phase;
+      const m = add(new THREE.OctahedronGeometry(0.13 * s, 0), nodeMat, Math.cos(a) * r, Math.sin(a) * r, 0, parent);
+      m.rotation.z = a;
+      m.scale.set(1, 1.8, 1);
+    }
+  };
+  const triFrame = (R, thick, mat) => {
+    const pts = [0, 1, 2].map((i) => {
+      const a = Math.PI / 2 + (i / 3) * TAU;
+      return new THREE.Vector2(Math.cos(a) * R, Math.sin(a) * R);
+    });
+    for (let i = 0; i < 3; i++) {
+      const p = pts[i], q = pts[(i + 1) % 3];
+      const len = p.distanceTo(q);
+      const m = add(new THREE.BoxGeometry(len + thick, thick, 0.34), mat, (p.x + q.x) / 2, (p.y + q.y) / 2, 0);
+      m.rotation.z = Math.atan2(q.y - p.y, q.x - p.x);
+    }
+    return pts;
+  };
+  let horizonGeo = new THREE.CircleGeometry(1.08, 48);
+
+  switch (st.ring) {
+    case 'stone': {
+      add(new THREE.TorusGeometry(1.32, 0.2, 12, 64), metal);
+      for (const z of [-0.17, 0.17]) add(new THREE.TorusGeometry(1.32, 0.05, 6, 64), trim, 0, 0, z);
+      add(new THREE.TorusGeometry(1.08, 0.05, 6, 64), trim);
+      const runes = add(new THREE.RingGeometry(1.1, 1.5, 64), new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, color: glow(st.trim, 1.2), side: THREE.DoubleSide, depthWrite: false }));
+      spin.push({ o: runes, axis: 'z', rate: 0.08, boost: 3 });
+      nodes(6, 1.55);
+      break;
+    }
+    case 'tri': {
+      triFrame(1.75, 0.3, metal);
+      triFrame(1.45, 0.07, trim);
+      nodes(3, 1.95, Math.PI / 2, 1.4);
+      horizonGeo = new THREE.CircleGeometry(1.35, 3).rotateZ(Math.PI / 2);
+      break;
+    }
+    case 'gyro': {
+      add(new THREE.TorusGeometry(1.15, 0.14, 10, 56), metal);
+      add(new THREE.TorusGeometry(1.15, 0.04, 6, 56), trim, 0, 0, 0.13);
+      const outer = add(new THREE.TorusGeometry(1.6, 0.06, 6, 64), trim);
+      const outer2 = add(new THREE.TorusGeometry(1.75, 0.04, 6, 64), trim);
+      spin.push({ o: outer, axis: 'y', rate: 0.4, boost: 2.5 }, { o: outer2, axis: 'x', rate: 0.3, boost: 2 });
+      nodes(4, 1.32);
+      horizonGeo = new THREE.CircleGeometry(1.0, 48);
+      break;
+    }
+    case 'broken': {
+      for (let i = 0; i < 4; i++) {
+        const arc = add(new THREE.TorusGeometry(1.32, 0.2, 10, 16, TAU / 4 - 0.35), metal);
+        arc.rotation.z = (i / 4) * TAU + 0.17;
+      }
+      const chunks = new THREE.Group();
+      top.add(chunks);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.5;
+        add(new THREE.DodecahedronGeometry(rand(0.1, 0.2), 0), stone, Math.cos(a) * 1.7, Math.sin(a) * 1.7, rand(-0.3, 0.3), chunks);
+      }
+      spin.push({ o: chunks, axis: 'z', rate: 0.25, boost: 1.5 });
+      nodes(3, 1.32, 0.9);
+      break;
+    }
+    case 'petal': {
+      add(new THREE.TorusGeometry(1.3, 0.17, 10, 64), metal);
+      const petals = new THREE.Group();
+      top.add(petals);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        const c = add(new THREE.ConeGeometry(0.16, 0.6, 4), trim, Math.cos(a) * 1.62, Math.sin(a) * 1.62, 0, petals);
+        c.rotation.z = a - Math.PI / 2;
+      }
+      spin.push({ o: petals, axis: 'z', rate: 0.05, boost: 1.2 });
+      nodes(6, 1.12, Math.PI / 2, 0.8);
+      break;
+    }
+    case 'crystal': {
+      const ring = new THREE.Group();
+      top.add(ring);
+      // a crown of crystal points round a ring of light
+      const cm = crystalMaterial(st.trim, 1.3);
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * TAU, big = i % 2 === 0;
+        const c = add(crystalPoint(big ? 0.78 : 0.48, big ? 0.12 : 0.085, i + 2), cm, Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0, ring);
+        c.rotation.z = a - Math.PI / 2;
+      }
+      add(new THREE.TorusGeometry(1.14, 0.035, 8, 96), new THREE.MeshBasicMaterial({ color: glow(st.node, 2.4) }), 0, 0, 0, ring);
+      add(new THREE.TorusGeometry(1.24, 0.06, 8, 96), new THREE.MeshStandardMaterial({ color: st.metal, roughness: 0.3, metalness: 0.8 }), 0, 0, 0, ring);
+      spin.push({ o: ring, axis: 'z', rate: 0.15, boost: 2 });
+      const stars = new THREE.Group();
+      top.add(stars);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU;
+        add(new THREE.SphereGeometry(0.07, 8, 6), nodeMat, Math.cos(a) * 1.9, Math.sin(a) * 1.9, 0.2, stars);
+      }
+      spin.push({ o: stars, axis: 'z', rate: -0.2, boost: 1 });
+      break;
+    }
+    case 'twin': {
+      const a1 = add(new THREE.TorusGeometry(1.38, 0.12, 10, 64), metal);
+      const a2 = add(new THREE.TorusGeometry(1.12, 0.08, 10, 64), trim);
+      for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(0.06, 0.24, 0.06), trim, Math.cos((i / 8) * TAU) * 1.38, Math.sin((i / 8) * TAU) * 1.38, 0.1, a1);
+      spin.push({ o: a1, axis: 'z', rate: 0.2, boost: 2.5 }, { o: a2, axis: 'z', rate: -0.3, boost: -3 });
+      nodes(4, 1.6, Math.PI / 4);
+      horizonGeo = new THREE.CircleGeometry(1.02, 48);
+      break;
+    }
+    case 'arch': {
+      for (const sx of [-1.05, 1.05]) add(new THREE.BoxGeometry(0.32, 2.9, 0.4), metal, sx, -0.15, 0);
+      add(new THREE.BoxGeometry(2.7, 0.34, 0.45), metal, 0, 1.4, 0);
+      add(new THREE.BoxGeometry(2.3, 0.06, 0.48), trim, 0, 1.18, 0);
+      // the three lights of the belt
+      for (let i = -1; i <= 1; i++) add(new THREE.SphereGeometry(0.12, 10, 8), nodeMat, i * 0.55, 1.75 + i * 0.12, 0);
+      horizonGeo = new THREE.PlaneGeometry(1.78, 2.5);
+      break;
+    }
+    case 'spiked': {
+      triFrame(1.7, 0.32, metal);
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI / 2 + (i / 9) * TAU;
+        const s = add(new THREE.ConeGeometry(0.1, 0.6, 4), trim, Math.cos(a) * 1.55, Math.sin(a) * 1.55, 0);
+        s.rotation.z = a - Math.PI / 2;
+      }
+      nodes(3, 1.15, -Math.PI / 2, 1.2);
+      horizonGeo = new THREE.CircleGeometry(1.3, 3).rotateZ(Math.PI / 2);
+      break;
+    }
+    case 'lyre': {
+      for (const sx of [-1, 1]) {
+        const arm = add(new THREE.TorusGeometry(1.1, 0.13, 8, 32, Math.PI * 0.85), metal, sx * 0.25, -0.2, 0);
+        arm.rotation.z = sx > 0 ? -Math.PI * 0.35 : Math.PI * 0.5 + Math.PI * 0.35 - Math.PI * 0.85 + Math.PI;
+      }
+      add(new THREE.BoxGeometry(2.3, 0.18, 0.3), trim, 0, 1.25, 0);
+      add(new THREE.BoxGeometry(1.2, 0.2, 0.3), metal, 0, -1.25, 0);
+      for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(0.025, 2.4, 0.025), nodeMat, i * 0.3, 0, 0.05);
+      horizonGeo = new THREE.CircleGeometry(1.0, 40).scale(1, 1.2, 1);
+      break;
+    }
+    case 'jagged': {
+      add(new THREE.TorusGeometry(1.3, 0.18, 8, 40), metal);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        const out = i % 2 === 0;
+        const s = add(new THREE.ConeGeometry(0.1, out ? 0.55 : 0.32, 4), trim, Math.cos(a) * (out ? 1.62 : 1.05), Math.sin(a) * (out ? 1.62 : 1.05), 0);
+        s.rotation.z = a + (out ? -Math.PI / 2 : Math.PI / 2);
+      }
+      const shards = new THREE.Group();
+      top.add(shards);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU;
+        add(new THREE.OctahedronGeometry(0.12, 0), nodeMat, Math.cos(a) * 2.0, Math.sin(a) * 2.0, 0.2, shards);
+      }
+      spin.push({ o: shards, axis: 'z', rate: 0.5, boost: 2 });
+      break;
+    }
+  }
+
+  // bases
+  switch (st.base) {
+    case 'pyramid':
+      add(new THREE.CylinderGeometry(0.75, 1.5, 0.6, 4), stone, 0, 0.3, 0, g).rotation.y = Math.PI / 4;
+      break;
+    case 'craters':
+      add(new THREE.CylinderGeometry(1.3, 1.5, 0.3, 12), stone, 0, 0.15, 0, g);
+      for (let i = 0; i < 4; i++) add(new THREE.DodecahedronGeometry(0.3, 0), stone, Math.cos(i * 1.7) * 1.1, 0.35, Math.sin(i * 1.7) * 0.5, g);
+      break;
+    case 'hex':
+      add(new THREE.CylinderGeometry(1.45, 1.55, 0.3, 6), stone, 0, 0.15, 0, g);
+      add(new THREE.CylinderGeometry(1.05, 1.15, 0.22, 6), trim, 0, 0.41, 0, g);
+      break;
+    case 'rocks':
+      for (let i = 0; i < 5; i++) add(new THREE.DodecahedronGeometry(rand(0.35, 0.55), 0), stone, rand(-1.1, 1.1), 0.25, rand(-0.4, 0.4), g);
+      break;
+    case 'clouds': {
+      const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+      for (let i = 0; i < 6; i++) add(new THREE.IcosahedronGeometry(rand(0.35, 0.55), 1), cm, -1.2 + i * 0.48, 0.3, rand(-0.3, 0.3), g).scale.y = 0.6;
+      break;
+    }
+    case 'stars': {
+      add(new THREE.CylinderGeometry(1.2, 1.4, 0.25, 7), stone, 0, 0.13, 0, g);
+      add(new THREE.CylinderGeometry(0.9, 1.0, 0.12, 7), trim, 0, 0.32, 0, g);
+      // crystal clusters grow from the plinth
+      const bm = crystalMaterial(st.trim, 1.1);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU + 0.4;
+        const c = add(crystalCluster(i + 5, 5, 0.55), bm, Math.cos(a) * 1.05, 0.22, Math.sin(a) * 1.05, g);
+        c.rotation.y = a;
+      }
+      break;
+    }
+    case 'spikes':
+      add(new THREE.CylinderGeometry(1.2, 1.5, 0.35, 8), stone, 0, 0.17, 0, g);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        add(new THREE.ConeGeometry(0.12, 0.7, 4), trim, Math.cos(a) * 1.25, 0.6, Math.sin(a) * 0.6, g);
+      }
+      break;
+    default:
+      add(new THREE.BoxGeometry(2.4, 0.22, 1.0), stone, 0, 0.11, 0, g);
+      add(new THREE.BoxGeometry(1.7, 0.2, 0.75), stone, 0, 0.32, 0, g);
+      for (const sx of [-1.05, 1.05]) add(new THREE.BoxGeometry(0.32, 0.55, 0.32), stone, sx, 0.49, 0, g);
+  }
+
+  const swirl = swirlMaterial(st.sw[0], st.sw[1]);
+  const horizon = add(horizonGeo, swirl);
+  horizon.visible = false;
+  const flare = add(horizonGeo.clone(), new THREE.MeshBasicMaterial({ color: glow(st.sw[1], 2.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  return { g, top, spin, horizon, swirl, flare, nodeMat, nodeColor: st.node };
+}
+
+// seal glyph shown over sealed worlds
+// a soft round glow (for the Moon's light)
+let glowTex = null;
+function softGlowTexture() {
+  if (glowTex) return glowTex;
+  const S = 128, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d'), gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.25, 'rgba(255,255,255,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, S, S);
+  glowTex = new THREE.CanvasTexture(cv);
+  return glowTex;
+}
+
+function sealTexture() {
+  const S = 256, c = S / 2;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d');
+  ctx.translate(c, c);
+  ctx.strokeStyle = '#fff';
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 100, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 86, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
+    const b = ((i + 1) / 3) * Math.PI * 2 - Math.PI / 2;
+    ctx.moveTo(Math.cos(a) * 70, Math.sin(a) * 70);
+    ctx.lineTo(Math.cos(b) * 70, Math.sin(b) * 70);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 8, 18, 0, Math.PI * 2);
+  ctx.moveTo(0, -60);
+  ctx.lineTo(0, -10);
+  ctx.stroke();
+  for (let i = 0; i < 12; i++) {
+    ctx.save();
+    ctx.rotate((i / 12) * Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-3, -112, 6, 12);
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ring of original runes for the star gates, painted once
+function runeTexture() {
+  const S = 256, c = S / 2;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d');
+  ctx.translate(c, c);
+  ctx.fillStyle = 'rgba(40,30,18,0.85)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 127, 0, Math.PI * 2);
+  ctx.arc(0, 0, 95, 0, Math.PI * 2, true);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 28; i++) {
+    ctx.save();
+    ctx.rotate((i / 28) * Math.PI * 2);
+    ctx.translate(0, -111);
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const x1 = (rnd() - 0.5) * 10, y1 = (rnd() - 0.5) * 12, x2 = (rnd() - 0.5) * 10, y2 = (rnd() - 0.5) * 12;
+      ctx.moveTo(x1, y1);
+      if (rnd() < 0.3) ctx.arc(x1, y1, 3, 0, Math.PI * (0.5 + rnd()));
+      else ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+const NOISE_GLSL = `
+  float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float n3(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  float fb(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * n3(p); p *= 2.03; a *= 0.5; } return s; }
+`;
+
+// ---------------------------------------------------------------------------
+// Sol, the black sun at the core of every globe: an eclipsed disc with a
+// living corona. It is also a stargate: ships dive into it to cross the void.
+// ---------------------------------------------------------------------------
+let _coronaTex = null;
+function coronaTexture() {
+  if (_coronaTex) return _coronaTex;
+  const S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  const h = S / 2;
+  const g = x.createRadialGradient(h, h, 0, h, h, h);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.375, 'rgba(255,255,255,0)');
+  g.addColorStop(0.395, 'rgba(255,255,255,1)');
+  g.addColorStop(0.43, 'rgba(255,255,255,0.45)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.1)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, S, S);
+  x.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 56; i++) {
+    const a = Math.random() * TAU, r0 = S * 0.2, len = S * (0.28 + Math.random() * 0.2);
+    const ax = h + Math.cos(a) * r0, ay = h + Math.sin(a) * r0, bx = h + Math.cos(a) * len, by = h + Math.sin(a) * len;
+    const lg = x.createLinearGradient(ax, ay, bx, by);
+    lg.addColorStop(0, 'rgba(255,255,255,0.32)');
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.strokeStyle = lg;
+    x.lineWidth = 1 + Math.random() * 2.5;
+    x.beginPath();
+    x.moveTo(ax, ay);
+    x.lineTo(bx, by);
+    x.stroke();
+  }
+  _coronaTex = new THREE.CanvasTexture(c);
+  return _coronaTex;
+}
+
+function makeSol(rs, colA, colB) {
+  const g = new THREE.Group();
+  // the glass in front of it leaves a clear window (see underGlass), so the disc stays truly black
+  const core = new THREE.Mesh(new THREE.SphereGeometry(rs, 32, 20), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+  g.add(core);
+  const spr = (col, k, size) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTexture(), color: glow(col, k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    s.scale.setScalar(size);
+    g.add(s);
+    return s;
+  };
+  // the wide violet corona and the bright amber rim of the eclipse
+  const wide = spr(colA, 0.9, rs * 7.5);
+  const rim = spr(colB, 1.5, rs * 5.1);
+  return {
+    g, core, wide, rim, rs,
+    update(t, pulse = 0) {
+      wide.material.rotation = t * 0.05;
+      rim.material.rotation = -t * 0.08;
+      const b = 1 + Math.sin(t * 1.3) * 0.04 + pulse * 0.5;
+      wide.scale.setScalar(rs * 7.5 * b);
+      rim.scale.setScalar(rs * 5.1 * (1 + pulse * 0.25));
+    },
+  };
+}
+
+// light flowing along a tube (bridges, the rift, the inner road)
+function flowMaterial(col, a) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(col) }, uA: { value: a } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
+      void main(){
+        float flow = smoothstep(0.6, 1.0, sin(vUv.x * 60.0 + uTime * 6.0));
+        float crackle = smoothstep(0.85, 1.0, sin(vUv.x * 230.0 - uTime * 20.0 + sin(vUv.x * 40.0) * 3.0));
+        float ends = smoothstep(0.0, 0.03, vUv.x) * (1.0 - smoothstep(0.97, 1.0, vUv.x));
+        gl_FragColor = vec4(uC * (1.4 + flow * 2.0), (0.25 + flow * 0.6 + crackle * 0.5) * ends * uA);
+      }`,
+  });
+}
+
+// the lower half of a globe: darker glass, warmed from inside by Sol
+function underGlass(col, solPos, solR) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    uniforms: { uC: { value: new THREE.Color(col) }, uTime: { value: 0 }, uSol: { value: solPos.clone() }, uSolR: { value: solR } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vW;
+      void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform vec3 uC; uniform float uTime; uniform vec3 uSol; uniform float uSolR; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vW;
+      void main(){
+        // leave a clear window where the glass lies in front of Sol, so the black sun stays black
+        vec3 dir = normalize(vW - cameraPosition);
+        vec3 oc = uSol - cameraPosition;
+        float along = dot(oc, dir);
+        float perp = length(oc - dir * along);
+        float window = (along > 0.0 && length(vW - cameraPosition) < along) ? smoothstep(uSolR * 0.95, uSolR * 1.25, perp) : 1.0;
+        float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.4);
+        vec3 p = normalize(vP);
+        float lon = atan(p.z, p.x), lat = asin(clamp(p.y, -1.0, 1.0));
+        float g = smoothstep(0.996, 1.0, abs(cos(lon * 12.0))) + smoothstep(0.995, 1.0, abs(cos(lat * 7.0)));
+        float deep = (1.0 - smoothstep(-0.95, -0.1, p.y));
+        vec3 c = mix(uC, vec3(1.0, 0.55, 0.25), deep * 0.55);
+        float a = (f * 0.2 + g * 0.035 + deep * 0.025) * window;
+        gl_FragColor = vec4(c * (0.7 + f * 1.3), a);
+      }`,
+  });
+}
+
+export class Overworld {
+  constructor(app) {
+    this.app = app;
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x060a1c, 0.0028);
+    this.camera = new THREE.PerspectiveCamera(45, 1, 0.3, 7000);
+    this.t = 0;
+    this.yaw = 0.35;
+    this.yawVel = 0;
+    this.pitch = 0.6;
+    this.pitchTarget = 0.6;
+    this.dist = 64;
+    this.zoom = 1;
+    this.focus = new THREE.Vector3(0, 3, 0);
+    this.focusTarget = new THREE.Vector3(0, 3, 0);
+    this.sel = null;
+    this.islands = [];
+    this.pickables = [];
+    this.raycaster = new THREE.Raycaster();
+    this.shipAt = 'earth';
+    this.flight = null;
+    this.trip = null; // a journey to another dome
+    // atDome (the outer dome the ship is visiting) lives on the app: see the getter below
+    this.domeView = null; // index of the outer dome the camera is looking at
+    this.dragging = false;
+    this.build();
+    this.labels = document.getElementById('labels');
+    this.labels.innerHTML = '';
+    for (const isl of this.islands) {
+      const d = document.createElement('div');
+      d.className = 'wlabel' + (isl.w.open ? ' open' : '') + (isl.w.next ? ' next' : '');
+      // a coloured pip shows who holds the world
+      const F = FACTIONS[isl.w.ruler];
+      d.innerHTML = `<b>${F ? `<i class="rpip" style="--c:${F.color}"></i>` : ''}${isl.w.name}</b><small>${this.subLabel(isl.w)}</small>`;
+      this.labels.appendChild(d);
+      isl.label = d;
+    }
+    for (const O of this.outerWorlds) {
+      const d = document.createElement('div');
+      d.className = 'wlabel outer';
+      d.style.setProperty('--c', '#' + new THREE.Color(O.col).getHexString());
+      d.innerHTML = '<b></b><small>future chapter</small>';
+      d.querySelector('b').textContent = O.name;
+      d.style.display = 'none';
+      this.labels.appendChild(d);
+      O.label = d;
+    }
+    // zoomed out to the whole universe, each dome is named
+    const named = (text, col) => {
+      const d = document.createElement('div');
+      d.className = 'wlabel outer domename';
+      d.style.setProperty('--c', col);
+      d.innerHTML = '<b></b><small></small>';
+      d.querySelector('b').textContent = text;
+      d.style.display = 'none';
+      this.labels.appendChild(d);
+      return d;
+    };
+    for (const o of this.outer) o.nameLabel = named(o.D.name, '#' + new THREE.Color(o.D.col).getHexString());
+    this.homeLabel = named('Your dome', '#6fe7ff');
+    this.placeShip(true);
+    this.bindPointer();
+  }
+
+  subLabel(w) {
+    if (w.open) {
+      const got = w.missions.reduce((s, m) => s + (this.app.save.stars[m] || 0), 0);
+      return `★ ${got}/${w.missions.length * 3}`;
+    }
+    return w.next ? 'next chapter' : 'sealed';
+  }
+
+  island(id) {
+    return this.islands.find((i) => i.w.id === id);
+  }
+
+  // ------------------------------------------------------------ scene
+  build() {
+    const sc = this.scene;
+    sc.add(new THREE.HemisphereLight(0xb8ccff, 0x1a1530, 1.0));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.0);
+    sun.position.set(20, 40, 15);
+    sc.add(sun);
+    const rimL = new THREE.DirectionalLight(0x7f9bff, 0.8);
+    rimL.position.set(-30, 10, -25);
+    sc.add(rimL);
+
+    // nebula sky
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; varying vec3 vD; ${NOISE_GLSL}
+        void main(){
+          vec3 d = normalize(vD);
+          float n = fb(d * 2.2 + vec3(0.0, uTime * 0.01, 0.0));
+          float m = fb(d * 4.5 + 7.0);
+          vec3 c = vec3(0.01, 0.015, 0.05);
+          c += vec3(0.20, 0.06, 0.32) * smoothstep(0.42, 0.85, n);
+          c += vec3(0.02, 0.18, 0.28) * smoothstep(0.5, 0.9, m) * 0.9;
+          c += vec3(0.35, 0.12, 0.25) * pow(smoothstep(0.55, 0.95, n * m * 1.6), 2.0);
+          float s = step(0.9975, h3(floor(d * 380.0)));
+          c += vec3(s) * 0.9;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), this.skyMat);
+    sc.add(this.sky);
+
+    // dark glassy sea under the worlds
+    const R = 34;
+    this.seaMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime; varying vec3 vP; ${NOISE_GLSL}
+        void main(){
+          float r = length(vP.xz);
+          float c1 = fb(vec3(vP.xz * 0.12, uTime * 0.08));
+          float caust = pow(max(0.0, 1.0 - abs(c1 - 0.5) * 2.0), 6.0);
+          vec3 c = mix(vec3(0.01, 0.03, 0.08), vec3(0.02, 0.08, 0.17), 1.0 - r / 34.0);
+          c += vec3(0.15, 0.45, 0.7) * caust * 0.12;
+          c += vec3(1.0, 0.85, 0.55) * pow(max(0.0, 1.0 - r / 16.0), 3.0) * 0.12;
+          c += vec3(0.25, 0.75, 1.0) * smoothstep(31.5, 34.0, r) * 0.45;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    sc.add(new THREE.Mesh(new THREE.CircleGeometry(R, 120).rotateX(-Math.PI / 2), this.seaMat));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.16, 6, 200), new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.2) }));
+    rim.rotation.x = Math.PI / 2;
+    sc.add(rim);
+
+    // the great dome: soft fresnel glass with fine meridians
+    this.domeMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uFlash: { value: 0 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform float uTime; uniform float uFlash; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){
+          float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.6);
+          vec3 p = normalize(vP);
+          float lon = atan(p.z, p.x), lat = asin(clamp(p.y, -1.0, 1.0));
+          float g = smoothstep(0.996, 1.0, abs(cos(lon * 12.0))) + smoothstep(0.996, 1.0, abs(cos(lat * 7.0)));
+          float sweep = smoothstep(0.92, 1.0, sin(lon * 1.0 - uTime * 0.35)) * 0.5;
+          // the solar flash lights the whole grid, sweeping from the top down
+          float wave = uFlash * (1.0 - smoothstep(0.0, 0.35, abs(lat - (1.0 - (1.0 - uFlash) * 1.7))));
+          float a = f * 0.22 + g * (0.03 + sweep * 0.08 + uFlash * 0.5) + wave * 0.25;
+          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), uFlash) * (0.7 + f * 1.4 + wave * 2.0), a);
+        }`,
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 36, 0, TAU, 0, Math.PI / 2), this.domeMat);
+    dome.scale.y = 0.62;
+    sc.add(dome);
+
+    // the dome's sun
+    this.core = new THREE.Mesh(new THREE.SphereGeometry(1.1, 24, 16), new THREE.MeshBasicMaterial({ color: glow(0xfff0c0, 3) }));
+    this.core.position.set(0, 19, 0);
+    sc.add(this.core);
+
+    // drifting light motes inside the dome
+    const N = 260, mp = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 30;
+      mp[i * 3] = Math.cos(a) * r;
+      mp[i * 3 + 1] = rand(1, 16);
+      mp[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: glow(0xbfe9ff, 1.6), size: 0.16, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sc.add(this.motes);
+
+    for (const w of WORLDS) this.islands.push(this.makeIsland(w));
+    this.buildRoutes();
+    this.buildGates();
+    this.buildShip();
+    this.buildUniverse();
+    this.buildUnderworld();
+    this.buildTunnel();
+  }
+
+  // ------------------------------------------------------------ the worlds of the other domes
+  buildDomeWorlds(D, g, di) {
+    const T = OUTER[di];
+    const pal = T.pal.map((c, i) => (i < 5 ? new THREE.Color(c) : c));
+    const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+    const R = D.r * 0.12;
+    const spots = [[0, 0], ...[0, 1, 2, 3].map((i) => [Math.cos((i / 4) * TAU + 0.6) * D.r * 0.5, Math.sin((i / 4) * TAU + 0.6) * D.r * 0.5])];
+    spots.forEach(([x, z], wi) => {
+      const y = D.r * (0.1 + (wi % 3) * 0.07);
+      const r = R * (wi === 0 ? 1.25 : 0.9 + (wi % 2) * 0.2);
+      this.terrainDisc(g, { x, z, r, y }, pal, di * 10 + wi * 3.1, rockMat, { open: false });
+      this.domeLandmarks(g, T, x, y, z, r, wi);
+      // a halo in the dome's colour, and something to tap
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(r * 1.08, Math.max(0.06, r * 0.02), 4, 56), new THREE.MeshBasicMaterial({ color: glow(D.col, 1.6), fog: false }));
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(x, y + 0.35, z);
+      g.add(halo);
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(r * 1.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+      pick.position.set(x, y, z);
+      pick.userData.outer = [di, wi];
+      g.add(pick);
+      const [name, teaser] = T.worlds[wi];
+      this.outerWorlds.push({ di, wi, name, teaser, col: D.col, pick, anchor: new THREE.Vector3(x, y + r * 0.6 + 1, z), g });
+    });
+  }
+
+  // what each dome builds on its worlds
+  domeLandmarks(g, T, x, y, z, r, wi) {
+    const solid = [], lit = [];
+    const at = (a, d, h) => [x + Math.cos(a) * r * d, y + h, z + Math.sin(a) * r * d];
+    if (T.landmark === 'forge') {
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.7 + wi, h = r * (0.5 + (i % 2) * 0.35);
+        solid.push(part(new THREE.CylinderGeometry(r * 0.06, r * 0.1, h, 6), 0x2a1a18, at(a, 0.45, h / 2 + 0.3)));
+        lit.push(part(new THREE.OctahedronGeometry(r * 0.07, 0), glow(0xff7a2a, 2.4), at(a, 0.45, h + 0.4)));
+      }
+    } else if (T.landmark === 'temple') {
+      for (let i = 0; i < 8; i++) solid.push(part(new THREE.CylinderGeometry(r * 0.03, r * 0.035, r * 0.4, 6), 0xd9c8ff, at((i / 8) * TAU, 0.3, r * 0.2 + 0.3)));
+      const cr = new THREE.Mesh(crystalCluster(wi + 11, 6, r * 0.45), crystalMaterial(0xb08aff, 1.3));
+      cr.position.set(x, y + r * 0.32, z);
+      g.add(cr);
+    } else if (T.landmark === 'towers') {
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4 + wi, h = r * (0.4 + (i % 4) * 0.25);
+        solid.push(part(new THREE.CylinderGeometry(r * 0.03, r * 0.06, h, 6), 0xe8c870, at(a, 0.15 + (i % 3) * 0.18, h / 2 + 0.3)));
+        lit.push(part(new THREE.SphereGeometry(r * 0.035, 6, 4), glow(0xfff2c0, 3), at(a, 0.15 + (i % 3) * 0.18, h + 0.35)));
+      }
+    } else if (T.landmark === 'trees') {
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.6 + wi, h = r * (0.45 + (i % 2) * 0.2);
+        solid.push(part(new THREE.CylinderGeometry(r * 0.04, r * 0.07, h, 6), 0x5a3a24, at(a, 0.4, h / 2 + 0.3)));
+        solid.push(part(new THREE.IcosahedronGeometry(r * 0.2, 0), 0x3f9a3a, at(a, 0.4, h + 0.3), [0, 0, 0], [1, 0.8, 1]));
+      }
+      lit.push(part(new THREE.SphereGeometry(r * 0.05, 6, 4), glow(0xc8ff8a, 2.2), [x, y + r * 0.3, z]));
+    } else if (T.landmark === 'arks') {
+      for (let i = 0; i < 2; i++) solid.push(part(new THREE.BoxGeometry(r * 0.5, r * 0.1, r * 0.16), 0xe0e8f0, at(i * 3 + wi, 0.55, 0.15), [0, i * 1.4 + wi, 0]));
+      solid.push(part(new THREE.CylinderGeometry(r * 0.04, r * 0.07, r * 0.55, 8), 0xffffff, [x, y + r * 0.28 + 0.3, z]));
+      lit.push(part(new THREE.SphereGeometry(r * 0.07, 8, 6), glow(0x8ff0ff, 3), [x, y + r * 0.6 + 0.3, z]));
+    }
+    if (solid.length) g.add(new THREE.Mesh(mergeParts(solid), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, flatShading: true })));
+    if (lit.length) g.add(new THREE.Mesh(mergeParts(lit), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  }
+
+  // tapping one of them: what it is, and the way inside
+  openOuterWorld(di, wi) {
+    const O = this.outerWorlds.find((q) => q.di === di && q.wi === wi);
+    if (!O) return;
+    const away = this.atDome === di;
+    this.app.ui.worldTitle({ name: O.name, tag: OUTER[di].dome + (away ? ' · you are here' : ' · seen from afar'), lore: O.teaser, next: true });
+    this.app.ui.openOuterWorld(O, OUTER[di], {
+      away, known: this.app.save.landed.includes(di), locked: !this.riftOpen(), charted: this.charted(di), label: this.travelLabel(di),
+      onInside: () => this.enterWorld(`outer:${di}:${wi}`), onTravel: () => this.travelTo({ dome: di, world: wi }),
+    });
+    this.app.sfx.play('seal');
+  }
+
+  // ------------------------------------------------------------ the lower half of the globe
+  // A glass bowl under the sea closes the dome into a globe. Sol, the black sun, burns at
+  // its core; the plate above shows its rocky underside, and a road of light runs down
+  // from the Inner Earth vortex into Sol.
+  buildUnderworld() {
+    const sc = this.scene, R = 34;
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 36, 0, TAU, Math.PI / 2, Math.PI / 2), underGlass(0x7a5cff, new THREE.Vector3(0, -12, 0), 2.4));
+    bowl.scale.y = 0.62;
+    sc.add(bowl);
+    this.plateMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime; varying vec3 vP; ${NOISE_GLSL}
+        void main(){
+          float r = length(vP.xz) / 34.0;
+          float n = fb(vec3(vP.xz * 0.2, 1.7));
+          float v = fb(vec3(vP.xz * 0.06, 4.0 + uTime * 0.02));
+          float vein = pow(max(0.0, 1.0 - abs(v - 0.5) * 2.0), 14.0);
+          float sunG = pow(max(0.0, 1.0 - r), 1.6);
+          vec3 c = mix(vec3(0.025, 0.02, 0.045), vec3(0.09, 0.065, 0.11), n) * (0.7 + sunG * 1.6);
+          c += vec3(1.0, 0.5, 0.22) * vein * (0.18 + sunG * 0.7);
+          c += vec3(0.45, 0.3, 1.0) * sunG * 0.12;
+          c += vec3(0.25, 0.75, 1.0) * smoothstep(0.94, 1.0, r) * 0.45;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    const under = new THREE.Mesh(new THREE.CircleGeometry(R, 120).rotateX(Math.PI / 2), this.plateMat);
+    under.position.y = -0.05;
+    sc.add(under);
+    // rock roots hanging from the plate, with glowing crystal tips
+    const inner = this.island('inner');
+    const N = 54;
+    const roots = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1, 1, 6, 1).rotateX(Math.PI).translate(0, -0.5, 0),
+      new THREE.MeshStandardMaterial({ color: 0x2a2036, roughness: 0.95, flatShading: true, emissive: 0x140a1e }),
+      N
+    );
+    const tips = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshBasicMaterial({ color: glow(0xffa060, 2.2) }), N);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    let n = 0;
+    for (let tries = 0; n < N && tries < 400; tries++) {
+      const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 30 + 2;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.hypot(x - inner.base.x, z - inner.base.z) < 4) continue; // keep the inner road clear
+      // and keep the roots off the worlds of the hollow realm
+      if (this.islands.some((o) => o.w.under && Math.hypot(x - o.base.x, z - o.base.z) < o.w.r * 1.32 + 1.6)) continue;
+      const h = rand(1.5, 6.5) * (1.1 - r / 40), w = rand(0.6, 1.7);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(0, TAU));
+      m4.compose(p.set(x, -0.05, z), q, s.set(w, h, w));
+      roots.setMatrixAt(n, m4);
+      m4.compose(p.set(x, -0.05 - h, z), q, s.setScalar(rand(0.6, 1.2)));
+      tips.setMatrixAt(n, m4);
+      n++;
+    }
+    roots.count = tips.count = n;
+    sc.add(roots, tips);
+    // Sol
+    this.sol = makeSol(2.4, 0x8a5cff, 0xffb070);
+    this.sol.g.position.set(0, -12, 0);
+    sc.add(this.sol.g);
+    this.solPick = new THREE.Mesh(new THREE.SphereGeometry(4, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    this.sol.g.add(this.solPick);
+    this.solPulse = 0;
+    // the inner road: a spiral of light from the vortex down into Sol
+    const top = new THREE.Vector3(inner.base.x, -0.2, inner.base.z), end = this.sol.g.position;
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const k = i / 24;
+      const c = top.clone().lerp(end, k);
+      const a = k * TAU * 1.25, rr = 1.6 * Math.sin(k * Math.PI);
+      c.x += Math.cos(a) * rr;
+      c.z += Math.sin(a) * rr;
+      pts.push(c);
+    }
+    this.innerRoad = new THREE.CatmullRomCurve3(pts);
+    this.roadMat = flowMaterial(0x7fe0a0, 0.9);
+    sc.add(new THREE.Mesh(new THREE.TubeGeometry(this.innerRoad, 120, 0.28, 8, false), this.roadMat));
+  }
+
+  // the wormhole: a twisting tunnel far off in the void, only shown while crossing
+  buildTunnel() {
+    const L = 170, R = 6;
+    this.tunL = L;
+    this.tunMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, fog: false,
+      uniforms: { uTime: { value: 0 }, uA: { value: new THREE.Color(0x5a2aff) }, uB: { value: new THREE.Color(0xffa060) }, uDim: { value: 1 } },
+      vertexShader: `uniform float uTime; varying vec2 vUv; varying float vZ;
+        void main(){
+          vUv = uv; vec3 p = position;
+          p.x += sin(p.z * 0.045 + uTime * 0.7) * 2.2;
+          p.y += cos(p.z * 0.038 + uTime * 0.5) * 2.0;
+          vZ = p.z;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uA; uniform vec3 uB; uniform float uDim; varying vec2 vUv; varying float vZ; ${NOISE_GLSL}
+        void main(){
+          float a = vUv.x * 6.2831853;
+          float tw = vZ * 0.08 - uTime * 1.4;
+          float n = fb(vec3(cos(a + tw) * 1.6, sin(a + tw) * 1.6, vZ * 0.05 - uTime * 2.0));
+          float streak = pow(max(0.0, sin((vUv.x + vZ * 0.004) * 6.2831853 * 14.0 + n * 4.0)), 18.0);
+          float rings = smoothstep(0.9, 1.0, sin(vZ * 0.6 - uTime * 26.0));
+          vec3 c = mix(uB, uA, smoothstep(0.4, 0.8, n)) * (0.12 + n * 0.75);
+          c += mix(uA, vec3(1.0), 0.5) * streak * 0.55 + uA * rings * 0.18;
+          gl_FragColor = vec4(c * uDim, 1.0);
+        }`,
+    });
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R, L, 40, 80, true).rotateX(Math.PI / 2), this.tunMat));
+    // the light at the far end
+    this.tunExit = new THREE.Mesh(new THREE.CircleGeometry(R * 1.3, 32), new THREE.MeshBasicMaterial({ color: glow(0xffffff, 3), fog: false }));
+    this.tunExit.position.z = L / 2 - 1;
+    this.tunExit.rotation.y = Math.PI;
+    g.add(this.tunExit);
+    g.position.set(0, 900, 0);
+    g.visible = false;
+    this.tunnel = g;
+    this.scene.add(g);
+  }
+
+  // ------------------------------------------------------------ the wider universe
+  // Other domes float far out in space, joined by energy bridges. Nibiru's gate is a rift
+  // to a red dome beyond ours, and the invasion fleets come through it.
+  buildUniverse() {
+    const sc = this.scene;
+    const domeShader = (col) => new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      uniforms: { uC: { value: new THREE.Color(col) }, uTime: { value: 0 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform vec3 uC; uniform float uTime; varying vec3 vN; varying vec3 vV;
+        void main(){ float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.2); gl_FragColor = vec4(uC * (0.8 + f * 1.6), f * 0.55 + 0.03); }`,
+    });
+    // outward direction of Nibiru: the rift dome sits beyond it
+    const nib = this.island('nibiru');
+    const nd = new THREE.Vector3(nib.base.x, 0, nib.base.z).normalize();
+    const domes = [
+      { pos: nd.clone().multiplyScalar(190).setY(18), r: 34, col: 0xff3a2a, rift: true,
+        name: 'The Crimson Reach', sub: 'Beyond the rift, where the invasion fleets gather.', teaser: 'War-forges · a burning sky · the fleet that hunts Earth' },
+      { pos: new THREE.Vector3(-210, 28, 60), r: 40, col: 0x9a6aff,
+        name: 'The Violet Deep', sub: 'A drowned dome of dreaming giants.', teaser: 'Sunken temples · living crystal · the Dreamers' },
+      { pos: new THREE.Vector3(170, 40, 150), r: 28, col: 0xffc44d,
+        name: 'The Golden Hive', sub: 'A dome of a thousand towers.', teaser: 'Sky-cities · light engines · the great archive' },
+      { pos: new THREE.Vector3(-90, 55, 230), r: 30, col: 0x5affb0,
+        name: 'The Verdant Halo', sub: 'Gardens grown by an elder race.', teaser: 'Giant forests · seed-ships · the Gardeners' },
+      { pos: new THREE.Vector3(240, 22, -60), r: 46, col: 0x7fd6ff,
+        name: 'The Azure Expanse', sub: 'The largest dome. Almost all ocean.', teaser: 'Endless seas · floating arks · the Wardens of water' },
+    ];
+    this.outer = [];
+    this.outerWorlds = []; // the five worlds inside each other dome
+    this.universeObjs = []; // hidden while looking at the hollow realm from below
+    this.domePicks = [];
+    const silhouette = new THREE.MeshBasicMaterial({ color: 0x0a0c1a, fog: false });
+    for (const D of domes) {
+      const g = new THREE.Group();
+      g.position.copy(D.pos);
+      const mat = domeShader(D.col);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(D.r, 40, 20, 0, TAU, 0, Math.PI / 2), mat);
+      dome.scale.y = 0.62;
+      g.add(dome);
+      // every dome is a full globe: a lower half with its own Sol at the core
+      const solY = -D.r * 0.62 * 0.5;
+      const low = new THREE.Mesh(new THREE.SphereGeometry(D.r, 40, 20, 0, TAU, Math.PI / 2, Math.PI / 2), underGlass(D.col, D.pos.clone().setY(D.pos.y + solY), D.r * 0.075));
+      low.scale.y = 0.62;
+      g.add(low);
+      const sol = makeSol(D.r * 0.075, D.col, 0xffc890);
+      sol.g.position.y = solY;
+      g.add(sol.g);
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(D.r, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      pick.scale.y = 0.62;
+      pick.userData.dome = this.outer.length;
+      g.add(pick);
+      this.domePicks.push(pick);
+      const base = new THREE.Mesh(new THREE.CircleGeometry(D.r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(D.col).multiplyScalar(0.12), fog: false, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+      g.add(base);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(D.r, 0.5, 6, 64), new THREE.MeshBasicMaterial({ color: glow(D.col, 2), fog: false }));
+      rim.rotation.x = Math.PI / 2;
+      g.add(rim);
+      // five real worlds inside, themed to this dome
+      this.buildDomeWorlds(D, g, this.outer.length);
+      g.lookAt(0, D.pos.y, 0);
+      sc.add(g);
+      // the side facing home, for hovering and for the rift mouth
+      const toHome = new THREE.Vector3(-D.pos.x, 0, -D.pos.z).normalize();
+      this.outer.push({ g, mat, D, sol, toHome });
+      this.universeObjs.push(g);
+    }
+    // the middle of everything: where the universe view looks
+    this.uniCentre = this.outer.reduce((v, o) => v.add(o.D.pos), new THREE.Vector3()).divideScalar(this.outer.length + 1);
+    this.buildSourceView();
+    // the rift's far mouth, on the near side of the Crimson Reach
+    const C = this.outer[0];
+    const mouthPos = C.D.pos.clone().addScaledVector(C.toHome, C.D.r * 1.2).setY(C.D.pos.y + C.D.r * 0.3);
+    const mouth = new THREE.Group();
+    mouth.position.copy(mouthPos);
+    this.riftSwirl = swirlMaterial(0xff2a1a, 0xffc0a0);
+    mouth.add(new THREE.Mesh(new THREE.CircleGeometry(4.2, 64), this.riftSwirl));
+    // a jagged frame of dark iron, red-hot along its inner edge, with spikes round the torn opening
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2a1214, roughness: 0.45, metalness: 0.6, emissive: 0x1a0404 });
+    mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.42, 10, 72), iron));
+    mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.15, 0.1, 6, 72), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU, long = i % 2 === 0, d = 4.4 + (long ? 1.3 : 0.8);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, long ? 2.2 : 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(0xff3a1a).multiplyScalar(long ? 0.35 : 0.2) }));
+      sp.position.set(Math.cos(a) * d, Math.sin(a) * d, 0);
+      sp.rotation.z = a - Math.PI / 2;
+      mouth.add(sp);
+    }
+    const mGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff5a2a, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mGlow.scale.setScalar(18);
+    mouth.add(mGlow);
+    sc.add(mouth);
+    this.universeObjs.push(mouth);
+    this.riftMouth = { pos: mouthPos, front: mouthPos.clone().addScaledVector(C.toHome, 5) };
+    // energy bridges between the domes (the network beyond ours)
+    const bridgeMat = flowMaterial;
+    this.bridgeMats = [];
+    const link = (from, to, col, rad, a, jag) => {
+      const mid = from.clone().add(to).multiplyScalar(0.5);
+      mid.y += from.distanceTo(to) * 0.18;
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const k = i / 24;
+        const p = new THREE.QuadraticBezierCurve3(from, mid, to).getPoint(k);
+        if (jag && i > 0 && i < 24) p.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(jag));
+        pts.push(p);
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const m = bridgeMat(col, a);
+      this.bridgeMats.push(m);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, rad, 6, false), m);
+      sc.add(tube);
+      this.universeObjs.push(tube);
+      return curve;
+    };
+    for (let i = 1; i < domes.length; i++) link(domes[i].pos.clone().setY(domes[i].pos.y + 8), domes[(i % (domes.length - 1)) + 1].pos.clone().setY(domes[(i % (domes.length - 1)) + 1].pos.y + 8), domes[i].col, 0.5, 0.5, 0);
+    // the rift: Nibiru's gate to the red dome
+    const gc = this.gateCenter(nib, new THREE.Vector3());
+    this.rift = link(gc, mouthPos, 0xff3a2a, 0.35, 1, 2.2);
+    // the rift plunges straight into the face of the torn mouth; a short bridge of light joins it to its dome
+    const tEnd = this.rift.getPoint(1).sub(this.rift.getPoint(0.94)).normalize();
+    mouth.lookAt(mouthPos.clone().sub(tEnd));
+    link(mouthPos.clone(), C.D.pos.clone().addScaledVector(C.toHome, C.D.r * 0.98).setY(C.D.pos.y + 1), 0xff5a2a, 0.3, 0.8, 0);
+    // lights travelling along the rift: the incoming fleet
+    this.riftLights = [];
+    const lm = new THREE.MeshBasicMaterial({ color: glow(0xffb070, 3), fog: false });
+    for (let i = 0; i < 7; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), lm);
+      sc.add(s);
+      this.riftLights.push({ s, k: i / 7, sp: rand(0.05, 0.09) });
+      this.universeObjs.push(s);
+    }
+    // solar flash wave
+    this.flashRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.92, 1, 96).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: glow(0xfff0c0, 2.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    this.flashRing.position.y = 0.3;
+    sc.add(this.flashRing);
+    this.solarT = 8;
+    // comets
+    this.comets = [];
+    this.cometT = 3;
+  }
+
+  updateUniverse(dt, t) {
+    // from under the sea at home, the far domes would seem to float inside our globe: hide them
+    const cp = this.camera.position;
+    const showFar = !(cp.y < -0.5 && cp.length() < 90 && this.domeView === null && !this.trip);
+    for (const o of this.universeObjs) o.visible = showFar;
+    for (const o of this.outer) {
+      o.sol.pulse = Math.max(0, (o.sol.pulse || 0) - dt * 0.8);
+      o.sol.update(t + o.D.r, o.sol.pulse);
+    }
+    this.tunMat.uniforms.uTime.value = t;
+    this.riftSwirl.uniforms.uTime.value = t;
+    if (this.sol) {
+      this.solPulse = Math.max(0, this.solPulse - dt * 0.8);
+      this.sol.update(t, Math.max(this.solPulse, heartbeat(t) * 0.35));
+      this.plateMat.uniforms.uTime.value = t;
+      this.roadMat.uniforms.uTime.value = t;
+    }
+    for (const m of this.bridgeMats) m.uniforms.uTime.value = t;
+    const v = new THREE.Vector3();
+    for (const L of this.riftLights) {
+      L.k -= dt * L.sp; // flowing in toward Nibiru
+      if (L.k < 0) L.k += 1;
+      this.rift.getPoint(L.k, v);
+      L.s.position.copy(v);
+      L.s.scale.setScalar(0.6 + Math.sin(t * 8 + L.k * 20) * 0.2);
+    }
+    // the Solar Flash: the dome's sun flares and a wave of light sweeps out over the worlds
+    this.solarT -= dt;
+    if (this.solarT <= 0) {
+      this.solarT = rand(18, 26);
+      this.solarWave = 0;
+      // the Great Solar Flash is born in Sol, the black sun, and bursts up through the sea
+      this.solPulse = 1.6;
+    }
+    if (this.solarWave !== undefined) {
+      this.solarWave += dt;
+      const k = this.solarWave / 2.2;
+      this.flashRing.scale.setScalar(1 + k * 34);
+      this.flashRing.material.opacity = Math.max(0, 1 - k) * 0.9;
+      this.core.scale.setScalar(1 + Math.max(0, 1 - this.solarWave * 1.5) * 3);
+      this.domeMat.uniforms.uFlash.value = Math.max(0, 1 - k);
+      if (k >= 1) this.solarWave = undefined;
+    } else this.domeMat.uniforms.uFlash.value = 0;
+    // comets streak across the sky outside the dome
+    this.cometT -= dt;
+    if (this.cometT <= 0) {
+      this.cometT = rand(3, 7);
+      const a = rand(0, TAU), h = rand(40, 120);
+      const from = new THREE.Vector3(Math.cos(a) * 260, h, Math.sin(a) * 260);
+      const to = new THREE.Vector3(Math.cos(a + rand(0.8, 1.6)) * 260, h - rand(20, 60), Math.sin(a + rand(0.8, 1.6)) * 260);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: glow(0xdff6ff, 3), fog: false }));
+      const tail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.9, 26, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, -13),
+        new THREE.MeshBasicMaterial({ color: glow(0x9fd8ff, 1.4), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      head.add(tail);
+      this.scene.add(head);
+      head.position.copy(from);
+      head.lookAt(to);
+      this.comets.push({ head, from, to, t: 0, dur: rand(2.5, 4) });
+    }
+    for (const c of this.comets) {
+      c.t += dt;
+      c.head.position.lerpVectors(c.from, c.to, c.t / c.dur);
+      if (c.t >= c.dur) {
+        this.scene.remove(c.head);
+        c.done = true;
+      }
+    }
+    this.comets = this.comets.filter((c) => !c.done);
+  }
+
+  // ------------------------------------------------------------ stargates
+  buildGates() {
+    this.runeTex = runeTexture();
+    // the dome's inner radius at a given height (it is a squashed hemisphere)
+    const domeR = (y) => 34 * Math.sqrt(Math.max(0, 1 - (y / (34 * 0.62)) ** 2));
+    for (const isl of this.islands) {
+      if (isl.w.vortex || isl.w.under) continue;
+      const radial = new THREE.Vector3(isl.base.x, 0, isl.base.z);
+      if (radial.lengthSq() < 0.01) radial.set(1, 0, 0);
+      radial.normalize();
+      // try outward, then inward, then sideways: the gate must stand inside the dome
+      const tries = [radial, radial.clone().negate(), new THREE.Vector3(-radial.z, 0, radial.x), new THREE.Vector3(radial.z, 0, -radial.x)];
+      let out = tries[1];
+      for (const dir of tries) {
+        const p = isl.base.clone().addScaledVector(dir, isl.w.r + 2.8);
+        if (Math.hypot(p.x, p.z) + 2 < domeR(p.y + 2.6)) {
+          out = dir;
+          break;
+        }
+      }
+      const style = GATE_STYLES[isl.w.id] || GATE_STYLES.earth;
+      const G = buildGate(style, this.runeTex);
+      const base = isl.base.clone().addScaledVector(out, isl.w.r + 2.8);
+      base.y -= 0.9;
+      G.g.position.copy(base);
+      G.g.lookAt(isl.base.x, base.y, isl.base.z);
+      G.g.scale.setScalar(0.85);
+      this.scene.add(G.g);
+      isl.gate = { ...G, out, base, open: 0, lv: style.open ? 1 : 0, always: !!style.open };
+    }
+    // gate traffic: ships of other races travel the network
+    this.traffic = [];
+    this.trafficT = 1.5;
+    this._dummy = new THREE.Object3D();
+  }
+
+  // small craft: Draco wedge warships, Grey saucers, gold Anunnaki ships (from Nibiru)
+  makeTrafficShip(kind) {
+    const g = new THREE.Group();
+    const body = new THREE.Group();
+    g.add(body);
+    const add = (geo, mat, x = 0, y = 0, z = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      body.add(m);
+      return m;
+    };
+    // machined hulls (ships.js)
+    const H = makeTrafficHull(kind);
+    body.add(H.body);
+    const engineColor = H.engineColor;
+    if (H.ring) g.userData.ring = H.ring;
+    // engine glow that stretches with speed
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.14, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5),
+      new THREE.MeshBasicMaterial({ color: glow(engineColor, 2.4), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    flame.position.z = kind === 'grey' ? -0.2 : -0.75;
+    body.add(flame);
+    g.userData.flame = flame;
+    g.userData.body = body;
+    g.scale.setScalar(1.15);
+    return g;
+  }
+
+  gateCenter(isl, out) {
+    return out.copy(isl.gate.base).setY(isl.gate.base.y + 1.62 * 0.85 + Math.sin(this.t * 0.8 + isl.phase) * 0.25);
+  }
+
+  // ambient traffic: a small ship leaves one gate and enters another
+  updateTraffic(dt) {
+    this.trafficT -= dt;
+    if (this.trafficT <= 0 && this.traffic.length < 3) {
+      this.trafficT = rand(2.8, 5);
+      // the Draco invasion streams from their gate to Earth's; gold ships come through Nibiru
+      const r = Math.random();
+      const invasion = r < 0.4, anunnaki = !invasion && r < 0.6;
+      const pair = invasion ? ['draco', 'earth'] : anunnaki ? ['nibiru', Math.random() < 0.5 ? 'earth' : 'draco'] : ROUTES[Math.floor(Math.random() * ROUTES.length)];
+      const A = invasion || anunnaki ? this.island(pair[0]) : this.island(Math.random() < 0.5 ? pair[0] : pair[1]);
+      const B = invasion || anunnaki ? this.island(pair[1]) : this.island(A.w.id === pair[0] ? pair[1] : pair[0]);
+      const busy = (isl) => (this.flight && (this.flight.from === isl || this.flight.to === isl)) || this.traffic.some((t) => t.A === isl || t.B === isl);
+      if (A && B && A.gate && B.gate && !busy(A) && !busy(B)) {
+        const kind = invasion ? 'draco' : anunnaki ? 'gold' : Math.random() < 0.5 ? 'draco' : 'grey';
+        const m = this.makeTrafficShip(kind);
+        m.visible = false;
+        this.scene.add(m);
+        this.traffic.push({ m, A, B, kind, t: 0, stage: 'dial', q: new THREE.Quaternion() });
+        A.gate.open = 1;
+      }
+    }
+    const v = new THREE.Vector3(), w = new THREE.Vector3();
+    const look = (tr, target, rate) => {
+      // smooth turning toward a point
+      this._dummy.position.copy(tr.m.position);
+      this._dummy.lookAt(target);
+      tr.m.quaternion.slerp(this._dummy.quaternion, 1 - Math.exp(-rate * dt));
+    };
+    for (const tr of this.traffic) {
+      tr.t += dt;
+      const m = tr.m, fl = m.userData.flame;
+      if (m.userData.ring) m.userData.ring.rotation.y += dt * 4;
+      if (tr.stage === 'dial') {
+        if (tr.t > 1.0) {
+          // emerge slowly through the energy surface, then pick up speed
+          tr.stage = 'emerge';
+          tr.t = 0;
+          tr.a = this.gateCenter(tr.A, new THREE.Vector3());
+          tr.b = tr.a.clone().addScaledVector(tr.A.gate.out, 2.6);
+          m.position.copy(tr.a);
+          this._dummy.position.copy(tr.a);
+          this._dummy.lookAt(tr.b);
+          m.quaternion.copy(this._dummy.quaternion);
+          m.visible = true;
+          tr.A.gate.flare.material.opacity = 0.9;
+        }
+      } else if (tr.stage === 'emerge') {
+        const k = Math.min(1, tr.t / 1.3);
+        m.position.lerpVectors(tr.a, tr.b, 1 - (1 - k) * (1 - k));
+        m.scale.setScalar(1.15 * Math.min(1, 0.3 + k * 1.4));
+        fl.scale.set(1, 1, 0.4 + k * 0.6);
+        if (k >= 1) {
+          tr.stage = 'cruise';
+          tr.t = 0;
+          const p0 = m.position.clone();
+          const front = this.gateCenter(tr.B, new THREE.Vector3()).addScaledVector(tr.B.gate.out, 3.4);
+          const p1 = p0.clone().addScaledVector(tr.A.gate.out, 6).setY(p0.y + 3);
+          const p2 = front.clone().addScaledVector(tr.B.gate.out, 6).setY(front.y + 3);
+          tr.curve = new THREE.CubicBezierCurve3(p0, p1, p2, front);
+          tr.dur = clamp(tr.curve.getLength() / 9, 2.5, 7);
+          if (!tr.A.gate.always) tr.A.gate.open = 0;
+        }
+      } else if (tr.stage === 'cruise') {
+        // ease in and out along the path; bank into the turns
+        const k = Math.min(1, tr.t / tr.dur);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        tr.curve.getPoint(e, v);
+        tr.curve.getPoint(Math.min(1, e + 0.02), w);
+        const prevYaw = Math.atan2(m.position.x - v.x, m.position.z - v.z);
+        m.position.copy(v);
+        look(tr, w, 6);
+        const speed = Math.sin(k * Math.PI);
+        fl.scale.set(1, 1, 0.5 + speed * 1.8);
+        if (tr.kind !== 'grey') {
+          const yaw = Math.atan2(w.x - v.x, w.z - v.z);
+          const turn = angleLerp(0, yaw - prevYaw - Math.PI, 1);
+          m.userData.body.rotation.z = damp(m.userData.body.rotation.z, clamp(turn * 8, -0.6, 0.6), 4, dt);
+        } else m.userData.body.rotation.x = damp(m.userData.body.rotation.x, speed * 0.25, 3, dt);
+        if (k > 0.6) tr.B.gate.open = 1; // the far gate starts dialling as they approach
+        if (k >= 1) {
+          tr.stage = 'hold';
+          tr.t = 0;
+          tr.hold = m.position.clone();
+        }
+      } else if (tr.stage === 'hold') {
+        // stop in front of the gate, line up, wait for it to open
+        const c = this.gateCenter(tr.B, v);
+        look(tr, c, 3);
+        m.position.copy(tr.hold);
+        m.position.y += Math.sin(tr.t * 3) * 0.08;
+        m.userData.body.rotation.z = damp(m.userData.body.rotation.z, 0, 4, dt);
+        m.userData.body.rotation.x = damp(m.userData.body.rotation.x, 0, 4, dt);
+        fl.scale.set(1, 1, 0.35);
+        if (tr.t > 1.1 && tr.B.gate.lv > 0.8) {
+          tr.stage = 'enter';
+          tr.t = 0;
+          tr.a = m.position.clone();
+        }
+      } else if (tr.stage === 'enter') {
+        // accelerate into the energy surface; it flares as the ship passes through
+        const k = Math.min(1, tr.t / 0.6);
+        const c = this.gateCenter(tr.B, v);
+        m.position.lerpVectors(tr.a, c, k * k * k);
+        fl.scale.set(1, 1, 0.6 + k * 3);
+        m.scale.set(1.15 * (1 - k * 0.5), 1.15 * (1 - k * 0.5), 1.15 * (1 + k * 1.5));
+        if (k >= 1) {
+          tr.done = true;
+          tr.B.gate.flare.material.opacity = 1;
+          this.scene.remove(m);
+          const B = tr.B;
+          setTimeout(() => {
+            if (!B.gate.always && !(this.flight && (this.flight.to === B || this.flight.from === B)) && !this.traffic.some((t) => t.A === B || t.B === B)) B.gate.open = 0;
+          }, 900);
+        }
+      }
+    }
+    this.traffic = this.traffic.filter((t) => !t.done);
+  }
+  gateFront(isl, out) {
+    return this.gateCenter(isl, out).addScaledVector(isl.gate.out, -2.2);
+  }
+
+  makeIsland(w) {
+    const g = new THREE.Group();
+    g.position.set(...w.pos);
+    this.scene.add(g);
+    if (w.vortex) return this.makeVortex(w, g);
+    const sealed = !w.open;
+    const r = w.r;
+    const pal = (PAL[w.id] || PAL.moon).map((c, i) => (i < 5 ? new THREE.Color(c) : c));
+    const seed = w.pos[0] * 3.1 + w.pos[2] * 1.7;
+
+    const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+    let moon = null, crown = null;
+    if (w.id === 'moon') moon = this.moonOrb(g, r);
+    else if (w.id === 'maldek') {
+      for (let i = 0; i < 11; i++) {
+        const geo = new THREE.DodecahedronGeometry(rand(0.35, 1.0), 1);
+        this.roughen(geo, 0.25, seed + i, 0x4b4560, 0x6b6580);
+        const rock = new THREE.Mesh(geo, rockMat);
+        const a = (i / 11) * TAU;
+        rock.position.set(Math.cos(a) * r * 0.85, rand(-0.7, 0.7), Math.sin(a) * r * 0.85);
+        g.add(rock);
+      }
+    } else {
+      const parts = w.id === 'pleiades'
+        ? Array.from({ length: 7 }, (_, i) => ({ x: i ? Math.cos((i / 7) * TAU) * r * 0.75 : 0, z: i ? Math.sin((i / 7) * TAU) * r * 0.75 : 0, r: 0.8, y: rand(-0.4, 0.4) }))
+        : [{ x: 0, z: 0, r, y: 0 }];
+      for (const p of parts) this.terrainDisc(g, p, pal, seed + p.x * 5, rockMat, w);
+    }
+
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe0b85c, roughness: 0.35, metalness: 0.5 });
+    if (w.id === 'earth' || w.id === 'mars') {
+      for (let i = 0; i < 3; i++) {
+        const p = new THREE.Mesh(new THREE.ConeGeometry(0.34 - i * 0.06, 0.45 - i * 0.07, 4), gold);
+        p.rotation.y = Math.PI / 4;
+        p.position.set(-0.9 + i * 0.5, 0.42, 0.9 - i * 0.28);
+        g.add(p);
+      }
+    }
+    if (w.id === 'earth') {
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.9 });
+      for (let i = 0; i < 7; i++) {
+        const c = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.3, 0.55), 1), cloudMat);
+        c.scale.y = 0.5;
+        const a = rand(0, TAU), rr = rand(1, r * 0.85);
+        c.position.set(Math.cos(a) * rr, 1.3 + rand(0, 0.5), Math.sin(a) * rr);
+        g.add(c);
+      }
+    }
+    if (w.id === 'saturn') {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(r * 1.3, r * 1.6, 96).rotateX(-Math.PI / 2 + 0.3),
+        new THREE.MeshBasicMaterial({ color: glow(0xf0d9a8, 0.9), transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+      );
+      g.add(ring);
+    }
+    if (w.id === 'draco') {
+      const spikeGeo = new THREE.ConeGeometry(0.2, 1.3, 5);
+      for (let i = 0; i < 8; i++) {
+        const s = new THREE.Mesh(spikeGeo, new THREE.MeshStandardMaterial({ color: 0x24502a, flatShading: true }));
+        const a = rand(0, TAU), rr = rand(0.6, r * 0.8);
+        s.position.set(Math.cos(a) * rr, 0.6, Math.sin(a) * rr);
+        s.scale.y = rand(0.6, 1.3);
+        g.add(s);
+      }
+    }
+    if (w.under) this.underDecor(w, g, r);
+    if (w.id === 'nibiru') {
+      // a crown of crystal shards orbiting the wandering world: all pointing outward, on a thread of light
+      const shardMat = crystalMaterial(0xb070ff, 1.4);
+      const orbit = new THREE.Group();
+      orbit.position.y = 0.35;
+      g.add(orbit);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU, big = i % 2 === 0;
+        const s = new THREE.Mesh(crystalPoint(big ? 0.95 : 0.55, big ? 0.13 : 0.09, i + 3), shardMat);
+        s.position.set(Math.cos(a) * r * 1.38, 0, Math.sin(a) * r * 1.38);
+        s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0.45, Math.sin(a)).normalize());
+        orbit.add(s);
+      }
+      orbit.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.38, 0.018, 6, 160).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(0xc9a0ff, 1.6), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+      crown = orbit;
+    }
+
+    // atmosphere ring
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(r * 1.08, 0.045, 4, 72),
+      new THREE.MeshBasicMaterial({ color: glow(w.open ? 0x6fe7ff : w.next ? 0xffb86b : 0x8a7bff, w.open ? 2.4 : 1.4), transparent: true, opacity: 0.9 })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 0.35;
+    g.add(halo);
+
+    // every world sits inside a shimmering shield with a live energy grid: violet when sealed,
+    // amber for the next chapter, and cyan for an open world like Earth
+    let shield = null;
+    {
+      shield = new THREE.Mesh(
+        new THREE.SphereGeometry(r * 1.32, 32, 20),
+        new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          uniforms: { uTime: { value: 0 }, uFlash: { value: 0 }, uBeat: { value: 0 }, uC: { value: new THREE.Color(w.open ? 0x6fe7ff : w.next ? 0xffb86b : 0x9a7bff) } },
+          vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+          fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; uniform vec3 uC; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+            void main(){
+              float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.0);
+              vec3 p = normalize(vP);
+              // a live energy grid: lines of latitude and longitude, with pulses of power running along them
+              float la = asin(clamp(p.y, -1.0, 1.0)), lo = atan(p.z, p.x);
+              float gu = la / 3.14159265 * 10.0, gv = lo / 6.2831853 * 18.0;
+              float pole = 1.0 - smoothstep(0.8, 0.97, abs(p.y));
+              float wu = max(fwidth(gu) * 1.2, 0.004), wv = max(min(fwidth(gv), 0.2) * 1.2, 0.004);
+              float gLat = 1.0 - smoothstep(0.0, wu, abs(fract(gu + 0.5) - 0.5));
+              float gLon = (1.0 - smoothstep(0.0, wv, abs(fract(gv + 0.5) - 0.5))) * pole;
+              float runLon = gLon * smoothstep(0.82, 1.0, sin(la * 5.0 - uTime * 2.6 + floor(gv + 0.5) * 1.9));
+              float runLat = gLat * smoothstep(0.86, 1.0, sin(lo * 6.0 + uTime * 2.1 + floor(gu + 0.5) * 2.7));
+              float node = gLat * gLon * (0.6 + 0.4 * sin(uTime * 3.0 + floor(gu + 0.5) * 3.1 + floor(gv + 0.5)));
+              float lines = max(gLat, gLon) * 0.55 + (runLon + runLat) * 2.2 + node * 1.6;
+              // the grid breathes in time with the heart of Sol
+              float pulse = 0.72 + 0.15 * sin(uTime * 1.5 + p.y * 4.0) + uBeat * 0.5;
+              lines *= 1.0 + uBeat * 0.9;
+              // flare: a bright band sweeps over the shield when it is inspected
+              float sweep = (1.0 - smoothstep(0.0, 0.25, abs(p.y - (1.0 - uFlash * 2.2)))) * uFlash;
+              gl_FragColor = vec4(uC * (1.4 + sweep * 2.0 + lines * 0.6), (f * 0.34 + lines * (0.17 + uFlash * 0.3)) * pulse + sweep * 0.5);
+            }`,
+        })
+      );
+      g.add(shield);
+    }
+
+    // sealed worlds show a glowing seal rune when inspected
+    let seal = null;
+    if (sealed) {
+      seal = new THREE.Sprite(new THREE.SpriteMaterial({ map: sealTexture(), color: glow(w.next ? 0xffb86b : 0xb59bff, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      seal.scale.setScalar(r * 1.6);
+      seal.position.y = r * 0.6 + 0.8;
+      g.add(seal);
+    }
+
+    // mission sites on open worlds: light pillars you can tap
+    const pins = [];
+    if (w.sites) {
+      for (const mid of w.missions) {
+        const [px, pz] = w.sites[mid];
+        const pg = new THREE.Group();
+        pg.position.set(px, 0.55, pz);
+        const gemMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.5) });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), gemMat);
+        gem.scale.set(1, 1.7, 1);
+        gem.position.y = 1.2;
+        pg.add(gem);
+        const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.4, 8, 1, true), beamMat);
+        beam.position.y = 1.2;
+        pg.add(beam);
+        const ringMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.38, 32).rotateX(-Math.PI / 2), ringMat);
+        ring.position.y = 0.05;
+        pg.add(ring);
+        const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.y = 1.2;
+        hit.userData = { id: w.id, mission: mid };
+        pg.add(hit);
+        g.add(pg);
+        this.pinPicks = this.pinPicks || [];
+        this.pinPicks.push(hit);
+        pins.push({ mid, g: pg, gem, gemMat, beamMat, ringMat, ring });
+      }
+    }
+
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(r * 1.35, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.userData.id = w.id;
+    g.add(pick);
+    this.pickables.push(pick);
+    return { w, g, halo, shield, seal, pins, moon, crown, base: g.position.clone(), phase: Math.random() * 10 };
+  }
+
+  // the Moon is no rock: it is the luminary of the night, a lamp of cold plasma that
+  // mirrors the Earth (its face shows Earth's lands, reversed) and lights the worlds near it
+  moonOrb(g, r) {
+    const R = r * 0.65;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uMap: { value: new THREE.CanvasTexture(earthMapCanvas(512, true)) } },
+      vertexShader: `varying vec3 vL; varying vec3 vN; varying vec3 vV;
+        void main(){
+          vL = normalize(position);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `uniform float uTime; uniform sampler2D uMap; varying vec3 vL; varying vec3 vN; varying vec3 vV; ${NOISE_GLSL}
+        void main(){
+          float n = fb(vL * 2.2 + vec3(0.0, uTime * 0.12, uTime * 0.08));
+          float n2 = fb(vL * 5.0 - vec3(uTime * 0.25, 0.0, 0.0));
+          vec3 c = mix(vec3(0.16, 0.22, 0.42), vec3(0.3, 0.38, 0.6), n) * (0.8 + 0.4 * n2);
+          // Earth's map wrapped round the whole orb: the north at the top, the ice wall at the bottom
+          float th = acos(clamp(vL.y, -1.0, 1.0)) / 3.14159265, az = atan(vL.z, vL.x);
+          float land = texture2D(uMap, 0.5 + vec2(cos(az), sin(az)) * th * 0.49).r;
+          // the lands glow silver: the Earth's map, written in light
+          c = mix(c, vec3(0.92, 0.96, 1.05) * (0.85 + 0.25 * n2), smoothstep(0.25, 0.75, land));
+          float f = pow(1.0 - max(0.0, dot(vN, vV)), 2.2);
+          c += vec3(0.55, 0.75, 1.2) * f * 0.9;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), mat);
+    orb.position.y = 1.0;
+    g.add(orb);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xbcd4ff, 0.45), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.setScalar(R * 3.4);
+    halo.position.copy(orb.position);
+    g.add(halo);
+    const light = new THREE.PointLight(0xbcd4ff, 7, 18, 2);
+    light.position.copy(orb.position);
+    g.add(light);
+    return mat;
+  }
+
+  // what each people of the hollow realm builds
+  underDecor(w, g, r) {
+    const at = (a, rr, y) => new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    if (w.id === 'crystal') {
+      const m = crystalMaterial(0x7fd8f0, 1.2);
+      for (let i = 0; i < 8; i++) {
+        const h = rand(0.9, 2.4);
+        const s = new THREE.Mesh(i ? crystalPoint(h, 0.17, i + 1) : crystalCluster(4, 7, 2.6), m);
+        s.position.copy(at(rand(0, TAU), i ? rand(0.5, r * 0.75) : 0, 0.3));
+        s.rotation.set(rand(-0.15, 0.15), rand(0, TAU), rand(-0.15, 0.15));
+        g.add(s);
+      }
+    } else if (w.id === 'giants') {
+      const stone = new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 0.9, flatShading: true });
+      for (let i = 0; i < 4; i++) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.2, 0.32), stone);
+        c.position.set(i < 2 ? -0.7 : 0.7, 1.4, i % 2 ? -0.5 : 0.5);
+        g.add(c);
+      }
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.3, 1.5), stone);
+      lintel.position.y = 2.6;
+      g.add(lintel);
+    } else if (w.id === 'telepaths') {
+      const stem = new THREE.MeshStandardMaterial({ color: 0xd8c8ff, roughness: 0.7 });
+      const cap = new THREE.MeshBasicMaterial({ color: glow(0xc9a8ff, 1.5) });
+      for (let i = 0; i < 7; i++) {
+        const h = rand(0.5, 1.2), p = at(rand(0, TAU), rand(0.3, r * 0.75), 0.45);
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, h, 5), stem);
+        s.position.copy(p).setY(p.y + h / 2);
+        const c = new THREE.Mesh(new THREE.SphereGeometry(rand(0.22, 0.4), 10, 6, 0, TAU, 0, Math.PI / 2), cap);
+        c.position.copy(p).setY(p.y + h);
+        g.add(s, c);
+      }
+    } else if (w.id === 'keepers') {
+      const leaf = new THREE.MeshStandardMaterial({ color: 0x2f6a34, roughness: 0.9, flatShading: true });
+      for (let i = 0; i < 10; i++) {
+        const h = rand(1.2, 2.4);
+        const t = new THREE.Mesh(new THREE.ConeGeometry(rand(0.3, 0.5), h, 6), leaf);
+        t.position.copy(at(rand(0, TAU), rand(0.3, r * 0.8), 0.45 + h / 2));
+        g.add(t);
+      }
+    } else if (w.id === 'raptors') {
+      const bone = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.6 });
+      for (let i = 0; i < 7; i++) {
+        const a = rand(0, TAU), h = rand(0.8, 1.6);
+        const s = new THREE.Mesh(new THREE.ConeGeometry(0.1, h, 5), bone);
+        s.position.copy(at(a, rand(0.6, r * 0.8), 0.45 + h / 2));
+        s.rotation.z = Math.cos(a) * 0.4;
+        s.rotation.x = -Math.sin(a) * 0.4;
+        g.add(s);
+      }
+    }
+  }
+
+  // Inner Earth: a glowing whirlpool in the sea, a way down to the hollow realm
+  makeVortex(w, g) {
+    const swirl = swirlMaterial(0x2aff9a, 0xfff2c0);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(w.r, 64).rotateX(-Math.PI / 2), swirl);
+    g.add(disc);
+    this.vortexSwirls = this.vortexSwirls || [];
+    this.vortexSwirls.push(swirl);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(w.r, 0.08, 6, 64), new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 2.4) }));
+    rim.rotation.x = Math.PI / 2;
+    g.add(rim);
+    const stone = new THREE.MeshStandardMaterial({ color: 0x3a4a44, roughness: 0.9, flatShading: true });
+    const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 1.2), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 6), stone);
+      p.position.set(Math.cos(a) * (w.r + 0.8), 1.1, Math.sin(a) * (w.r + 0.8));
+      g.add(p);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 8, 1, true), beamMat);
+      b.position.set(p.position.x, 6.5, p.position.z);
+      g.add(b);
+    }
+    const seal = new THREE.Sprite(new THREE.SpriteMaterial({ map: sealTexture(), color: glow(0x7fe0a0, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    seal.scale.setScalar(w.r * 1.6);
+    seal.position.y = 3;
+    g.add(seal);
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(w.r * 1.3, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.userData.id = w.id;
+    g.add(pick);
+    this.pickables.push(pick);
+    return { w, g, halo: rim, shield: null, seal, pins: [], base: g.position.clone(), phase: Math.random() * 10 };
+  }
+
+  // a floating disc of land: noise terrain on top, rocky roots below
+  terrainDisc(g, p, pal, seed, rockMat, w) {
+    const r = p.r;
+    const top = new THREE.RingGeometry(0.001, r, 72, 18);
+    const fq = 0.55 * clamp(2.4 / r, 1, 2.6), hMax = 0.75 * clamp(r / 3.2, 0.4, 1), rock = new THREE.Color(0x6e6a72);
+    top.rotateX(-Math.PI / 2);
+    const pos = top.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const c = new THREE.Color();
+    const sea = pal[5];
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const d = Math.hypot(x, z) / r;
+      let h = fbm(x * fq + seed, z * fq - seed, 4);
+      h -= Math.max(0, d - 0.75) * 0.9; // edges sink to the shore
+      let y;
+      if (h < sea) {
+        y = 0.02;
+        c.copy(pal[0]).multiplyScalar(0.75 + (h / sea) * 0.35);
+      } else {
+        const k = clamp((h - sea) / (0.72 - sea), 0, 1); // 0 at the shore, 1 at the highest peaks
+        y = 0.02 + k * k * hMax;
+        if (k < 0.07) c.copy(pal[1]);
+        else if (k < 0.55) c.copy(pal[2]).lerp(pal[3], (k - 0.07) / 0.48);
+        else if (k < 0.88) c.copy(pal[3]).lerp(rock, (0.35 * (k - 0.55)) / 0.33);
+        else c.copy(pal[4]).lerp(pal[3], 0.25);
+      }
+      // fine grain, so the land is never one flat colour
+      c.multiplyScalar(0.86 + 0.26 * fbm(x * 3.1 - seed, z * 3.1 + seed, 2));
+      if (d > 0.985) y = -0.05;
+      pos.setY(i, y);
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
+    }
+    top.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    top.computeVertexNormals();
+    const topMesh = new THREE.Mesh(top, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true }));
+    topMesh.position.set(p.x, p.y, p.z);
+    g.add(topMesh);
+    // glossy water sheet
+    if (sea > 0.33) {
+      const water = new THREE.Mesh(
+        new THREE.CircleGeometry(r * 0.985, 56).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: pal[0], roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.55 })
+      );
+      water.position.set(p.x, p.y + 0.05, p.z);
+      g.add(water);
+    }
+    // earthy side wall
+    const side = new THREE.CylinderGeometry(r, r * 0.95, 0.5, 56, 2, true);
+    const sp = side.attributes.position, sc = new Float32Array(sp.count * 3);
+    const band = pal[2].clone().multiplyScalar(0.8), dirt = new THREE.Color(0x4a3a30);
+    for (let i = 0; i < sp.count; i++) {
+      const t = (sp.getY(i) + 0.25) / 0.5;
+      c.copy(dirt).lerp(band, t > 0.8 ? 1 : 0);
+      sc[i * 3] = c.r;
+      sc[i * 3 + 1] = c.g;
+      sc[i * 3 + 2] = c.b;
+    }
+    side.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+    const sideMesh = new THREE.Mesh(side, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
+    sideMesh.position.set(p.x, p.y - 0.28, p.z);
+    g.add(sideMesh);
+    // rocky roots
+    const under = new THREE.ConeGeometry(r * 0.95, r * 1.35, 18, 5);
+    under.rotateX(Math.PI);
+    this.roughen(under, r * 0.12, seed, 0x3a2f45, 0x5a4a60);
+    const um = new THREE.Mesh(under, rockMat);
+    um.position.set(p.x, p.y - 0.53 - r * 0.675, p.z);
+    g.add(um);
+    // crystal veins glowing under the rock
+    const cm = crystalMaterial(w.open ? 0x6fe7ff : 0x9a7bff, 1.2);
+    for (let i = 0; i < 3; i++) {
+      const a = rand(0, TAU);
+      const s = new THREE.Mesh(crystalCluster(seed + i, 4, r * 0.3), cm);
+      s.position.set(p.x + Math.cos(a) * r * 0.5, p.y - 0.55 - rand(0, r * 0.45), p.z + Math.sin(a) * r * 0.5);
+      s.rotation.set(Math.PI + rand(-0.4, 0.4), rand(0, TAU), 0); // hanging from the rock
+      g.add(s);
+    }
+  }
+
+  roughen(geo, amt, seed, c1, c2) {
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const a = new THREE.Color(c1), b = new THREE.Color(c2), c = new THREE.Color();
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const n = fbm(v.x * 1.3 + seed, v.z * 1.3 + v.y * 0.7, 3);
+      const len = Math.hypot(v.x, v.z);
+      if (len > 0.001) {
+        v.x += (v.x / len) * (n - 0.5) * amt * 2;
+        v.z += (v.z / len) * (n - 0.5) * amt * 2;
+      }
+      pos.setXYZ(i, v.x, v.y, v.z);
+      c.copy(a).lerp(b, n);
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+  }
+
+  routeCurve(a, b) {
+    const A = this.island(a), B = this.island(b);
+    const p0 = A.base.clone().add(new THREE.Vector3(0, 0.4, 0));
+    const p2 = B.base.clone().add(new THREE.Vector3(0, 0.4, 0));
+    const mid = p0.clone().add(p2).multiplyScalar(0.5);
+    mid.y += p0.distanceTo(p2) * 0.22 + 1.5;
+    return new THREE.QuadraticBezierCurve3(p0, mid, p2);
+  }
+
+  buildRoutes() {
+    this.routeMats = [];
+    for (const [a, b] of ROUTES) {
+      const open = this.island(a).w.open && (this.island(b).w.open || this.island(b).w.next);
+      const curve = this.routeCurve(a, b);
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(open ? 0x6fe7ff : 0x6a5aa8) }, uA: { value: open ? 1 : 0.35 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
+          void main(){
+            float dash = smoothstep(0.35, 0.5, fract(vUv.x * 18.0 - uTime * 0.7)) * (1.0 - smoothstep(0.65, 0.85, fract(vUv.x * 18.0 - uTime * 0.7)));
+            float ends = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+            gl_FragColor = vec4(uC * 1.8, (0.18 + dash * 0.8) * ends * uA);
+          }`,
+      });
+      this.routeMats.push(mat);
+      this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.05, 5, false), mat));
+    }
+  }
+
+  // ------------------------------------------------------------ ship
+  buildShip() {
+    // machined ivory-and-gold light-ship (ships.js)
+    const { ship, body, engine } = makeLightShip();
+    ship.scale.setScalar(1.7);
+    this.ship = ship;
+    this.shipBody = body;
+    this.engine = engine;
+    this.scene.add(ship);
+
+    // ribbon trail
+    this.trailN = 48;
+    this.trailPts = [];
+    const geo = new THREE.BufferGeometry();
+    this.trailPos = new Float32Array(this.trailN * 2 * 3);
+    this.trailCol = new Float32Array(this.trailN * 2 * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.trailCol, 3).setUsage(THREE.DynamicDrawUsage));
+    const idx = [];
+    for (let i = 0; i < this.trailN - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    geo.setIndex(idx);
+    this.trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.trail.frustumCulled = false;
+    this.scene.add(this.trail);
+  }
+
+  hoverPoint(id, t, out) {
+    const isl = this.island(id);
+    const r = isl.w.r;
+    const a = t * 0.5;
+    return out.set(isl.g.position.x + Math.cos(a) * r * 0.75, isl.g.position.y + r * 0.35 + 1.6, isl.g.position.z + Math.sin(a) * r * 0.75);
+  }
+
+  placeShip(instant) {
+    const p = this.hoverPoint(this.shipAt, this.t, new THREE.Vector3());
+    this.ship.position.copy(p);
+    if (instant) this.trailPts = [];
+  }
+
+  // travel by stargate: fly into this world's gate, warp, fly out of the destination gate
+  goTo(id) {
+    if (this.inWorld) {
+      if (id !== this.worldMap.id) {
+        this.exitWorld(true);
+        this.goTo(id);
+      }
+      return;
+    }
+    if (this.inside) {
+      this.inner.select(id);
+      return;
+    }
+    if (this.launching || this.trip) return;
+    // away in another dome: cross back home first, then go on to the world
+    if (this.atDome !== null) {
+      this.travelTo({ home: true, next: id });
+      return;
+    }
+    this.domeView = null;
+    const isl = this.island(id);
+    // sealed worlds are inspected from afar; the ship only travels between open worlds
+    if (!isl.w.open || id === this.shipAt) {
+      if (!this.flight) this.inspect(id);
+      return;
+    }
+    this.sel = id;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    if (this.flight) return; // already travelling
+    const from = this.island(this.shipAt), to = this.island(id);
+    const p0 = this.ship.position.clone();
+    const front = this.gateFront(from, new THREE.Vector3());
+    const mid = p0.clone().add(front).multiplyScalar(0.5);
+    mid.y += 1.5;
+    this.flight = { stage: 'out', t: 0, dur: 0.85, id, from, to, curve: new THREE.QuadraticBezierCurve3(p0, mid, front) };
+    from.gate.open = 1;
+    this.app.sfx.play('whoosh');
+  }
+
+  updateFlight(dt) {
+    const F = this.flight, ship = this.ship;
+    F.t += dt / F.dur;
+    const k = Math.min(1, F.t);
+    if (F.stage === 'out') {
+      ship.position.copy(F.curve.getPoint(easeInOut(k)));
+      if (k >= 1) {
+        F.stage = 'in';
+        F.t = 0;
+        F.dur = 0.4;
+        F.a = ship.position.clone();
+      }
+    } else if (F.stage === 'in') {
+      const c = this.gateCenter(F.from, new THREE.Vector3());
+      ship.position.lerpVectors(F.a, c, k * k);
+      if (k >= 1) {
+        F.stage = 'warp';
+        F.t = 0;
+        F.dur = 0.55;
+        ship.visible = false;
+        this.trailPts = [];
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+        F.to.gate.open = 1;
+        this.focusTarget.copy(F.to.gate.base);
+        this.focus.copy(F.to.gate.base);
+      }
+    } else if (F.stage === 'warp') {
+      if (k >= 1) {
+        F.stage = 'exit';
+        F.t = 0;
+        F.dur = 1.1;
+        F.from.gate.open = 0;
+        const c = this.gateCenter(F.to, new THREE.Vector3());
+        const fr = this.gateFront(F.to, new THREE.Vector3());
+        const hv = this.hoverPoint(F.to.w.id, this.t + 1.1, new THREE.Vector3());
+        F.curve = new THREE.QuadraticBezierCurve3(c, fr, hv);
+        ship.position.copy(c);
+        ship.visible = true;
+      }
+    } else if (F.stage === 'exit') {
+      ship.position.copy(F.curve.getPoint(easeInOut(k)));
+      if (k >= 1) {
+        F.to.gate.open = 0;
+        this.arrive(F.id);
+      }
+    }
+  }
+
+  arrive(id) {
+    this.shipAt = id;
+    this.flight = null;
+    this.inspect(id);
+  }
+
+  // ------------------------------------------------------------ journeys to other domes
+  // Home ↔ the Crimson Reach goes through Nibiru's rift gate. Every other crossing dives
+  // into Sol, the black sun at the core of each globe, and rides the wormhole to the next one.
+  domeHover(i, t, out) {
+    const o = this.outer[i], D = o.D, a = t * 0.4;
+    out.copy(D.pos).addScaledVector(o.toHome, D.r * 1.3);
+    out.x += Math.cos(a) * 1.5;
+    out.y += D.r * 0.28 + Math.sin(a * 1.3) * 0.6;
+    out.z += Math.sin(a) * 1.5;
+    return out;
+  }
+
+  domeSol(i) {
+    return this.outer[i].sol.g.getWorldPosition(new THREE.Vector3());
+  }
+
+  arc(p0, p1, lift) {
+    const a = p0.clone(), b = p1.clone();
+    const m = a.clone().add(b).multiplyScalar(0.5);
+    m.y += lift;
+    return new THREE.QuadraticBezierCurve3(a, m, b);
+  }
+
+  snapCam(focus, dist, pitch, yaw) {
+    this.focus.copy(focus);
+    this.focusTarget.copy(focus);
+    this.dist = dist * this.zoom * (this.portrait ? 1.25 : 1);
+    this.pitch = this.pitchTarget = pitch;
+    if (yaw !== undefined) this.yaw = yaw;
+  }
+
+  snapUnder() {
+    const v = this.island('inner').base;
+    this.snapCam(this.sol.g.position.clone().lerp(this.ship.position, 0.4), 26, 0.1, Math.atan2(v.x, v.z) + Math.PI / 2);
+  }
+
+  legsOut(a, rift) {
+    const ship = this.ship;
+    if (a === null && rift) {
+      const nib = this.island('nibiru');
+      return [
+        { cam: 'chase', speed: 16, min: 1.0, max: 2.6, start: () => (nib.gate.open = 1), make: () => this.arc(ship.position, this.gateFront(nib, new THREE.Vector3()), 3) },
+        { cam: 'chase', dur: 0.45, ease: 'in', make: () => new THREE.LineCurve3(ship.position.clone(), this.gateCenter(nib, new THREE.Vector3())) },
+      ];
+    }
+    if (a === null) {
+      const inner = this.island('inner');
+      const vp = inner.g.position;
+      return [
+        { cam: 'chase', speed: 16, min: 1.0, max: 2.4, make: () => this.arc(ship.position, vp.clone().setY(vp.y + 3.5), 2.5) },
+        { cam: 'chase', dur: 0.5, ease: 'in', make: () => new THREE.LineCurve3(ship.position.clone(), vp.clone().setY(vp.y - 0.6)),
+          end: () => { this.app.ui.warp(); this.app.sfx.play('portal'); } },
+        { cam: 'under', dur: 2.3, start: () => { this.trailPts = []; this.snapUnder(); }, make: () => this.innerRoad, end: () => (this.solPulse = 1) },
+      ];
+    }
+    if (a === 0 && rift) {
+      const M = this.riftMouth;
+      return [
+        { cam: 'chase', speed: 16, min: 1.0, max: 2.2, make: () => this.arc(ship.position, M.front, 2) },
+        { cam: 'chase', dur: 0.45, ease: 'in', make: () => new THREE.LineCurve3(ship.position.clone(), M.pos.clone()) },
+      ];
+    }
+    return [{ cam: 'chase', speed: 18, min: 1.2, max: 2.4, make: () => this.arc(ship.position, this.domeSol(a), -2), end: () => (this.outer[a].sol.pulse = 1) }];
+  }
+
+  legTunnel(b) {
+    const L = this.tunL, base = this.tunnel.position;
+    // the destination's colour swirls over a deep violet void
+    const col = b === null ? [0x7fe0ff, 0x1e0c4a] : [this.outer[b].D.col, 0x1e0c4a];
+    return {
+      cam: 'tunnel', dur: 2.9,
+      make: () => new THREE.LineCurve3(base.clone().add(new THREE.Vector3(0, 0, -L / 2 + 14)), base.clone().add(new THREE.Vector3(0, 0, L / 2 - 9))),
+      start: () => {
+        this.tunnel.visible = true;
+        this.tunMat.uniforms.uA.value.set(col[0]);
+        this.tunMat.uniforms.uB.value.set(col[1]);
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+        this.trailPts = [];
+        this.ship.rotation.set(0, 0, 0);
+        this.shipBody.rotation.set(0, 0, 0);
+      },
+      end: () => {
+        this.tunnel.visible = false;
+        this.camera.up.set(0, 1, 0);
+        this.camera.fov = this.portrait ? 58 : 45;
+        this.camera.updateProjectionMatrix();
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+        this.trailPts = [];
+      },
+    };
+  }
+
+  legsIn(b, rift) {
+    const ship = this.ship;
+    const chaseFrom = (p) => {
+      ship.position.copy(p);
+      this.trailPts = [];
+      this.snapCam(p, 15, 0.42);
+    };
+    if (b === null && rift) {
+      const nib = this.island('nibiru');
+      const gc = this.gateCenter(nib, new THREE.Vector3());
+      return [{ cam: 'chase', dur: 1.7, start: () => { chaseFrom(gc); nib.gate.open = 1; },
+        make: () => new THREE.QuadraticBezierCurve3(gc.clone(), this.gateFront(nib, new THREE.Vector3()), this.hoverPoint(this.shipAt, this.t + 1.7, new THREE.Vector3())),
+        end: () => (nib.gate.open = 0) }];
+    }
+    if (b === null) {
+      const vp = this.island('inner').g.position;
+      const road = this.innerRoad;
+      return [
+        { cam: 'under', dur: 2.0, start: () => { ship.position.copy(this.sol.g.position); this.trailPts = []; this.solPulse = 1; this.snapUnder(); },
+          make: () => ({ getPoint: (k, o) => road.getPoint(1 - k, o) }) },
+        { cam: 'chase', dur: 1.9, start: () => { this.app.ui.warp(); this.app.sfx.play('portal'); chaseFrom(vp.clone().setY(vp.y + 0.6)); },
+          make: () => new THREE.QuadraticBezierCurve3(vp.clone().setY(vp.y + 0.6), vp.clone().setY(vp.y + 5), this.hoverPoint(this.shipAt, this.t + 1.9, new THREE.Vector3())) },
+      ];
+    }
+    if (b === 0 && rift) {
+      const M = this.riftMouth;
+      return [{ cam: 'chase', dur: 1.7, start: () => chaseFrom(M.pos),
+        make: () => new THREE.QuadraticBezierCurve3(M.pos.clone(), M.front.clone(), this.domeHover(0, this.t + 1.7, new THREE.Vector3())) }];
+    }
+    const o = this.outer[b];
+    return [{ cam: 'chase', dur: 2.0, start: () => { chaseFrom(this.domeSol(b)); o.sol.pulse = 1; },
+      make: () => {
+        const s = this.domeSol(b);
+        return new THREE.QuadraticBezierCurve3(s, s.clone().addScaledVector(o.toHome, o.D.r * 0.9), this.domeHover(b, this.t + 2.0, new THREE.Vector3()));
+      } }];
+  }
+
+  // the way between domes opens once Earth's chapter is won
+  riftOpen() {
+    return (this.app.save.stars[LIBERATED_BY.earth] || 0) > 0;
+  }
+
+  // the first crossing to each dome is guarded by the Gate Warden; after that the route is charted
+  charted(b) {
+    return b === null || this.app.save.charted.includes(b);
+  }
+
+  // the button that takes you to a dome: through Nibiru's rift from home to the nearest, else through Sol
+  travelLabel(di, land) {
+    const rift = this.atDome === null && di === 0;
+    return (rift ? '⟿ Through the rift' : '◐ Travel through Sol') + (land ? ' to land here' : '');
+  }
+
+  legsGate(b) {
+    const base = this.legTunnel(b), L = this.tunL, P = this.tunnel.position;
+    const at = (z) => P.clone().add(new THREE.Vector3(0, 0, z));
+    return [
+      { cam: 'tunnel', dur: 1.3, start: base.start, make: () => new THREE.LineCurve3(at(-L / 2 + 14), at(GATE.shipZ)) },
+      { cam: 'tunnel', gate: true, dur: 1, start: () => this.startGate(b), make: () => ({ getPoint: (k, o) => o.copy(this.ship.position) }) },
+      { cam: 'tunnel', dur: 1.2, make: () => new THREE.LineCurve3(this.ship.position.clone(), at(L / 2 - 9)), end: base.end },
+    ];
+  }
+
+  startGate(b) {
+    this.app.ui.hide('ow');
+    this.gate = new GateRun(this, (ok, orbs) => this.endGate(ok, orbs, b));
+  }
+
+  endGate(ok, orbs, b) {
+    const T = this.trip, S = this.app.save;
+    this.gate.dispose();
+    this.gate = null;
+    this.app.ui.show('ow');
+    // the crystals you caught are yours only if you get through
+    if (ok) S.crystals += orbs * 2;
+    if (ok && !S.charted.includes(b)) S.charted.push(b);
+    this.app.saveNow();
+    document.getElementById('owCry').textContent = S.crystals;
+    if (!ok) {
+      // thrown back down the wormhole, to where you set out from
+      const L = this.tunL, P = this.tunnel.position, end = T.legs[T.i + 1].end;
+      T.legs = [
+        ...T.legs.slice(0, T.i + 1),
+        { cam: 'tunnel', dur: 1.4, make: () => new THREE.LineCurve3(this.ship.position.clone(), P.clone().add(new THREE.Vector3(0, 0, -L / 2 + 12))), end },
+        ...this.legsIn(T.from, T.rift),
+      ];
+      T.dest = T.from;
+      T.failed = true;
+    }
+    this.nextLeg();
+  }
+
+  travelTo(dest) {
+    if (this.trip || this.flight || this.launching) return;
+    const a = this.atDome, b = dest.home ? null : dest.dome;
+    if (a === b) return;
+    // the way home is never shut
+    if (b !== null && !this.riftOpen()) {
+      this.app.ui.toast(`The way is shut. Win <b>${MISSIONS[LIBERATED_BY.earth].name}</b> on Earth to open it.`, 3.5);
+      return;
+    }
+    const rift = (a === null && b === 0) || (a === 0 && b === null);
+    const mid = this.charted(b) ? [this.legTunnel(b)] : this.legsGate(b);
+    this.trip = { legs: [...this.legsOut(a, rift), ...mid, ...this.legsIn(b, rift)], i: -1, t: 0, k: 0, dest: b, next: dest.next, world: dest.world || 0, from: a, rift };
+    this.domeView = null;
+    this.sel = null;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.app.sfx.play('whoosh');
+    this.nextLeg();
+  }
+
+  nextLeg() {
+    const T = this.trip;
+    if (T.i >= 0 && T.legs[T.i].end) T.legs[T.i].end();
+    T.i++;
+    if (T.i >= T.legs.length) {
+      this.finishTrip();
+      return;
+    }
+    const L = T.legs[T.i];
+    if (L.start) L.start();
+    L.curve = L.make();
+    if (L.speed) L.dur = clamp(L.curve.getLength() / L.speed, L.min || 0.6, L.max || 2.6);
+    T.t = 0;
+  }
+
+  updateTrip(dt) {
+    const T = this.trip, L = T.legs[T.i];
+    if (L.gate) {
+      // the Gate Warden: the run moves the ship and ends the leg itself
+      if (this.gate) this.gate.update(dt);
+      return;
+    }
+    T.t += dt / L.dur;
+    const k = Math.min(1, T.t);
+    T.k = k;
+    L.curve.getPoint(L.ease === 'in' ? k * k : easeInOut(k), this.ship.position);
+    if (L.cam === 'tunnel') {
+      // a little drift so the ship feels alive inside the wormhole
+      this.ship.position.x += Math.sin(this.t * 2.3) * 0.5;
+      this.ship.position.y += Math.cos(this.t * 1.9) * 0.35;
+    }
+    if (k >= 1) this.nextLeg();
+  }
+
+  tripCam() {
+    return this.trip ? this.trip.legs[this.trip.i].cam : null;
+  }
+
+  finishTrip() {
+    const T = this.trip;
+    this.trip = null;
+    if (T.dest === null) {
+      this.atDome = null;
+      this.domeView = null;
+      this.app.ui.domeButton(false);
+      if (T.next && T.next !== this.shipAt) this.goTo(T.next);
+      else this.arrive(T.next || this.shipAt);
+    } else if (T.failed) {
+      // thrown back to the dome you set out from
+      this.atDome = T.dest;
+      this.viewDome(T.dest);
+    } else {
+      // you crossed the void: land inside the world you chose (zoom out to see the whole dome)
+      this.atDome = T.dest;
+      this.domeView = T.dest;
+      const S = this.app.save, first = !S.landed.includes(T.dest);
+      if (first) {
+        S.landed.push(T.dest);
+        S.crystals += LAND_REWARD;
+        this.app.saveNow();
+      }
+      this.landing = { first, reward: first ? LAND_REWARD : 0 };
+      this.enterWorld(`outer:${T.dest}:${T.world}`);
+    }
+  }
+
+  // Beyond the universe: seen only when you zoom all the way out. The Source shines above
+  // everything, and a thread of light rises to it from every dome and from home.
+  buildSourceView() {
+    const g = new THREE.Group(), C = this.uniCentre;
+    const top = new THREE.Vector3(C.x, 430, C.z);
+    this.srcView = { g, top, mats: [], sprites: [], u: 0 };
+    const add = (o) => {
+      g.add(o);
+      return o;
+    };
+    const sprite = (col, k, size) => {
+      const sp = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(col, k), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
+      sp.scale.setScalar(size);
+      sp.position.copy(top);
+      this.srcView.sprites.push(sp);
+      return sp;
+    };
+    this.srcView.core = add(new THREE.Mesh(new THREE.SphereGeometry(16, 32, 20), new THREE.MeshBasicMaterial({ color: glow(0xfff4dc, 3), transparent: true, opacity: 0, depthWrite: false, fog: false })));
+    this.srcView.core.position.copy(top);
+    this.srcView.corona = sprite(0xffe6b0, 1.3, 230);
+    sprite(0xc9a8ff, 0.6, 520);
+    const edge = (geo, col) => {
+      const m = add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: glow(col, 1.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
+      m.position.copy(top);
+      return m;
+    };
+    this.srcView.shells = [edge(new THREE.IcosahedronGeometry(40, 0), 0xffe6b0), edge(new THREE.DodecahedronGeometry(62, 0), 0xd9c8ff)];
+    // the threads: from every dome, and from home, up to the Source
+    const thread = (from, col, o) => {
+      const mid = from.clone().lerp(top, 0.5).add(new THREE.Vector3(from.x - C.x, 0, from.z - C.z).multiplyScalar(0.35));
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(col).lerp(new THREE.Color(0xfff0d0), 0.35) }, uO: { value: o }, uA: { value: 0 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uO; uniform float uA; varying vec2 vUv;
+          void main(){
+            float pulse = smoothstep(0.82, 1.0, sin(vUv.x * 34.0 - uTime * 2.4 + uO * 5.0));
+            float fade = smoothstep(0.0, 0.06, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+            gl_FragColor = vec4(uC * (0.3 + pulse * 1.7) * fade * uA, 1.0);
+          }`,
+      });
+      this.srcView.mats.push(mat);
+      add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, top), 80, 0.9, 6, false), mat));
+    };
+    this.outer.forEach((o, i) => thread(o.D.pos.clone().setY(o.D.pos.y + o.D.r * 0.62), o.D.col, i));
+    thread(new THREE.Vector3(0, 30, 0), 0x6fe7ff, 7);
+    this.srcView.pick = add(new THREE.Mesh(new THREE.SphereGeometry(70, 8, 6), new THREE.MeshBasicMaterial({ visible: false })));
+    this.srcView.pick.position.copy(top);
+    g.visible = false;
+    this.scene.add(g);
+    this.buildCosmos();
+  }
+
+  // Further out still: our whole universe is one bubble of light, and other universes hang round
+  // the Source like the petals of a flower, each on its own thread.
+  buildCosmos() {
+    const top = this.srcView.top, C = this.uniCentre, g = new THREE.Group();
+    const K = { g, mats: [], points: [], u: 0 };
+    this.cosmos = K;
+    const bubble = (pos, R, col) => {
+      const m = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+        uniforms: { uC: { value: new THREE.Color(col) }, uA: { value: 0 } },
+        vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0); gl_FragColor = vec4(uC * (0.025 + f * 0.85) * uA, 1.0); }',
+      });
+      K.mats.push(m);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), m);
+      b.position.copy(pos);
+      g.add(b);
+      return b;
+    };
+    const glints = (pos, R, cols, n) => {
+      const pts = new Float32Array(n * 3), cs = new Float32Array(n * 3), c = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const v = new THREE.Vector3().randomDirection().multiplyScalar(R * Math.cbrt(Math.random()) * 0.8);
+        v.y *= 0.45;
+        pts.set([pos.x + v.x, pos.y + v.y, pos.z + v.z], i * 3);
+        c.set(cols[i % cols.length]);
+        cs.set([c.r, c.g, c.b], i * 3);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(cs, 3));
+      const pm = new THREE.PointsMaterial({ size: 3.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      K.points.push(pm);
+      g.add(new THREE.Points(geo, pm));
+    };
+    const thread = (from, col, R) => {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(col).lerp(new THREE.Color(0xfff0d0), 0.4) }, uA: { value: 0 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
+          void main(){
+            float pulse = smoothstep(0.85, 1.0, sin(vUv.x * 18.0 - uTime * 1.6));
+            float fade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.9, 1.0, vUv.x));
+            gl_FragColor = vec4(uC * (0.35 + pulse * 1.6) * fade * uA, 1.0);
+          }`,
+      });
+      K.mats.push(mat);
+      const start = from.clone().add(top.clone().sub(from).normalize().multiplyScalar(R));
+      const mid = start.clone().lerp(top, 0.5).add(new THREE.Vector3(0, 60, 0));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(start, mid, top.clone()), 60, 3, 6, false), mat));
+    };
+    // our own universe: every dome in one bubble
+    const ourR = 330;
+    K.ours = bubble(C.clone(), ourR, 0x8fd8ff);
+    // the others, round the Source like petals
+    const others = [
+      [0xff7ab0, 190], [0xffd27a, 220], [0x7affc8, 170], [0xb08aff, 230], [0xff9a5a, 160], [0x7fb8ff, 210], [0xe0a0ff, 180],
+    ];
+    others.forEach(([col, R], i) => {
+      // evenly round the Source, some a little higher, some lower: a flower of universes
+      const a = (i / others.length) * Math.PI * 2 + 0.4;
+      const pos = top.clone().add(new THREE.Vector3(Math.cos(a) * 1150, ((i % 3) - 1) * 110 - 20, Math.sin(a) * 1150));
+      bubble(pos, R, col);
+      glints(pos, R, [col, 0xffffff, new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.5).getHex()], 70);
+      thread(pos, col, R);
+    });
+    // the Source grows into the centre of everything
+    K.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xfff0d0, 1.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    K.halo.scale.setScalar(1000);
+    K.halo.position.copy(top);
+    g.add(K.halo);
+    g.visible = false;
+    this.scene.add(g);
+  }
+
+  updateCosmos(dt, t) {
+    const K = this.cosmos;
+    if (!K.label) {
+      // our universe's name (made here: the label layer is cleared after the scene is built)
+      K.label = document.createElement('div');
+      K.label.className = 'wlabel outer domename';
+      K.label.style.setProperty('--c', '#8fd8ff');
+      K.label.innerHTML = '<b>Our universe</b><small>every dome you know</small>';
+      K.label.style.display = 'none';
+      this.labels.appendChild(K.label);
+      K.srcLabel = document.createElement('div');
+      K.srcLabel.className = 'wlabel outer domename';
+      K.srcLabel.style.setProperty('--c', '#fff0d0');
+      K.srcLabel.innerHTML = '<b>✧ The Source</b><small>where every universe begins</small>';
+      K.srcLabel.style.display = 'none';
+      this.labels.appendChild(K.srcLabel);
+      this._dp2 = new THREE.Vector3();
+    }
+    const want = !this.trip && this.domeView === null && !this.sel ? clamp((this.zoom - 12) / 8, 0, 1) : 0;
+    K.u = damp(K.u, want, 1.6, dt);
+    K.g.visible = K.u > 0.01;
+    if (!K.g.visible) {
+      K.label.style.display = 'none';
+      K.srcLabel.style.display = 'none';
+      return;
+    }
+    const u = K.u;
+    for (const m of K.mats) {
+      m.uniforms.uA.value = u;
+      if (m.uniforms.uTime) m.uniforms.uTime.value = t;
+    }
+    for (const p of K.points) p.opacity = u;
+    K.halo.material.opacity = u * 0.32;
+    K.g.rotation.set(0, 0, 0);
+    // our universe is named at the bottom of its bubble; the Source is named above its light
+    const place = (el, p, show) => {
+      const v = this._dp.copy(p).project(this.camera);
+      const on = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      el.style.display = on ? 'block' : 'none';
+      if (on) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
+    };
+    place(K.label, this._dp2.copy(this.uniCentre).setY(this.uniCentre.y - 330), u > 0.5);
+    place(K.srcLabel, this._dp2.copy(this.srcView.top).setY(this.srcView.top.y + 110), u > 0.5);
+  }
+
+  // fade the view beyond the universe in and out with the zoom; it breathes with Sol's heart
+  updateSourceView(dt, t, beat) {
+    const V = this.srcView;
+    const want = !this.trip && this.domeView === null && !this.sel ? clamp((this.zoom - 6) / 4, 0, 1) : 0;
+    V.u = damp(V.u, want, 2, dt);
+    V.g.visible = V.u > 0.01;
+    if (!V.g.visible) {
+      if (V.titled) {
+        V.titled = false;
+        this.app.ui.hideWorldTitle();
+        this.app.sfx.startPad(65);
+      }
+      return;
+    }
+    const u = V.u;
+    V.core.material.opacity = u;
+    V.core.scale.setScalar(1 + beat * 0.06);
+    V.corona.scale.setScalar(230 + beat * 30);
+    for (const sp of V.sprites) sp.material.opacity = u;
+    V.shells[0].rotation.y += dt * 0.1;
+    V.shells[0].rotation.x += dt * 0.04;
+    V.shells[1].rotation.y -= dt * 0.07;
+    for (const sh of V.shells) sh.material.opacity = u * 0.55;
+    for (const m of V.mats) {
+      m.uniforms.uTime.value = t;
+      m.uniforms.uA.value = u * (0.75 + beat * 0.5);
+    }
+    // the first time it appears: its name, and its music
+    if (u > 0.6 && !V.titled) {
+      V.titled = true;
+      const J = this.journey();
+      this.app.ui.worldTitle({ name: 'The Source', tag: 'Beyond the universe', lore: J.done ? 'Every world is joined to it by a thread of light. The way home is open.' : 'Every world is joined to it by a thread of light. One day, you will follow yours home.', open: true, small: true });
+      this.app.sfx.startPad(52, 'source');
+    } else if (V.titled && this.cosmos && this.cosmos.u > 0.6 && !V.cosmic) {
+      V.cosmic = true;
+      this.app.ui.worldTitle({ name: 'All That Is', tag: 'Every universe', lore: 'Ours is only one of them. Every universe hangs from the Source by a thread of light.', open: true, small: true });
+    } else if (V.cosmic && this.cosmos && this.cosmos.u < 0.3) {
+      V.cosmic = false;
+      V.titled = false;
+    } else if (u < 0.3 && V.titled) {
+      V.titled = false;
+      this.app.ui.hideWorldTitle();
+      this.app.sfx.startPad(65);
+    }
+  }
+
+  // looking at a far dome you are not in: only from long range
+  farView() {
+    return this.domeView !== null && this.atDome !== this.domeView;
+  }
+
+  zoomMin() {
+    return this.farView() ? 1.25 : 0.55;
+  }
+
+  zoomMax() {
+    if (this.sel) return 1.6;
+    if (this.atDome !== null) return 1.7; // away: you stay in the dome you travelled to
+    return this.domeView !== null ? 4 : 56;
+  }
+
+  // the dome the ship is visiting (null = home); kept on the app so a rebuilt map stays there
+  get atDome() {
+    return this.app.awayDome ?? null;
+  }
+  set atDome(v) {
+    this.app.awayDome = v;
+  }
+
+  // look at another dome, with its teaser panel
+  viewDome(i) {
+    if (this.trip) return;
+    this.domeView = i;
+    this.sel = null;
+    const D = this.outer[i].D;
+    const away = this.atDome === i;
+    const viaRift = this.atDome === null && i === 0;
+    this.app.ui.worldTitle({ name: D.name, tag: away ? 'You are here · another dome' : 'Another dome · a future chapter', lore: D.sub, next: true });
+    this.app.ui.openDome(D, {
+      away, viaRift, T: OUTER[i], known: this.app.save.landed.includes(i), locked: !this.riftOpen(), charted: this.charted(i),
+      signals: this.app.save.signals.filter((s) => s.startsWith(i + ':')).length,
+      onTravel: () => this.travelTo({ dome: i }), onHome: () => this.travelTo({ home: true }),
+    });
+    this.app.sfx.play('seal');
+  }
+
+  // cinematic close-up of a world, with its title card and panel
+  inspect(id) {
+    const isl = this.island(id);
+    const changed = this.sel !== id;
+    this.sel = id;
+    this.domeView = null;
+    this.focusTarget.copy(isl.base);
+    if (isl.shield) isl.flashT = 0;
+    if (changed) this.inspectYaw = this.findClearYaw(isl);
+    if (changed || !this.app.ui.titleShown) this.app.ui.worldTitle(isl.w);
+    this.app.ui.openWorld(id);
+    this.app.sfx.play(isl.w.open ? 'rare' : 'seal');
+  }
+
+  // pick a camera angle where no other world blocks the view of this one
+  findClearYaw(isl) {
+    const target = isl.base;
+    const dist = (isl.w.r * 2.6 + 6.5) * (this.portrait ? 1.25 : 1);
+    const cam = new THREE.Vector3(), seg = new THREE.Vector3(), rel = new THREE.Vector3();
+    // worlds of the hollow realm are seen from low angles, so the camera stays under the sea
+    const pitches = isl.w.under ? [0.1, 0.22, 0.34] : [0.5, 0.7, 0.9];
+    let best = this.yaw, bestPitch = pitches[0], bestScore = Infinity;
+    for (let j = 0; j < 24 * 3; j++) {
+      const i = j % 24, pitch = pitches[Math.floor(j / 24)];
+      const off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (TAU / 24);
+      const yaw = this.yaw + off;
+      cam.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+      seg.subVectors(target, cam);
+      const len = seg.length();
+      seg.divideScalar(len);
+      let blocked = 0;
+      for (const o of this.islands) {
+        if (o === isl) continue;
+        rel.subVectors(o.base, cam);
+        const along = rel.dot(seg);
+        if (along < 0 || along > len) continue;
+        const perp = rel.addScaledVector(seg, -along).length();
+        // the inspected world is wide too: keep neighbours off its whole disc
+        const clear = o.w.r * 1.4 + isl.w.r * (along / len) + 0.6;
+        if (perp < clear) blocked += clear - perp;
+      }
+      // outside the dome rim looks odd: keep the camera inside a sensible radius
+      const rr = Math.hypot(cam.x, cam.z);
+      if (rr > 46) blocked += (rr - 46) * 0.2;
+      const score = blocked * 10 + Math.abs(off) * 0.6 + (pitch - 0.5) * 1.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = yaw;
+        bestPitch = pitch;
+      }
+    }
+    this.inspectPitch = bestPitch;
+    return best;
+  }
+
+  // PLAY: the camera dives into the mission site, a warp flash, then the mission starts
+  launch(mid, cb) {
+    if (this.inWorld) {
+      this.launching = true;
+      this.worldMap.launch(mid, cb);
+      return;
+    }
+    if (this.inside) {
+      this.launching = true;
+      this.inner.launch(mid, cb);
+      return;
+    }
+    const isl = this.island(this.sel || 'earth');
+    const pin = isl.pins.find((p) => p.mid === mid);
+    const pos = pin ? pin.gem.getWorldPosition(new THREE.Vector3()) : isl.g.position.clone();
+    this.launching = { t: 0, pos, cb, warped: false };
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.app.sfx.play('whoosh');
+  }
+
+  // overview (no world open)
+  select(id) {
+    if (this.inWorld) {
+      if (!id) this.app.ui.hideWorldTitle();
+      return;
+    }
+    if (this.inside) {
+      if (id) this.inner.select(id);
+      else this.inner.deselect();
+      return;
+    }
+    if (id) {
+      this.goTo(id);
+      return;
+    }
+    // leaving a world of the hollow realm keeps the view below the sea
+    if (this.sel && this.island(this.sel).w.under) this.pitchTarget = -0.28;
+    this.sel = null;
+    this.domeView = this.atDome; // while away, keep looking at the dome you are in
+    this.focusTarget.set(0, 3, 0);
+    this.app.ui.hideWorldTitle();
+  }
+
+  // the "Look below" button: tilt under the sea to the hollow realm and Sol
+  lookBelow() {
+    if (this.inWorld) this.exitWorld(true);
+    if (this.inside) this.exitDome(true);
+    this.sel = null;
+    this.domeView = null;
+    this.pitchTarget = -0.28;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+  }
+
+  // ------------------------------------------------------------ input
+  bindPointer() {
+    const c = this.app.canvas;
+    let down = null;
+    const touches = new Map(); // fingers on the globe, for pinch to zoom
+    this.onDown = (e) => {
+      if (this.app.mode !== 'overworld' || this.inSource) return;
+      if (this.gate) {
+        this.gate.pointer(e, 'down');
+        return;
+      }
+      if (this.inHeart) {
+        try {
+          c.setPointerCapture(e.pointerId);
+        } catch (err) { /* ignore */ }
+        this.heart.down(e);
+        return;
+      }
+      if (this.inWorld) {
+        try {
+          c.setPointerCapture(e.pointerId);
+        } catch (err) { /* ignore */ }
+        this.worldMap.down(e);
+        return;
+      }
+      if (this.inside) {
+        try {
+          c.setPointerCapture(e.pointerId);
+        } catch (err) { /* ignore */ }
+        this.inner.down(e);
+        return;
+      }
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size >= 2) {
+        // a second finger: pinch to zoom, not turn
+        down = null;
+        this.dragging = false;
+        return;
+      }
+      down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: 0, id: e.pointerId };
+      this.dragging = true;
+      try {
+        c.setPointerCapture(e.pointerId);
+      } catch (err) { /* ignore */ }
+      this.yawVel = 0;
+    };
+    this.onMove = (e) => {
+      if (this.inSource) return;
+      if (this.gate) {
+        this.gate.pointer(e, 'move');
+        return;
+      }
+      if (this.inHeart) {
+        this.heart.move(e);
+        return;
+      }
+      if (this.inWorld) {
+        this.worldMap.move(e);
+        return;
+      }
+      if (this.inside) {
+        this.inner.move(e);
+        return;
+      }
+      if (touches.has(e.pointerId) && touches.size >= 2) {
+        const [a, b] = [...touches.values()];
+        const before = Math.hypot(a.x - b.x, a.y - b.y);
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const [a2, b2] = [...touches.values()];
+        const after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
+        if (before > 10 && after > 10) this.zoom = clamp(this.zoom * (before / after), this.zoomMin(), this.zoomMax());
+        return;
+      }
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!down || e.pointerId !== down.id) return;
+      const dx = e.clientX - down.lx, dy = e.clientY - down.ly;
+      const now = performance.now();
+      const dtm = Math.max(8, now - down.lt) / 1000;
+      down.lx = e.clientX;
+      down.ly = e.clientY;
+      down.lt = now;
+      down.moved += Math.abs(dx) + Math.abs(dy);
+      this.yawDrag = (this.yawDrag || 0) - dx * 0.005;
+      // in the overview you can tilt below the sea to see the lower half and Sol
+      const under = !!this.sel && !!this.island(this.sel).w.under;
+      // far out (the universe, the Source, every universe) the view turns freely, above or below
+      const far = this.zoom > 4.5 && !this.sel && this.domeView === null;
+      this.pitchTarget = clamp(this.pitchTarget + dy * 0.003, far ? -1.3 : this.sel ? (under ? -0.3 : 0.25) : -0.55, far ? 1.45 : under ? 0.45 : 1.15);
+      if (far) this.userView = true;
+      this.lastDrag = performance.now();
+      this.yawVel = (-dx * 0.005) / dtm;
+    };
+    this.onUp = (e) => {
+      touches.delete(e.pointerId);
+      if (this.inSource) {
+        down = null;
+        return;
+      }
+      if (this.gate) {
+        this.gate.pointer(e, 'up');
+        down = null;
+        return;
+      }
+      if (this.inHeart) {
+        this.heart.up(e);
+        down = null;
+        return;
+      }
+      if (this.inWorld) {
+        this.worldMap.up(e);
+        down = null;
+        return;
+      }
+      if (this.inside) {
+        this.inner.up(e);
+        down = null;
+        return;
+      }
+      if (!down || e.pointerId !== down.id) return;
+      this.dragging = false;
+      if (down.moved < 8) {
+        this.yawVel = 0;
+        this.tap(e.clientX, e.clientY);
+      }
+      down = null;
+    };
+    this.onWheel = (e) => {
+      if (this.app.mode !== 'overworld' || this.gate || this.inSource) return;
+      if (this.inHeart) {
+        this.heart.wheel(e);
+        return;
+      }
+      if (this.inWorld) {
+        this.worldMap.wheel(e);
+        return;
+      }
+      if (this.inside) {
+        this.inner.wheel(e);
+        return;
+      }
+      // looking at another dome: zooming in all the way goes inside the world under the cursor
+      if (this.domeView !== null && !this.trip && e.deltaY < 0 && this.zoom <= this.zoomMin() + 0.01) {
+        const rect = this.app.canvas.getBoundingClientRect();
+        this.raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+        const ph = this.raycaster.intersectObjects(this.outerWorlds.filter((q) => q.di === this.domeView).map((q) => q.pick), false)[0];
+        if (ph) {
+          const [di, wi] = ph.object.userData.outer;
+          this.enterWorld(`outer:${di}:${wi}`);
+          return;
+        }
+        if (this.farView() && !this.warnedFar) {
+          this.warnedFar = true;
+          this.app.ui.toast('Too far to see closer. Zoom in on one of its worlds to scan it, or travel there to land.', 3.5);
+        }
+      }
+      // zooming in all the way goes inside whatever is under the cursor: a world, Sol, or the dome
+      const home = this.domeView === null && !this.trip && !this.flight && this.atDome === null;
+      if (home && e.deltaY < 0 && this.zoom <= 0.56) {
+        const under = this.pickAt(e.clientX, e.clientY);
+        if (under) this.enterWorld(under);
+        else if (this.sel) this.enterWorld(this.sel);
+        else this.enterDome();
+        return;
+      }
+      // zoom far out to see the other domes
+      if (e.deltaY > 0 && this.atDome !== null && this.zoom >= this.zoomMax() - 0.01 && !this.warnedAway) {
+        this.warnedAway = true;
+        this.app.ui.toast('You are in another dome now. The only way back is the trip home: tap the dome and choose <b>Return home</b>.', 4);
+      }
+      this.zoom = clamp(this.zoom * wheelFactor(e), this.zoomMin(), this.zoomMax());
+    };
+    c.addEventListener('pointerdown', this.onDown);
+    c.addEventListener('pointermove', this.onMove);
+    c.addEventListener('pointerup', this.onUp);
+    c.addEventListener('pointercancel', this.onUp);
+    c.addEventListener('wheel', this.onWheel, { passive: true });
+  }
+
+  tap(x, y) {
+    if (this.launching || this.trip) return;
+    const rect = this.app.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    // away in another dome: only its own worlds, or the dome itself (with the way home)
+    if (this.atDome !== null) {
+      const own = this.raycaster.intersectObjects(this.outerWorlds.filter((q) => q.di === this.atDome).map((q) => q.pick), false)[0];
+      if (own) this.openOuterWorld(...own.object.userData.outer);
+      else this.viewDome(this.atDome);
+      return;
+    }
+    const pinHit = this.pinPicks && !this.seaBlocks(this.island('earth').g.position) ? this.raycaster.intersectObjects(this.pinPicks, false)[0] : null;
+    if (pinHit) {
+      const { id, mission } = pinHit.object.userData;
+      this.app.selMission = mission;
+      if (this.sel === id) this.app.ui.openWorld(id);
+      else this.goTo(id);
+      this.app.sfx.play('click');
+      return;
+    }
+    // the sea is solid: from above you can only tap upper worlds, from below only the hollow realm
+    const picks = this.pickables.filter((p) => !this.seaBlocks(this.island(p.userData.id).g.position));
+    const hit = this.raycaster.intersectObjects(picks, false)[0];
+    if (hit) {
+      this.goTo(hit.object.userData.id);
+      return;
+    }
+    if (this.srcView && this.srcView.g.visible && this.srcView.u > 0.5 && this.raycaster.intersectObject(this.srcView.pick, false)[0]) {
+      const J = this.journey();
+      if (J.done) this.enterSource(false);
+      else this.app.ui.toast(`The Source. The way home opens at the end of your journey: every stage won (${J.won}/${J.stages}), every far dome landed (${J.landed}/${J.domes}).`, 4.5);
+      return;
+    }
+    if (this.raycaster.intersectObject(this.solPick, false)[0]) {
+      this.enterWorld('sol');
+      return;
+    }
+    if (this.domeView !== null) {
+      const ph = this.raycaster.intersectObjects(this.outerWorlds.filter((q) => q.di === this.domeView).map((q) => q.pick), false)[0];
+      if (ph) {
+        this.openOuterWorld(...ph.object.userData.outer);
+        return;
+      }
+    }
+    const dh = this.outer[0].g.visible ? this.raycaster.intersectObjects(this.domePicks, false)[0] : null;
+    if (dh) this.viewDome(dh.object.userData.dome);
+  }
+
+  resize(w, h) {
+    this.camera.aspect = w / h;
+    this.portrait = w < h;
+    this.camera.fov = this.portrait ? 58 : 45;
+    this.camera.updateProjectionMatrix();
+    this.vw = w;
+    this.vh = h;
+    if (this.inner) this.inner.resize(w, h);
+    if (this.worldMap) this.worldMap.resize(w, h);
+    if (this.heart) this.heart.resize(w, h);
+    if (this.source) this.source.resize(w, h);
+  }
+
+  // what world (or Sol) is under the screen point, if any
+  pickAt(x, y) {
+    const rect = this.app.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
+    if (this.raycaster.intersectObject(this.solPick, false)[0]) return 'sol';
+    const picks = this.pickables.filter((p) => !this.seaBlocks(this.island(p.userData.id).g.position));
+    const hit = this.raycaster.intersectObjects(picks, false)[0];
+    return hit ? hit.object.userData.id : null;
+  }
+
+  // ------------------------------------------------------------ inside one world
+  // a big map of that world alone (worldmap.js), in 3D or as a flat 2D map
+  enterWorld(id, instant = false) {
+    const outer = String(id).startsWith('outer:');
+    if (this.trip || this.flight || (this.atDome !== null && !outer)) return;
+    this.worldDome = outer ? Number(String(id).split(':')[1]) : null;
+    if (this.inWorld && this.worldMap.id === id) return;
+    if (this.inWorld) this.exitWorld(true);
+    this.worldFrom = this.inside ? 'dome' : 'globe';
+    if (this.inside) this.inner.leave();
+    this.worldMap = new WorldMap(this, id, { PAL, NOISE_GLSL, swirlMaterial });
+    this.worldMap.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.inWorld = true;
+    this.app.insideWorld = id;
+    this.app.ui.closeSheet();
+    for (const isl of this.islands) isl.label.style.display = 'none';
+    for (const O of this.outerWorlds) O.label.style.display = 'none';
+    this.worldMap.enter();
+    if (!instant) {
+      this.app.ui.warp();
+      this.app.sfx.play('warp');
+    }
+    this.app.ui.domeButton(this.inside, this.worldMap.w.name);
+    if (outer) this.outerPanel();
+  }
+
+  // inside a world of another dome: a long-range scan from afar, or the world you landed on
+  outerPanel() {
+    const M = this.worldMap, di = M.O.di, wi = M.O.wi, landed = this.landing;
+    this.landing = null;
+    this.app.ui.openOuterInside(M.O, {
+      scan: M.scan, known: M.known, locked: !this.riftOpen(), charted: this.charted(di), landed, label: this.travelLabel(di, true), signal: M.sig ? { found: M.sig.found, name: M.sig.name } : null,
+      onTravel: () => {
+        this.exitWorld(true);
+        this.travelTo({ dome: di, world: wi });
+      },
+    });
+  }
+
+  // how far along the journey is: every stage won, every far dome landed in
+  journey() {
+    const S = this.app.save, ids = Object.keys(MISSIONS);
+    const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
+    return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done: won === ids.length && S.landed.length >= OUTER.length };
+  }
+
+  // the last stage: the Source, outside this universe. Preview shows it before the journey is done.
+  enterSource(preview = false) {
+    if (this.inSource) return;
+    this.source = new SourceRealm(this, NOISE_GLSL, { preview: preview || !this.journey().done });
+    this.source.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.inSource = true;
+    if (this.heart && this.heart.gateLabel) this.heart.gateLabel.style.display = 'none';
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.app.ui.hide('ow');
+    this.app.ui.cine(true);
+    this.app.ui.sourceUI(true);
+    this.app.ui.warp();
+    this.app.flash(1);
+    this.app.sfx.play('portal');
+    this.app.sfx.startPad(52, 'source');
+  }
+
+  exitSource() {
+    if (!this.inSource) return;
+    this.inSource = false;
+    this.source.dispose();
+    this.source = null;
+    this.app.ui.sourceUI(false, true);
+    this.app.ui.cine(false);
+    this.app.ui.show('ow');
+    this.app.ui.warp();
+    this.app.sfx.startPad(65);
+    if (this.inHeart) {
+      this.heart.enter();
+      this.app.ui.domeButton(false, 'the Heart', true);
+    }
+  }
+
+  // inside Sol: the Heart, where the life force of every dome is born
+  enterHeart() {
+    if (this.inHeart || !this.inWorld) return;
+    this.worldMap.leave();
+    this.heart = new SolHeart(this, NOISE_GLSL);
+    this.heart.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.inHeart = true;
+    this.heart.enter();
+    this.app.ui.domeButton(false, 'the Heart', true);
+    this.app.sfx.play('portal');
+  }
+
+  exitHeart() {
+    if (!this.inHeart) return;
+    this.inHeart = false;
+    this.heart.dispose();
+    this.heart = null;
+    this.app.ui.closeSheet();
+    this.app.ui.warp();
+    this.app.sfx.play('whoosh');
+    const M = this.worldMap;
+    M.heartDive = null;
+    M.enter();
+    this.app.ui.domeButton(this.inside, M.w.name);
+  }
+
+  exitWorld(instant = false) {
+    if (!this.inWorld) return;
+    const id = this.worldMap.id;
+    this.inWorld = false;
+    this.app.insideWorld = null;
+    this.worldMap.leave();
+    this.worldMap.dispose();
+    this.worldMap = null;
+    this.launching = false;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    if (!instant) {
+      this.app.ui.warp();
+      this.app.sfx.play('whoosh');
+    }
+    if (this.inside) {
+      // back on the dome map, over the land you came from
+      this.inner.active = true;
+      const L = this.inner.lands.find((q) => q.w.id === id);
+      if (L) this.inner.focusTarget.copy(L.c);
+      this.inner.hTarget = 120;
+    } else if (String(id).startsWith('outer:')) {
+      // back to the dome that world belongs to
+      this.zoom = 1;
+      const di = Number(String(id).split(':')[1]);
+      this.domeView = di;
+      // visiting that dome: its own panel (with the way home); otherwise the world you left
+      if (this.atDome === di) this.viewDome(di);
+      else this.openOuterWorld(di, Number(String(id).split(':')[2]));
+    } else if (id !== 'sol') {
+      this.zoom = 1;
+      this.inspect(id);
+    }
+    this.app.ui.domeButton(this.inside);
+  }
+
+  // ------------------------------------------------------------ inside the dome
+  // Inside, the world is a vast map (innermap.js); outside, it is a small globe in space.
+  enterDome(instant = false) {
+    if (this.inside || this.trip || this.flight || this.atDome !== null) return;
+    if (!this.inner) {
+      this.inner = new InnerMap(this, { PAL, ROUTES, NOISE_GLSL, swirlMaterial, flowMaterial });
+      this.inner.resize(this.vw || innerWidth, this.vh || innerHeight);
+    }
+    this.inside = true;
+    this.app.insideDome = true;
+    this.sel = null;
+    this.domeView = null;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    for (const isl of this.islands) isl.label.style.display = 'none';
+    this.inner.enter(instant);
+    if (!instant) {
+      this.app.ui.warp();
+      this.app.sfx.play('warp');
+    }
+    this.app.ui.domeButton(true);
+  }
+
+  exitDome(instant = false) {
+    if (!this.inside) return;
+    this.inside = false;
+    this.app.insideDome = false;
+    this.inner.leave();
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    // fly back out: start close above the dome and pull away
+    this.sel = null;
+    this.zoom = 1;
+    this.pitchTarget = 0.6;
+    this.focus.set(0, 3, 0);
+    this.focusTarget.set(0, 3, 0);
+    if (!instant) {
+      this.dist = 26;
+      this.app.ui.warp();
+      this.app.sfx.play('whoosh');
+    }
+    this.app.ui.domeButton(false);
+  }
+
+  // ------------------------------------------------------------ frame
+  update(dt) {
+    this.t += dt;
+    if (this.inSource) {
+      this.source.update(dt);
+      return;
+    }
+    if (this.inHeart) {
+      this.heart.update(dt);
+      return;
+    }
+    if (this.inWorld) {
+      this.worldMap.update(dt);
+      return;
+    }
+    if (this.inside) {
+      this.inner.update(dt);
+      return;
+    }
+    const t = this.t, beat = heartbeat(t);
+    // a far dome seen from home stays at long range, seen through the scanner
+    const far = this.farView() && !this.trip;
+    if (far && this.zoom < 1.25) this.zoom = damp(this.zoom, 1.25, 5, dt);
+    if (far !== document.body.classList.contains('scan')) this.app.ui.scanFx(far, far ? this.outer[this.domeView].D.name : '');
+    // away in another dome, the view never leaves it
+    if (this.atDome !== null && !this.trip && this.domeView !== this.atDome) this.domeView = this.atDome;
+    if (this.zoom > this.zoomMax()) this.zoom = damp(this.zoom, this.zoomMax(), 4, dt);
+    // thinner haze the further out you look, so far domes stay clear
+    this.scene.fog.density = 0.0028 / Math.max(1, this.zoom / 2.5);
+    this.updateSourceView(dt, t, beat);
+    this._dp = this._dp || new THREE.Vector3();
+    this.updateCosmos(dt, t);
+    this.seaMat.uniforms.uTime.value = t;
+    this.domeMat.uniforms.uTime.value = t;
+    this.skyMat.uniforms.uTime.value = t;
+    for (const m of this.routeMats) m.uniforms.uTime.value = t;
+
+    for (const isl of this.islands) {
+      isl.g.position.y = isl.base.y + Math.sin(t * 0.8 + isl.phase) * 0.25;
+      isl.g.rotation.y += dt * 0.04;
+      if (isl.moon) isl.moon.uniforms.uTime.value = t;
+      if (isl.crown) isl.crown.rotation.y += dt * 0.12;
+      const s = isl.w.id === this.sel ? 1.0 + Math.sin(t * 4) * 0.06 : 1;
+      isl.halo.scale.set(s, s, s);
+      if (isl.shield) {
+        const u = isl.shield.material.uniforms;
+        u.uTime.value = t;
+        u.uBeat.value = beat;
+        if (isl.flashT !== undefined && isl.flashT < 1.4) {
+          isl.flashT += dt;
+          u.uFlash.value = clamp(isl.flashT / 1.2, 0, 1) * (isl.flashT < 1.2 ? 1 : 1 - (isl.flashT - 1.2) / 0.2);
+        } else u.uFlash.value = 0;
+      }
+      if (isl.seal) {
+        const on = this.sel === isl.w.id ? 0.95 : 0;
+        isl.seal.material.opacity = damp(isl.seal.material.opacity, on, 4, dt);
+        isl.seal.material.rotation += dt * 0.3;
+        isl.seal.scale.setScalar(isl.w.r * (1.5 + Math.sin(t * 2) * 0.05));
+      }
+      const selW = this.sel === isl.w.id;
+      for (const p of isl.pins) {
+        const M = MISSIONS[p.mid];
+        const open = !M.requires || (this.app.save.stars[M.requires] || 0) > 0;
+        const cleared = (this.app.save.stars[p.mid] || 0) > 0;
+        const col = cleared ? 0xffd27a : open ? 0x6fe7ff : 0x6a7088;
+        const chosen = selW && this.app.selMission === p.mid;
+        p.gemMat.color.set(col).multiplyScalar(open ? 2.6 : 0.9);
+        p.beamMat.color.set(col).multiplyScalar(1.4);
+        p.beamMat.opacity = (selW ? 0.45 : 0.15) * (open ? 1 : 0.4) + (chosen ? 0.3 : 0);
+        p.ringMat.color.set(col).multiplyScalar(2);
+        p.gem.rotation.y += dt * (chosen ? 4 : 1);
+        p.gem.position.y = 1.2 + Math.sin(t * 2 + p.g.position.x) * 0.12;
+        const sc = (selW ? 1.25 : 0.8) * (chosen ? 1.35 : 1);
+        p.g.scale.setScalar(damp(p.g.scale.x, sc, 6, dt));
+        p.ring.scale.setScalar(1 + ((t * 0.8 + p.g.position.z) % 1) * (chosen ? 1.6 : 0.6));
+        p.ringMat.opacity = 0.9 * (1 - ((t * 0.8 + p.g.position.z) % 1));
+      }
+    }
+    this.core.scale.setScalar(1 + Math.sin(t * 2) * 0.06);
+    this.motes.rotation.y += dt * 0.02;
+
+    // ship
+    const ship = this.ship;
+    const prev = ship.position.clone();
+    let chase = false;
+    if (this.vortexSwirls) for (const s of this.vortexSwirls) s.uniforms.uTime.value = t * 0.6;
+    this.updateUniverse(dt, t);
+    for (const isl of this.islands) {
+      const G = isl.gate;
+      if (!G) continue;
+      G.g.position.y = G.base.y + Math.sin(t * 0.8 + isl.phase) * 0.25;
+      G.swirl.uniforms.uTime.value = t + isl.phase;
+      const was = G.lv;
+      // some gates are always active (the invasion routes); the rest open when used
+      G.lv = damp(G.lv, G.always ? 1 : G.open, 4, dt);
+      // dialing: rings spin up, the locks light, then the surface forms with a flare
+      for (const s of G.spin) s.o.rotation[s.axis] += dt * (s.rate + G.lv * s.boost);
+      G.nodeMat.color.set(G.nodeColor).multiplyScalar(0.5 + G.lv * 2.8);
+      const surf = clamp((G.lv - 0.35) / 0.65, 0, 1);
+      G.horizon.visible = surf > 0.01;
+      G.horizon.scale.setScalar(Math.max(0.01, surf));
+      G.flare.material.opacity = G.open && surf > 0 && surf < 0.9 ? (1 - surf) * 0.9 : Math.max(0, G.flare.material.opacity - dt * 3);
+      G.flare.scale.setScalar(1 + (1 - surf) * 0.6);
+      if (was < 0.4 && G.lv >= 0.4 && G.open && this.flight && (this.flight.from === isl || this.flight.to === isl)) this.app.sfx.play('portal');
+    }
+    this.updateTraffic(dt);
+    if (this.trip) {
+      this.updateTrip(dt);
+      chase = this.tripCam() === 'chase';
+    } else if (this.flight) {
+      this.updateFlight(dt);
+      chase = !!this.flight && this.flight.stage !== 'warp';
+    } else {
+      const target = this.atDome !== null ? this.domeHover(this.atDome, t, new THREE.Vector3()) : this.hoverPoint(this.shipAt, t, new THREE.Vector3());
+      ship.position.lerp(target, 1 - Math.exp(-dt * 4));
+    }
+    const tcam = this.tripCam();
+    const vel = ship.position.clone().sub(prev);
+    if (vel.lengthSq() > 4) vel.set(0, 0, 0); // ignore the warp jump
+    if (vel.lengthSq() > 1e-7 && !this.gate) {
+      const yaw = Math.atan2(vel.x, vel.z);
+      ship.rotation.y = angleLerp(ship.rotation.y, yaw, 1 - Math.exp(-dt * 8));
+      const pitchS = -Math.atan2(vel.y, Math.hypot(vel.x, vel.z));
+      this.shipBody.rotation.x = damp(this.shipBody.rotation.x, pitchS, 6, dt);
+      const turn = angleLerp(0, yaw - ship.rotation.y, 1);
+      this.shipBody.rotation.z = damp(this.shipBody.rotation.z, clamp(-turn * 6, -0.7, 0.7), 5, dt);
+    }
+    this.engine.scale.set(1, 1, 1.5 + (chase ? 1.2 : 0) + Math.sin(t * 30) * 0.15);
+    this.updateTrail(chase);
+
+    // camera: spring toward its goal; chase the ship while flying
+    let distGoal;
+    const L = this.launching;
+    if (L) {
+      // dive down into the mission site
+      L.t += dt;
+      this.focusTarget.copy(L.pos);
+      distGoal = lerp(14, 2.2, clamp(L.t / 0.9, 0, 1));
+      this.pitchTarget = 1.15;
+      if (L.t > 0.55 && !L.warped) {
+        L.warped = true;
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+      }
+      if (L.t > 1.0 && !L.done) {
+        L.done = true;
+        setTimeout(L.cb, 0);
+      }
+    } else if (this.flight && this.flight.stage === 'warp') {
+      distGoal = 15;
+    } else if (tcam === 'under') {
+      // below the sea: watch the ship spiral down the inner road into Sol
+      this.focusTarget.copy(this.sol.g.position).lerp(ship.position, 0.4);
+      distGoal = 26;
+      this.pitchTarget = 0.1;
+      this.yaw += dt * 0.12;
+    } else if (tcam === 'tunnel') {
+      distGoal = this.dist / (this.zoom * (this.portrait ? 1.25 : 1));
+    } else if (chase) {
+      this.focusTarget.copy(ship.position);
+      distGoal = 15;
+      const back = Math.atan2(-vel.x, -vel.z);
+      if (vel.lengthSq() > 1e-6) this.yaw = angleLerp(this.yaw, back, 1 - Math.exp(-dt * 1.6));
+      this.pitchTarget = 0.42;
+    } else if (this.sel) {
+      const isl = this.island(this.sel);
+      this.focusTarget.copy(isl.g.position);
+      // a closer, lower hero shot that slowly orbits the world
+      distGoal = isl.w.r * 2.6 + 6.5;
+      if (!this.dragging) this.pitchTarget = damp(this.pitchTarget, this.inspectPitch || 0.5, 2, dt);
+      if (this.dragging || Math.abs(this.yawVel) > 0.05) this.inspectYaw = this.yaw;
+      else if (this.inspectYaw !== undefined) this.yaw = angleLerp(this.yaw, this.inspectYaw + Math.sin(t * 0.15) * 0.22, 1 - Math.exp(-dt * 1.8));
+    } else if (this.domeView !== null) {
+      // another dome: a wide view of the whole globe, Sol glowing in its lower half
+      const D = this.outer[this.domeView].D;
+      this.focusTarget.copy(D.pos);
+      distGoal = D.r * 2.8;
+      if (!this.dragging) this.pitchTarget = damp(this.pitchTarget, 0.2, 2, dt);
+    } else {
+      // overview; tilted under the sea it centres on the hollow realm around Sol
+      // (far out, tilting below only turns the camera: no change of framing, no zoom)
+      const below = this.pitchTarget < 0 && this.zoom <= 4.5;
+      this.focusTarget.set(0, below ? -9 : 3, 0);
+      distGoal = below ? 52 : 64;
+      // zoomed far out: the whole universe, centred among all the domes
+      const u = clamp((this.zoom - 4) / 5, 0, 1);
+      if (u > 0) {
+        this.focusTarget.lerp(this.uniCentre, u);
+        // further out still, lift the view so the Source above everything comes into frame
+        const su = clamp((this.zoom - 6) / 4, 0, 1);
+        this.focusTarget.y += 170 * su;
+        if (!this.dragging && !this.userView) this.pitchTarget = damp(this.pitchTarget, 0.42 - 0.27 * su, 1.5, dt);
+        // past it, the Source becomes the centre of everything
+        const cu = clamp((this.zoom - 11) / 10, 0, 1);
+        if (cu > 0) {
+          this.focusTarget.lerp(this.srcView.top, cu);
+          if (!this.dragging && !this.userView) this.pitchTarget = damp(this.pitchTarget, 0.15 + 0.5 * cu, 1.5, dt);
+        }
+      }
+    }
+    // the drag eases in over a few frames: smooth, but still right under your hand
+    if (this.yawDrag) {
+      const take = this.yawDrag * (1 - Math.exp(-dt * 16));
+      this.yaw += take;
+      this.yawDrag -= take;
+      if (Math.abs(this.yawDrag) < 1e-4) this.yawDrag = 0;
+    }
+    if (!this.dragging && !chase) {
+      this.yaw += this.yawVel * dt;
+      this.yawVel *= Math.exp(-dt * 3);
+      if (!this.sel && Math.abs(this.yawVel) < 0.02 && performance.now() - (this.lastDrag || 0) > 6000) this.yaw += dt * 0.035;
+      if (this.zoom < 4.5 && this.userView) {
+        this.userView = false;
+        this.pitchTarget = clamp(this.pitchTarget, -0.55, 1.15);
+      }
+    }
+    const k = chase || L ? 5 : 2.6;
+    this.focus.x = damp(this.focus.x, this.focusTarget.x, k, dt);
+    this.focus.y = damp(this.focus.y, this.focusTarget.y, k, dt);
+    this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
+    this.dist = damp(this.dist, distGoal * this.zoom * (this.portrait ? 1.25 : 1), chase ? 3 : 2.2, dt);
+    this.pitch = damp(this.pitch, this.pitchTarget, 6, dt);
+
+    const cam = this.camera;
+    const sheetOpen = !!this.sel && !chase && !L;
+    const lookDrop = sheetOpen && this.portrait ? this.dist * 0.32 : 0;
+    const side = sheetOpen && !this.portrait ? this.dist * 0.33 : 0;
+    const cx = Math.sin(this.yaw) * Math.cos(this.pitch) * this.dist;
+    const cz = Math.cos(this.yaw) * Math.cos(this.pitch) * this.dist;
+    cam.position.set(this.focus.x + cx, this.focus.y + Math.sin(this.pitch) * this.dist, this.focus.z + cz);
+    const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    this._side = damp(this._side || 0, side, 3, dt);
+    this._drop = damp(this._drop || 0, lookDrop, 3, dt);
+    cam.lookAt(this.focus.x + rx * this._side, this.focus.y - this._drop, this.focus.z + rz * this._side);
+    this.sky.position.copy(cam.position);
+    if (tcam === 'tunnel' && this.gate) this.gate.camera(cam, dt);
+    else if (tcam === 'tunnel') {
+      // inside the wormhole: ride just behind the ship, the view rolls and widens with speed
+      const sp = ship.position, k = this.trip.k;
+      cam.position.set(sp.x * 0.6 + Math.sin(t * 1.7) * 0.4, sp.y + 1.1 + Math.cos(t * 1.3) * 0.3, sp.z - 6.5);
+      cam.up.set(Math.sin(t * 0.9) * 0.45, 1, 0).normalize();
+      cam.lookAt(sp.x * 0.3, sp.y + 0.2, sp.z + 16);
+      cam.fov = (this.portrait ? 58 : 45) + 24 * Math.sin(Math.PI * k);
+      cam.updateProjectionMatrix();
+    }
+    this.updateLabels();
+  }
+
+  updateTrail(fast) {
+    const pts = this.trailPts;
+    const back = new THREE.Vector3(0, 0, -0.65).applyQuaternion(this.ship.quaternion).add(this.ship.position);
+    if (!pts.length || pts[0].distanceTo(back) > 0.08) pts.unshift(back.clone());
+    if (pts.length > this.trailN) pts.length = this.trailN;
+    const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), side = new THREE.Vector3();
+    const pa = this.trailPos, ca = this.trailCol;
+    for (let i = 0; i < this.trailN; i++) {
+      const p = pts[Math.min(i, pts.length - 1)] || back;
+      const q = pts[Math.min(i + 1, pts.length - 1)] || p;
+      dir.subVectors(p, q);
+      if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+      side.crossVectors(dir, up).normalize();
+      const k = i < pts.length ? 1 - i / this.trailN : 0;
+      const w = 0.12 * k * (fast ? 1.2 : 0.7);
+      pa.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
+      const b = k * k * (fast ? 0.9 : 0.45);
+      ca.set([0.45 * b, 0.85 * b, 1.2 * b, 0.45 * b, 0.85 * b, 1.2 * b], i * 6);
+    }
+    this.trail.geometry.attributes.position.needsUpdate = true;
+    this.trail.geometry.attributes.color.needsUpdate = true;
+  }
+
+  updateLabels() {
+    const v = this._lv || (this._lv = new THREE.Vector3());
+    this._dp = this._dp || new THREE.Vector3();
+    // no home labels while away or in the wormhole; above the sea show the upper worlds,
+    // below it the hollow realm
+    for (const O of this.outerWorlds) {
+      const on = !this.trip && this.domeView === O.di;
+      if (on) {
+        v.copy(O.anchor);
+        O.g.localToWorld(v);
+        v.project(this.camera);
+      }
+      const vis = on && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      O.label.style.display = vis ? 'block' : 'none';
+      if (vis) O.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
+    }
+    const uni = !this.trip && this.domeView === null && !this.sel && this.zoom > 4.5 && this.zoom < 15;
+    const place = (el, p, on) => {
+      if (on) {
+        v.copy(p).project(this.camera);
+        on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      }
+      el.style.display = on ? 'block' : 'none';
+      if (on) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
+    };
+    for (const o of this.outer) {
+      o.nameLabel.querySelector('small').textContent = this.atDome === this.outer.indexOf(o) ? 'you are here' : this.app.save.landed.includes(this.outer.indexOf(o)) ? 'visited' : 'far dome';
+      place(o.nameLabel, this._dp.copy(o.D.pos).setY(o.D.pos.y + o.D.r * 0.75), uni);
+    }
+    this.homeLabel.querySelector('small').textContent = this.atDome === null ? 'home · you are here' : 'home';
+    place(this.homeLabel, this._dp.set(0, 26, 0), uni);
+    if (uni || this.zoom > 4.5 || this.trip || this.domeView !== null) {
+      for (const isl of this.islands) isl.label.style.display = 'none';
+      return;
+    }
+    // compact labels (name only) when the whole globe is small on screen
+    this.labels.classList.toggle('far', this.dist > 110);
+    for (const isl of this.islands) {
+      if (this.seaBlocks(isl.g.position)) {
+        isl.label.style.display = 'none';
+        continue;
+      }
+      v.copy(isl.g.position);
+      v.y += isl.w.r * 0.45 + 0.5; // just above the land; the label stem points down to it
+      v.project(this.camera);
+      const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      isl.label.style.display = vis ? 'block' : 'none';
+      if (vis) {
+        const x = (v.x * 0.5 + 0.5) * this.vw, y = (-v.y * 0.5 + 0.5) * this.vh;
+        isl.label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+        isl.label.classList.toggle('sel', isl.w.id === this.sel);
+      }
+    }
+  }
+
+  // is the solid sea disc between the camera and this point? (it hides what lies on its far side)
+  seaBlocks(p) {
+    const c = this.camera.position;
+    if ((c.y > 0) === (p.y > 0)) return false;
+    const t = c.y / (c.y - p.y);
+    return Math.hypot(c.x + (p.x - c.x) * t, c.z + (p.z - c.z) * t) < 34;
+  }
+
+  refreshLabels() {
+    for (const isl of this.islands) isl.label.querySelector('small').textContent = this.subLabel(isl.w);
+  }
+
+  dispose() {
+    const c = this.app.canvas;
+    c.removeEventListener('pointerdown', this.onDown);
+    c.removeEventListener('pointermove', this.onMove);
+    c.removeEventListener('pointerup', this.onUp);
+    c.removeEventListener('pointercancel', this.onUp);
+    c.removeEventListener('wheel', this.onWheel);
+    if (this.inner) this.inner.dispose();
+    if (this.gate) this.gate.dispose();
+    this.gate = null;
+    if (this.heart) this.heart.dispose();
+    this.heart = null;
+    if (this.source) this.source.dispose();
+    this.source = null;
+    this.app.ui.sourceUI(false, true);
+    this.app.ui.scanFx(false);
+    this.labels.innerHTML = '';
+    disposeTree(this.scene);
+  }
+}

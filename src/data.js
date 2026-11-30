@@ -1,0 +1,702 @@
+// All game content lives here: heroes, weapons, enemies, missions, worlds.
+// New worlds/missions are added as data; the engine stays the same.
+
+export const HEROES = {
+  lyra: {
+    id: 'lyra', name: 'Lyra', title: 'Star Guardian', color: '#6fe7ff',
+    desc: 'Light-warrior from the Seven Sisters. Quick on her feet, fires bolts of light.',
+    hp: 100, speed: 6.4, start: { bolt: 1 },
+    ult: 'flash', ultName: 'SOLAR<br>FLASH', ultLabel: 'Solar Flash',
+    unlock: null,
+  },
+  oru: {
+    id: 'oru', name: 'Oru', title: 'Ancient Builder', color: '#b48cff',
+    desc: 'Crystal architect of a vanished race. Tougher, raises spires that shoot for him.',
+    hp: 130, speed: 5.5, start: { bolt: 1, spire: 1 },
+    ult: 'grid', ultName: 'CRYSTAL<br>GRID', ultLabel: 'Crystal Grid',
+    unlock: { mission: 'E1', text: 'Clear "Giza at Night"' },
+  },
+};
+
+// Level 6 is the evolved form: reach level 5 and own the paired passive.
+export const WEAPONS = {
+  bolt: {
+    name: 'Light Bolt', icon: '✦', color: '#6fe7ff', max: 5,
+    desc: ['Fires light at the nearest foe.', '+33% bolt damage.', '+1 bolt per volley.', 'Fire 25% faster.', '+1 bolt and bolts pierce.'],
+    evo: { with: 'focus', name: 'Star Lance', icon: '✶', desc: 'Four huge lances of starlight that pierce through crowds.' },
+    stats: (l) => (l >= 6
+      ? { dmg: 34, cd: 0.3, n: 4, pierce: 3, speed: 27, big: true }
+      : { dmg: [12, 16, 16, 19, 22][l - 1], cd: [0.5, 0.5, 0.5, 0.4, 0.38][l - 1], n: [1, 1, 2, 2, 3][l - 1], pierce: l >= 5 ? 1 : 0, speed: 21 }),
+  },
+  halo: {
+    name: 'Halo Orbs', icon: '◎', color: '#ffd27a', max: 5,
+    desc: ['Two orbs of light circle you.', '+1 orb.', '+50% damage, wider orbit.', '+1 orb.', '+1 orb, faster spin.'],
+    evo: { with: 'vital', name: 'Sun Wheel', icon: '☀', desc: 'Six burning suns orbit you and heal you as they strike.' },
+    stats: (l) => (l >= 6
+      ? { n: 6, dmg: 21, r: 3.3, spd: 3.9, heal: true, big: true }
+      : { n: [2, 3, 3, 4, 5][l - 1], dmg: [7, 7, 11, 11, 13][l - 1], r: [2.0, 2.1, 2.6, 2.7, 2.9][l - 1], spd: [2.6, 2.6, 2.8, 2.9, 3.6][l - 1] }),
+  },
+  pulse: {
+    name: 'Solar Pulse', icon: '✺', color: '#ffb86b', max: 5,
+    desc: ['A wave of sunlight bursts out every few seconds.', '+25% radius.', '+60% damage.', 'Pulse 30% more often.', 'Huge, stronger pulse.'],
+    evo: { with: 'might', name: 'Solar Nova', icon: '✹', desc: 'A blinding nova that clears half the screen.' },
+    stats: (l) => (l >= 6
+      ? { r: 8.5, dmg: 62, cd: 1.8 }
+      : { r: [3.6, 4.5, 4.5, 4.8, 6.0][l - 1], dmg: [18, 18, 29, 30, 40][l - 1], cd: [3.4, 3.4, 3.2, 2.4, 2.2][l - 1] }),
+  },
+  arc: {
+    name: 'Ion Arc', icon: 'ϟ', color: '#a8b4ff', max: 5,
+    desc: ['Lightning jumps between 3 foes.', '+2 jumps.', '+50% damage.', 'Strike 35% more often.', '+3 jumps, double strike.'],
+    evo: { with: 'swift', name: 'Storm Crown', icon: '⚡', desc: 'Chain lightning that never stops jumping.' },
+    stats: (l) => (l >= 6
+      ? { chain: 12, dmg: 32, cd: 0.6, strikes: 2 }
+      : { chain: [3, 5, 5, 5, 8][l - 1], dmg: [14, 14, 21, 22, 26][l - 1], cd: [1.7, 1.7, 1.6, 1.1, 1.0][l - 1], strikes: l >= 5 ? 2 : 1 }),
+  },
+  spire: {
+    name: 'Crystal Spire', icon: '▲', color: '#b48cff', max: 5,
+    desc: ['Raises a crystal spire that shoots light.', 'Spires last longer.', '+1 spire at once.', 'Spires fire faster.', '+1 spire, stronger shots.'],
+    evo: { with: 'magnet', name: 'Crystal Citadel', icon: '♜', desc: 'Four towering spires that fire like machine guns.' },
+    stats: (l) => (l >= 6
+      ? { max: 4, life: 14, cd: 3, rate: 0.2, dmg: 20 }
+      : { max: [1, 1, 2, 2, 3][l - 1], life: [7, 10, 10, 11, 12][l - 1], cd: [6, 6, 5, 4.5, 4][l - 1], rate: [0.6, 0.6, 0.55, 0.38, 0.34][l - 1], dmg: [9, 9, 10, 11, 15][l - 1] }),
+  },
+  spear: {
+    name: 'Sun Spear', icon: '⟋', color: '#fff0a0', max: 5,
+    desc: ['A beam of sunlight pierces everything in a line.', '+30% damage.', 'Wider beam.', 'Fires more often.', 'A second beam fires behind you.'],
+    evo: { with: 'amplify', name: 'Dawn Lance', icon: '✛', desc: 'Four blazing lances sweep around you.' },
+    stats: (l) => (l >= 6
+      ? { cd: 1.0, dmg: 95, width: 1.8, len: 22, n: 4, sweep: true }
+      : { cd: [2.3, 2.3, 2.1, 1.6, 1.5][l - 1], dmg: [30, 39, 42, 46, 55][l - 1], width: [0.7, 0.7, 1.0, 1.0, 1.1][l - 1], len: 15, n: l >= 5 ? 2 : 1 }),
+  },
+  chakram: {
+    name: 'Star Chakram', icon: '❂', color: '#9fe9ff', max: 5,
+    desc: ['A spinning disc flies out and returns.', '+1 disc.', '+40% damage.', 'Faster and further.', '+1 disc.'],
+    evo: { with: 'echo', name: 'Galaxy Wheel', icon: '✺', desc: 'Six great discs carve the battlefield.' },
+    stats: (l) => (l >= 6
+      ? { n: 6, dmg: 34, range: 11, cd: 1.3, size: 1.8 }
+      : { n: [1, 2, 2, 2, 3][l - 1], dmg: [13, 13, 18, 19, 22][l - 1], range: [7, 7, 7, 9, 9][l - 1], cd: [1.8, 1.8, 1.7, 1.5, 1.4][l - 1], size: 1 }),
+  },
+  meteor: {
+    name: 'Meteor Call', icon: '☄', color: '#ffb070', max: 5,
+    desc: ['Calls falling stars onto your foes.', '+1 meteor.', 'Bigger impacts.', '+1 meteor, more damage.', 'Calls them faster.'],
+    evo: { with: 'aegis', name: 'Starfall', icon: '✶', desc: 'The sky itself rains down on the swarm.' },
+    stats: (l) => (l >= 6
+      ? { cd: 1.2, n: 6, dmg: 85, r: 3.4 }
+      : { cd: [3.4, 3.4, 3.2, 3.0, 2.3][l - 1], n: [1, 2, 2, 3, 3][l - 1], dmg: [34, 36, 40, 52, 56][l - 1], r: [2.0, 2.0, 2.6, 2.7, 2.8][l - 1] }),
+  },
+  frost: {
+    name: 'Frost Field', icon: '❄', color: '#bfefff', max: 5,
+    desc: ['A freezing aura slows and wounds foes near you.', 'Wider aura.', 'Colder: slows more, hurts more.', 'Wider aura.', 'Deep freeze: foes take extra damage.'],
+    evo: { with: 'wisdom', name: 'Absolute Zero', icon: '✱', desc: 'Everything near you nearly stops — and shatters.' },
+    stats: (l) => (l >= 6
+      ? { r: 5.6, dmg: 16, slow: 0.7, vuln: 0.35 }
+      : { r: [2.6, 3.1, 3.1, 3.7, 3.9][l - 1], dmg: [4, 4, 6, 7, 8][l - 1], slow: [0.3, 0.3, 0.45, 0.45, 0.5][l - 1], vuln: l >= 5 ? 0.2 : 0 }),
+  },
+};
+
+// Card rarity: higher tiers give more levels and bonus rewards.
+export const RARITY = [
+  { id: 'common', name: 'COMMON', color: '#9fb3d4', w: 70, levels: 1, cry: 0 },
+  { id: 'rare', name: 'RARE', color: '#4fb2ff', w: 21, levels: 1, cry: 5 },
+  { id: 'epic', name: 'EPIC', color: '#c27bff', w: 7, levels: 2, cry: 8 },
+  { id: 'legendary', name: 'LEGENDARY', color: '#ffc94d', w: 2, levels: 2, cry: 15, heal: true },
+];
+
+export const PASSIVES = {
+  swift: { name: 'Swift Wind', icon: '»', color: '#9dffcf', max: 5, desc: '+8% move speed.' },
+  vital: { name: 'Vital Light', icon: '✚', color: '#ff7a9a', max: 5, desc: '+20 max health, heal 30.' },
+  magnet: { name: 'Light Magnet', icon: '⊕', color: '#fff3a0', max: 5, desc: '+35% pickup range.' },
+  focus: { name: 'Focus', icon: '◷', color: '#8fd0ff', max: 5, desc: 'Weapons recharge 8% faster.' },
+  might: { name: 'Might', icon: '✹', color: '#ff9d6f', max: 5, desc: '+12% damage.' },
+  amplify: { name: 'Amplify', icon: '◉', color: '#ffe08a', max: 5, desc: '+12% weapon area.' },
+  echo: { name: 'Echo', icon: '≋', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc and star per level.' },
+  aegis: { name: 'Aegis', icon: '⛨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
+  wisdom: { name: 'Wisdom', icon: '✧', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
+};
+
+export const ENEMIES = {
+  scaleling: { name: 'Draco Scaleling', hp: 10, speed: 3.0, dmg: 6, xp: 1, r: 0.45, scale: 1, cry: 0.05 },
+  drone: { name: 'Grey Drone', hp: 14, speed: 4.0, dmg: 6, xp: 2, r: 0.5, scale: 1, cry: 0.08, ranged: true },
+  brute: { name: 'Draco Brute', hp: 70, speed: 2.1, dmg: 16, xp: 6, r: 0.85, scale: 1, cry: 0.35 },
+  // new kinds
+  spitter: { name: 'Acid Spitter', hp: 18, speed: 2.6, dmg: 6, xp: 3, r: 0.5, scale: 1, cry: 0.08, ranged: true },
+  exploder: { name: 'Volatile', hp: 14, speed: 4.3, dmg: 22, xp: 2, r: 0.5, scale: 1, cry: 0.06 },
+  guard: { name: 'Draco Guard', hp: 40, speed: 2.5, dmg: 10, xp: 4, r: 0.6, scale: 1, cry: 0.12 },
+  splitter: { name: 'Grey Splitter', hp: 30, speed: 2.8, dmg: 8, xp: 3, r: 0.6, scale: 1, cry: 0.1 },
+  splitling: { name: 'Splitling', hp: 7, speed: 4.4, dmg: 4, xp: 1, r: 0.35, scale: 1, cry: 0.02 },
+  swarmer: { name: 'Hatchling', hp: 4, speed: 5.4, dmg: 4, xp: 1, r: 0.3, scale: 1, cry: 0.01, pack: 6 },
+  // stops at range, glows, then breathes a cone of fire
+  flamer: { name: 'Draco Flamer', hp: 24, speed: 2.7, dmg: 7, xp: 3, r: 0.5, scale: 1.1, cry: 0.1 },
+};
+
+export const BOSS = { name: 'Draco Mothership', hp: 1450 };
+
+// every stage ends on a boss; some stages also meet a smaller "mini" version halfway
+export const BOSSES = {
+  mothership: { name: 'DRACO MOTHERSHIP', hp: 1450, flying: true, y: 3.8, r: 3.3, sub: 'Destroy it to free Atlantis' },
+  warlord: { name: 'DRACO WARLORD', hp: 1500, flying: false, y: 0, r: 1.9, sub: 'The swarm\'s champion has risen' },
+  abductor: { name: 'GREY ABDUCTOR', hp: 1750, flying: true, y: 4.6, r: 2.7, sub: 'It has come for the beacon' },
+};
+
+export const THEMES = {
+  giza: {
+    sky: 0x070b1e, fog: 0x0b1230, fogNear: 34, fogFar: 100,
+    ground: [0x9a7646, 0xd6b070], accent: 0x6fe7ff,
+    hemi: [0xa9bcff, 0x4a3820, 1.25], sun: [0xd2deff, 1.5], decor: 'giza',
+  },
+  ice: {
+    sky: 0x06121e, fog: 0x0f2638, fogNear: 30, fogFar: 92,
+    ground: [0x587391, 0x9fb8cc], accent: 0x8ff0ff,
+    hemi: [0xc6e8ff, 0x2a4256, 0.85], sun: [0xe8f6ff, 1.0], decor: 'ice',
+  },
+  atlantis: {
+    sky: 0x02161c, fog: 0x05313b, fogNear: 28, fogFar: 88,
+    ground: [0x0f3640, 0x22686a], accent: 0x5fffd8,
+    hemi: [0x9ff6ff, 0x0a2228, 0.8], sun: [0xd8fff8, 1.1], decor: 'atlantis',
+  },
+};
+
+export const MISSIONS = {
+  E1: {
+    id: 'E1', world: 'earth', num: 1, tier: 1, name: 'Giza at Night', theme: 'giza', hpMul: 1.0,
+    brief: 'The Draco are landing at the pyramids. Hold the plateau.',
+    obj: { type: 'survive', time: 150, boss: 'warlord' }, goal: 'Survive 2:30, then defeat the Warlord',
+    mini: { at: 75, kind: 'warlord' },
+    waves: [
+      { t: 0, rate: 1.1, mix: { scaleling: 1 } },
+      { t: 20, rate: 1.7, mix: { scaleling: 0.75, swarmer: 0.12, drone: 0.13 } },
+      { t: 45, rate: 2.2, mix: { scaleling: 0.6, swarmer: 0.12, spitter: 0.13, drone: 0.15 } },
+      { t: 75, rate: 2.5, mix: { scaleling: 0.55, swarmer: 0.12, spitter: 0.12, brute: 0.08, drone: 0.13 } },
+      { t: 110, rate: 3.1, mix: { scaleling: 0.42, swarmer: 0.12, spitter: 0.11, flamer: 0.07, exploder: 0.08, brute: 0.1, drone: 0.1 } },
+    ],
+    portals: [[[-24, -10], [22, 14]], [[12, -26], [-14, 24]]],
+    events: [
+      { t: 38, type: 'runner' },
+      { t: 45, type: 'ring', enemy: 'scaleling', count: 18 },
+      { t: 68, type: 'meteors' },
+      { t: 90, type: 'ring', enemy: 'scaleling', count: 26 },
+      { t: 100, type: 'gemrain' },
+      { t: 118, type: 'runner' },
+      { t: 128, type: 'pack', enemy: 'brute', count: 5 },
+    ],
+  },
+  E2: {
+    id: 'E2', world: 'earth', num: 2, tier: 2, name: 'The Antarctic Gate', theme: 'ice', hpMul: 1.2, requires: 'E1',
+    brief: 'An ancient beacon wakes under the ice. Keep it alive.',
+    obj: { type: 'defend', time: 120, beacon: 1100, boss: 'abductor' }, goal: 'Defend the beacon, then stop the Abductor', raiders: 0.18,
+    mini: { at: 58, kind: 'abductor' },
+    waves: [
+      { t: 0, rate: 1.3, mix: { scaleling: 0.75, drone: 0.25 } },
+      { t: 30, rate: 2.2, mix: { scaleling: 0.5, drone: 0.22, guard: 0.15, splitter: 0.13 } },
+      { t: 65, rate: 2.4, mix: { scaleling: 0.36, drone: 0.18, guard: 0.14, splitter: 0.14, exploder: 0.08, flamer: 0.1 } },
+      { t: 95, rate: 3.1, mix: { scaleling: 0.35, drone: 0.2, guard: 0.15, splitter: 0.15, exploder: 0.1, brute: 0.05 } },
+    ],
+    portals: [[[-20, -16], [20, 16]]],
+    pods: 4,
+    events: [
+      { t: 12, type: 'pod' },
+      { t: 38, type: 'pod' },
+      { t: 40, type: 'ring', enemy: 'scaleling', count: 20 },
+      { t: 52, type: 'runner' },
+      { t: 64, type: 'pod' },
+      { t: 78, type: 'gemrain' },
+      { t: 80, type: 'pack', enemy: 'brute', count: 4 },
+      { t: 90, type: 'pod' },
+      { t: 105, type: 'ring', enemy: 'scaleling', count: 28 },
+    ],
+  },
+  E3: {
+    id: 'E3', world: 'earth', num: 3, tier: 3, name: 'Atlantis Rising', theme: 'atlantis', hpMul: 1.45, requires: 'E2',
+    brief: 'The mothership hangs over the drowned city. Bring it down.',
+    obj: { type: 'boss', at: 45 }, goal: 'Destroy the mothership',
+    waves: [
+      { t: 0, rate: 1.6, mix: { scaleling: 0.55, swarmer: 0.15, spitter: 0.15, drone: 0.15 } },
+      { t: 25, rate: 2.5, mix: { scaleling: 0.3, swarmer: 0.14, spitter: 0.13, splitter: 0.13, guard: 0.1, brute: 0.08, flamer: 0.12 } },
+      { t: 45, rate: 0.9, mix: { scaleling: 0.45, swarmer: 0.2, spitter: 0.2, drone: 0.15 } },
+    ],
+    portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
+    events: [
+      { t: 18, type: 'meteors' },
+      { t: 30, type: 'ring', enemy: 'scaleling', count: 22 },
+      { t: 34, type: 'runner' },
+    ],
+  },
+};
+
+// The world map: original layout of floating worlds under the great dome.
+export const WORLDS = [
+  {
+    id: 'earth', name: 'Earth', tag: 'World I · Home', color: 0x2f86d6, land: 0x58b85c, pos: [0, 3.2, 3], r: 4.4, open: true,
+    missions: ['E1', 'E2', 'E3'], lore: 'Home world. The Draco are landing at the old sites.',
+    sites: { E1: [-1.5, 0.9], E2: [1.7, -1.6], E3: [0.9, 2.0] },
+  },
+  {
+    id: 'mars', name: 'Mars', tag: 'World II · The Red Gate', color: 0xb9502c, land: 0xe08a52, pos: [-10, 4.6, 7], r: 3.2, next: true,
+    lore: 'Cydonia stirs. The next chapter.', need: { world: 'earth', stars: 6 },
+    teaser: 'Mantid hives · the Face of Cydonia · red dust storms',
+  },
+  { id: 'moon', name: 'Moon', color: 0x9aa0ab, land: 0xc9ced8, pos: [7, 6.5, 9], r: 2.0, lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.' },
+  { id: 'saturn', name: 'Saturn', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6, lore: 'Hexagon storms and ringed citadels.' },
+  { id: 'maldek', name: 'Maldek Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6, lore: 'The shattered world. Its shards still remember.' },
+  { id: 'venus', name: 'Venus', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6, lore: 'Cloud cities of the high ones.' },
+  { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [-4, 7.5, -14], r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
+  { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
+  { id: 'orion', name: 'Orion', color: 0x5b6fd0, land: 0x9aa9f0, pos: [21, 6.2, -9], r: 2.9, lore: 'The hunter\'s belt of gates.' },
+  { id: 'draco', name: 'Draco', color: 0x2e6b33, land: 0x4f9a46, pos: [-21, 6.6, 6], r: 3.4, lore: 'Homeworld of the swarm.' },
+  { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [-12, 8.2, -20], r: 2.4, lore: 'Cradle of the first travellers.' },
+  {
+    id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, color: 0x2a6a4a, land: 0x7fe0a0,
+    pos: [-7, 0.35, -5], r: 2.6, lore: 'A hollow realm beneath the sea. Its way opens from below.',
+    teaser: 'Crystal cities · an inner sun · forgotten races',
+  },
+  { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [3, 9.5, -25], r: 3.8, lore: 'The wandering world. The end of the road.' },
+  // the hollow realm: five peoples live in the lower half of the globe, around Sol
+  { id: 'crystal', under: true, name: 'Crystal Spires', color: 0x3a8aa8, land: 0x9ff0ff, pos: [16, -8, 0], r: 2.4,
+    lore: 'Cities grown from living crystal, lit by Sol.', teaser: 'Singing towers · light-forges · the Crystal Folk' },
+  { id: 'giants', under: true, name: 'Halls of the Giants', color: 0x6a5a48, land: 0xb09a7a, pos: [4.9, -10.5, 15.2], r: 2.8,
+    lore: 'Stone halls built for people ten times our size.', teaser: 'Colossal gates · sleeping titans · the old war' },
+  { id: 'telepaths', under: true, name: 'Whispering Gardens', color: 0x5a3a8a, land: 0xc9a8ff, pos: [-12.9, -8.5, 9.4], r: 2.3,
+    lore: 'A quiet garden where no one speaks aloud.', teaser: 'Mind-gardens · glowing spores · the Telepaths' },
+  { id: 'keepers', under: true, name: 'Deepwood', color: 0x24502a, land: 0x5f9a4a, pos: [4.9, -9.5, -15.2], r: 2.6,
+    lore: 'Forests that never saw the day-light.', teaser: 'Giant trees · hidden trails · the Forest Keepers' },
+  { id: 'raptors', under: true, name: 'Raptor Warrens', color: 0x5a2a1a, land: 0xa0603a, pos: [-12.9, -11, -9.4], r: 2.2,
+    lore: 'Tunnels of a hunting people who fear the light.', teaser: 'Bone towers · night hunts · the Raptor clans' },
+];
+
+// What each named place on a world's map is: [what you see, a real fact where there is one].
+export const PLACE_INFO = {
+  "Arctic Centre": [
+    "The north pole sits at the very centre of the map. Every meridian meets here.",
+    "The Arctic Ocean is the smallest and shallowest of the oceans."
+  ],
+  "Europe": [
+    "Old kingdoms, older stones. Its standing circles were built to watch the sky.",
+    "Europe is the second-smallest continent but home to about a tenth of all people."
+  ],
+  "Asia": [
+    "The greatest of the lands, from the frozen north to the jungles of the south.",
+    "Mount Everest, in Asia, is the highest peak above sea level: 8,849 m."
+  ],
+  "Africa": [
+    "The Draco landed first at Giza, where the pyramids line up with Orion’s Belt.",
+    "The Sahara is the largest hot desert, nearly the size of the United States."
+  ],
+  "The Americas": [
+    "Plains, canyons and mountains from pole to tropics.",
+    "The Grand Canyon is about 446 km long and up to 1.8 km deep."
+  ],
+  "South America": [
+    "Rivers like seas and forests that breathe for the whole world.",
+    "The Amazon is the largest rainforest on Earth."
+  ],
+  "Australia": [
+    "The land of red earth and the great reef.",
+    "The Great Barrier Reef is the largest structure built by living things."
+  ],
+  "Atlantic": [
+    "Somewhere under these waves lies sunken Atlantis, and it is waking up.",
+    "Under the Atlantic runs the Mid-Atlantic Ridge, part of the longest mountain range on Earth."
+  ],
+  "Pacific": [
+    "The widest water of all. Whole fleets could hide in it.",
+    "The Mariana Trench in the Pacific is nearly 11 km deep."
+  ],
+  "The Ice Wall": [
+    "The ice that rings the world. A gate stands in it, and the Draco want it.",
+    "Antarctica holds about 70% of Earth’s fresh water, locked in ice."
+  ],
+  "Cydonia": [
+    "The Face looks up from the red dust, and the Mantid hives lie under it.",
+    "In 1976 the Viking 1 orbiter photographed a mesa here that looked like a face."
+  ],
+  "Olympus Mons": [
+    "A volcano so tall its top rises out of the air.",
+    "Olympus Mons is about 22 km high and about as wide as Arizona."
+  ],
+  "Valles Marineris": [
+    "A canyon that would cross a continent. Storms roar down it.",
+    "Valles Marineris is about 4,000 km long and up to 7 km deep."
+  ],
+  "Hellas Basin": [
+    "A crater so deep that ice gathers in its shadows.",
+    "Hellas is an impact basin about 2,300 km wide and over 7 km deep."
+  ],
+  "Elysium": [
+    "Old volcanoes asleep under the dust.",
+    "Elysium is the second-largest volcanic region on Mars."
+  ],
+  "The Glass Pole": [
+    "The Earth’s pole, reflected in silver light."
+  ],
+  "Silver Europe": [
+    "Europe, reversed and shining, as the Moon remembers it."
+  ],
+  "Silver Asia": [
+    "Asia, mirrored in cold plasma."
+  ],
+  "Silver Africa": [
+    "Africa, reversed. Its pyramids shine here too."
+  ],
+  "Silver Americas": [
+    "The Americas, as the Moon sees them."
+  ],
+  "The Far Side Bases": [
+    "The side the Earth never sees. The Greys built here.",
+    "The Moon always shows Earth the same face; its far side was first photographed in 1959."
+  ],
+  "The Hexagon": [
+    "A six-sided storm that never ends, turning over the pole.",
+    "Saturn’s real hexagon storm has sides wider than Earth."
+  ],
+  "Ring Citadel": [
+    "A city built on the inner edge of the rings."
+  ],
+  "Council Hall": [
+    "Where the Galactic Council meets. No one fights inside the rings."
+  ],
+  "Storm Coast": [
+    "Lightning a thousand times brighter than any on Earth."
+  ],
+  "The Shattered Belt": [
+    "All that is left of a world torn apart in war.",
+    "The real asteroid belt holds millions of rocks, but together they weigh less than our Moon."
+  ],
+  "Core Fragment": [
+    "The heart of the dead world, still warm."
+  ],
+  "Remnant Fleets": [
+    "Ghost ships that still patrol a world that is gone."
+  ],
+  "Cloud Cities": [
+    "Towns floating in the cool air high above the burning ground.",
+    "About 50 km up, Venus’s air is close to Earth’s in pressure and temperature."
+  ],
+  "Sentinel Towers": [
+    "Where the Sentinels watch over the younger worlds."
+  ],
+  "Golden Plains": [
+    "Endless sulphur-gold under a lid of clouds.",
+    "The ground on Venus is about 465 °C, hot enough to melt lead."
+  ],
+  "Alcyone": [
+    "The eldest sister and the brightest.",
+    "Alcyone is the brightest star of the Pleiades."
+  ],
+  "Maia": [
+    "A quiet sister, wrapped in blue light."
+  ],
+  "Electra": [
+    "Lyra’s people first landed here."
+  ],
+  "Taygete": [
+    "A garden isle of crystal trees."
+  ],
+  "Merope": [
+    "Veiled in a glowing mist.",
+    "Merope lights up the Merope Nebula, a cloud of dust shining with reflected starlight."
+  ],
+  "Celaeno": [
+    "The faintest sister, and the most secret."
+  ],
+  "Sterope": [
+    "A pair of lights that look like one."
+  ],
+  "Sirius A Peak": [
+    "The bright twin, burning blue-white.",
+    "Sirius A has about twice the mass of our Sun."
+  ],
+  "Sirius B Hollow": [
+    "The small, heavy twin. A spoonful of it would weigh tonnes.",
+    "Sirius B is a white dwarf about the size of Earth."
+  ],
+  "The Warden Gate": [
+    "The Sirian Wardens let no one through for free."
+  ],
+  "Alnitak": [
+    "The first star of the Belt, beside a flame of gas.",
+    "Next to Alnitak glows the Flame Nebula."
+  ],
+  "Alnilam": [
+    "The middle star of the Belt.",
+    "Alnilam is a blue supergiant hundreds of thousands of times brighter than the Sun."
+  ],
+  "Mintaka": [
+    "The last star of the Belt.",
+    "Mintaka is the westernmost star of Orion’s Belt."
+  ],
+  "Syndicate Docks": [
+    "Where the Orion Syndicate trades in whole worlds."
+  ],
+  "Throne of Scales": [
+    "The seat of the Draco Empire."
+  ],
+  "The Hatcheries": [
+    "Where the swarms are born."
+  ],
+  "War-Forges": [
+    "They never stop working."
+  ],
+  "Shed Skins": [
+    "A valley of old skins, left behind as they grow."
+  ],
+  "Vega Shore": [
+    "Under the bright star Vega.",
+    "Vega was the first star after the Sun ever to be photographed, in 1850."
+  ],
+  "The First Harbour": [
+    "Where the first travellers set out from."
+  ],
+  "Elder Arches": [
+    "Gates older than the domes."
+  ],
+  "The Wanderer’s Throne": [
+    "Where the Wanderer Lords rule."
+  ],
+  "The Wanderer's Throne": [
+    "Where the Wanderer Lords rule."
+  ],
+  "Red Wastes": [
+    "A desert of iron dust."
+  ],
+  "Rift Gate": [
+    "The road the invaders take."
+  ],
+  "The Vortex Road": [
+    "The road of light that spirals down to Sol."
+  ],
+  "Glowing Caves": [
+    "Lit by stones that glow on their own."
+  ],
+  "Root Halls": [
+    "Halls carved between roots wider than towers."
+  ],
+  "The Singing Spire": [
+    "The tallest crystal. It hums when Sol beats."
+  ],
+  "Light-Forges": [
+    "Where the Crystal Folk shape light."
+  ],
+  "Prism Fields": [
+    "Fields that split the light of Sol into colours."
+  ],
+  "The Great Hall": [
+    "A hall built for people ten times our size."
+  ],
+  "Sleeping Titans": [
+    "They sleep since the old war. Do not wake them."
+  ],
+  "Colossal Gate": [
+    "A gate so big that clouds pass through it."
+  ],
+  "The Quiet Garden": [
+    "No one speaks here. They do not need to."
+  ],
+  "Spore Valley": [
+    "Glowing spores drift up like snow falling the wrong way."
+  ],
+  "Mirror Lake": [
+    "It shows what you are thinking."
+  ],
+  "Deepwood Heart": [
+    "The oldest trees, at the centre of the forest."
+  ],
+  "Hidden Trails": [
+    "Paths only the Keepers can find."
+  ],
+  "Old Roots": [
+    "Roots older than the domes."
+  ],
+  "Bone Towers": [
+    "Towers of bone where the Raptor clans meet."
+  ],
+  "Night Hunts": [
+    "They hunt in the dark and hate the light."
+  ],
+  "The Warrens": [
+    "Tunnels without end."
+  ],
+  "The Eclipse Ring": [
+    "The ring of fire round the black sun. Something beats inside it."
+  ],
+  "Corona Gate": [
+    "Where ships dive into Sol to cross the void."
+  ],
+  "Stargate Core": [
+    "The road to every dome begins here."
+  ],
+  "Ember Peaks": [
+    "Mountains that glow from within."
+  ],
+  "Molten Bay": [
+    "A sea of lava. Ships of black glass sail it."
+  ],
+  "The Black Forges": [
+    "Where the Draco build their invasion fleets."
+  ],
+  "Smoke Plains": [
+    "Old battles still smoulder here."
+  ],
+  "The Drowned Steps": [
+    "Temple steps that go down into the sea."
+  ],
+  "Dream Reef": [
+    "A reef that hums with the dreams of sleeping giants."
+  ],
+  "Crystal Abyss": [
+    "Living crystal grows up from the deep."
+  ],
+  "Moonlit Shoals": [
+    "Shallow water that glows at night."
+  ],
+  "The Thousand Towers": [
+    "A city taller than the clouds."
+  ],
+  "Light Engine": [
+    "The engine that lights the whole dome."
+  ],
+  "The Great Archive": [
+    "Every world, written down."
+  ],
+  "Hive Gardens": [
+    "Golden fields tended by machines."
+  ],
+  "Elder Grove": [
+    "Trees older than the domes."
+  ],
+  "Seed-Ship Harbour": [
+    "Ships that carry whole forests."
+  ],
+  "The Canopy": [
+    "A city in the treetops."
+  ],
+  "Root Sea": [
+    "Roots as wide as rivers."
+  ],
+  "Ark Harbour": [
+    "Floating arks the size of towns."
+  ],
+  "Wardens' Lighthouse": [
+    "Its light guides ships between domes."
+  ],
+  "Coral Throne": [
+    "Where the Wardens of water meet."
+  ],
+  "Tide Isles": [
+    "Islands that drift with the tide."
+  ]
+};
+
+// A real fact about each world, shown in its panel.
+export const FACTS = {
+  "earth": "About 71% of Earth’s surface is covered by water.",
+  "mars": "Olympus Mons on Mars is the tallest volcano known: about 22 km high, some 2.5 times Everest.",
+  "moon": "The Moon always shows Earth the same face. Its far side was first photographed in 1959.",
+  "saturn": "A six-sided storm, the Hexagon, circles Saturn’s north pole. Each side is longer than Earth is wide.",
+  "maldek": "Maldek is a legend. The real asteroid belt’s largest body, Ceres, has bright salt spots in its Occator crater.",
+  "venus": "A day on Venus (243 Earth days) is longer than its year (225 days).",
+  "pleiades": "The Pleiades, the Seven Sisters, are a cluster of over 1,000 young blue stars about 444 light-years away.",
+  "sirius": "Sirius is the brightest star in the night sky. Its faint companion, Sirius B, is a white dwarf.",
+  "orion": "The Orion Nebula, just below Orion’s Belt, is a star nursery about 1,340 light-years away, visible to the naked eye.",
+  "draco": "Thuban, in Draco, was the pole star about 4,700 years ago, when the Great Pyramid was built.",
+  "lyra": "Vega, in Lyra, was the pole star about 12,000 years ago and will be again around the year 13,700.",
+  "nibiru": "Nibiru is a legend: astronomers have never found such a planet.",
+  "inner": "Earth’s inner core is about 5,200 °C, close to the temperature of the Sun’s surface."
+};
+for (const w of WORLDS) w.fact = FACTS[w.id];
+
+// Who holds each world. The poster names some powers and places; the rest is ours.
+// Every faction here is fictional.
+export const FACTIONS = {
+  draco: { name: 'Draco Empire', color: '#6dff7a', stance: 'enemy', note: 'Reptilian conquerors. Their swarms are landing on Earth.' },
+  greys: { name: 'Grey Collective', color: '#9fe0d0', stance: 'enemy', note: 'Servants of the Draco. They run the bases on the Moon’s far side.' },
+  mantids: { name: 'Mantid Hive', color: '#c8ff6a', stance: 'unknown', note: 'Insect minds under the red dust. They keep the Face of Cydonia.' },
+  council: { name: 'Council of Saturn', color: '#ffd27a', stance: 'neutral', note: 'A ring-court where rivals meet in peace. Nobody fights inside the rings.' },
+  remnant: { name: 'The Shattered Remnant', color: '#b0a0c0', stance: 'unknown', note: 'Ghost fleets of a world that died in a war with Mars.' },
+  sentinels: { name: 'Sentinels of Venus', color: '#fff0b0', stance: 'ally', note: 'Ancient builders who watch over the younger worlds.' },
+  pleiadians: { name: 'Pleiadian Guides', color: '#9fc4ff', stance: 'ally', note: 'Lyra’s people. They sent her to wake Earth.' },
+  sirians: { name: 'Sirian Wardens', color: '#bfeaff', stance: 'unknown', note: 'Keepers of the twin star. Their price is never small.' },
+  orion: { name: 'Orion Syndicate', color: '#aab8ff', stance: 'enemy', note: 'Traders of worlds, partners of the Draco.' },
+  lyrans: { name: 'Lyran Elders', color: '#d9cbff', stance: 'ally', note: 'The first travellers. Most of them are gone.' },
+  inner: { name: 'Inner Council', color: '#7fe0a0', stance: 'unknown', note: 'Five peoples of the hollow realm, ruling together around Sol.' },
+  crystalfolk: { name: 'Crystal Folk', color: '#9ff0ff', stance: 'unknown', note: 'Beings of living crystal. They hear Sol sing.' },
+  giants: { name: 'The Giants', color: '#e0c89a', stance: 'unknown', note: 'The last of an old race of giants, asleep since the old war.' },
+  telepaths: { name: 'The Telepaths', color: '#c9a8ff', stance: 'ally', note: 'They speak mind to mind, and they have been listening to you.' },
+  keepers: { name: 'Forest Keepers', color: '#8fd07a', stance: 'neutral', note: 'Shy, huge and hairy. They guard the deep trails.' },
+  raptors: { name: 'Raptor Clans', color: '#ff9a5a', stance: 'enemy', note: 'Hunters who trade with the Draco and hate the light.' },
+  wanderers: { name: 'Wanderer Lords', color: '#ff6a4a', stance: 'enemy', note: 'Rulers of the wandering world. Everything else answers to them in the end.' },
+};
+export const RULERS = {
+  earth: 'draco', moon: 'greys', mars: 'mantids', saturn: 'council', maldek: 'remnant', venus: 'sentinels',
+  pleiades: 'pleiadians', sirius: 'sirians', orion: 'orion', draco: 'draco', lyra: 'lyrans', inner: 'inner',
+  crystal: 'crystalfolk', giants: 'giants', telepaths: 'telepaths', keepers: 'keepers', raptors: 'raptors', nibiru: 'wanderers',
+};
+for (const w of WORLDS) w.ruler = RULERS[w.id];
+// Earth is freed when its last mission (the mothership) is beaten
+export const LIBERATED_BY = { earth: 'E3' };
+
+// The Galactic Council meets in the rings of Saturn. Friendly powers sit on the left benches
+// (the Free Alliance), hostile ones on the right (the Dark Coalition), the rest in the centre.
+// Seats are each power's weight in the chamber. All in-fiction.
+export const COUNCIL = {
+  left: { name: 'The Free Alliance', color: '#7fe0a0' },
+  centre: { name: 'Undecided', color: '#c9d4ea' },
+  right: { name: 'The Dark Coalition', color: '#ff7a6a' },
+  seats: {
+    pleiadians: 5, sentinels: 5, lyrans: 3, telepaths: 3,
+    council: 4, mantids: 4, sirians: 4, remnant: 2, inner: 3, crystalfolk: 2, giants: 3, keepers: 2,
+    draco: 9, greys: 5, orion: 6, raptors: 3, wanderers: 7,
+  },
+  earthSeats: 4,
+  starsPerSway: 3, // every 3 stars you earn sways one undecided seat toward the Alliance
+};
+
+export const ARK = {
+  hp: { name: 'Life Core', desc: '+10 max health', costs: [40, 80, 140, 220, 320] },
+  power: { name: 'Sun Lens', desc: '+6% damage', costs: [50, 100, 170, 260, 380] },
+  magnet: { name: 'Light Well', desc: '+12% pickup range', costs: [30, 70, 120, 190, 280] },
+  reroll: { name: 'Reroll Charm', desc: '+1 reroll every run', costs: [60, 140, 260] },
+  luck: { name: 'Lucky Star', desc: 'Rare cards and chests more often', costs: [70, 160, 300] },
+};
+
+// difficulty modes: Hard unlocks after clearing a mission, Nightmare after clearing it on Hard
+// ---------------------------------------------------------------------------
+// Situational power-ups: short, instant boosts. The game drops the one the moment calls for
+// (surrounded: Shockwave, hurt: Shield or Mending, boss: Overdrive...). Walk to it to take it.
+export const POWERUPS = {
+  haste: { name: 'Haste', icon: '»', color: '#7fe8ff', dur: 6, desc: 'Run 60% faster' },
+  overdrive: { name: 'Overdrive', icon: 'ϟ', color: '#ffd27a', dur: 6, desc: 'Weapons fire twice as fast' },
+  shield: { name: 'Light Shield', icon: '◈', color: '#9fd8ff', dur: 4, desc: 'Nothing can hurt you' },
+  frenzy: { name: 'Frenzy', icon: '✸', color: '#ff7a5a', dur: 6, desc: '+80% damage' },
+  stasis: { name: 'Stasis', icon: '❄', color: '#bfefff', dur: 5, desc: 'Every foe slows to a crawl' },
+  shockwave: { name: 'Shockwave', icon: '◎', color: '#ffffff', dur: 0, desc: 'Blasts every foe near you away' },
+  mend: { name: 'Mending Light', icon: '✚', color: '#ff8fb0', dur: 0, desc: 'Heals 40% and repairs the beacon' },
+};
+
+// Elite traits: from stage 2 on, golden elites carry traits that call for a plan, not just damage.
+export const AFFIXES = {
+  swift: { name: 'Swift', tip: 'Faster than you: lead it into your spires' },
+  shielded: { name: 'Shielded', tip: 'Its shell soaks hits until it cracks' },
+  regen: { name: 'Regenerating', tip: 'Heals unless you keep hitting it' },
+  burning: { name: 'Burning', tip: 'Leaves fire where it walks' },
+  splitting: { name: 'Splitting', tip: 'Bursts into a swarm when it dies' },
+};
+
+// Stage tiers: every stage is a step harder, every new world a bigger step. Missions on later
+// worlds set tier = 3 x world + stage (Mars stage 1 = tier 4, and so on).
+export function tierScale(tier = 1) {
+  const k = Math.max(0, tier - 1);
+  return {
+    hp: 1 + k * 0.1 + Math.max(0, tier - 3) * 0.15, // world 2 and later ramp faster
+    dmg: 1 + k * 0.07,
+    spawn: 1 + k * 0.05,
+    affixes: tier <= 1 ? 0 : tier <= 3 ? tier - 1 : Math.min(3, 1 + Math.floor(tier / 3)),
+  };
+}
+
+export const DIFFS = [
+  { id: 'normal', name: 'Normal', hp: 1, dmg: 1, spawn: 1, cry: 1, elite: 38, color: '#6fe7ff' },
+  { id: 'hard', name: 'Hard', hp: 1.75, dmg: 1.35, spawn: 1.35, cry: 2, elite: 30, color: '#ffb86b' },
+  { id: 'nightmare', name: 'Nightmare', hp: 2.8, dmg: 1.7, spawn: 1.7, cry: 3, elite: 24, color: '#ff5470' },
+];
+
+export const xpNeed = (lvl) => Math.floor(4 + lvl * 3 + lvl * lvl * 0.55);

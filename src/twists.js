@@ -1,0 +1,311 @@
+// Mission twists that make each level play differently:
+// portals, the golden runner, light rain, meteor showers, rescue pods, boss laser.
+import * as THREE from 'three';
+import { TAU, rand, dist2, glow, clamp } from './util.js';
+import { Batch } from './fx.js';
+
+const swirlVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }';
+const swirlFS = `uniform float uTime; uniform vec3 uC; varying vec2 vUv;
+  void main(){
+    vec2 p = vUv - 0.5; float r = length(p) * 2.0; float a = atan(p.y, p.x);
+    float s = sin(a * 4.0 + r * 11.0 - uTime * 4.5) * 0.5 + 0.5;
+    float alpha = (1.0 - smoothstep(0.15, 1.0, r)) * (0.3 + s * 0.55);
+    gl_FragColor = vec4(uC * (1.0 + s * 1.2), alpha);
+  }`;
+
+export class Twists {
+  constructor(m) {
+    this.m = m;
+    const sc = m.scene;
+    const accent = m.theme.accent;
+    this.portals = [];
+    this.hazards = [];
+    this.pods = [];
+    this.cool = 0;
+    this.rainT = 0;
+    this.rainAcc = 0;
+    this.meteorT = 0;
+    this.meteorAcc = 0;
+    this.rescued = 0;
+    this.podTotal = m.def.pods || 0;
+    this.podIdx = 0;
+    this.portalHint = false;
+
+    // portals
+    this.swirlMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(accent) } },
+      vertexShader: swirlVS, fragmentShader: swirlFS,
+    });
+    this.ringMat = new THREE.MeshBasicMaterial({ color: glow(accent, 2.6) });
+    this.baseMat = new THREE.MeshBasicMaterial({ color: glow(accent, 1.4), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (const [a, b] of m.def.portals || []) {
+      const A = this.makePortal(a), B = this.makePortal(b);
+      A.twin = B;
+      B.twin = A;
+      this.portals.push(A, B);
+    }
+
+    // hazard telegraphs and meteors
+    this.warnB = new Batch(
+      new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: glow(0xff3d3d, 2.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+      40
+    );
+    this.fillB = new Batch(
+      new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: glow(0xff2a2a, 0.8), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }),
+      40
+    );
+    this.meteorB = new Batch(new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshBasicMaterial({ color: glow(0xffa040, 3.2) }), 40);
+    sc.add(this.warnB.mesh, this.fillB.mesh, this.meteorB.mesh);
+
+    // boss laser
+    this.laserMat = new THREE.MeshBasicMaterial({ color: glow(0xff2a4a, 2.5), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.laser = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.laserMat);
+    this.laser.visible = false;
+    sc.add(this.laser);
+  }
+
+  makePortal([x, z]) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.1, 8, 48), this.ringMat);
+    ring.position.y = 1.35;
+    g.add(ring);
+    for (let i = 0; i < 6; i++) {
+      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.25, 4), this.ringMat);
+      const a = (i / 6) * TAU;
+      chev.position.set(Math.cos(a) * 1.25, 1.35 + Math.sin(a) * 1.25, 0);
+      chev.rotation.z = a - Math.PI / 2;
+      ring.add(chev);
+      chev.position.y -= 1.35;
+    }
+    const swirl = new THREE.Mesh(new THREE.CircleGeometry(1.02, 48), this.swirlMat);
+    swirl.position.y = 1.35;
+    g.add(swirl);
+    const base = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.45, 48).rotateX(-Math.PI / 2), this.baseMat);
+    base.position.y = 0.05;
+    g.add(base);
+    this.m.scene.add(g);
+    return { x, z, g, ring, twin: null };
+  }
+
+  // ------------------------------------------------------------ events
+  start(type) {
+    const m = this.m, ui = m.app.ui;
+    if (type === 'runner') this.spawnRunner();
+    else if (type === 'gemrain') {
+      this.rainT = 5;
+      ui.banner('LIGHT RAIN!', 'Gems are falling from the sky', 1.8);
+      m.app.sfx.play('rare');
+    } else if (type === 'meteors') {
+      this.meteorT = 10;
+      ui.banner('METEOR SHOWER', 'Dodge the red circles — they hurt foes too', 2);
+      m.app.sfx.play('alarm');
+    } else if (type === 'pod') this.spawnPod();
+  }
+
+  spawnRunner() {
+    const m = this.m, P = m.player;
+    const a = rand(0, TAU);
+    m.spawn('drone', P.x + Math.sin(a) * 13, P.z + Math.cos(a) * 13);
+    const e = m.enemies[m.enemies.length - 1];
+    e.runner = true;
+    e.hp = 110 * m.def.hpMul;
+    e.speed = 4.7;
+    e.r = 0.7;
+    e.life = 16;
+    e.dropCd = 0;
+    m.app.ui.banner('GILDED DRONE!', 'Catch it before it escapes', 1.8);
+    m.app.sfx.play('alarm');
+  }
+
+  spawnPod() {
+    const m = this.m;
+    const a = rand(0, TAU), r = rand(12, 24);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const ice = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.1 }));
+    ice.scale.set(0.9, 1.5, 0.9);
+    ice.position.y = 1.3;
+    g.add(ice);
+    const human = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 4, 8), new THREE.MeshStandardMaterial({ color: 0xff8a3a }));
+    human.position.y = 1.2;
+    g.add(human);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.6, 14, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 1.2), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    beam.position.y = 7;
+    g.add(beam);
+    const prog = new THREE.Mesh(
+      new THREE.RingGeometry(1.6, 1.9, 48, 1, 0, TAU).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    prog.position.y = 0.06;
+    g.add(prog);
+    m.scene.add(g);
+    this.pods.push({ x, z, g, ice, prog, p: 0, life: 22 });
+    m.app.ui.banner('EXPLORER TRAPPED', 'Stand by the ice pod to free them', 2);
+    m.app.sfx.play('alarm');
+  }
+
+  // ------------------------------------------------------------ frame
+  update(dt) {
+    const m = this.m, P = m.player, t = m.clock;
+    this.swirlMat.uniforms.uTime.value = t;
+    // portals
+    this.cool -= dt;
+    for (const p of this.portals) {
+      p.ring.rotation.z += dt * (this.cool > 0 ? 0.5 : 2);
+      if (!this.portalHint && dist2(P.x, P.z, p.x, p.z) < 36 && m.phase === 'play') {
+        this.portalHint = true;
+        m.app.ui.toast('Step into a portal to jump across the arena', 3);
+      }
+      if (this.cool <= 0 && !P.dead && m.phase === 'play' && dist2(P.x, P.z, p.x, p.z) < 1.25 * 1.25) this.teleport(p);
+    }
+    // light rain
+    if (this.rainT > 0 && m.phase === 'play') {
+      this.rainT -= dt;
+      this.rainAcc += dt * 7;
+      while (this.rainAcc >= 1) {
+        this.rainAcc -= 1;
+        const a = rand(0, TAU), r = rand(1.5, 9);
+        m.pickups.push({ kind: 'xp', v: 2, x: P.x + Math.cos(a) * r, z: P.z + Math.sin(a) * r, t: 0, mag: false, sp: 0, fall: 0.6 });
+      }
+    }
+    // meteor shower
+    if (this.meteorT > 0 && m.phase === 'play') {
+      this.meteorT -= dt;
+      this.meteorAcc += dt * 2.4;
+      while (this.meteorAcc >= 1) {
+        this.meteorAcc -= 1;
+        const x = clamp(P.x + P.vx * 0.9 + rand(-7, 7), -34, 34), z = clamp(P.z + P.vz * 0.9 + rand(-7, 7), -34, 34);
+        this.hazards.push({ x, z, r: 2.3, t: 0, delay: 1.3, dmg: 20 });
+      }
+    }
+    this.warnB.begin();
+    this.fillB.begin();
+    this.meteorB.begin();
+    for (const h of this.hazards) {
+      h.t += dt;
+      const k = Math.min(1, h.t / h.delay);
+      this.warnB.push(h.x, 0.07, h.z, 0, h.r, 1, h.r);
+      this.fillB.push(h.x, 0.06, h.z, 0, h.r * k, 1, h.r * k);
+      // "ring" hazards are only a warning for a boss attack; the boss deals the damage
+      if (!h.ring) this.meteorB.push(h.x + (1 - k) * 6, 0.5 + (1 - k) * 22, h.z - (1 - k) * 3, t * 5, 1 + k * 0.3);
+      if (h.t >= h.delay) {
+        h.done = true;
+        if (!h.ring) this.explode(h);
+      }
+    }
+    this.hazards = this.hazards.filter((h) => !h.done);
+    this.warnB.end();
+    this.fillB.end();
+    this.meteorB.end();
+    // rescue pods
+    for (const pod of this.pods) {
+      pod.life -= dt;
+      pod.ice.rotation.y += dt;
+      const near = !P.dead && dist2(P.x, P.z, pod.x, pod.z) < 2.2 * 2.2;
+      pod.p = clamp(pod.p + (near ? dt / 1.8 : -dt * 0.4), 0, 1);
+      pod.prog.scale.setScalar(0.4 + pod.p * 0.6);
+      pod.prog.material.opacity = 0.35 + pod.p * 0.65;
+      if (pod.p >= 1) this.rescue(pod);
+      else if (pod.life <= 0) {
+        pod.done = true;
+        m.scene.remove(pod.g);
+        m.app.ui.toast('An explorer was taken by the Greys…', 2.5);
+      }
+    }
+    this.pods = this.pods.filter((p) => !p.done);
+    // boss laser
+    this.updateLaser(dt);
+  }
+
+  teleport(p) {
+    const m = this.m, P = m.player, to = p.twin;
+    const sp = Math.hypot(P.vx, P.vz);
+    const ox = sp > 0.5 ? (P.vx / sp) * 2 : 0, oz = sp > 0.5 ? (P.vz / sp) * 2 : 2;
+    m.particles.burst(P.x, 1, P.z, m.theme.accent, 24, 6, 0.15, 0.5, 3);
+    m.rings.spawn(p.x, p.z, 4, m.theme.accent, 0.4);
+    P.x = to.x + ox;
+    P.z = to.z + oz;
+    P.invuln = Math.max(P.invuln, 0.8);
+    this.cool = 2.2;
+    m.particles.burst(P.x, 1, P.z, m.theme.accent, 24, 6, 0.15, 0.5, 3);
+    m.rings.spawn(to.x, to.z, 4, m.theme.accent, 0.4);
+    m.app.flash(0.25);
+    m.app.sfx.play('portal');
+  }
+
+  explode(h) {
+    const m = this.m, P = m.player;
+    if (dist2(P.x, P.z, h.x, h.z) < h.r * h.r) m.damagePlayer(h.dmg);
+    for (const e of m.query(h.x, h.z, h.r + 1).slice()) {
+      if (e.dead) continue;
+      const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz) || 0.1;
+      if (d < h.r + e.r) m.hit(e, 55, (dx / d) * 9, (dz / d) * 9);
+    }
+    m.particles.burst(h.x, 0.5, h.z, 0xffa040, 16, 8, 0.18, 0.6, 4);
+    m.rings.spawn(h.x, h.z, h.r * 1.4, 0xffa040, 0.35);
+    m.shake = Math.max(m.shake, 0.3);
+    m.app.sfx.play('boom');
+  }
+
+  rescue(pod) {
+    const m = this.m;
+    pod.done = true;
+    m.scene.remove(pod.g);
+    this.rescued++;
+    m.crystalsGot += 8;
+    m.hp = Math.min(m.stats.maxHp, m.hp + 20);
+    if (m.beacon) m.beacon.hp = Math.min(m.beacon.max, m.beacon.hp + m.beacon.max * 0.08);
+    for (let i = 0; i < 6; i++) m.pickups.push({ kind: 'xp', v: 3, x: pod.x + rand(-1.5, 1.5), z: pod.z + rand(-1.5, 1.5), t: 0, mag: false, sp: 0 });
+    m.particles.burst(pod.x, 1.5, pod.z, 0xffd27a, 30, 7, 0.18, 0.8, 4);
+    m.app.ui.banner(`EXPLORER RESCUED ${this.rescued}/${this.podTotal}`, '+8 ◆ · +20 health · beacon repaired', 2);
+    m.app.sfx.play('rare');
+  }
+
+  // ------------------------------------------------------------ boss laser
+  fireLaser(B) {
+    const P = this.m.player;
+    this.laserShot = { x: B.x, z: B.z, ang: Math.atan2(P.x - B.x, P.z - B.z), len: 34, t: 0, hit: false };
+    this.m.app.sfx.play('alarm');
+  }
+
+  updateLaser(dt) {
+    const L = this.laserShot, m = this.m;
+    if (!L) {
+      this.laser.visible = false;
+      return;
+    }
+    L.t += dt;
+    const warm = 1.1, fire = 0.4;
+    const active = L.t > warm;
+    const w = active ? 1.8 : 0.18 + Math.sin(L.t * 40) * 0.05;
+    const dx = Math.sin(L.ang), dz = Math.cos(L.ang);
+    this.laser.visible = true;
+    this.laser.position.set(L.x + dx * L.len * 0.5, active ? 1.2 : 0.09, L.z + dz * L.len * 0.5);
+    this.laser.rotation.set(0, L.ang, 0);
+    this.laser.scale.set(w, 1, L.len);
+    this.laserMat.opacity = active ? 0.9 : 0.55;
+    if (active && !L.hit) {
+      const P = m.player;
+      const px = P.x - L.x, pz = P.z - L.z;
+      const along = px * dx + pz * dz;
+      const perp = Math.abs(px * dz - pz * dx);
+      if (along > 0 && along < L.len && perp < 1.1) {
+        L.hit = true;
+        m.damagePlayer(24);
+      }
+      if (L.t < warm + 0.05) {
+        m.shake = Math.max(m.shake, 0.4);
+        m.app.sfx.play('boom');
+      }
+    }
+    if (L.t > warm + fire) this.laserShot = null;
+  }
+}

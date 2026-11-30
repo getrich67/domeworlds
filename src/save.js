@@ -1,0 +1,183 @@
+// Progress is kept in localStorage. Inside some iframes storage is blocked,
+// so every access is guarded and the game keeps working from memory.
+import { MISSIONS, HEROES, ARK } from './data.js';
+
+const KEY = 'domeworlds.save.v1';
+const BACKUP = KEY + '.backup';
+
+const fresh = () => ({
+  v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
+  ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
+  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false,
+  musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8,
+  homecoming: false, // the journey home to the Source is complete
+  charted: [], landed: [], signals: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
+  updated: 0,
+});
+
+let mem = null;
+
+export function load() {
+  try {
+    const s = localStorage.getItem(KEY);
+    if (s) {
+      mem = sanitize(JSON.parse(s));
+      return mem;
+    }
+  } catch (e) { /* storage blocked or corrupt */ }
+  mem = mem || fresh();
+  return mem;
+}
+
+export function save() {
+  if (!mem) return;
+  mem.updated = Date.now();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(mem));
+  } catch (e) { /* storage blocked */ }
+  for (const fn of listeners) fn(mem);
+}
+
+// other parts (the account sync) can listen for saves
+const listeners = [];
+export function onSave(fn) {
+  listeners.push(fn);
+}
+
+export function reset() {
+  mem = fresh();
+  save();
+  return mem;
+}
+
+// ---------------------------------------------------------------------------
+// A save from outside (a pasted code, the account copy) is never trusted:
+// it is rebuilt field by field from a fresh save, with types checked and numbers clamped.
+// ---------------------------------------------------------------------------
+const int = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.floor(+v))) : lo);
+const QUALITIES = ['auto', 'high', 'medium', 'low'];
+const VIEWS = ['normal', 'wide', 'close'];
+
+export function sanitize(d) {
+  const f = fresh();
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return f;
+  f.crystals = int(d.crystals, 0, 1e7);
+  f.runs = int(d.runs, 0, 1e7);
+  for (const id of Object.keys(MISSIONS)) {
+    if (d.stars && d.stars[id] != null) f.stars[id] = int(d.stars[id], 0, 3);
+    if (d.diffs && d.diffs[id] != null) f.diffs[id] = int(d.diffs[id], 0, 2);
+  }
+  const hs = Array.isArray(d.heroes) ? d.heroes.filter((h) => typeof h === 'string' && HEROES[h]) : [];
+  f.heroes = [...new Set(['lyra', ...hs])];
+  f.hero = f.heroes.includes(d.hero) ? d.hero : 'lyra';
+  for (const k of Object.keys(ARK)) f.ark[k] = int(d.ark && d.ark[k], 0, ARK[k].costs.length);
+  f.seenIntro = !!d.seenIntro;
+  f.muted = !!d.muted;
+  f.autoPick = !!d.autoPick;
+  f.noShake = !!d.noShake;
+  f.quality = QUALITIES.includes(d.quality) ? d.quality : 'auto';
+  f.view = VIEWS.includes(d.view) ? d.view : 'normal';
+  f.hints = int(d.hints, 0, 99);
+  f.musicStyle = ['calm', 'space', 'heroic', 'lofi', 'off'].includes(d.musicStyle) ? d.musicStyle : 'calm';
+  const vol = (v, dflt) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : dflt);
+  f.musicVol = vol(d.musicVol, 0.6);
+  f.sfxVol = vol(d.sfxVol, 0.8);
+  const domes = (a) => (Array.isArray(a) ? [...new Set(a.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 4))] : []);
+  f.charted = domes(d.charted);
+  f.homecoming = !!d.homecoming;
+  f.signals = Array.isArray(d.signals) ? [...new Set(d.signals.filter((x) => typeof x === 'string' && /^[0-4]:[0-4]$/.test(x)))] : [];
+  f.landed = domes(d.landed);
+  f.lastSeen = int(d.lastSeen, 0, Date.now());
+  f.updated = int(d.updated, 0, Date.now());
+  f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
+  return f;
+}
+
+// crystals and the Ark move together (crystals are spent on the Ark), so a merge takes
+// both from the "richer" save; this way merging an old copy can never duplicate crystals
+function wealth(s) {
+  let w = s.crystals;
+  for (const k of Object.keys(ARK)) for (let i = 0; i < (s.ark[k] || 0); i++) w += ARK[k].costs[i];
+  return w;
+}
+
+// merge two saves without losing anything either one has earned
+export function merge(a, b) {
+  a = sanitize(a);
+  b = sanitize(b);
+  const out = sanitize(a); // settings and the chosen hero stay as on this device
+  for (const id of Object.keys(MISSIONS)) {
+    const s = Math.max(a.stars[id] || 0, b.stars[id] || 0);
+    if (s || a.stars[id] != null || b.stars[id] != null) out.stars[id] = s;
+    const d = Math.max(a.diffs[id] || 0, b.diffs[id] || 0);
+    if (d || a.diffs[id] != null || b.diffs[id] != null) out.diffs[id] = d;
+  }
+  out.heroes = [...new Set([...a.heroes, ...b.heroes])];
+  out.charted = [...new Set([...a.charted, ...b.charted])];
+  out.homecoming = a.homecoming || b.homecoming;
+  out.signals = [...new Set([...a.signals, ...b.signals])];
+  out.landed = [...new Set([...a.landed, ...b.landed])];
+  const rich = wealth(b) > wealth(a) ? b : a;
+  out.crystals = rich.crystals;
+  out.ark = { ...rich.ark };
+  out.runs = Math.max(a.runs, b.runs);
+  out.best = { combo: Math.max(a.best.combo || 0, b.best.combo || 0) };
+  out.seenIntro = a.seenIntro || b.seenIntro;
+  out.hints = Math.max(a.hints, b.hints);
+  out.lastSeen = Math.max(a.lastSeen, b.lastSeen);
+  out.updated = Date.now();
+  return out;
+}
+
+// replace the live save's contents in place (the app keeps a reference to it)
+export function adopt(next) {
+  if (!mem) mem = fresh();
+  for (const k of Object.keys(mem)) delete mem[k];
+  Object.assign(mem, sanitize(next));
+  save();
+  return mem;
+}
+
+export function backup() {
+  try {
+    if (mem) localStorage.setItem(BACKUP, JSON.stringify(mem));
+  } catch (e) { /* storage blocked */ }
+}
+
+// ---------------------------------------------------------------------------
+// Save codes: progress packed into a short text the player can copy to another device.
+// Format: DW1.<base64url JSON>.<checksum>
+// ---------------------------------------------------------------------------
+const PROGRESS = ['crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals'];
+
+function checksum(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36).slice(0, 5);
+}
+
+const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+
+export function exportCode(s = mem) {
+  const p = {};
+  for (const k of PROGRESS) p[k] = s[k];
+  const body = b64url(JSON.stringify(p));
+  return `DW1.${body}.${checksum(body)}`;
+}
+
+// returns { ok, save, error } — never throws, never touches the live save
+export function parseCode(code) {
+  const c = String(code || '').replace(/\s+/g, '');
+  const m = /^DW1\.([A-Za-z0-9_-]{8,20000})\.([a-z0-9]{1,5})$/.exec(c);
+  if (!m) return { ok: false, error: 'That does not look like a Domeworlds save code.' };
+  if (checksum(m[1]) !== m[2]) return { ok: false, error: 'The code is damaged — copy it again in full.' };
+  try {
+    return { ok: true, save: sanitize(JSON.parse(unb64url(m[1]))) };
+  } catch (e) {
+    return { ok: false, error: 'The code could not be read.' };
+  }
+}
