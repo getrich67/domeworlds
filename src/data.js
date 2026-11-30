@@ -128,11 +128,11 @@ export const ENEMIES = {
   // stops at range, glows, then breathes a cone of fire
   flamer: { name: 'Draco Flamer', hp: 24, speed: 2.7, dmg: 7, xp: 3, r: 0.5, scale: 1.1, cry: 0.1 },
   // the Mantid hive of Mars
-  mantling: { name: 'Hive Worker', hp: 11, speed: 3.2, dmg: 6, xp: 1, r: 0.45, scale: 1, cry: 0.05 },
+  mantling: { name: 'Hive Worker', hp: 11, speed: 3.1, dmg: 5, xp: 1, r: 0.45, scale: 1, cry: 0.05 },
   // rears up, then pounces through where you stand
   stalker: { name: 'Mantid Stalker', hp: 26, speed: 3.3, dmg: 8, xp: 3, r: 0.55, scale: 1.1, cry: 0.1 },
   // tunnels under the dust (nothing can touch it), erupts under you, then lingers exposed
-  burrower: { name: 'Magma Burrower', hp: 34, speed: 2.6, dmg: 12, xp: 4, r: 0.6, scale: 1.1, cry: 0.12 },
+  burrower: { name: 'Magma Burrower', hp: 30, speed: 2.4, dmg: 11, xp: 4, r: 0.6, scale: 1.1, cry: 0.12 },
   // circles on its wings, then dives straight through you
   hivewing: { name: 'Hive Wing', hp: 16, speed: 4.4, dmg: 7, xp: 2, r: 0.5, scale: 1, cry: 0.08, fly: true },
   // the volcano's vents: they never move; seal them one by one
@@ -259,11 +259,11 @@ export const MISSIONS = {
     obj: { type: 'survive', time: 150, boss: 'praetor' }, goal: 'Survive 2:30, then defeat the Praetor',
     mini: { at: 75, kind: 'praetor' }, elites: ['mantling', 'stalker'],
     waves: [
-      { t: 0, rate: 1.2, mix: { mantling: 1 } },
-      { t: 18, rate: 1.7, mix: { mantling: 0.74, stalker: 0.14, swarmer: 0.12 } },
-      { t: 45, rate: 2.2, mix: { mantling: 0.6, stalker: 0.16, swarmer: 0.1, spitter: 0.14 } },
-      { t: 80, rate: 2.6, mix: { mantling: 0.5, stalker: 0.18, swarmer: 0.1, spitter: 0.11, drone: 0.11 } },
-      { t: 115, rate: 3.0, mix: { mantling: 0.45, stalker: 0.2, swarmer: 0.1, spitter: 0.1, exploder: 0.07, drone: 0.08 } },
+      { t: 0, rate: 1, mix: { mantling: 1 } },
+      { t: 18, rate: 1.45, mix: { mantling: 0.74, stalker: 0.14, swarmer: 0.12 } },
+      { t: 45, rate: 1.85, mix: { mantling: 0.6, stalker: 0.16, swarmer: 0.1, spitter: 0.14 } },
+      { t: 80, rate: 2.2, mix: { mantling: 0.5, stalker: 0.18, swarmer: 0.1, spitter: 0.11, drone: 0.11 } },
+      { t: 115, rate: 2.55, mix: { mantling: 0.45, stalker: 0.2, swarmer: 0.1, spitter: 0.1, exploder: 0.07, drone: 0.08 } },
     ],
     portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
     events: [
@@ -282,17 +282,16 @@ export const MISSIONS = {
     obj: { type: 'vents', vents: [[0, 12], [-14, -6], [11, -22]], boss: 'seer' }, goal: 'Seal the three vents up the slope, then defeat the Seer',
     start: [0, 27], elites: ['mantling', 'stalker'],
     waves: [
-      { t: 0, rate: 1.3, mix: { mantling: 0.9, burrower: 0.1 } },
-      { t: 25, rate: 1.9, mix: { mantling: 0.66, burrower: 0.13, stalker: 0.11, flamer: 0.1 } },
-      { t: 60, rate: 2.4, mix: { mantling: 0.56, burrower: 0.15, stalker: 0.11, flamer: 0.1, spitter: 0.08 } },
-      { t: 100, rate: 2.9, mix: { mantling: 0.48, burrower: 0.16, stalker: 0.13, flamer: 0.1, exploder: 0.13 } },
+      { t: 0, rate: 1.1, mix: { mantling: 0.9, burrower: 0.1 } },
+      { t: 25, rate: 1.6, mix: { mantling: 0.66, burrower: 0.13, stalker: 0.11, flamer: 0.1 } },
+      { t: 60, rate: 2.05, mix: { mantling: 0.56, burrower: 0.15, stalker: 0.11, flamer: 0.1, spitter: 0.08 } },
+      { t: 100, rate: 2.45, mix: { mantling: 0.48, burrower: 0.16, stalker: 0.13, flamer: 0.1, exploder: 0.13 } },
     ],
     portals: [[[-26, 12], [25, 2]]],
     events: [
-      { t: 20, type: 'meteors' },
+      { t: 30, type: 'meteors' },
       { t: 40, type: 'runner' },
-      { t: 55, type: 'pack', enemy: 'burrower', count: 5 },
-      { t: 75, type: 'meteors' },
+      { t: 60, type: 'pack', enemy: 'burrower', count: 4 },
       { t: 95, type: 'gemrain' },
       { t: 110, type: 'ring', enemy: 'mantling', count: 30 },
       { t: 130, type: 'meteors' },
@@ -305,10 +304,10 @@ export const MISSIONS = {
     obj: { type: 'run', path: [[0, 22], [-14, 10], [6, 0], [-8, -12], [12, -20], [0, -30]], boss: 'queen' }, goal: 'Run the canyon through six light gates, then defeat the Hive Queen',
     start: [0, 32], elites: ['mantling', 'stalker'],
     waves: [
-      { t: 0, rate: 1.4, mix: { mantling: 0.78, hivewing: 0.22 } },
-      { t: 25, rate: 2.1, mix: { mantling: 0.55, hivewing: 0.22, stalker: 0.13, swarmer: 0.1 } },
-      { t: 60, rate: 2.7, mix: { mantling: 0.47, hivewing: 0.22, stalker: 0.12, burrower: 0.09, spitter: 0.1 } },
-      { t: 100, rate: 3.1, mix: { mantling: 0.42, hivewing: 0.22, stalker: 0.13, burrower: 0.11, exploder: 0.12 } },
+      { t: 0, rate: 1.2, mix: { mantling: 0.78, hivewing: 0.22 } },
+      { t: 25, rate: 1.8, mix: { mantling: 0.55, hivewing: 0.22, stalker: 0.13, swarmer: 0.1 } },
+      { t: 60, rate: 2.3, mix: { mantling: 0.47, hivewing: 0.22, stalker: 0.12, burrower: 0.09, spitter: 0.1 } },
+      { t: 100, rate: 2.65, mix: { mantling: 0.42, hivewing: 0.22, stalker: 0.13, burrower: 0.11, exploder: 0.12 } },
     ],
     portals: [],
     events: [

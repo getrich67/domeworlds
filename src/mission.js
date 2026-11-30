@@ -311,7 +311,7 @@ export class Mission {
         e.fixed = true;
         e.yaw = rand(0, TAU);
         e.spawnT = 1;
-        e.hp = e.maxHp = e.hp * [0.55, 0.8, 1.05][i];
+        e.hp = e.maxHp = e.hp * [0.3, 0.6, 0.8][i]; // the first one is met with the weapons you start with
         e.under = i > 0; // only the lowest vent is awake; the next wakes when it is sealed
         e.shootCd = 4;
         e.ob = { x: e.x, z: e.z, r: 1.35 };
@@ -322,6 +322,8 @@ export class Mission {
     }
     if (O.type === 'run') {
       this.gateIdx = 0;
+      // the gates light one by one: the first after a little while, each next one some time after you pass
+      this.gateOpenAt = 12;
       this.runGates = O.path.map(([x, z], i) => {
         const g = Mars.makeRunGate(this.theme.accent);
         const prev = O.path[i - 1] || this.def.start || [x, z + 1];
@@ -371,8 +373,15 @@ export class Mission {
 
   updateRun() {
     const G = this.runGates[this.gateIdx], P = this.player;
-    if (!G || P.dead) return;
+    if (!G || P.dead || this.t < this.gateOpenAt) return;
+    if (!G.lit) {
+      G.lit = true;
+      this.rings.spawn(G.x, G.z, 5, this.theme.accent, 0.6);
+      this.app.ui.toast(`Gate ${this.gateIdx + 1} is lit: run!`, 1.6);
+      this.app.sfx.play('portal');
+    }
     if (dist2(P.x, P.z, G.x, G.z) > 2.8 * 2.8) return;
+    this.gateOpenAt = this.t + 18;
     G.group.visible = false;
     this.gateIdx++;
     const n = this.runGates.length;
@@ -1283,8 +1292,8 @@ export class Mission {
         if (!e.under && this.phase === 'play') {
           e.shootCd -= dt;
           if (e.shootCd <= 0) {
-            e.shootCd = rand(7, 9.5);
-            for (const k of ['burrower', 'mantling', 'mantling']) {
+            e.shootCd = rand(8.5, 11);
+            for (const k of ['burrower', 'mantling']) {
               const a = rand(0, TAU);
               this.spawn(k, e.x + Math.cos(a) * 2.8, e.z + Math.sin(a) * 2.8);
             }
@@ -1442,7 +1451,7 @@ export class Mission {
         U.t += dt;
         if (U.s === 'under') {
           e.under = true;
-          if (d < 2.4 && U.t > 1.2 && this.phase === 'play' && !e.raider) {
+          if (d < 2.2 && U.t > 1.6 && this.phase === 'play' && !e.raider) {
             U.s = 'rise';
             U.t = 0;
             this.twists.hazards.push({ x: e.x, z: e.z, r: 2.4, t: 0, delay: 0.7, dmg: 0, ring: true });
@@ -1455,7 +1464,7 @@ export class Mission {
             U.s = 'up';
             U.t = 0;
             e.under = false;
-            if (dist2(P.x, P.z, e.x, e.z) < 2.4 * 2.4) this.damagePlayer(e.dmg);
+            if (dist2(P.x, P.z, e.x, e.z) < 2.1 * 2.1) this.damagePlayer(e.dmg * 0.85);
             this.particles.burst(e.x, 0.4, e.z, 0xff7a1a, 18, 7, 0.18, 0.6, 4);
             this.rings.spawn(e.x, e.z, 3, 0xff7a1a, 0.4);
             for (let i = 0; i < 5; i++) {
@@ -2684,7 +2693,7 @@ export class Mission {
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
     if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + BOSSES[B.kind].name;
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
-    if (o.type === 'run') return this.runDone ? 'FINISH IT' : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
+    if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
     return 'MOTHERSHIP ARRIVES  ' + fmtTime(o.at - this.t);
@@ -3024,9 +3033,12 @@ export class Mission {
     if (this.runGates) {
       const G = this.runGates[this.gateIdx];
       if (G) {
-        G.ring.rotation.z += dt * 0.8;
-        G.veilMat.opacity = 0.12 + Math.sin(this.clock * 3) * 0.06;
-        G.beamMat.opacity = 0.18 + Math.sin(this.clock * 2) * 0.06;
+        // dim while it charges, bright once it is lit
+        const lit = this.t >= this.gateOpenAt;
+        G.ring.rotation.z += dt * (lit ? 1.2 : 0.3);
+        G.ringMat.color.set(this.theme.accent).multiplyScalar(lit ? 2.4 : 0.6 + 0.6 * clamp(1 - (this.gateOpenAt - this.t) / 18, 0, 1));
+        G.veilMat.opacity = lit ? 0.14 + Math.sin(this.clock * 3) * 0.06 : 0.03;
+        G.beamMat.opacity = lit ? 0.2 + Math.sin(this.clock * 2) * 0.06 : 0.06;
       }
     }
     if (this.guide) {

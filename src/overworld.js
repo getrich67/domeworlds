@@ -341,6 +341,26 @@ function lumPatch(mat, U) {
   mat.needsUpdate = true;
 }
 
+// a soft veil of cloud for a world seen from above (white, with alpha), painted once
+let cloudTex = null;
+function cloudTexture() {
+  if (cloudTex) return cloudTex;
+  const S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d'), img = x.createImageData(S, S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = i / S - 0.5, v = j / S - 0.5, r = Math.hypot(u, v) * 2;
+    const n = fbm(u * 5 + 3, v * 5 - 1, 5) * 0.75 + fbm(u * 13 - 2, v * 13 + 4, 3) * 0.25;
+    const a = clamp((n - 0.5) / 0.2, 0, 1) * (1 - clamp((r - 0.82) / 0.16, 0, 1));
+    const k = (j * S + i) * 4;
+    img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
+    img.data[k + 3] = Math.round(a * 235);
+  }
+  x.putImageData(img, 0, 0);
+  cloudTex = new THREE.CanvasTexture(cv);
+  return cloudTex;
+}
+
 function sealTexture() {
   const S = 256, c = S / 2;
   const cv = document.createElement('canvas');
@@ -1367,15 +1387,14 @@ export class Overworld {
         g.add(p);
       }
     }
+    let clouds = null;
     if (w.id === 'earth') {
-      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.72 });
-      for (let i = 0; i < 7; i++) {
-        const c = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.2, 0.36), 1), cloudMat);
-        c.scale.y = 0.4;
-        const a = rand(0, TAU), rr = rand(1, r * 0.85);
-        c.position.set(Math.cos(a) * rr, 1.3 + rand(0, 0.5), Math.sin(a) * rr);
-        g.add(c);
-      }
+      // a thin veil of cloud drifting over the land, in the same day and night
+      const cloudMat = new THREE.MeshStandardMaterial({ map: cloudTexture(), color: 0xffffff, roughness: 1, transparent: true, opacity: 0.6, depthWrite: false });
+      if (lum) lumPatch(cloudMat, lum.U);
+      clouds = new THREE.Mesh(new THREE.CircleGeometry(r * 0.96, 72).rotateX(-Math.PI / 2), cloudMat);
+      clouds.position.y = 1.0;
+      g.add(clouds);
     }
     if (w.id === 'saturn') {
       const ring = new THREE.Mesh(
@@ -1414,8 +1433,8 @@ export class Overworld {
 
     // atmosphere ring
     const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(r * 1.08, 0.045, 4, 72),
-      new THREE.MeshBasicMaterial({ color: glow(w.open ? 0x6fe7ff : w.next ? 0xffb86b : 0x8a7bff, w.open ? 2.4 : 1.4), transparent: true, opacity: 0.9 })
+      new THREE.TorusGeometry(r * 1.08, 0.026, 4, 96),
+      new THREE.MeshBasicMaterial({ color: glow(w.open ? 0x6fe7ff : w.next ? 0xffb86b : 0x8a7bff, w.open ? 1.7 : 1.2), transparent: true, opacity: 0.75 })
     );
     halo.rotation.x = Math.PI / 2;
     halo.position.y = 0.35;
@@ -1475,16 +1494,16 @@ export class Overworld {
         const pg = new THREE.Group();
         pg.position.set(px, 0.55, pz);
         const gemMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.5) });
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), gemMat);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), gemMat);
         gem.scale.set(1, 1.7, 1);
         gem.position.y = 1.2;
         pg.add(gem);
         const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.4, 8, 1, true), beamMat);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.06, 2.4, 8, 1, true), beamMat);
         beam.position.y = 1.2;
         pg.add(beam);
         const ringMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.38, 32).rotateX(-Math.PI / 2), ringMat);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.335, 40).rotateX(-Math.PI / 2), ringMat);
         ring.position.y = 0.05;
         pg.add(ring);
         const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.8, 8), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1510,7 +1529,7 @@ export class Overworld {
       // its light on Earth's land comes from Earth's own day and night now, not from a lamp
       g.traverse((o) => o.isPointLight && (o.visible = false));
     }
-    return { w, g, halo, shield, seal, pins, moon, crown, lum, base: g.position.clone(), phase: Math.random() * 10 };
+    return { w, g, halo, shield, seal, pins, moon, crown, lum, clouds, base: g.position.clone(), phase: Math.random() * 10 };
   }
 
   // a small sun and moon for one world (Earth's moon is the Moon itself)
@@ -1524,11 +1543,11 @@ export class Overworld {
     const sunCol = w.id === 'sirius' ? 0xd8ecff : 0xffd890;
     const sun = new THREE.Group();
     const disc = earth ? WORLDS.find((x) => x.id === 'moon').r * 0.65 : r * 0.065;
-    sun.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xfff4d0, 2.6) })));
-    const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    sg.scale.setScalar(r * 0.5);
-    const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.22), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    sg2.scale.setScalar(r * 0.95);
+    sun.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xffe2a8, 1.45) })));
+    const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.85), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sg.scale.setScalar(r * 0.36);
+    const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.16), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sg2.scale.setScalar(r * 0.65);
     sun.add(sg2);
     sun.add(sg);
     g.add(sun);
@@ -1683,24 +1702,24 @@ export class Overworld {
     this.vortexSwirls.push(swirl);
     const R = w.r;
     // a low collar of polar ice round the well, so it shows above the land
-    const ice = new THREE.MeshStandardMaterial({ color: 0xe4f4ff, roughness: 0.45, flatShading: true });
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.08, R * 1.35, 0.8, 28, 1, true), ice);
-    collar.position.y = 0.3;
+    const ice = new THREE.MeshStandardMaterial({ color: 0xa9d8e6, roughness: 0.35, metalness: 0.1, flatShading: true });
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.05, R * 1.3, 0.5, 28, 1, true), ice);
+    collar.position.y = 0.22;
     g.add(collar);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(R * 1.08, 0.08, 6, 48), ice);
     lip.rotation.x = Math.PI / 2;
-    lip.position.y = 0.7;
+    lip.position.y = 0.47;
     g.add(lip);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(R * 1.04, 48).rotateX(-Math.PI / 2), swirl);
-    disc.position.y = 0.62;
+    disc.position.y = 0.44;
     g.add(disc);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.0, 0.035, 6, 48), new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 2.6) }));
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.74;
+    rim.position.y = 0.5;
     g.add(rim);
-    const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 1.2), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 1.2), transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const up = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.3, R * 0.75, 3.4, 20, 1, true), beamMat);
-    up.position.y = 0.62 + 1.7;
+    up.position.y = 0.44 + 1.7;
     g.add(up);
     // under the land: a shaft of light drops through the sea to the inner road
     const L = w.pos[1] + 0.4;
@@ -2152,7 +2171,7 @@ export class Overworld {
   // the button that takes you to a dome: through Nibiru's rift from home to the nearest, else through Sol
   travelLabel(di, land) {
     const rift = this.atDome === null && di === 0;
-    return (rift ? '⟿ Through the rift' : '◐ Travel through Sol') + (land ? ' to land here' : '');
+    return (rift ? '⟿ Through the rift' : '◐ Through Sol') + (land ? ' · land here' : '');
   }
 
   legsGate(b) {
@@ -2196,6 +2215,9 @@ export class Overworld {
 
   travelTo(dest) {
     if (this.trip || this.flight || this.launching) return;
+    // a journey always sets out from the globe itself
+    if (this.inWorld) this.exitWorld(true);
+    if (this.inside) this.exitDome(true);
     const a = this.atDome, b = dest.home ? null : dest.dome;
     if (a === b) return;
     // the way home is never shut
@@ -2472,7 +2494,8 @@ export class Overworld {
   // fade the view beyond the universe in and out with the zoom; it breathes with Sol's heart
   updateSourceView(dt, t, beat) {
     const V = this.srcView;
-    const near = this.zoom > 4.5 && this.focus.distanceTo(V.top) < 170 ? 1 : 0;
+    const sv = this._dp4 = (this._dp4 || new THREE.Vector3()).copy(V.top).project(this.camera);
+    const near = this.zoom > 4.5 && sv.z < 1 && Math.abs(sv.x) < 1.3 && Math.abs(sv.y) < 1.3 ? 1 : 0;
     const want = !this.trip && this.domeView === null && !this.sel ? Math.max(clamp((this.zoom - 6) / 4, 0, 1), near) : 0;
     V.u = damp(V.u, want, 2, dt);
     V.g.visible = V.u > 0.01;
@@ -2509,6 +2532,26 @@ export class Overworld {
       this.app.ui.hideWorldTitle();
       this.app.sfx.startPad(65);
     }
+  }
+
+  // the on-screen camera pad far out: hold to keep turning or tilting the view
+  camHold(y, p) {
+    this.camSpin = { y, p };
+    this.userView = true;
+    this.lastDrag = performance.now();
+    this.yawDrag = (this.yawDrag || 0) + y * 0.12;
+    this.pitchTarget = clamp(this.pitchTarget + p * 0.08, -1.3, 1.45);
+  }
+
+  camRelease() {
+    this.camSpin = null;
+  }
+
+  // back to the centre, the usual angle
+  camReset() {
+    this.pan.set(0, 0, 0);
+    this.userView = false;
+    this.camSpin = null;
   }
 
   // looking at a far dome you are not in: only from long range
@@ -3176,6 +3219,7 @@ export class Overworld {
         isl.g.rotation.y += dt * 0.04;
       }
       if (isl.lum) this.danceLuminaries(isl, t);
+      if (isl.clouds) isl.clouds.rotation.y += dt * 0.03;
       if (isl.moon) isl.moon.uniforms.uTime.value = t;
       if (isl.crown) isl.crown.rotation.y += dt * 0.12;
       const s = isl.w.id === this.sel ? 1.0 + Math.sin(t * 4) * 0.06 : 1;
@@ -3202,10 +3246,10 @@ export class Overworld {
         const cleared = (this.app.save.stars[p.mid] || 0) > 0;
         const col = cleared ? 0xffd27a : open ? 0x6fe7ff : 0x6a7088;
         const chosen = selW && this.app.selMission === p.mid;
-        p.gemMat.color.set(col).multiplyScalar(open ? 2.6 : 0.9);
+        p.gemMat.color.set(col).multiplyScalar(open ? 1.9 : 0.8);
         p.beamMat.color.set(col).multiplyScalar(1.4);
         p.beamMat.opacity = (selW ? 0.45 : 0.15) * (open ? 1 : 0.4) + (chosen ? 0.3 : 0);
-        p.ringMat.color.set(col).multiplyScalar(2);
+        p.ringMat.color.set(col).multiplyScalar(1.3);
         p.gem.rotation.y += dt * (chosen ? 4 : 1);
         p.gem.position.y = 1.2 + Math.sin(t * 2 + p.g.position.x) * 0.12;
         const sc = (selW ? 1.25 : 0.8) * (chosen ? 1.35 : 1);
@@ -3342,6 +3386,18 @@ export class Overworld {
       }
     }
     if (this.zoom <= 4.5 || this.sel || this.domeView !== null || this.trip) this.pan.multiplyScalar(Math.exp(-dt * 3));
+    // the camera pad far out (and whether it shows)
+    const farPad = this.zoom > 4.5 && !this.sel && this.domeView === null && !this.trip && !this.inWorld && !this.inside && !this.inHeart && !this.inSource;
+    if (farPad !== this.farPadShown) {
+      this.farPadShown = farPad;
+      this.app.ui.farCam(farPad);
+    }
+    if (this.camSpin && farPad) {
+      this.yaw += this.camSpin.y * dt * 1.3;
+      this.pitchTarget = clamp(this.pitchTarget + this.camSpin.p * dt * 0.9, -1.3, 1.45);
+      this.lastDrag = performance.now();
+    }
+    if (farPad) this.app.ui.camNeedle(this.yaw);
     // the drag eases in over a few frames: smooth, but still right under your hand
     if (this.yawDrag) {
       const take = this.yawDrag * (1 - Math.exp(-dt * 16));
