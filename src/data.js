@@ -977,6 +977,14 @@ export const POWERUPS = {
   vacuum: { name: 'Vacuum', icon: '⊛', color: '#a8ffef', dur: 0, desc: 'Every light on the field flies to you' },
 };
 
+// Alien arms: a run of kills drops an Arms Cache. Grab it and one of these floats at your
+// shoulder for a while, firing on its own over and above your weapons.
+export const ARMS = {
+  plasma: { name: 'Plasma Rifle', icon: '◍', color: '#7dffb0', dur: 12, desc: 'A stream of plasma at the nearest foes' },
+  rail: { name: 'Rail Lance', icon: '⟿', color: '#9fd0ff', dur: 12, desc: 'A beam through every foe in a line' },
+  swarm: { name: 'Swarm Launcher', icon: '⁂', color: '#ffb070', dur: 12, desc: 'Salvos of homing rockets that burst' },
+};
+
 // Elite traits: from stage 2 on, golden elites carry traits that call for a plan, not just damage.
 export const AFFIXES = {
   swift: { name: 'Swift', tip: 'Faster than you: lead it into your spires' },

@@ -893,3 +893,6 @@ body.scan .scanfx { display: block; }
 .camctl.has-gyro #camN { grid-column: auto; }
 .gyrobtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .gyrobtn.on { color: #04121f; background: linear-gradient(180deg, #9ff0ff, #4fc8ee); border-color: #9ff0ff; box-shadow: 0 0 14px rgba(111, 231, 255, 0.5); }
+
+/* the alien gun held: a wider pip in the power-up row */
+.hpowers .armspip { min-width: 34px; box-shadow: 0 0 12px var(--c); }

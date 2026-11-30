@@ -1,4 +1,4 @@
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -432,10 +432,15 @@ export class UI {
       }
     });
     // active power-ups: an icon with a draining bar each
-    const pk = Object.keys(m.powers || {}).join();
+    const pk = Object.keys(m.powers || {}).join() + (m.arms ? '|' + m.arms.id : '');
     this.set('hPowers', 'k', pk, (el) => {
-      el.innerHTML = Object.keys(m.powers).map((id) => `<span style="--c:${POWERUPS[id].color}" data-p="${id}"><b>${POWERUPS[id].icon}</b><i></i></span>`).join('');
+      el.innerHTML = (m.arms ? `<span class="armspip" style="--c:${ARMS[m.arms.id].color}" data-a="${m.arms.id}"><b>${ARMS[m.arms.id].icon}</b><i></i></span>` : '')
+        + Object.keys(m.powers).map((id) => `<span style="--c:${POWERUPS[id].color}" data-p="${id}"><b>${POWERUPS[id].icon}</b><i></i></span>`).join('');
     });
+    if (m.arms) {
+      const s = $('hPowers').querySelector('[data-a]');
+      if (s) s.querySelector('i').style.transform = `scaleX(${Math.max(0, m.arms.t / ARMS[m.arms.id].dur)})`;
+    }
     if (pk) for (const s of $('hPowers').children) {
       const id = s.dataset.p;
       if (m.powers[id] !== undefined) s.querySelector('i').style.transform = `scaleX(${Math.max(0, m.powers[id] / POWERUPS[id].dur)})`;
@@ -918,7 +923,8 @@ export class UI {
     const H2 = HEROES[r.hero] || HEROES.lyra;
     const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], other: ['Other', '·', '#9fb3d4'] };
     const list = (r.dmgBy || []).map(([id, v]) => {
-      const W = WEAPONS[id], n = names[id] || [id, '·', '#9fb3d4'];
+      const AR = id.startsWith('arms_') ? ARMS[id.slice(5)] : null;
+      const W = WEAPONS[id] || AR, n = names[id] || [id, '·', '#9fb3d4'];
       return { name: W ? W.name : n[0], icon: W ? W.icon : n[1], color: W ? W.color : n[2], v };
     });
     const top = list.length ? list[0].v : 1;

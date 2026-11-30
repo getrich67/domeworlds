@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
@@ -15,6 +15,7 @@ const CS = 2.5; // spatial grid cell size
 const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
 const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
 const LANCE_C = new THREE.Color(0xfff1b0).multiplyScalar(3.4);
+const PLASMA_C = new THREE.Color(0x7dffb0).multiplyScalar(2.8);
 
 export class Mission {
   constructor(app, id, heroId, opts = {}) {
@@ -256,6 +257,25 @@ export class Mission {
     this.mineB = add(new Batch(new THREE.OctahedronGeometry(0.32, 0), addMat(0xffe36b, 2.2, 1), 24));
     this.mineRingB = add(new Batch(new THREE.RingGeometry(0.55, 0.68, 28).rotateX(-Math.PI / 2), addMat(0xffe36b, 1.4, 0.7), 24));
     this.wispB = add(new Batch(new THREE.IcosahedronGeometry(0.2, 1), addMat(0xb8ffcf, 2.6, 1), 48));
+    this.rocketB = add(new Batch(new THREE.CapsuleGeometry(0.1, 0.42, 2, 6).rotateX(Math.PI / 2), addMat(0xffb070, 2.4, 1), 64));
+    // the Arms Cache: a dark alien crate with a glowing band in its weapon's colour
+    this.crateB = add(new Batch(new THREE.BoxGeometry(1.1, 0.66, 0.78), new THREE.MeshStandardMaterial({ color: 0x2c3650, roughness: 0.45, metalness: 0.65 }), 4));
+    this.crateBandB = add(new Batch(new THREE.BoxGeometry(1.16, 0.12, 0.84), new THREE.MeshBasicMaterial({ color: 0xffffff }), 4, true));
+    // the alien gun that floats at the hero's shoulder
+    {
+      const g = new THREE.Group(), glowM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.9, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x28324a, metalness: 0.7, roughness: 0.35 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 20), glowM);
+      ring.position.z = -0.12;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 8).rotateX(Math.PI / 2), glowM);
+      tip.position.z = 0.58;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.3), glowM);
+      fin.position.z = -0.28;
+      g.add(body, ring, tip, fin);
+      g.visible = false;
+      sc.add(g);
+      this.armsGun = { g, mat: glowM, aim: undefined };
+    }
     this.wellB = add(new Batch(new THREE.RingGeometry(0.15, 1, 48, 1).rotateX(-Math.PI / 2), addMat(0x9a6aff, 1.1, 0.3), 6));
     this.wellRimB = add(new Batch(new THREE.TorusGeometry(1, 0.06, 6, 48).rotateX(Math.PI / 2), addMat(0xd8b8ff, 2, 1), 6));
     // fire breath: a flickering cone from the mouth (tip) to the far end
@@ -324,6 +344,8 @@ export class Mission {
     sc.add(this.frostDisc, this.frostRim);
     this.hitstop = 0;
     this.dustT = 0;
+    this.arms = null; // the alien weapon held right now ({ id, t, cd })
+    this.nextCache = 60; // the kill count that drops the next Arms Cache
     this.dmgBy = {}; // damage dealt, by weapon (for the run report)
     this.takenBy = {}; // damage taken, by what dealt it (for the death recap)
     this.lastHit = null;
@@ -799,6 +821,107 @@ export class Mission {
     return false;
   }
 
+  // ---------------------------------------------------------------- alien arms
+  // An Arms Cache drops a few steps away, on the side away from the crowd: reaching it is a choice
+  dropCache() {
+    const P = this.player;
+    let cx = 0, cz = 0;
+    for (const e of this.query(P.x, P.z, 9)) {
+      cx += e.x - P.x;
+      cz += e.z - P.z;
+    }
+    const a = cx || cz ? Math.atan2(-cx, -cz) + rand(-0.6, 0.6) : rand(0, TAU), r = rand(4.5, 6.5);
+    let x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r;
+    const rr = Math.hypot(x, z);
+    if (rr > ARENA_R - 3) {
+      x *= (ARENA_R - 3) / rr;
+      z *= (ARENA_R - 3) / rr;
+    }
+    const id = pick(Object.keys(ARMS).filter((k) => !this.arms || k !== this.arms.id));
+    this.pickups.push({ kind: 'arms', id, x, z, t: 0, mag: false, sp: 0 });
+    const col = new THREE.Color(ARMS[id].color).getHex();
+    this.rings.spawn(x, z, 3.2, col, 0.7);
+    this.particles.burst(x, 1, z, col, 24, 6, 0.14, 0.7, 4);
+    this.app.ui.banner('ARMS CACHE', `${this.kills} foes down · grab it for the ${ARMS[id].name}`, 2.2);
+    this.app.sfx.play('chest');
+  }
+
+  takeArms(id) {
+    const A = ARMS[id], P = this.player, col = new THREE.Color(A.color);
+    this.arms = { id, t: A.dur, cd: 0.2 };
+    this.armsGun.mat.color.copy(col).multiplyScalar(2.4);
+    this.armsGun.g.visible = true;
+    this.armsGun.aim = undefined;
+    this.rings.spawn(P.x, P.z, 4.5, col.getHex(), 0.5);
+    this.particles.burst(P.x, 1.3, P.z, col.getHex(), 30, 7, 0.14, 0.6, 3);
+    this.kick(0.08);
+    this.app.sfx.play('evolve');
+    this.app.ui.banner(A.icon + ' ' + A.name.toUpperCase(), `${A.desc} · ${A.dur} s`, 1.8);
+  }
+
+  // the gun floats at the hero's shoulder, turns to its target and fires on its own
+  updateArms(dt, cdm) {
+    const A = this.arms, G = this.armsGun, P = this.player;
+    if (!A) {
+      G.g.visible = false;
+      return;
+    }
+    A.t -= dt;
+    if (A.t <= 0 || P.dead || this.phase !== 'play') {
+      if (A.t <= 0) this.app.ui.toast(`The ${ARMS[A.id].name} fades`, 1.8);
+      this.arms = null;
+      G.g.visible = false;
+      return;
+    }
+    const B = this.boss;
+    let tgt = this.nearest(P.x, P.z, 18);
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 18 * 18 && (!tgt || (this.armsFlip = !this.armsFlip))) tgt = B;
+    const aim = tgt ? Math.atan2(tgt.x - P.x, tgt.z - P.z) : P.yaw;
+    G.aim = G.aim === undefined ? aim : angleLerp(G.aim, aim, 1 - Math.exp(-dt * 18));
+    const side = G.aim + Math.PI / 2;
+    G.g.position.set(P.x + Math.sin(side) * 0.75, 1.55 + Math.sin(this.clock * 4) * 0.06, P.z + Math.cos(side) * 0.75);
+    G.g.rotation.y = G.aim;
+    G.g.visible = A.t > 2.5 || Math.sin(this.clock * 20) > 0; // it flickers as it runs out
+    A.cd -= dt;
+    if (!tgt || A.cd > 0) return;
+    const mx = G.g.position.x + Math.sin(G.aim) * 0.6, mz = G.g.position.z + Math.cos(G.aim) * 0.6;
+    this.src = 'arms_' + A.id;
+    if (A.id === 'plasma') {
+      A.cd = 0.08 * cdm;
+      const a = G.aim + rand(-0.05, 0.05);
+      this.shots.push({ x: mx, z: mz, y: 1.45, vx: Math.sin(a) * 34, vz: Math.cos(a) * 34, dmg: 11, life: 0.75, pierce: 1, last: null, c: PLASMA_C, src: 'arms_plasma' });
+      if (Math.random() < 0.5) this.particles.burst(mx, 1.45, mz, 0x7dffb0, 1, 1.5, 0.08, 0.15, 0.3);
+      this.app.sfx.play('shoot');
+    } else if (A.id === 'rail') {
+      A.cd = 0.5 * cdm;
+      this.fireBeam(P.x, P.z, G.aim, 24, 1.1 * this.stats.area, 48);
+      this.particles.burst(mx, 1.45, mz, 0x9fd0ff, 8, 4, 0.1, 0.3, 1);
+      this.kick(0.02);
+      this.app.sfx.play('zap');
+    } else {
+      A.cd = 0.65 * cdm;
+      for (let i = 0; i < 4; i++) {
+        const a = G.aim + (i - 1.5) * 0.45;
+        this.wisps.push({ x: mx, z: mz, vx: Math.sin(a) * 9, vz: Math.cos(a) * 9, sp: 16, turn: 6, dmg: 18, life: 2.6, tgt: null, rocket: 2.2 });
+      }
+      this.app.sfx.play('shoot');
+    }
+    this.src = null;
+  }
+
+  // a rocket bursts: a small blast (no screen shake: there are many of them)
+  rocketBurst(x, z, r, dmg) {
+    for (const o of this.query(x, z, r + 1).slice()) {
+      if (o.dead || o.under) continue;
+      const ox = o.x - x, oz = o.z - z, od = Math.hypot(ox, oz) || 0.1;
+      if (od < r + o.r) this.hit(o, dmg, (ox / od) * 5, (oz / od) * 5);
+    }
+    const B = this.boss;
+    if (B && B.active && !B.dead && dist2(B.x, B.z, x, z) < (r + B.r) ** 2) this.hitBoss(dmg);
+    this.particles.burst(x, 0.7, z, 0xffa050, 10, 6, 0.15, 0.45, 3);
+    this.rings.spawn(x, z, r * 1.2, 0xffa050, 0.3);
+  }
+
   // a level-up: a ring of light bursts out and throws the nearest foes back (a breath of room)
   levelBurst() {
     const P = this.player;
@@ -1125,6 +1248,7 @@ export class Mission {
         } else this.timers.gravity = 0.3;
       }
     }
+    this.updateArms(dt, cdm);
   }
 
   fireBeam(x, z, a, len, width, dmg) {
@@ -1251,7 +1375,11 @@ export class Mission {
         w.vz = (uz / ul) * w.sp;
         if (d < (w.tgt.r || 0.5) + 0.35) {
           w.done = true;
-          if (w.tgt === B) this.hitBoss(w.dmg);
+          if (w.rocket) {
+            this.src = 'arms_swarm';
+            this.rocketBurst(w.x, w.z, w.rocket, w.dmg);
+            this.src = 'wisp';
+          } else if (w.tgt === B) this.hitBoss(w.dmg);
           else {
             this.hit(w.tgt, w.dmg, (w.vx / w.sp) * 2, (w.vz / w.sp) * 2);
             if (this.syn.has('storm') && !w.tgt.dead) this.doArc(w.tgt, { chain: 3, dmg: w.dmg * 0.6 });
@@ -1262,7 +1390,7 @@ export class Mission {
       }
       w.x += w.vx * dt;
       w.z += w.vz * dt;
-      if (Math.random() < 0.25) this.particles.burst(w.x, 1, w.z, 0xb8ffcf, 1, 0.4, 0.07, 0.25, 0.2);
+      if (Math.random() < (w.rocket ? 0.6 : 0.25)) this.particles.burst(w.x, 1, w.z, w.rocket ? 0xffb070 : 0xb8ffcf, 1, 0.4, 0.07, 0.25, 0.2);
     }
     this.wisps = this.wisps.filter((w) => !w.done);
     this.src = 'gravity';
@@ -2085,6 +2213,10 @@ export class Mission {
     }
     if (this.phase === 'play') {
       this.kills++;
+      if (this.kills >= this.nextCache && this.phase === 'play') {
+        this.nextCache += 120;
+        this.dropCache();
+      }
       this.ult = Math.min(1, this.ult + (e.type === 'brute' ? 0.05 : 0.013));
       // kill combo with milestone bonuses
       this.combo++;
@@ -3014,11 +3146,11 @@ export class Mission {
         continue;
       }
       const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
-      if (p.kind === 'power' && p.t > 12) {
+      if ((p.kind === 'power' && p.t > 12) || (p.kind === 'arms' && p.t > 22)) {
         p.done = true;
         continue;
       }
-      if (!p.mag && (d < (p.kind === 'chest' || p.kind === 'power' ? 1.4 : R) || (this.vacuum && p.kind !== 'power'))) p.mag = true;
+      if (!p.mag && (d < (p.kind === 'chest' || p.kind === 'power' || p.kind === 'arms' ? 1.4 : R) || (this.vacuum && p.kind !== 'power' && p.kind !== 'arms'))) p.mag = true;
       if (p.mag && !P.dead) {
         p.sp = Math.min(28, (p.sp || 5) + dt * 32);
         const k = Math.min(1, (p.sp * dt) / (d || 1));
@@ -3050,6 +3182,8 @@ export class Mission {
       this.hitstop = Math.max(this.hitstop, 0.55);
       this.chestBeam(p.x, p.z);
       this.app.sfx.play('drum');
+    } else if (p.kind === 'arms') {
+      this.takeArms(p.id);
     } else if (p.kind === 'power') {
       this.activatePower(p.id);
     } else if (p.kind === 'vortex') {
@@ -3562,7 +3696,12 @@ export class Mission {
     this.mineB.end();
     this.mineRingB.end();
     this.wispB.begin();
-    for (const w of this.wisps) this.wispB.push(w.x, 1.0, w.z, 0, 1);
+    this.rocketB.begin();
+    for (const w of this.wisps) {
+      if (w.rocket) this.rocketB.push(w.x, 1.0, w.z, Math.atan2(w.vx, w.vz), 1);
+      else this.wispB.push(w.x, 1.0, w.z, 0, 1);
+    }
+    this.rocketB.end();
     this.wispB.end();
     this.wellB.begin();
     this.wellRimB.begin();
@@ -3622,6 +3761,8 @@ export class Mission {
     this.healB.begin();
     this.chestB.begin();
     this.vortexB.begin();
+    this.crateB.begin();
+    this.crateBandB.begin();
     for (const p of this.pickups) {
       const y = 0.45 + Math.sin(p.t * 5 + p.x) * 0.08 + (p.fall > 0 ? p.fall * 20 : 0);
       if (p.kind === 'xp') {
@@ -3635,8 +3776,20 @@ export class Mission {
       else if (p.kind === 'heal') this.healB.push(p.x, y + 0.1, p.z, 0, 1 + Math.sin(p.t * 8) * 0.1);
       else if (p.kind === 'chest') this.chestB.push(p.x, 0.1 + Math.abs(Math.sin(p.t * 3)) * 0.25, p.z, p.t * 1.5, 1.2);
       else if (p.kind === 'vortex') this.vortexB.push(p.x, 0.7, p.z, p.t * 4, 1 + Math.sin(p.t * 6) * 0.15, 1, 1, Math.PI / 2 - 0.4);
+      else if (p.kind === 'arms' && !p.done) {
+        const s = p.t > 18 && Math.sin(p.t * 18) < 0 ? 0.001 : 1, cy = 0.36 + Math.abs(Math.sin(p.t * 2.5)) * 0.12;
+        this.crateB.push(p.x, cy, p.z, p.t * 0.8, s);
+        const i = this.crateBandB.push(p.x, cy, p.z, p.t * 0.8, s);
+        const c = this._armsC || (this._armsC = new THREE.Color());
+        c.set(ARMS[p.id].color);
+        this.crateBandB.color(i, c.r * 2.4, c.g * 2.4, c.b * 2.4);
+        if (Math.random() < 0.05) this.rings.spawn(p.x, p.z, 2.2, c.getHex(), 0.6);
+        if (Math.random() < 0.3) this.particles.burst(p.x + rand(-0.4, 0.4), 0.9, p.z + rand(-0.4, 0.4), c.getHex(), 1, 0.3, 0.07, 0.6, 3);
+      }
     }
     this.xpB.end();
+    this.crateB.end();
+    this.crateBandB.end();
     this.cryB.end();
     this.healB.end();
     this.chestB.end();
