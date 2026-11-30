@@ -1271,8 +1271,15 @@ export class UI {
 
   // the "ultimate ready" cue: how to fire it (or that it fires itself)
   ultCue(m) {
-    const how = this.app.save.autoUlt ? 'auto: fires when foes close in · or now' : this.app.isMobile ? 'tap the round button' : 'double right-click · or Space';
-    $('hUltCue').innerHTML = `<b>${m.heroDef.ultLabel || 'Ultimate'} ready</b><small>${how}</small>`;
+    // on a phone it is only a small tag over the button itself
+    const el = $('hUltCue'), compact = this.app.isMobile || matchMedia('(max-width: 700px)').matches;
+    el.classList.toggle('compact', compact);
+    if (compact) {
+      el.innerHTML = `<b>${this.app.save.autoUlt ? 'Ready · auto' : 'Ready'} ↓</b>`;
+      return;
+    }
+    const how = this.app.save.autoUlt ? 'auto: fires when foes close in · or now' : 'double right-click · or Space';
+    el.innerHTML = `<b>${m.heroDef.ultLabel || 'Ultimate'} ready</b><small>${how}</small>`;
   }
 
   // the world's grid: how much of it is lit, and the hidden places found under its fog

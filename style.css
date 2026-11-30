@@ -896,3 +896,8 @@ body.scan .scanfx { display: block; }
 
 /* the alien gun held: a wider pip in the power-up row */
 .hpowers .armspip { min-width: 34px; box-shadow: 0 0 12px var(--c); }
+
+/* phones: "ready" is a small tag sitting just over the ultimate's button */
+.ultcue.compact { left: auto; right: calc(var(--safe-r) + 18px); bottom: calc(var(--safe-b) + 116px); padding: 4px 10px; gap: 0; transform: translateY(8px) scale(0.9); }
+.ultcue.compact.on { transform: none; }
+.ultcue.compact b { font-size: 11px; letter-spacing: 0.16em; }
