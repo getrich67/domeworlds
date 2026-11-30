@@ -254,7 +254,7 @@ export const MISSIONS = {
     ],
   },
   E3: {
-    id: 'E3', world: 'earth', num: 3, tier: 3, name: 'Atlantis Rising', theme: 'atlantis', hpMul: 1.45, requires: 'E2',
+    id: 'E3', world: 'earth', num: 3, tier: 3, name: 'Atlantis Rising', theme: 'atlantis', hpMul: 1.45, requires: 'E1',
     brief: 'The mothership hangs over the drowned city. Bring it down.',
     obj: { type: 'boss', at: 45 }, goal: 'Destroy the mothership',
     waves: [
@@ -350,7 +350,7 @@ export const MISSIONS = {
     ],
   },
   M3: {
-    id: 'M3', world: 'mars', num: 3, tier: 6, name: 'Valles Marineris', theme: 'canyon', hpMul: 1.55, requires: 'M2',
+    id: 'M3', world: 'mars', num: 3, tier: 6, name: 'Valles Marineris', theme: 'canyon', hpMul: 1.55, requires: 'M1',
     brief: 'The Hive Queen nests at the end of the great canyon. Run it, gate by gate.',
     obj: { type: 'run', path: [[0, 22], [-14, 10], [6, 0], [-8, -12], [12, -20], [0, -30]], boss: 'queen' }, goal: 'Run the canyon through six light gates, then defeat the Hive Queen',
     start: [0, 32], elites: ['mantling', 'stalker'],

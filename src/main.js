@@ -448,6 +448,8 @@ class App {
     if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free — the Mantid hive falls silent', 4.5), 600);
+    else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
+    else if (firstClear && MISSIONS[r.id].num === 1 && !MISSIONS[r.id].trial) setTimeout(() => this.ui.toast('The grid lights up: <b>two roads</b> open from here. Choose your way.', 4.5), 600);
   }
 
   goOverworld(boot = false) {

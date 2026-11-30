@@ -615,6 +615,29 @@ export class WorldMap {
         this.pins.push({ mid, p: new THREE.Vector3(x, y, z), gem, gemMat, beamMat });
         this.label(MISSIONS[mid].name, x, z, 'site', y + 60, { mid });
       }
+      // ley lines of the grid: each stage joined to the one that opens it; a pulse of light runs
+      // along a line once its first stage is cleared (gold once both ends are)
+      this.leyLines = [];
+      for (const p of this.pins) {
+        const M = MISSIONS[p.mid], from = M.requires && this.pins.find((q) => q.mid === M.requires);
+        if (!from) continue;
+        const a = from.p.clone().setY(from.p.y + 3), b = p.p.clone().setY(p.p.y + 3);
+        const mid = a.clone().lerp(b, 0.5);
+        mid.y += a.distanceTo(b) * 0.22 + 8;
+        const mat = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          uniforms: { uTime: { value: 0 }, uLit: { value: 0 }, uC: { value: new THREE.Color(0x6fe7ff) } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: `uniform float uTime; uniform float uLit; uniform vec3 uC; varying vec2 vUv;
+            void main(){
+              float pulse = smoothstep(0.82, 1.0, fract(vUv.x * 3.0 - uTime * 0.5));
+              float ends = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.96, 1.0, vUv.x));
+              gl_FragColor = vec4(uC * (0.12 + uLit * (0.35 + pulse * 1.6)) * ends, 1.0);
+            }`,
+        });
+        sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 64, 1.1, 6, false), mat));
+        this.leyLines.push({ mat, from: M.requires, to: p.mid });
+      }
     }
   }
 
@@ -1010,6 +1033,12 @@ export class WorldMap {
       this.coreMat.uniforms.uTime.value = t;
       this.coreMat.uniforms.uBeat.value = b;
       this.sparkMat.uniforms.uTime.value = t;
+    }
+    for (const L of this.leyLines || []) {
+      const S = this.app.save.stars;
+      L.mat.uniforms.uTime.value = t;
+      L.mat.uniforms.uLit.value = (S[L.from] || 0) > 0 ? 1 : 0;
+      L.mat.uniforms.uC.value.set((S[L.to] || 0) > 0 ? 0xffd27a : 0x6fe7ff);
     }
     for (const p of this.pins) {
       const M = MISSIONS[p.mid];

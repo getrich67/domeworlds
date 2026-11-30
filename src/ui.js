@@ -910,7 +910,7 @@ export class UI {
         const st = S.stars[mid] || 0;
         return `<button class="mrow ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
           <span class="mnum">${M.num}</span>
-          <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear the mission before it'}</small></span>
+          <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear ' + MISSIONS[M.requires].name + ' first'}</small></span>
           <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
       }).join('');
       const heroes = Object.values(HEROES).map((h) => {
