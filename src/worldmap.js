@@ -45,6 +45,41 @@ const geo = (lat, lon) => {
   return [Math.sin(a) * r, Math.cos(a) * r];
 };
 
+// a thread of light's fade: bright at its foot, nothing at its top (an alpha map: white = seen)
+let fadeTex = null;
+function threadFade() {
+  if (fadeTex) return fadeTex;
+  const cv = document.createElement('canvas');
+  cv.width = 4;
+  cv.height = 64;
+  const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, '#000');
+  g.addColorStop(0.55, '#555');
+  g.addColorStop(1, '#fff');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 4, 64);
+  fadeTex = new THREE.CanvasTexture(cv);
+  return fadeTex;
+}
+
+// The roads between stages: a ribbon of light lying on the land. Its light runs from the stage that
+// opens it toward the one it opens; locked roads are dim and dotted; a road walked both ways is gold.
+const ROUTE_FRAG = `uniform float uTime; uniform float uLit; uniform float uDone; uniform float uLen; uniform vec3 uC; varying vec2 vUv;
+  void main(){
+    float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
+    float edge = smoothstep(0.0, 0.45, across);
+    float core = smoothstep(0.6, 1.0, across);
+    float ends = smoothstep(4.0, 9.0, vUv.x) * (1.0 - smoothstep(uLen - 9.0, uLen - 4.0, vUv.x));
+    float d = fract(vUv.x / 11.0 - uTime * 0.5);
+    float dash = smoothstep(0.0, 0.06, d) * (1.0 - smoothstep(0.42, 0.5, d));
+    float dots = step(0.5, fract(vUv.x / 4.0));
+    float lockedA = edge * 0.16 * (0.4 + 0.6 * dots);
+    float openA = edge * 0.22 + core * dash * 1.5;
+    float doneA = edge * 0.3 + core * (0.7 + 0.5 * smoothstep(0.7, 1.0, fract(vUv.x / 40.0 - uTime * 0.25)));
+    float a = mix(mix(lockedA, openA, uLit), doneA, uDone) * ends;
+    gl_FragColor = vec4(uC * a, 1.0);
+  }`;
+
 // Fog of war: the land you have not explored lies under drifting mist. uFogTex holds the explored
 // cells (white = seen); the mist is soft-edged and always moving.
 const FOG_GLSL = `
@@ -254,6 +289,11 @@ export class WorldMap {
     this.h = H_MAX;
     this.hTarget = 330;
     this.pointers = new Map();
+    this.glide = new THREE.Vector2(); // the map's glide after a drag (world units a second)
+    this._gv = new THREE.Vector2();
+    this._gp = new THREE.Vector2();
+    this._zp = new THREE.Vector3();
+    this._ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.raycaster = new THREE.Raycaster();
     this.labels = [];
     this.pins = [];
@@ -673,7 +713,7 @@ export class WorldMap {
 
     if (this.O) this.themeLandmarks(this.O.T);
 
-    // mission sites: tall pillars of light you can tap
+    // mission sites: a ring of light on the ground and a gem floating over it, joined by roads
     const w = this.w;
     if (w.missions && w.open) {
       for (const mid of w.missions) {
@@ -685,18 +725,8 @@ export class WorldMap {
           const R = this.P.regions.find((g) => g[0] === SR[mid]) || this.P.regions[0];
           [x, z] = posOf(R[1] + 0.07, R[2] + 0.07);
         }
-        const y = Math.max(0, this.heightAt(x, z));
-        const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2, 70, 12, 1, true), beamMat);
-        beam.position.set(x, y + 35, z);
-        sc.add(beam);
-        const gemMat = new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.6) });
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), gemMat);
-        gem.scale.y = 1.7;
-        gem.position.set(x, y + 52, z);
-        sc.add(gem);
-        this.pins.push({ mid, p: new THREE.Vector3(x, y, z), gem, gemMat, beamMat });
-        this.label(MISSIONS[mid].name, x, z, 'site', y + 60, { mid });
+        const pin = this.makePin(mid, x, z);
+        this.label(MISSIONS[mid].name, x, z, 'site', pin.p.y + 44, { mid });
       }
       // ley lines of the grid: each stage joined to the one that opens it; a pulse of light runs
       // along a line once its first stage is cleared (gold once both ends are)
@@ -704,24 +734,80 @@ export class WorldMap {
       for (const p of this.pins) {
         const M = MISSIONS[p.mid], from = M.requires && this.pins.find((q) => q.mid === M.requires);
         if (!from) continue;
-        const a = from.p.clone().setY(from.p.y + 3), b = p.p.clone().setY(p.p.y + 3);
-        const mid = a.clone().lerp(b, 0.5);
-        mid.y += a.distanceTo(b) * 0.22 + 8;
+        const geo = this.routeGeometry(from.p, p.p);
         const mat = new THREE.ShaderMaterial({
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-          uniforms: { uTime: { value: 0 }, uLit: { value: 0 }, uC: { value: new THREE.Color(0x6fe7ff) } },
+          side: THREE.DoubleSide,
+          uniforms: { uTime: { value: 0 }, uLit: { value: 0 }, uDone: { value: 0 }, uLen: { value: geo.userData.len }, uC: { value: new THREE.Color(0x6fe7ff) } },
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: `uniform float uTime; uniform float uLit; uniform vec3 uC; varying vec2 vUv;
-            void main(){
-              float pulse = smoothstep(0.82, 1.0, fract(vUv.x * 3.0 - uTime * 0.5));
-              float ends = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.96, 1.0, vUv.x));
-              gl_FragColor = vec4(uC * (0.12 + uLit * (0.35 + pulse * 1.6)) * ends, 1.0);
-            }`,
+          fragmentShader: ROUTE_FRAG,
         });
-        sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 64, 1.1, 6, false), mat));
+        const road = new THREE.Mesh(geo, mat);
+        road.renderOrder = 2;
+        sc.add(road);
         this.leyLines.push({ mat, from: M.requires, to: p.mid });
       }
     }
+  }
+
+  // a stage's marker: a ring of light on the ground (with a pulse running out of it), a slim
+  // thread of light that fades upward, and a gem floating over it
+  makePin(mid, x, z, col = 0x6fe7ff) {
+    const y = Math.max(0, this.heightAt(x, z));
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    const flat = (r0, r1) => new THREE.RingGeometry(r0, r1, 56).rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color: glow(col, 1.6), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(flat(4.4, 5.3), ringMat);
+    ring.position.y = 1.2;
+    const pulseMat = ringMat.clone();
+    const pulse = new THREE.Mesh(flat(4.7, 5.1), pulseMat);
+    pulse.position.y = 1.3;
+    const beamMat = new THREE.MeshBasicMaterial({ color: glow(col, 1.4), transparent: true, opacity: 0.55, alphaMap: threadFade(), blending: THREE.AdditiveBlending, depthWrite: false });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 30, 10, 1, true), beamMat);
+    beam.position.y = 15;
+    const gemMat = new THREE.MeshBasicMaterial({ color: glow(col, 2.6) });
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(2.3, 0), gemMat);
+    gem.scale.y = 1.6;
+    gem.position.y = 32;
+    g.add(ring, pulse, beam, gem);
+    this.scene.add(g);
+    const pin = { mid, p: new THREE.Vector3(x, y, z), g, gem, gemMat, beamMat, ringMat, pulse, pulseMat, ph: Math.random() };
+    this.pins.push(pin);
+    return pin;
+  }
+
+  // a road between two stages, lying on the land (and on the sea): it bends a little, like a real
+  // road, and rises over every hill it crosses
+  routeGeometry(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len, nz = dx / len, bend = len * 0.1 * ((a.x * b.z - a.z * b.x) >= 0 ? 1 : -1);
+    const N = Math.max(30, Math.ceil(len / 2.5)), HW = 1.5;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, sb = 4 * t * (1 - t);
+      pts.push([a.x + dx * t + nx * bend * sb, a.z + dz * t + nz * bend * sb]);
+    }
+    const pos = [], uv = [], idx = [];
+    let along = 0;
+    for (let i = 0; i <= N; i++) {
+      const [x, z] = pts[i], [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[Math.min(N, i + 1)];
+      const tl = Math.hypot(x1 - x0, z1 - z0) || 1, ox = -(z1 - z0) / tl * HW, oz = (x1 - x0) / tl * HW;
+      if (i) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+      const y = Math.max(0, this.heightAt(x, z), this.heightAt(x + ox, z + oz), this.heightAt(x - ox, z - oz)) + 1.4;
+      pos.push(x + ox, y, z + oz, x - ox, y, z - oz);
+      uv.push(along, 0, along, 1);
+      if (i) {
+        const k = (i - 1) * 2;
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.userData.len = along;
+    return geo;
   }
 
   // each dome builds on a grand scale: forges, crystal temples, gold spires, giant trees, arks
@@ -891,16 +977,9 @@ export class WorldMap {
     const M = MISSIONS[H.id];
     site.col = { rescue: 0xffa040, lair: 0xff4a5a, sanctum: new THREE.Color(H.color || '#b08aff').getHex(), well: 0xdfe8ff }[H.kind];
     if (M) {
-      const beamMat = new THREE.MeshBasicMaterial({ color: glow(site.col, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2, 70, 12, 1, true), beamMat);
-      beam.position.set(site.x, y + 35, site.z);
-      const gemMat = new THREE.MeshBasicMaterial({ color: glow(site.col, 2.6) });
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), gemMat);
-      gem.scale.y = 1.7;
-      gem.position.set(site.x, y + 52, site.z);
-      sc.add(beam, gem);
-      this.pins.push({ mid: H.id, p: new THREE.Vector3(site.x, y, site.z), gem, gemMat, beamMat, col: site.col });
-      this.label('✦ ' + M.name, site.x, site.z, 'site secret', y + 60, { mid: H.id });
+      const pin = this.makePin(H.id, site.x, site.z, site.col);
+      pin.col = site.col;
+      this.label('✦ ' + M.name, site.x, site.z, 'site secret', y + 44, { mid: H.id });
     } else {
       const g = new THREE.Group();
       g.position.set(site.x, y, site.z);
@@ -914,8 +993,8 @@ export class WorldMap {
       r2.rotation.y = Math.PI / 2;
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), mat);
       core.position.y = 12;
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.8, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: glow(site.col, 1.1), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
-      beam.position.y = 30;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.5, 30, 10, 1, true), new THREE.MeshBasicMaterial({ color: glow(site.col, 1.2), transparent: true, opacity: 0.5, alphaMap: threadFade(), blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.position.y = 15;
       g.add(base, r1, r2, core, beam);
       sc.add(g);
       site.marker = g;
@@ -1243,6 +1322,8 @@ export class WorldMap {
   // ---------------------------------------------------------------- input
   down(e) {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey });
+    this.glide.set(0, 0);
+    this.lastPanT = performance.now();
   }
 
   move(e) {
@@ -1255,7 +1336,7 @@ export class WorldMap {
       p.x = e.clientX;
       p.y = e.clientY;
       const after = Math.hypot(a.x - b.x, a.y - b.y), angA = Math.atan2(b.y - a.y, b.x - a.x), midA = (a.y + b.y) / 2;
-      if (before > 10 && after > 10) this.zoomBy(before / after);
+      if (before > 10 && after > 10) this.zoomBy(before / after, (a.x + b.x) / 2, (a.y + b.y) / 2);
       // twist two fingers to turn the map, move both up or down to tilt it
       let dA = angA - angB;
       if (dA > Math.PI) dA -= TAU;
@@ -1277,23 +1358,47 @@ export class WorldMap {
     }
     // pan along the view: right and forward turn with the map
     const k = this.h * 0.0019, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), fz = dy * k * (this.mode2d ? 1 : 1.3);
-    this.focusTarget.x -= dx * k * cy + fz * sy;
-    this.focusTarget.z -= -dx * k * sy + fz * cy;
-    const d = Math.hypot(this.focusTarget.x, this.focusTarget.z);
-    if (d > HALF * 0.95) this.focusTarget.multiplyScalar((HALF * 0.95) / d);
+    const mx = -(dx * k * cy + fz * sy), mz = -(-dx * k * sy + fz * cy);
+    this.focusTarget.x += mx;
+    this.focusTarget.z += mz;
+    this.focus.x += mx;
+    this.focus.z += mz;
+    this.keepInside(this.focusTarget);
+    this.keepInside(this.focus);
+    // how fast the hand moves, for the glide after it lets go
+    const now = performance.now(), el = Math.max(8, now - (this.lastPanT || now)) / 1000;
+    this.lastPanT = now;
+    this.glide.lerp(this._gv.set((mx / el) * 0.6, (mz / el) * 0.6), 0.5);
+  }
+
+  keepInside(v) {
+    const d = Math.hypot(v.x, v.z);
+    if (d > HALF * 0.95) {
+      v.x *= (HALF * 0.95) / d;
+      v.z *= (HALF * 0.95) / d;
+    }
+  }
+
+  // the point on the ground under a screen point (null if the sky)
+  groundAt(cx, cy, out) {
+    const rect = this.app.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera(this._gp.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1), this.camera);
+    return this.raycaster.ray.intersectPlane(this._ground, out);
   }
 
   up(e) {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
+    if (!p || p.turn || p.moved < 8 || performance.now() - (this.lastPanT || 0) > 90) this.glide.set(0, 0);
     if (p && p.moved < 8 && this.pointers.size === 0) this.tap(e.clientX, e.clientY);
   }
 
   wheel(e) {
-    this.zoomBy(wheelFactor(e, 0.0013));
+    this.zoomBy(wheelFactor(e, 0.0013), e.clientX, e.clientY);
   }
 
-  zoomBy(f) {
+  zoomBy(f, cx, cy) {
+    const h0 = this.hTarget;
     this.hTarget *= f;
     if (this.hTarget > H_MAX * 1.08) {
       this.hTarget = H_MAX;
@@ -1307,6 +1412,13 @@ export class WorldMap {
       this.app.ui.toast('The signal is too weak to see closer. Travel there to land.', 3);
     }
     this.hTarget = clamp(this.hTarget, lo, H_MAX);
+    // the spot under the cursor stays under it (in to it, or out from it)
+    if (cx !== undefined && !this.launching && this.groundAt(cx, cy, this._zp)) {
+      const r = this.hTarget / h0;
+      this.focusTarget.x = this._zp.x + (this.focusTarget.x - this._zp.x) * r;
+      this.focusTarget.z = this._zp.z + (this.focusTarget.z - this._zp.z) * r;
+      this.keepInside(this.focusTarget);
+    }
     // in Sol: zooming right in near the core goes inside it
     if (this.solCore && f < 1 && this.hTarget <= 75 && Math.hypot(this.focus.x, this.focus.z) < 110) this.diveHeart();
   }
@@ -1367,17 +1479,27 @@ export class WorldMap {
     for (const L of this.leyLines || []) {
       const S = this.app.save.stars;
       L.mat.uniforms.uTime.value = t;
-      L.mat.uniforms.uLit.value = (S[L.from] || 0) > 0 ? 1 : 0;
-      L.mat.uniforms.uC.value.set((S[L.to] || 0) > 0 ? 0xffd27a : 0x6fe7ff);
+      const lit = (S[L.from] || 0) > 0, done = lit && (S[L.to] || 0) > 0;
+      L.mat.uniforms.uLit.value = damp(L.mat.uniforms.uLit.value, lit ? 1 : 0, 3, dt);
+      L.mat.uniforms.uDone.value = damp(L.mat.uniforms.uDone.value, done ? 1 : 0, 3, dt);
+      L.mat.uniforms.uC.value.set(done ? 0xffd27a : lit ? 0x8ff0ff : 0x8a96b8);
     }
     for (const p of this.pins) {
       const M = MISSIONS[p.mid];
       const open = !M.requires || (this.app.save.stars[M.requires] || 0) > 0;
       const cleared = (this.app.save.stars[p.mid] || 0) > 0;
       const col = cleared ? 0xffd27a : p.col || (open ? 0x6fe7ff : 0x6a7088);
+      const chosen = this.app.selMission === p.mid;
       p.gemMat.color.set(col).multiplyScalar(open ? 2.6 : 0.9);
-      p.beamMat.color.set(col).multiplyScalar(1.4);
-      p.gem.rotation.y += dt * (this.app.selMission === p.mid ? 3 : 1);
+      p.beamMat.color.set(col).multiplyScalar(open ? 1.4 : 0.6);
+      p.ringMat.color.set(col).multiplyScalar(open ? 1.7 : 0.7);
+      p.gem.rotation.y += dt * (chosen ? 3 : 1);
+      p.gem.position.y = 32 + Math.sin(t * 1.6 + p.ph * 6) * 1.2;
+      // a ring of light runs out over the ground, faster round the chosen stage
+      const k = (t * (chosen ? 0.9 : 0.45) + p.ph) % 1;
+      p.pulse.scale.setScalar(1 + k * (chosen ? 2.2 : 1.4));
+      p.pulseMat.color.set(col).multiplyScalar(open ? 1.5 : 0.5);
+      p.pulseMat.opacity = (1 - k) * 0.85;
     }
     // the light-ship drifts over the land
     const a = t * 0.12;
@@ -1433,6 +1555,12 @@ export class WorldMap {
         setTimeout(L.cb, 0);
       }
     }
+    if (!L && this.pointers.size === 0 && this.glide.lengthSq() > 1) {
+      this.focusTarget.x += this.glide.x * dt;
+      this.focusTarget.z += this.glide.y * dt;
+      this.keepInside(this.focusTarget);
+      this.glide.multiplyScalar(Math.exp(-dt * 4.5));
+    }
     const k = L ? 5 : 3.2;
     this.focus.x = damp(this.focus.x, this.focusTarget.x, k, dt);
     this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
@@ -1443,7 +1571,8 @@ export class WorldMap {
     cam.position.set(this.focus.x + Math.sin(this.yaw) * cp, Math.sin(this.pitch) * this.h, this.focus.z + Math.cos(this.yaw) * cp);
     // never inside a mountain when the view is tilted low
     const ground = Math.max(0, this.heightAt(cam.position.x, cam.position.z)) + 6;
-    if (cam.position.y < ground) cam.position.y = ground;
+    this.camFloor = Math.max(damp(this.camFloor ?? ground, ground, 5, dt), ground - 3);
+    if (cam.position.y < this.camFloor) cam.position.y = this.camFloor;
     cam.up.set(0, 1, 0);
     cam.lookAt(this.focus.x, 0, this.focus.z);
     if (this.heartDive) {
