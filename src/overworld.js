@@ -3408,6 +3408,13 @@ export class Overworld {
       this.homeShown = away;
       this.app.ui.homeBtn(away);
     }
+    // going into a view of its own (the dome, a world, the Heart, the Source): every tag of the
+    // globe view is put away once (they only hide themselves while the globe view runs, so the far
+    // names, "Our universe", "The Source", would otherwise stay stuck on screen). The new view
+    // shows its own tags from its first frame.
+    const sub = !!(this.inSource || this.inHeart || this.inWorld || this.inside);
+    if (sub && !this._subWas) for (const el of this.labels.children) el.style.display = 'none';
+    this._subWas = sub;
     if (this.inSource) {
       this.source.update(dt);
       return;
