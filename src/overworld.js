@@ -1,7 +1,7 @@
 // The world map: floating worlds under a great glass dome.
 // A small light-ship flies the routes between worlds; the camera chases it.
 import * as THREE from 'three';
-import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY } from './data.js';
+import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY, SKIES } from './data.js';
 import { GateRun, GATE } from './gate.js';
 
 const LAND_REWARD = 120; // crystals for the first landing in each dome
@@ -330,13 +330,21 @@ function lumPatch(mat, U) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vLumW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vLumW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uSunW; uniform vec3 uMoonW; uniform float uSunR; uniform float uMoonR; uniform float uNight; varying vec3 vLumW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      float dS = distance(vLumW.xz, uSunW.xz), dM = distance(vLumW.xz, uMoonW.xz);
-      float lSun = 1.0 - smoothstep(uSunR * 0.25, uSunR, dS);
-      float lMoon = 1.0 - smoothstep(uMoonR * 0.2, uMoonR, dM);
-      float core = 1.0 - smoothstep(0.0, uSunR * 0.4, dS);
-      outgoingLight *= mix(uNight, 1.0, max(lSun, lMoon * 0.75));
-      outgoingLight += diffuseColor.rgb * (vec3(1.0, 0.8, 0.48) * (lSun * 0.42 + core * 0.3) + vec3(0.55, 0.72, 1.0) * lMoon * 0.32);
+    sh.fragmentShader = 'uniform vec3 uSuns[3]; uniform float uSunK[3]; uniform vec3 uSunC[3]; uniform vec3 uMoons[3]; uniform float uMoonK[3]; uniform vec3 uMoonC[3]; uniform float uSunR; uniform float uMoonR; uniform float uNight; varying vec3 vLumW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float lSun = 0.0, lMoon = 0.0;
+      vec3 lumAdd = vec3(0.0);
+      for (int i = 0; i < 3; i++) {
+        float dS = distance(vLumW.xz, uSuns[i].xz);
+        float ls = (1.0 - smoothstep(uSunR * 0.25, uSunR, dS)) * uSunK[i];
+        float core = (1.0 - smoothstep(0.0, uSunR * 0.4, dS)) * uSunK[i];
+        lSun = max(lSun, ls);
+        lumAdd += uSunC[i] * (ls * 0.42 + core * 0.3);
+        float lm = (1.0 - smoothstep(uMoonR * 0.2, uMoonR, distance(vLumW.xz, uMoons[i].xz))) * uMoonK[i];
+        lMoon = max(lMoon, lm);
+        lumAdd += uMoonC[i] * lm * 0.32;
+      }
+      outgoingLight *= mix(uNight, 1.0, clamp(max(lSun, lMoon * 0.75), 0.0, 1.0));
+      outgoingLight += diffuseColor.rgb * lumAdd;
       #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'lum';
@@ -361,6 +369,80 @@ function cloudTexture() {
   x.putImageData(img, 0, 0);
   cloudTex = new THREE.CanvasTexture(cv);
   return cloudTex;
+}
+
+// a sun's corona: long and short rays round a soft core (white; tinted by the sprite)
+let raysTex = null;
+function sunRaysTexture() {
+  if (raysTex) return raysTex;
+  const S = 256, c = S / 2, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  x.translate(c, c);
+  for (let i = 0; i < 16; i++) {
+    const long = i % 2 === 0, L = c * (long ? 0.98 : 0.6), w = c * (long ? 0.075 : 0.05);
+    const g = x.createLinearGradient(0, 0, L, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(0, -w);
+    x.lineTo(L, 0);
+    x.lineTo(0, w);
+    x.fill();
+    x.rotate(TAU / 16);
+  }
+  const core = x.createRadialGradient(0, 0, 0, 0, 0, c * 0.34);
+  core.addColorStop(0, 'rgba(255,255,255,1)');
+  core.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = core;
+  x.fillRect(-c, -c, S, S);
+  raysTex = new THREE.CanvasTexture(cv);
+  return raysTex;
+}
+
+// a moon's face: a silver crescent with craters, the rest of the disc dim in earthshine
+let moonFaceTex = null;
+function moonFaceTexture() {
+  if (moonFaceTex) return moonFaceTex;
+  const S = 128, c = S / 2, R = S * 0.44;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  x.fillStyle = 'rgba(46, 58, 92, 0.9)';
+  x.beginPath();
+  x.arc(c, c, R, 0, TAU);
+  x.fill();
+  const lit = document.createElement('canvas');
+  lit.width = lit.height = S;
+  const l = lit.getContext('2d');
+  const g = l.createRadialGradient(c - R * 0.35, c - R * 0.3, R * 0.1, c, c, R);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(1, '#aebfe4');
+  l.fillStyle = g;
+  l.beginPath();
+  l.arc(c, c, R, 0, TAU);
+  l.fill();
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.4, rr = R * (0.15 + (i % 4) * 0.2), cr = R * (0.06 + (i % 3) * 0.04);
+    l.fillStyle = 'rgba(112, 128, 168, 0.5)';
+    l.beginPath();
+    l.arc(c + Math.cos(a) * rr, c + Math.sin(a) * rr, cr, 0, TAU);
+    l.fill();
+  }
+  l.globalCompositeOperation = 'destination-out';
+  l.beginPath();
+  l.arc(c + R * 0.6, c - R * 0.1, R * 1.0, 0, TAU);
+  l.fill();
+  x.drawImage(lit, 0, 0);
+  x.strokeStyle = 'rgba(200, 220, 255, 0.55)';
+  x.lineWidth = 1.5;
+  x.beginPath();
+  x.arc(c, c, R, 0, TAU);
+  x.stroke();
+  moonFaceTex = new THREE.CanvasTexture(cv);
+  moonFaceTex.colorSpace = THREE.SRGBColorSpace;
+  return moonFaceTex;
 }
 
 function sealTexture() {
@@ -1486,7 +1568,7 @@ export class Overworld {
     if (sealed) {
       seal = new THREE.Sprite(new THREE.SpriteMaterial({ map: sealTexture(), color: glow(w.next ? 0xffb86b : 0xb59bff, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       seal.scale.setScalar(r * 1.6);
-      seal.position.y = r * 0.6 + 0.8;
+      seal.position.y = r * 1.32 + 0.6; // above the world's sky, so its suns and moons stay in view
       g.add(seal);
     }
 
@@ -1536,74 +1618,136 @@ export class Overworld {
     return { w, g, halo, shield, seal, pins, moon, crown, lum, clouds, base: g.position.clone(), phase: Math.random() * 10 };
   }
 
-  // a small sun and moon for one world (Earth's moon is the Moon itself)
+  // Each world's own sky (SKIES in data.js): its suns and moons, how they move, how dark its night is.
+  // Every light lights the land under it, in its own colour. Earth's moon is the Moon itself.
   makeLuminaries(w, g, r, rockMat) {
     const earth = w.id === 'earth';
-    const U = { uSunW: { value: new THREE.Vector3() }, uMoonW: { value: new THREE.Vector3() }, uSunR: { value: r * (earth ? 0.62 : 0.5) }, uMoonR: { value: r * (earth ? 0.5 : 0.38) }, uNight: { value: earth ? 0.3 : 0.28 } };
+    const SK = SKIES[w.id] || SKIES.default;
+    const far = () => new THREE.Vector3(1e5, 0, 1e5);
+    const U = {
+      // the first sun and moon (for the Sun's tag, the trial's dive, the Moon over Earth)
+      uSunW: { value: new THREE.Vector3() }, uMoonW: { value: new THREE.Vector3() },
+      uSuns: { value: [far(), far(), far()] }, uSunK: { value: [0, 0, 0] }, uSunC: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
+      uMoons: { value: [far(), far(), far()] }, uMoonK: { value: [0, 0, 0] }, uMoonC: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
+      uSunR: { value: r * (earth ? 0.62 : 0.5) }, uMoonR: { value: r * (earth ? 0.5 : 0.38) }, uNight: { value: SK.night ?? 0.28 },
+    };
     g.traverse((o) => {
       if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material !== rockMat) lumPatch(o.material, U);
     });
     const tex = softGlowTexture();
-    const sunCol = w.id === 'sirius' ? 0xd8ecff : 0xffd890;
-    const sun = new THREE.Group();
-    const disc = earth ? WORLDS.find((x) => x.id === 'moon').r * 0.65 : r * 0.065;
-    sun.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xffe2a8, 1.45) })));
-    const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.85), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    sg.scale.setScalar(r * 0.36);
-    if (earth) {
+    const disc = earth ? WORLDS.find((x) => x.id === 'moon').r * 0.65 : r * 0.08;
+    const add = (grp, map, col, k, size, blend = true) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: glow(col, k), transparent: true, blending: blend ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false }));
+      sp.scale.setScalar(size);
+      grp.add(sp);
+      return sp;
+    };
+    // the suns: a golden (or blue, or red) disc, a corona of turning rays, a soft glow
+    const suns = SK.suns.slice(0, 3).map((S, i) => {
+      const col = S.col ?? 0xffc35c, size = S.size ?? 1, d = disc * size, k = clamp(size, 0.6, 1.4);
+      const grp = new THREE.Group();
+      grp.add(new THREE.Mesh(new THREE.SphereGeometry(d, 20, 14), new THREE.MeshBasicMaterial({ color: glow(col, earth ? 1.4 : 1.1) })));
+      const rays = add(grp, sunRaysTexture(), col, S.haze ? 0.22 : earth ? 0.5 : 0.8, d * (earth ? 6 : 7.5));
+      add(grp, tex, col, 0.16, r * 0.65 * k * (S.haze ? 1.5 : 1));
+      add(grp, tex, col, S.haze ? 1.0 : 0.85, r * 0.36 * k * (S.haze ? 1.7 : 1));
+      g.add(grp);
+      U.uSunK.value[i] = clamp(0.55 + size * 0.45, 0.6, 1.25);
+      if (earth) U.uSunC.value[i].setRGB(1.0, 0.8, 0.48);
+      else U.uSunC.value[i].set(col).lerp(new THREE.Color(0xffcc7a), 0.3);
+      return { g: grp, rays, S };
+    });
+    if (earth && suns[0]) {
       const pick = new THREE.Mesh(new THREE.SphereGeometry(disc * 2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
-      sun.add(pick);
+      suns[0].g.add(pick);
       this.sunPick = pick;
     }
-    const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(sunCol, 0.16), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    sg2.scale.setScalar(r * 0.65);
-    sun.add(sg2);
-    sun.add(sg);
-    g.add(sun);
-    let moon = null;
-    if (w.id !== 'earth') {
-      moon = new THREE.Group();
-      moon.add(new THREE.Mesh(new THREE.SphereGeometry(disc, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xe4ecff, 1.8) })));
-      const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: glow(0x9fc0ff, 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      mg.scale.setScalar(r * 0.4);
-      moon.add(mg);
-      g.add(moon);
+    // the moons: a silver (or golden, or blood-red) crescent with a cool halo
+    const moons = earth ? [] : SK.moons.slice(0, 3).map((M, i) => {
+      const col = M.col ?? 0xeef4ff, size = M.size ?? 1;
+      const grp = new THREE.Group();
+      add(grp, tex, new THREE.Color(col).lerp(new THREE.Color(0x8fb4ff), 0.5).getHex(), 0.45, r * 0.28 * Math.max(0.6, size));
+      add(grp, moonFaceTexture(), col, 1.1, disc * 3.0 * Math.max(0.45, size), false);
+      g.add(grp);
+      U.uMoonK.value[i] = clamp(0.5 + size * 0.5, 0.5, 1.1);
+      U.uMoonC.value[i].set(col).lerp(new THREE.Color(0x8cb8ff), 0.45);
+      return { g: grp, M, phase: rand(0, TAU) };
+    });
+    if (earth) {
+      // the Moon (a world of its own) lights Earth's land too
+      U.uMoonK.value[0] = 1;
+      U.uMoonC.value[0].setRGB(0.55, 0.72, 1.0);
     }
     const a = r * (earth ? 300 / MAP_HALF : 0.62), h = r * 0.78, pts = [];
     for (let i = 0; i <= 160; i++) {
-      const s = (i / 160) * TAU, d = 1 + Math.sin(s) ** 2;
-      pts.push(new THREE.Vector3((a * Math.cos(s)) / d, 0, (a * Math.sin(s) * Math.cos(s)) / d));
+      const s = (i / 160) * TAU, dd = 1 + Math.sin(s) ** 2;
+      pts.push(new THREE.Vector3((a * Math.cos(s)) / dd, 0, (a * Math.sin(s) * Math.cos(s)) / dd));
     }
     const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: glow(0xffe6b0, 1.2), transparent: true, opacity: 0.3, depthWrite: false }));
     path.position.y = h;
+    path.visible = SK.dance !== 'belt';
     g.add(path);
-    return { U, sun, moon, path, moonLocal: new THREE.Vector3(), a, h, r, ph: rand(0, TAU), sp: 0.12 };
+    return { U, SK, suns, moons, sun: suns[0] ? suns[0].g : null, path, moonLocal: new THREE.Vector3(), a, h, r, ph: rand(0, TAU), sp: 0.12 };
   }
 
-  // the sun and moon chase each other round a figure of eight (a lemniscate), always opposite
+  // how each world's lights move: along the figure of eight (a lemniscate), in pairs and trios,
+  // as the Belt's sweeping row, or each moon on a circle of its own
   danceLuminaries(isl, t) {
-    const L = isl.lum, k = t * L.sp + L.ph;
+    const L = isl.lum, k = t * L.sp + L.ph, U = L.U, SK = L.SK;
+    for (const s of L.suns) s.rays.material.rotation = t * 0.12;
     const fig = (u, out) => {
       const s = Math.sin(u), c = Math.cos(u), dd = 1 + s * s;
       return out.set((L.a * c) / dd, L.h + Math.cos(u * 2) * L.h * 0.08, (L.a * s * c) / dd);
     };
-    if (isl.w.id === 'earth') {
+    const earth = isl.w.id === 'earth';
+    if (earth) {
       // Earth's sky keeps the same clock as its map inside: the sun and the Moon stand where they stand there
       const K = earthSky(performance.now() / 1000, this._sky || (this._sky = {})), sc = L.r / MAP_HALF;
       const [sx, sz] = lemXZ(K.s, K.phi, L.a / sc), [mx, mz] = lemXZ(K.s + Math.PI / 2, K.phi, L.a / sc);
-      L.sun.position.set(sx * sc, L.h, sz * sc);
+      L.suns[0].g.position.set(sx * sc, L.h, sz * sc);
       L.moonLocal.set(mx * sc, L.h * 0.92, mz * sc);
       L.path.rotation.y = K.phi;
     } else {
-      fig(k, L.sun.position);
-      fig(k + Math.PI, L.moonLocal);
+      const n = L.suns.length, c = this._lc || (this._lc = new THREE.Vector3());
+      if (SK.dance === 'belt') {
+        // the Belt: three suns in a row, turning slowly round the middle like the hand of a clock
+        const ang = t * 0.16 + L.ph, gap = L.r * 0.32;
+        L.suns.forEach((s, i) => s.g.position.set(Math.cos(ang) * (i - 1) * gap, L.h, Math.sin(ang) * (i - 1) * gap));
+      } else if (n) {
+        fig(k, c);
+        if (n === 2) {
+          // a pair: the big sun near the middle, the small one swinging wide round it
+          const ang = t * 1.1, d = L.r * 0.3;
+          L.suns[0].g.position.set(c.x + Math.cos(ang) * d * 0.28, c.y, c.z + Math.sin(ang) * d * 0.28);
+          L.suns[1].g.position.set(c.x - Math.cos(ang) * d, c.y + Math.sin(ang * 0.5) * d * 0.15, c.z - Math.sin(ang) * d);
+        } else if (n === 3) {
+          // a trio: a turning triangle of suns
+          const ang = t * 0.7, d = L.r * 0.22;
+          L.suns.forEach((s, i) => {
+            const aa = ang + (i * TAU) / 3;
+            s.g.position.set(c.x + Math.cos(aa) * d, c.y + Math.sin(aa * 2) * d * 0.12, c.z + Math.sin(aa) * d);
+          });
+        } else L.suns[0].g.position.copy(c);
+      }
+      // the moons: each on its own circle, or opposite the suns on the eight
+      L.moons.forEach((m, i) => {
+        const M = m.M;
+        if (M.ring) {
+          const aa = t * 0.3 * (M.speed || 1) + m.phase;
+          m.g.position.set(Math.cos(aa) * L.r * M.ring, L.h * (0.7 + i * 0.07), Math.sin(aa) * L.r * M.ring);
+        } else fig(k + Math.PI + i * 0.6, m.g.position);
+      });
     }
-    L.sun.getWorldPosition(L.U.uSunW.value);
-    if (L.moon) {
-      L.moon.position.copy(L.moonLocal);
-      L.moon.getWorldPosition(L.U.uMoonW.value);
-    } else isl.g.localToWorld(L.U.uMoonW.value.copy(L.moonLocal));
-    if (isl.w.id === 'earth') (this.earthMoonW || (this.earthMoonW = new THREE.Vector3())).copy(L.U.uMoonW.value);
+    // where the lights stand, for the land under them
+    L.suns.forEach((s, i) => s.g.getWorldPosition(U.uSuns.value[i]));
+    if (L.suns.length) U.uSunW.value.copy(U.uSuns.value[0]);
+    if (earth) {
+      isl.g.localToWorld(U.uMoons.value[0].copy(L.moonLocal));
+      U.uMoonW.value.copy(U.uMoons.value[0]);
+      (this.earthMoonW || (this.earthMoonW = new THREE.Vector3())).copy(U.uMoonW.value);
+    } else {
+      L.moons.forEach((m, i) => m.g.getWorldPosition(U.uMoons.value[i]));
+      if (L.moons.length) U.uMoonW.value.copy(U.uMoons.value[0]);
+    }
   }
 
   // the Moon is no rock: it is the luminary of the night, a lamp of cold plasma that
@@ -3307,10 +3451,10 @@ export class Overworld {
         } else u.uFlash.value = 0;
       }
       if (isl.seal) {
-        const on = this.sel === isl.w.id ? 0.95 : 0;
+        const on = this.sel === isl.w.id ? 0.8 : 0;
         isl.seal.material.opacity = damp(isl.seal.material.opacity, on, 4, dt);
         isl.seal.material.rotation += dt * 0.3;
-        isl.seal.scale.setScalar(isl.w.r * (1.5 + Math.sin(t * 2) * 0.05));
+        isl.seal.scale.setScalar(isl.w.r * (1.0 + Math.sin(t * 2) * 0.04));
       }
       const selW = this.sel === isl.w.id;
       for (const p of isl.pins) {

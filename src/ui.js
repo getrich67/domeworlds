@@ -1,4 +1,4 @@
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -1329,7 +1329,15 @@ export class UI {
   // who holds this world (and whether you have freed it)
   // a real fact about the world, under who holds it
   factHTML(w) {
-    return w.fact ? `<div class="fact"><small>REAL FACT</small><span>${w.fact}</span></div>` : '';
+    return (w.fact ? `<div class="fact"><small>REAL FACT</small><span>${w.fact}</span></div>` : '') + this.skyHTML(w);
+  }
+
+  // the world's own sky: how many suns and moons, in a line
+  skyHTML(w) {
+    const SK = SKIES[w.id];
+    if (!SK || !SK.note || w.under || w.onEarth) return '';
+    const icons = '☀'.repeat(SK.suns.length) + (SK.suns.length && SK.moons.length ? ' ' : '') + '☾'.repeat(SK.moons.length);
+    return `<div class="fact sky"><small>THE SKY <i>${icons}</i></small><span>${SK.note}</span></div>`;
   }
 
   rulerHTML(w) {

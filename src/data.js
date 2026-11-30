@@ -225,6 +225,47 @@ export const HIDDEN = {
   ],
 };
 
+// Each world's own sky: its suns and its moons (up to three of each), how they move, how dark its
+// night is. dance: (none) the figure of eight · 'pair' two suns circling each other along the eight ·
+// 'trio' three suns turning in a triangle along it · 'belt' three suns in a row, sweeping like a clock hand.
+// A moon with a ring keeps its own circle (ring: its radius, as a share of the world; speed: how fast);
+// one without follows the eight, opposite the suns.
+export const SKIES = {
+  default: { suns: [{}], moons: [{}] },
+  earth: { suns: [{ name: 'Sun' }], moons: [{ name: 'Moon' }], night: 0.3, note: 'One sun and the Moon, chasing each other round a figure of eight' },
+  mars: {
+    suns: [{ name: 'Sun', col: 0xffcf8a, size: 0.72 }],
+    moons: [{ name: 'Phobos', col: 0xd8cbbf, size: 0.42, ring: 0.3, speed: 1.7 }, { name: 'Deimos', col: 0xe6dcd2, size: 0.32, ring: 0.55, speed: 0.55 }],
+    night: 0.3, note: 'A small, far sun · two little moons racing round it, Phobos and Deimos',
+  },
+  venus: { suns: [{ name: 'Sun', col: 0xfff0c8, size: 1.3, haze: true }], moons: [], night: 0.5, note: 'One great hazy sun behind the clouds · no moon at all' },
+  saturn: {
+    suns: [{ name: 'Sun', col: 0xfff2d8, size: 0.55 }],
+    moons: [{ name: 'Titan', col: 0xffc27a, size: 0.66, ring: 0.42, speed: 0.5 }, { name: 'Enceladus', col: 0xf2fbff, size: 0.34, ring: 0.24, speed: 1.3 }, { name: 'Rhea', size: 0.42, ring: 0.62, speed: 0.3 }],
+    night: 0.32, note: 'A far, small sun · a crowd of moons, golden Titan the largest',
+  },
+  maldek: { suns: [{ name: 'Sun', col: 0xffd38a, size: 0.9 }], moons: [], night: 0.24, note: 'One sun · its moon broke apart with it, long ago' },
+  pleiades: {
+    suns: [{ name: 'Alcyone', col: 0xbcd8ff, size: 0.95 }, { name: 'Maia', col: 0xd4e6ff, size: 0.72 }, { name: 'Electra', col: 0xa8ccff, size: 0.62 }],
+    dance: 'trio', moons: [], night: 0.36, note: 'Three blue suns of the Seven Sisters, turning together · no moon',
+  },
+  sirius: {
+    suns: [{ name: 'Sirius A', col: 0xdcefff, size: 1.3 }, { name: 'Sirius B', col: 0xffffff, size: 0.4 }],
+    dance: 'pair', moons: [], night: 0.3, note: 'Twin suns: a bright giant and the white dwarf circling it · no moon',
+  },
+  orion: {
+    suns: [{ name: 'Alnitak', col: 0xc4d8ff, size: 0.75 }, { name: 'Alnilam', col: 0xb4ccff, size: 0.88 }, { name: 'Mintaka', col: 0xd0e0ff, size: 0.7 }],
+    dance: 'belt', moons: [{ name: 'Moon', size: 0.4, ring: 0.5, speed: 0.45 }], night: 0.26, note: 'The three suns of the Belt in a row, sweeping the land · one small moon',
+  },
+  draco: { suns: [{ name: 'Red giant', col: 0xff6a40, size: 1.7 }], moons: [{ name: 'Blood moon', col: 0xff9a8a, size: 0.6 }], night: 0.22, note: 'A swollen red sun · a blood-red moon' },
+  lyra: {
+    suns: [{ name: 'Vega', col: 0xd8e6ff, size: 1.0 }],
+    moons: [{ name: 'First moon', size: 0.5, ring: 0.36, speed: 0.9 }, { name: 'Second moon', col: 0xe8d8ff, size: 0.4, ring: 0.6, speed: 0.4 }],
+    night: 0.3, note: 'Bright blue Vega · two moons',
+  },
+  nibiru: { suns: [], moons: [{ name: 'Ember moon', col: 0xff8c6a, size: 1.0 }], night: 0.16, note: 'No sun at all: a wanderer lit only by its ember moon' },
+};
+
 export const MISSIONS = {
   E1: {
     id: 'E1', world: 'earth', num: 1, tier: 1, name: 'Giza at Night', theme: 'giza', hpMul: 1.0,

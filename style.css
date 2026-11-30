@@ -251,6 +251,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .wlabel.below::after { top: auto; bottom: 100%; background: linear-gradient(rgba(127, 224, 160, 0), rgba(127, 224, 160, 0.7)); }
 /* a tag beside its place (the Moon, dancing over Earth) */
 .wlabel.side { padding: 2px 8px; }
+.fact.sky small i { font-style: normal; letter-spacing: 0.1em; color: #ffd27a; margin-left: 6px; }
 /* hidden places, and the regions of the grid that are lit */
 .wlabel.secret { border-color: rgba(176, 138, 255, 0.7); color: #f0e8ff; box-shadow: 0 0 14px rgba(176, 138, 255, 0.4); }
 .wlabel.region.lit { border-color: rgba(255, 210, 122, 0.75); color: #ffe6b0; box-shadow: 0 0 14px rgba(255, 190, 90, 0.35); }
