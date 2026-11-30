@@ -273,8 +273,8 @@ export class UI {
     if (id === 'owSheet') document.body.classList.remove('sheet-open');
   }
 
-  // On a phone held upright the card is a bottom sheet: it opens part-way, so the world stays in
-  // view; tap its handle (or drag it up) to read it all, drag it down to fold it (or close it).
+  // On a phone held upright the card is a bottom sheet. It opens full, so everything on it is in
+  // view; tap its handle (or drag it down) to fold it to half and see the world, up to open it again.
   prepSheet(fresh) {
     const el = $('owSheet');
     document.body.classList.add('sheet-open');
@@ -301,7 +301,7 @@ export class UI {
       };
     }
     if (fresh) {
-      el.classList.remove('full');
+      el.classList.add('full');
       el.scrollTop = 0;
     }
   }

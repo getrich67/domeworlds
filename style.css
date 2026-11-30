@@ -814,3 +814,20 @@ body.scan .scanfx { display: block; }
   .ow-right .icon-btn { width: 34px; height: 34px; }
   .ow-right .cry { padding: 3px 8px; font-size: 13px; }
 }
+
+/* ---- every panel on a phone held upright: full width, tidy type, its buttons always in reach ---- */
+@media (max-aspect-ratio: 1/1) and (max-width: 680px) {
+  .modal { padding: calc(var(--safe-t) + 10px) 10px calc(var(--safe-b) + 10px); }
+  .modal > .panel { width: 100%; max-height: 100%; padding: 16px 14px 14px; border-radius: 18px; }
+  .modal > .panel h2 { font-size: 19px; letter-spacing: 0.12em; }
+  .modal > .panel > .btns:last-child, .guide .btns, .acct .btns, .council > .btns {
+    position: sticky; bottom: -14px; z-index: 2; margin: 12px -14px -14px; padding: 14px 14px 12px;
+    background: linear-gradient(rgba(9, 14, 34, 0), rgba(9, 14, 34, 0.97) 24%);
+  }
+  .modal > .panel > .btns:last-child .btn { flex: 1; }
+}
+/* while any panel is open, the battle buttons step aside */
+#ui:has(> .modal:not(.hidden)) .dashbtn, #ui:has(> .modal:not(.hidden)) .ult, #ui:has(> .modal:not(.hidden)) .ultcue, #ui:has(> .modal:not(.hidden)) .ultglow, #ui:has(> .modal:not(.hidden)) .lowhp { visibility: hidden; }
+
+/* on a phone the open card covers the world: make it solid enough to read at a glance */
+@media (max-aspect-ratio: 1/1) { .sheet { background: linear-gradient(165deg, rgba(18, 30, 64, 0.95), rgba(6, 10, 26, 0.97) 55%); backdrop-filter: none; -webkit-backdrop-filter: none; } }
