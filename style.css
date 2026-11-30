@@ -879,3 +879,6 @@ body.scan .scanfx { display: block; }
   .ow-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; letter-spacing: 0.14em; transition: opacity 1.2s; }
   .ow-hint.read { opacity: 0 !important; animation: none; }
 }
+
+/* square icon buttons: the glyph sits half a pixel higher, optically centred (with border-box, 1px of bottom padding moves the centre up 0.5px) */
+.icon-btn { padding-bottom: 1px; }
