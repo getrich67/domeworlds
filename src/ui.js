@@ -285,10 +285,12 @@ export class UI {
   prepSheet(fresh) {
     const el = $('owSheet');
     document.body.classList.add('sheet-open');
-    // a different card (another world, place or luminary) opens fresh: folded on a phone (the world
-    // stays in view, its main button in reach), open on a wide screen
-    const key = (el.querySelector('.sheet-head h3') || {}).textContent || '';
-    if (fresh || key !== el.dataset.key) this.sheetMini(matchMedia('(max-aspect-ratio: 1/1)').matches);
+    // a different card opens fresh. A world picked on the globe opens folded on a phone (the world
+    // stays in view, its main button in reach); anything you tapped to read (a place, a signal, the
+    // Sun, the Heart) opens in full
+    const key = (el.querySelector('.sheet-head h3, .placecard h3') || {}).textContent || '';
+    if (fresh || key !== el.dataset.key) this.sheetMini(!!this.foldNext && matchMedia('(max-aspect-ratio: 1/1)').matches);
+    this.foldNext = false;
     el.dataset.key = key;
     if (fresh) el.scrollTop = 0;
     if (!el.querySelector('.sheet-grab')) {
@@ -334,6 +336,7 @@ export class UI {
 
   sheetMini(on) {
     const el = $('owSheet');
+    if (on && !el.querySelector('.sheet-head .x')) on = false; // a card with no title bar cannot fold
     el.classList.toggle('mini', on);
     document.body.classList.toggle('sheet-mini', on);
     const mb = el.querySelector('.minbtn');
@@ -1081,6 +1084,7 @@ export class UI {
 
   openWorld(id) {
     const app = this.app, S = app.save;
+    this.foldNext = !(app.overworld && app.overworld.inWorld); // a stage tapped inside a map opens in full
     const w = WORLDS.find((x) => x.id === id);
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
@@ -1524,6 +1528,7 @@ export class UI {
   // one of the worlds inside another dome
   openOuterWorld(O, T, { away, known, locked, charted, label, onInside, onTravel }) {
     const sheet = $('owSheet');
+    this.foldNext = true;
     $('owHint').classList.add('hidden');
     sheet.innerHTML = `
       <div class="sheet-head"><div><h3></h3><p></p></div><button class="icon-btn x" id="owClose">✕</button></div>
@@ -1557,6 +1562,7 @@ export class UI {
   // another dome of the universe: a teaser of a future chapter, reachable through Sol (or the rift)
   openDome(info, { away, viaRift, T, known, locked, charted, onTravel, onHome, signals = 0 }) {
     const sheet = $('owSheet');
+    this.foldNext = true;
     $('owHint').classList.add('hidden');
     $('owCry').textContent = this.app.save.crystals;
     const label = away ? '⟲ Return home' : viaRift ? '⟿ Through the rift' : '◐ Through Sol';

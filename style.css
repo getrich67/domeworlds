@@ -882,3 +882,6 @@ body.scan .scanfx { display: block; }
 
 /* square icon buttons: the glyph sits half a pixel higher, optically centred (with border-box, 1px of bottom padding moves the centre up 0.5px) */
 .icon-btn { padding-bottom: 1px; }
+
+/* the camera pad steps aside while a card is open (it sits before the card in the page, so ~ cannot reach it) */
+.layer:has(> #owSheet:not(.hidden)) > .camctl { display: none; }
