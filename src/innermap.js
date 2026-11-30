@@ -131,7 +131,7 @@ export class InnerMap {
     rim.rotation.x = Math.PI / 2;
     sc.add(rim);
 
-    for (const w of WORLDS) if (!w.under) this.lands.push(this.makeLand(w));
+    for (const w of WORLDS) if (!w.under && !w.vortex) this.lands.push(this.makeLand(w));
     this.lands.filter((L) => !L.w.vortex).slice(0, 16).forEach((L, i) => this.seaMat.uniforms.uLands.value[i].set(L.c.x, L.c.z, L.R, 1));
     this.buildIsles();
     this.buildRoutes();
@@ -210,6 +210,7 @@ export class InnerMap {
         for (const g of parts) sc.add(new THREE.Mesh(g, mat));
       } else sc.add(new THREE.Mesh(this.terrain(R, c.x, c.z, pal, seed), mat));
       this.landmarks(w, c, R);
+      if (w.id === 'earth') this.polarOpening(c, R);
     }
     // sealed worlds sit under their own shield dome
     if (land.sealed) {
@@ -235,7 +236,7 @@ export class InnerMap {
     }
     // mission sites on open worlds: tall pillars of light
     land.pins = [];
-    if (w.sites) {
+    if (w.sites && w.open) {
       for (const mid of w.missions) {
         const [px, pz] = w.sites[mid];
         const p = new THREE.Vector3(c.x + px * LAND, 0, c.z + pz * LAND);
@@ -259,6 +260,20 @@ export class InnerMap {
     land.label = el;
     this.labels.push(el);
     return land;
+  }
+
+  // Inner Earth's way in: a glowing well at Earth's North Pole (the centre of the disc)
+  polarOpening(c, R) {
+    const sc = this.scene, r = R * 0.07, top = R * 0.14 + 1.4;
+    const sw = this.deps.swirlMaterial(0x2aff9a, 0xfff2c0);
+    this.swirl = sw;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.1, r * 1.5, top, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xe4f4ff, roughness: 0.45, flatShading: true }));
+    collar.position.set(c.x, top / 2, c.z);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 1.08, 48).rotateX(-Math.PI / 2), sw);
+    disc.position.set(c.x, top - 0.05, c.z);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.4, r * 0.9, 30, 16, 1, true), new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 1.2), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.set(c.x, top + 15, c.z);
+    sc.add(collar, disc, beam);
   }
 
   // a few big landmarks so each world reads at a glance

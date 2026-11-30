@@ -531,6 +531,7 @@ export class Overworld {
     this.pitch = 0.6;
     this.pitchTarget = 0.6;
     this.dist = 64;
+    this.pan = new THREE.Vector3(); // far out, dragging moves the whole view
     this.zoom = 1;
     this.focus = new THREE.Vector3(0, 3, 0);
     this.focusTarget = new THREE.Vector3(0, 3, 0);
@@ -538,7 +539,8 @@ export class Overworld {
     this.islands = [];
     this.pickables = [];
     this.raycaster = new THREE.Raycaster();
-    this.shipAt = 'earth';
+    // the ship waits where you left it (an open world), else at home
+    this.shipAt = WORLDS.some((w) => w.id === app.shipAt && w.open) ? app.shipAt : 'earth';
     this.flight = null;
     this.trip = null; // a journey to another dome
     // atDome (the outer dome the ship is visiting) lives on the app: see the getter below
@@ -1442,7 +1444,7 @@ export class Overworld {
 
     // mission sites on open worlds: light pillars you can tap
     const pins = [];
-    if (w.sites) {
+    if (w.sites && w.open) {
       for (const mid of w.missions) {
         const [px, pz] = w.sites[mid];
         const pg = new THREE.Group();
@@ -1574,36 +1576,52 @@ export class Overworld {
     }
   }
 
-  // Inner Earth: a glowing whirlpool in the sea, a way down to the hollow realm
+  // Inner Earth has no land of its own: its way in is a glowing well at Earth's North Pole (the
+  // centre of the disc). A column of light rises from it, and a shaft drops from Earth's underside
+  // through the sea to the road that winds down to Sol.
   makeVortex(w, g) {
     const swirl = swirlMaterial(0x2aff9a, 0xfff2c0);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(w.r, 64).rotateX(-Math.PI / 2), swirl);
-    g.add(disc);
     this.vortexSwirls = this.vortexSwirls || [];
     this.vortexSwirls.push(swirl);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(w.r, 0.08, 6, 64), new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 2.4) }));
+    const R = w.r;
+    // a low collar of polar ice round the well, so it shows above the land
+    const ice = new THREE.MeshStandardMaterial({ color: 0xe4f4ff, roughness: 0.45, flatShading: true });
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.08, R * 1.35, 0.8, 28, 1, true), ice);
+    collar.position.y = 0.3;
+    g.add(collar);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(R * 1.08, 0.08, 6, 48), ice);
+    lip.rotation.x = Math.PI / 2;
+    lip.position.y = 0.7;
+    g.add(lip);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(R * 1.04, 48).rotateX(-Math.PI / 2), swirl);
+    disc.position.y = 0.62;
+    g.add(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.0, 0.035, 6, 48), new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 2.6) }));
     rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.74;
     g.add(rim);
-    const stone = new THREE.MeshStandardMaterial({ color: 0x3a4a44, roughness: 0.9, flatShading: true });
-    const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 1.2), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.4;
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 6), stone);
-      p.position.set(Math.cos(a) * (w.r + 0.8), 1.1, Math.sin(a) * (w.r + 0.8));
-      g.add(p);
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 8, 1, true), beamMat);
-      b.position.set(p.position.x, 6.5, p.position.z);
-      g.add(b);
-    }
+    const beamMat = new THREE.MeshBasicMaterial({ color: glow(0x7fe0a0, 1.2), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const up = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.3, R * 0.75, 3.4, 20, 1, true), beamMat);
+    up.position.y = 0.62 + 1.7;
+    g.add(up);
+    // under the land: a shaft of light drops through the sea to the inner road
+    const L = w.pos[1] + 0.4;
+    const downMat = beamMat.clone();
+    downMat.opacity = 0.42;
+    const down = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, L, 10, 1, true), downMat);
+    down.position.y = -0.3 - L / 2;
+    g.add(down);
     const seal = new THREE.Sprite(new THREE.SpriteMaterial({ map: sealTexture(), color: glow(0x7fe0a0, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    seal.scale.setScalar(w.r * 1.6);
-    seal.position.y = 3;
+    seal.scale.setScalar(R * 1.6);
+    seal.position.y = 2.4;
     g.add(seal);
-    const pick = new THREE.Mesh(new THREE.SphereGeometry(w.r * 1.3, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(R * 1.6, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.position.y = 0.6;
     pick.userData.id = w.id;
     g.add(pick);
     this.pickables.push(pick);
-    return { w, g, halo: rim, shield: null, seal, pins: [], base: g.position.clone(), phase: Math.random() * 10 };
+    this.innerPick = pick;
+    return { w, g, halo: rim, shield: null, seal, pins: [], base: g.position.clone(), phase: 0 };
   }
 
   // a floating disc of land: noise terrain on top, rocky roots below
@@ -1874,6 +1892,7 @@ export class Overworld {
 
   arrive(id) {
     this.shipAt = id;
+    this.app.shipAt = id;
     this.flight = null;
     this.inspect(id);
   }
@@ -2301,8 +2320,7 @@ export class Overworld {
     K.u = damp(K.u, want, 1.6, dt);
     K.g.visible = K.u > 0.01;
     if (!K.g.visible) {
-      K.label.style.display = 'none';
-      K.srcLabel.style.display = 'none';
+      this.nameCosmos();
       return;
     }
     const u = K.u;
@@ -2313,15 +2331,31 @@ export class Overworld {
     for (const p of K.points) p.opacity = u;
     K.halo.material.opacity = u * 0.32;
     K.g.rotation.set(0, 0, 0);
-    // our universe is named at the bottom of its bubble; the Source is named above its light
-    const place = (el, p, show) => {
+    this.nameCosmos();
+  }
+
+  // Beyond the universe the names say exactly what is what. Each tag's stem points at the thing
+  // itself: the Source's tag at its light, our universe's tag at the rim of the bubble that holds
+  // every dome (the bottom of the rim as seen on screen, or the top when the bottom is out of view).
+  nameCosmos() {
+    const K = this.cosmos, V = this.srcView;
+    const show = Math.max(K.u, V.u) > 0.5;
+    const onScreen = (p) => {
       const v = this._dp.copy(p).project(this.camera);
-      const on = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      el.style.display = on ? 'block' : 'none';
-      if (on) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
+      return v.z < 1 && Math.abs(v.x) < 0.95 && v.y > -0.95 && v.y < 0.85 ? v : null;
     };
-    place(K.label, this._dp2.copy(this.uniCentre).setY(this.uniCentre.y - 330), u > 0.5);
-    place(K.srcLabel, this._dp2.copy(this.srcView.top).setY(this.srcView.top.y + 110), u > 0.5);
+    const put = (el, v) => {
+      el.style.display = show && v ? 'block' : 'none';
+      if (show && v) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
+    };
+    put(K.srcLabel, onScreen(V.top));
+    // the rim of our universe's bubble, straight below (or above) its centre as the camera sees it
+    const up = this._dp2.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const R = 330, C = this.uniCentre;
+    const lo = C.clone().addScaledVector(up, -R), hi = C.clone().addScaledVector(up, R);
+    let v = onScreen(lo);
+    if (!v) v = onScreen(hi);
+    put(K.label, v ? v.clone() : null);
   }
 
   // fade the view beyond the universe in and out with the zoom; it breathes with Sol's heart
@@ -2430,7 +2464,7 @@ export class Overworld {
     const dist = (isl.w.r * 2.6 + 6.5) * (this.portrait ? 1.25 : 1);
     const cam = new THREE.Vector3(), seg = new THREE.Vector3(), rel = new THREE.Vector3();
     // worlds of the hollow realm are seen from low angles, so the camera stays under the sea
-    const pitches = isl.w.under ? [0.1, 0.22, 0.34] : [0.5, 0.7, 0.9];
+    const pitches = isl.w.under ? [0.1, 0.22, 0.34] : isl.w.vortex ? [0.95, 1.1, 1.25] : [0.5, 0.7, 0.9];
     let best = this.yaw, bestPitch = pitches[0], bestScore = Infinity;
     for (let j = 0; j < 24 * 3; j++) {
       const i = j % 24, pitch = pitches[Math.floor(j / 24)];
@@ -2442,7 +2476,7 @@ export class Overworld {
       seg.divideScalar(len);
       let blocked = 0;
       for (const o of this.islands) {
-        if (o === isl) continue;
+        if (o === isl || (isl.w.vortex && o.w.id === 'earth')) continue;
         rel.subVectors(o.base, cam);
         const along = rel.dot(seg);
         if (along < 0 || along > len) continue;
@@ -2525,6 +2559,10 @@ export class Overworld {
     const c = this.app.canvas;
     let down = null;
     const touches = new Map(); // fingers on the globe, for pinch to zoom
+    if (!c.dataset.noMenu) {
+      c.dataset.noMenu = '1';
+      c.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
     this.onDown = (e) => {
       if (this.app.mode !== 'overworld' || this.inSource) return;
       if (this.gate) {
@@ -2559,7 +2597,7 @@ export class Overworld {
         this.dragging = false;
         return;
       }
-      down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: 0, id: e.pointerId };
+      down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: 0, id: e.pointerId, turn: e.button === 2 || e.ctrlKey || e.shiftKey || e.altKey };
       this.dragging = true;
       try {
         c.setPointerCapture(e.pointerId);
@@ -2602,12 +2640,26 @@ export class Overworld {
       down.ly = e.clientY;
       down.lt = now;
       down.moved += Math.abs(dx) + Math.abs(dy);
+      // far out (the universe, the Source, every universe) dragging moves the whole picture with
+      // your hand, like a map; the right button (or Ctrl / Shift) turns and tilts it instead
+      const far = this.zoom > 4.5 && !this.sel && this.domeView === null && !this.trip;
+      if (far && !down.turn) {
+        const wpp = (2 * this.dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / (this.vh || innerHeight);
+        const up = this._panUp || (this._panUp = new THREE.Vector3());
+        up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+        const d = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(-dx * wpp).addScaledVector(up, dy * wpp);
+        this.pan.add(d);
+        if (this.pan.length() > 3000) this.pan.setLength(3000);
+        else this.focus.add(d);
+        this.lastDrag = performance.now();
+        return;
+      }
       this.yawDrag = (this.yawDrag || 0) - dx * 0.005;
       // in the overview you can tilt below the sea to see the lower half and Sol
       const under = !!this.sel && !!this.island(this.sel).w.under;
-      // far out (the universe, the Source, every universe) the view turns freely, above or below
-      const far = this.zoom > 4.5 && !this.sel && this.domeView === null;
-      this.pitchTarget = clamp(this.pitchTarget + dy * 0.003, far ? -1.3 : this.sel ? (under ? -0.3 : 0.25) : -0.55, far ? 1.45 : under ? 0.45 : 1.15);
+      // a world you inspect can be seen from straight above, and the angle you choose stays
+      this.pitchTarget = clamp(this.pitchTarget + dy * 0.003, far ? -1.3 : this.sel ? (under ? -0.3 : 0.25) : -0.55, far ? 1.45 : under ? 0.45 : 1.42);
+      if (this.sel) this.inspectPitch = this.pitchTarget;
       if (far) this.userView = true;
       this.lastDrag = performance.now();
       this.yawVel = (-dx * 0.005) / dtm;
@@ -2717,6 +2769,11 @@ export class Overworld {
       if (this.sel === id) this.app.ui.openWorld(id);
       else this.goTo(id);
       this.app.sfx.play('click');
+      return;
+    }
+    // Inner Earth's well sits inside Earth's own pick sphere, so it is tested first
+    if (this.innerPick && !this.seaBlocks(this.island('inner').g.position) && this.raycaster.intersectObject(this.innerPick, false).length) {
+      this.goTo('inner');
       return;
     }
     // the sea is solid: from above you can only tap upper worlds, from below only the hollow realm
@@ -2994,8 +3051,15 @@ export class Overworld {
     for (const m of this.routeMats) m.uniforms.uTime.value = t;
 
     for (const isl of this.islands) {
-      isl.g.position.y = isl.base.y + Math.sin(t * 0.8 + isl.phase) * 0.25;
-      isl.g.rotation.y += dt * 0.04;
+      if (isl.w.vortex) {
+        // Inner Earth's well rides on Earth itself (Earth comes first in the list)
+        const E = this.island('earth');
+        isl.g.position.copy(E.g.position);
+        isl.g.rotation.y = E.g.rotation.y;
+      } else {
+        isl.g.position.y = isl.base.y + Math.sin(t * 0.8 + isl.phase) * 0.25;
+        isl.g.rotation.y += dt * 0.04;
+      }
       if (isl.moon) isl.moon.uniforms.uTime.value = t;
       if (isl.crown) isl.crown.rotation.y += dt * 0.12;
       const s = isl.w.id === this.sel ? 1.0 + Math.sin(t * 4) * 0.06 : 1;
@@ -3155,7 +3219,13 @@ export class Overworld {
           if (!this.dragging && !this.userView) this.pitchTarget = damp(this.pitchTarget, 0.15 + 0.5 * cu, 1.5, dt);
         }
       }
+      this.focusTarget.add(this.pan);
+      if (this.zoom > 4.5 && !this.panHint) {
+        this.panHint = true;
+        this.app.ui.toast(this.app.isMobile ? 'Drag to move the view · pinch to zoom' : 'Drag to move the view · right-drag to turn it · scroll to zoom', 3.5);
+      }
     }
+    if (this.zoom <= 4.5 || this.sel || this.domeView !== null || this.trip) this.pan.multiplyScalar(Math.exp(-dt * 3));
     // the drag eases in over a few frames: smooth, but still right under your hand
     if (this.yawDrag) {
       const take = this.yawDrag * (1 - Math.exp(-dt * 16));
@@ -3169,7 +3239,7 @@ export class Overworld {
       if (!this.sel && Math.abs(this.yawVel) < 0.02 && performance.now() - (this.lastDrag || 0) > 6000) this.yaw += dt * 0.035;
       if (this.zoom < 4.5 && this.userView) {
         this.userView = false;
-        this.pitchTarget = clamp(this.pitchTarget, -0.55, 1.15);
+        this.pitchTarget = clamp(this.pitchTarget, -0.55, 1.42);
       }
     }
     const k = chase || L ? 5 : 2.6;
@@ -3181,15 +3251,19 @@ export class Overworld {
 
     const cam = this.camera;
     const sheetOpen = !!this.sel && !chase && !L;
-    const lookDrop = sheetOpen && this.portrait ? this.dist * 0.32 : 0;
-    const side = sheetOpen && !this.portrait ? this.dist * 0.33 : 0;
+    // the world card covers one side of the screen (the bottom on a phone): the picture is shifted
+    // on screen, not the aim, so the world sits beside the card from any angle, even straight above
+    const lookDrop = sheetOpen && this.portrait ? 0.24 : 0;
+    const side = sheetOpen && !this.portrait ? 0.19 : 0;
     const cx = Math.sin(this.yaw) * Math.cos(this.pitch) * this.dist;
     const cz = Math.cos(this.yaw) * Math.cos(this.pitch) * this.dist;
     cam.position.set(this.focus.x + cx, this.focus.y + Math.sin(this.pitch) * this.dist, this.focus.z + cz);
-    const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     this._side = damp(this._side || 0, side, 3, dt);
     this._drop = damp(this._drop || 0, lookDrop, 3, dt);
-    cam.lookAt(this.focus.x + rx * this._side, this.focus.y - this._drop, this.focus.z + rz * this._side);
+    cam.lookAt(this.focus.x, this.focus.y, this.focus.z);
+    const VW = this.vw || innerWidth, VH = this.vh || innerHeight;
+    if (this._side > 0.001 || this._drop > 0.001) cam.setViewOffset(VW, VH, this._side * VW, this._drop * VH, VW, VH);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     this.sky.position.copy(cam.position);
     if (tcam === 'tunnel' && this.gate) this.gate.camera(cam, dt);
     else if (tcam === 'tunnel') {
@@ -3265,7 +3339,7 @@ export class Overworld {
     // compact labels (name only) when the whole globe is small on screen
     this.labels.classList.toggle('far', this.dist > 110);
     for (const isl of this.islands) {
-      if (this.seaBlocks(isl.g.position)) {
+      if (isl.w.vortex || this.seaBlocks(isl.g.position)) {
         isl.label.style.display = 'none';
         continue;
       }

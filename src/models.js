@@ -4,6 +4,7 @@ import { part, mergeParts, glow, fbm, clamp, rand, TAU } from './util.js';
 // the machines (bosses and ships) are built in ships.js, the teardown way
 export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
+import { decorMars, marsGround } from './mars.js';
 
 const G = {
   sphere: (r = 1, w = 12, h = 8) => new THREE.SphereGeometry(r, w, h),
@@ -64,6 +65,8 @@ export function groundDetail(decor) {
         const crack = Math.abs(n - 0.5) < 0.006 ? -0.1 : 0;
         const streak = Math.sin(((x + y * 0.3 + n * 40) / S) * Math.PI * 2 * 6) * 0.04;
         v = 0.92 + (m - 0.5) * 0.22 + crack + streak;
+      } else if (decor === 'cydonia' || decor === 'olympus' || decor === 'canyon') {
+        v = marsGround(decor, n, m, x, y, S);
       } else {
         // old stone tiles with moss
         const tx = (x % 128) < 3 || (y % 128) < 3 ? -0.28 : 0;
@@ -763,6 +766,10 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'giza') decorGiza(scene, R, obstacles, avoid);
   if (th.decor === 'ice') animated.push(decorIce(scene, R, obstacles, avoid));
   if (th.decor === 'atlantis') animated.push(decorAtlantis(scene, R, obstacles, avoid));
+  if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
+    const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
+    if (f) animated.push(f);
+  }
   // solid decor (pyramids, blocks, columns, ice) casts shadows
   for (const o of scene.children) {
     if (!before.has(o) && o.isMesh && o.material && !o.material.transparent && !o.material.isMeshBasicMaterial) casters.push(o);

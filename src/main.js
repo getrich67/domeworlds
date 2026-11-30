@@ -11,7 +11,7 @@ import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import * as Save from './save.js';
 import { Cloud } from './cloud.js';
-import { MISSIONS, HEROES, ARK } from './data.js';
+import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, openWorlds } from './data.js';
 
 const params = new URLSearchParams(location.search);
 const QUALITY = {
@@ -283,7 +283,10 @@ class App {
     this.mission = new Mission(this, id, hero, opts);
     this.mission.resize(this.w, this.h);
     this.ui.showHUD(this.mission);
-    this.sfx.startPad({ giza: 55, ice: 49, atlantis: 41 }[MISSIONS[id].theme]);
+    this.sfx.startPad(THEMES[MISSIONS[id].theme].pad || { giza: 55, ice: 49, atlantis: 41 }[MISSIONS[id].theme] || 55);
+    // the ship waits at the world you fight on
+    const w = WORLDS.find((x) => x.id === MISSIONS[id].world);
+    if (w && w.open) this.shipAt = w.id;
   }
 
   // from the world map: cinematic dive, then start
@@ -404,6 +407,7 @@ class App {
     S.crystals += r.crystals;
     const firstClear = r.won && !(S.stars[r.id] > 0);
     if (r.won) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
+    openWorlds(S.stars);
     S.diffs = S.diffs || {};
     const prevDiff = this.maxDiff(r.id);
     if (r.won) S.diffs[r.id] = Math.max(S.diffs[r.id] || 0, (r.diff || 0) + 1);
@@ -442,7 +446,8 @@ class App {
     Save.save();
     this.ui.showResults(r, actions);
     if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
-    else if (firstClear && !next) setTimeout(() => this.ui.toast('Earth is free — <b>Mars</b> awaits in the next chapter', 4), 600);
+    else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
+    else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free — the Mantid hive falls silent', 4.5), 600);
   }
 
   goOverworld(boot = false) {
@@ -452,6 +457,7 @@ class App {
     }
     this.paused = false;
     this.mode = 'overworld';
+    openWorlds(this.save.stars);
     this.overworld = new Overworld(this);
     this.overworld.resize(this.w, this.h);
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
@@ -471,8 +477,9 @@ class App {
       this.overworld.enterDome(true);
       this.overworld.inner.select('earth');
     } else {
-      this.overworld.select('earth');
-      this.ui.openWorld('earth');
+      const home = this.overworld.shipAt;
+      this.overworld.select(home);
+      this.ui.openWorld(home);
     }
     if (boot) this.idleReward();
   }

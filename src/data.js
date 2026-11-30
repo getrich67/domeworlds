@@ -127,6 +127,16 @@ export const ENEMIES = {
   swarmer: { name: 'Hatchling', hp: 4, speed: 5.4, dmg: 4, xp: 1, r: 0.3, scale: 1, cry: 0.01, pack: 6 },
   // stops at range, glows, then breathes a cone of fire
   flamer: { name: 'Draco Flamer', hp: 24, speed: 2.7, dmg: 7, xp: 3, r: 0.5, scale: 1.1, cry: 0.1 },
+  // the Mantid hive of Mars
+  mantling: { name: 'Hive Worker', hp: 11, speed: 3.2, dmg: 6, xp: 1, r: 0.45, scale: 1, cry: 0.05 },
+  // rears up, then pounces through where you stand
+  stalker: { name: 'Mantid Stalker', hp: 26, speed: 3.3, dmg: 8, xp: 3, r: 0.55, scale: 1.1, cry: 0.1 },
+  // tunnels under the dust (nothing can touch it), erupts under you, then lingers exposed
+  burrower: { name: 'Magma Burrower', hp: 34, speed: 2.6, dmg: 12, xp: 4, r: 0.6, scale: 1.1, cry: 0.12 },
+  // circles on its wings, then dives straight through you
+  hivewing: { name: 'Hive Wing', hp: 16, speed: 4.4, dmg: 7, xp: 2, r: 0.5, scale: 1, cry: 0.08, fly: true },
+  // the volcano's vents: they never move; seal them one by one
+  vent: { name: 'Magma Vent', hp: 520, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -136,6 +146,9 @@ export const BOSSES = {
   mothership: { name: 'DRACO MOTHERSHIP', hp: 1450, flying: true, y: 3.8, r: 3.3, sub: 'Destroy it to free Atlantis' },
   warlord: { name: 'DRACO WARLORD', hp: 1500, flying: false, y: 0, r: 1.9, sub: 'The swarm\'s champion has risen' },
   abductor: { name: 'GREY ABDUCTOR', hp: 1750, flying: true, y: 4.6, r: 2.7, sub: 'It has come for the beacon' },
+  praetor: { name: 'MANTID PRAETOR', hp: 1650, flying: false, y: 0, r: 2.0, sub: 'The keeper of the Face rises from the hive' },
+  seer: { name: 'MANTID SEER', hp: 1800, flying: true, y: 3.6, r: 2.2, sub: 'It speaks to the mountain, and the mountain answers' },
+  queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
 };
 
 export const THEMES = {
@@ -153,6 +166,24 @@ export const THEMES = {
     sky: 0x02161c, fog: 0x05313b, fogNear: 28, fogFar: 88,
     ground: [0x0f3640, 0x22686a], accent: 0x5fffd8,
     hemi: [0x9ff6ff, 0x0a2228, 0.8], sun: [0xd8fff8, 1.1], decor: 'atlantis',
+  },
+  // Mars: red dust under a dark rust sky
+  cydonia: {
+    sky: 0x1a0907, fog: 0x3b170d, fogNear: 34, fogFar: 100,
+    ground: [0x5e2814, 0x9c5432], accent: 0xa6ff7a,
+    hemi: [0xffc6a0, 0x40160a, 1.0], sun: [0xffd2b0, 1.25], decor: 'cydonia', pad: 46,
+  },
+  olympus: {
+    sky: 0x140605, fog: 0x2e0d08, fogNear: 30, fogFar: 92,
+    ground: [0x3e221a, 0x7a4430], accent: 0xff8a3a,
+    hemi: [0xffa070, 0x2a0a04, 0.95], sun: [0xffc090, 1.25], decor: 'olympus', pad: 43,
+    meteor: ['ERUPTION', 'Lava bombs: dodge the red circles'],
+  },
+  canyon: {
+    sky: 0x1e0c0a, fog: 0x45200f, fogNear: 32, fogFar: 96,
+    ground: [0x74341a, 0xae6a3c], accent: 0xffc27a,
+    hemi: [0xffd2b0, 0x4a1c0c, 1.05], sun: [0xffe0c0, 1.4], decor: 'canyon', pad: 48,
+    meteor: ['ROCKFALL', 'The canyon walls are coming down: dodge the red circles'],
   },
 };
 
@@ -221,6 +252,76 @@ export const MISSIONS = {
       { t: 34, type: 'runner' },
     ],
   },
+  // ---- Mars: the Mantid hive (World II)
+  M1: {
+    id: 'M1', world: 'mars', num: 1, tier: 4, name: 'The Face of Cydonia', theme: 'cydonia', hpMul: 1.45, requires: 'E3',
+    brief: 'The Face looks up from the red dust. Under it, the Mantid hive wakes.',
+    obj: { type: 'survive', time: 150, boss: 'praetor' }, goal: 'Survive 2:30, then defeat the Praetor',
+    mini: { at: 75, kind: 'praetor' }, elites: ['mantling', 'stalker'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { mantling: 1 } },
+      { t: 18, rate: 1.7, mix: { mantling: 0.74, stalker: 0.14, swarmer: 0.12 } },
+      { t: 45, rate: 2.2, mix: { mantling: 0.6, stalker: 0.16, swarmer: 0.1, spitter: 0.14 } },
+      { t: 80, rate: 2.6, mix: { mantling: 0.5, stalker: 0.18, swarmer: 0.1, spitter: 0.11, drone: 0.11 } },
+      { t: 115, rate: 3.0, mix: { mantling: 0.45, stalker: 0.2, swarmer: 0.1, spitter: 0.1, exploder: 0.07, drone: 0.08 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
+    events: [
+      { t: 30, type: 'pack', enemy: 'stalker', count: 6 },
+      { t: 42, type: 'runner' },
+      { t: 55, type: 'ring', enemy: 'mantling', count: 22 },
+      { t: 96, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'mantling', count: 30 },
+      { t: 122, type: 'runner' },
+      { t: 132, type: 'pack', enemy: 'stalker', count: 9 },
+    ],
+  },
+  M2: {
+    id: 'M2', world: 'mars', num: 2, tier: 5, name: 'Fire on Olympus', theme: 'olympus', hpMul: 1.5, requires: 'M1',
+    brief: 'The hive feeds on the volcano. Fight your way up the slope and seal its three vents.',
+    obj: { type: 'vents', vents: [[0, 12], [-14, -6], [11, -22]], boss: 'seer' }, goal: 'Seal the three vents up the slope, then defeat the Seer',
+    start: [0, 27], elites: ['mantling', 'stalker'],
+    waves: [
+      { t: 0, rate: 1.3, mix: { mantling: 0.9, burrower: 0.1 } },
+      { t: 25, rate: 1.9, mix: { mantling: 0.66, burrower: 0.13, stalker: 0.11, flamer: 0.1 } },
+      { t: 60, rate: 2.4, mix: { mantling: 0.56, burrower: 0.15, stalker: 0.11, flamer: 0.1, spitter: 0.08 } },
+      { t: 100, rate: 2.9, mix: { mantling: 0.48, burrower: 0.16, stalker: 0.13, flamer: 0.1, exploder: 0.13 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 20, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 55, type: 'pack', enemy: 'burrower', count: 5 },
+      { t: 75, type: 'meteors' },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'mantling', count: 30 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'stalker', count: 8 },
+    ],
+  },
+  M3: {
+    id: 'M3', world: 'mars', num: 3, tier: 6, name: 'Valles Marineris', theme: 'canyon', hpMul: 1.55, requires: 'M2',
+    brief: 'The Hive Queen nests at the end of the great canyon. Run it, gate by gate.',
+    obj: { type: 'run', path: [[0, 22], [-14, 10], [6, 0], [-8, -12], [12, -20], [0, -30]], boss: 'queen' }, goal: 'Run the canyon through six light gates, then defeat the Hive Queen',
+    start: [0, 32], elites: ['mantling', 'stalker'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { mantling: 0.78, hivewing: 0.22 } },
+      { t: 25, rate: 2.1, mix: { mantling: 0.55, hivewing: 0.22, stalker: 0.13, swarmer: 0.1 } },
+      { t: 60, rate: 2.7, mix: { mantling: 0.47, hivewing: 0.22, stalker: 0.12, burrower: 0.09, spitter: 0.1 } },
+      { t: 100, rate: 3.1, mix: { mantling: 0.42, hivewing: 0.22, stalker: 0.13, burrower: 0.11, exploder: 0.12 } },
+    ],
+    portals: [],
+    events: [
+      { t: 15, type: 'pack', enemy: 'hivewing', count: 8 },
+      { t: 35, type: 'meteors' },
+      { t: 48, type: 'runner' },
+      { t: 70, type: 'pack', enemy: 'stalker', count: 8 },
+      { t: 85, type: 'meteors' },
+      { t: 100, type: 'gemrain' },
+      { t: 115, type: 'pack', enemy: 'hivewing', count: 12 },
+      { t: 140, type: 'meteors' },
+    ],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -232,7 +333,8 @@ export const WORLDS = [
   },
   {
     id: 'mars', name: 'Mars', tag: 'World II · The Red Gate', color: 0xb9502c, land: 0xe08a52, pos: [-10, 4.6, 7], r: 3.2, next: true,
-    lore: 'Cydonia stirs. The next chapter.', need: { world: 'earth', stars: 6 },
+    opensAfter: 'E3', missions: ['M1', 'M2', 'M3'], sites: { M1: [-1.3, -0.9], M2: [1.3, -0.5], M3: [0.1, 1.3] },
+    lore: 'The Face of Cydonia looks up from the red dust. The Mantid hive lies under it.',
     teaser: 'Mantid hives · the Face of Cydonia · red dust storms',
   },
   { id: 'moon', name: 'Moon', color: 0x9aa0ab, land: 0xc9ced8, pos: [7, 6.5, 9], r: 2.0, lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.' },
@@ -246,7 +348,7 @@ export const WORLDS = [
   { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [-12, 8.2, -20], r: 2.4, lore: 'Cradle of the first travellers.' },
   {
     id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, color: 0x2a6a4a, land: 0x7fe0a0,
-    pos: [-7, 0.35, -5], r: 2.6, lore: 'A hollow realm beneath the sea. Its way opens from below.',
+    pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
     teaser: 'Crystal cities · an inner sun · forgotten races',
   },
   { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [3, 9.5, -25], r: 3.8, lore: 'The wandering world. The end of the road.' },
@@ -632,7 +734,16 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3' };
+
+// worlds that open as you play (Mars when Earth is free): call before the map is built
+export function openWorlds(stars) {
+  for (const w of WORLDS) {
+    if (!w.opensAfter) continue;
+    w.open = (stars[w.opensAfter] || 0) > 0;
+    w.next = !w.open;
+  }
+}
 
 // The Galactic Council meets in the rings of Saturn. Friendly powers sit on the left benches
 // (the Free Alliance), hostile ones on the right (the Dark Coalition), the rest in the centre.

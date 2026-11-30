@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale } from './data.js';
 import * as Models from './models.js';
+import * as Mars from './mars.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, glow, disposeTree } from './util.js';
@@ -93,7 +94,7 @@ export class Mission {
     this.hp = this.stats.maxHp;
     this.timers = { bolt: 0.2, pulse: 1.2, arc: 0.8, spire: 0.4 };
     this.haloAngle = 0;
-    this.player = { x: 0, z: this.def.obj.type === 'defend' ? 4 : 0, vx: 0, vz: 0, yaw: 0, invuln: 0, moving: 0, dead: false };
+    this.player = { x: this.def.start ? this.def.start[0] : 0, z: this.def.start ? this.def.start[1] : this.def.obj.type === 'defend' ? 4 : 0, vx: 0, vz: 0, yaw: 0, invuln: 0, moving: 0, dead: false };
     this.camTarget.set(this.player.x, 0, this.player.z);
     this.grid = new Map();
     this._near = [];
@@ -131,7 +132,10 @@ export class Mission {
     sun.shadow.normalBias = 0.03;
     sc.add(sun, sun.target);
     this.sun = sun;
-    const avoid = (this.def.portals || []).flat();
+    const O = this.def.obj, path = O.path || [];
+    const avoid = [...(this.def.portals || []).flat(), ...(O.vents || []), ...path, ...(this.def.start ? [this.def.start] : [])];
+    for (let i = 1; i < path.length; i++) for (const k of [0.33, 0.66]) avoid.push([path[i - 1][0] + (path[i][0] - path[i - 1][0]) * k, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * k]);
+    if (this.def.start && path.length) avoid.push([(this.def.start[0] + path[0][0]) / 2, (this.def.start[1] + path[0][1]) / 2]);
     this.arena = Models.buildArena(sc, th, ARENA_R, avoid);
     this.obstacles = this.arena.obstacles;
 
@@ -147,11 +151,12 @@ export class Mission {
       spitter: Models.spitterGeo(), exploder: Models.exploderGeo(), guard: Models.guardGeo(),
       splitter: Models.splitterGeo(), splitling: Models.splitterGeo(true), swarmer: Models.swarmerGeo(),
       flamer: Models.flamerGeo(),
+      mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = { swarmer: [1.25, 1.3, 0.7] };
     for (const k in geos) {
-      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' ? this.maxEnemies + 90 : 190;
+      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' ? this.maxEnemies + 90 : 190;
       const body = new Batch(geos[k].body, new THREE.MeshLambertMaterial({ vertexColors: true }), max, true);
       const gl = new Batch(geos[k].glow, new THREE.MeshBasicMaterial({ vertexColors: true }), max);
       sc.add(body.mesh, gl.mesh);
@@ -292,6 +297,98 @@ export class Mission {
     this.arena.ground.receiveShadow = true;
     for (const o of this.arena.casters) o.castShadow = true;
     this.applyShadows(this.app.quality === 'high');
+    this.buildObjective();
+  }
+
+  // Mars: the vents to seal up Olympus, the light gates down Valles Marineris, and an arrow
+  // on the ground that points the way to the next one
+  buildObjective() {
+    const O = this.def.obj, sc = this.scene;
+    if (O.type === 'vents') {
+      this.vents = O.vents.map(([x, z], i) => {
+        this.spawn('vent', x, z);
+        const e = this.enemies[this.enemies.length - 1];
+        e.fixed = true;
+        e.yaw = rand(0, TAU);
+        e.spawnT = 1;
+        e.hp = e.maxHp = e.hp * [0.55, 0.8, 1.05][i];
+        e.under = i > 0; // only the lowest vent is awake; the next wakes when it is sealed
+        e.shootCd = 4;
+        e.ob = { x: e.x, z: e.z, r: 1.35 };
+        this.obstacles.push(e.ob);
+        return e;
+      });
+      this.ventsSealed = 0;
+    }
+    if (O.type === 'run') {
+      this.gateIdx = 0;
+      this.runGates = O.path.map(([x, z], i) => {
+        const g = Mars.makeRunGate(this.theme.accent);
+        const prev = O.path[i - 1] || this.def.start || [x, z + 1];
+        const nxt = O.path[i + 1] || [x + (x - prev[0]), z + (z - prev[1])];
+        g.group.position.set(x, 0, z);
+        g.group.rotation.y = Math.atan2(nxt[0] - prev[0], nxt[1] - prev[1]);
+        g.group.visible = i === 0;
+        sc.add(g.group);
+        return { x, z, ...g };
+      });
+    }
+    if (O.type === 'vents' || O.type === 'run') {
+      this.guide = Mars.guideArrow(this.theme.accent);
+      this.guide.visible = false;
+      sc.add(this.guide);
+    }
+  }
+
+  // where the arrow points: the vent that is awake, or the next gate
+  objTarget() {
+    if (this.vents) return this.vents.find((v) => !v.dead && !v.under) || null;
+    if (this.runGates && !this.runDone) return this.runGates[this.gateIdx] || null;
+    return null;
+  }
+
+  ventSealed(e) {
+    const i = this.obstacles.indexOf(e.ob);
+    if (i >= 0) this.obstacles.splice(i, 1);
+    this.ventsSealed++;
+    const n = this.vents.length;
+    this.particles.burst(e.x, 2, e.z, 0xff9a3a, 60, 12, 0.3, 1, 6);
+    this.rings.spawn(e.x, e.z, 7, 0xffb070, 0.6);
+    this.shake = Math.max(this.shake, 0.7);
+    this.app.flash(0.3);
+    this.app.sfx.play('boom');
+    const next = this.vents.find((v) => !v.dead && v.under);
+    if (next) {
+      next.under = false;
+      // it has been heating while you fought: it wakes with the strength of the moment
+      const g = 1 + this.t / 150;
+      next.hp *= g;
+      next.maxHp *= g;
+      this.rings.spawn(next.x, next.z, 5, 0xff7a1a, 0.8);
+      this.app.ui.banner(`VENT SEALED ${this.ventsSealed}/${n}`, 'The next vent wakes higher up the slope', 2.2);
+    } else this.app.ui.banner(`ALL ${n} VENTS SEALED`, 'The mountain falls silent…', 2.2);
+  }
+
+  updateRun() {
+    const G = this.runGates[this.gateIdx], P = this.player;
+    if (!G || P.dead) return;
+    if (dist2(P.x, P.z, G.x, G.z) > 2.8 * 2.8) return;
+    G.group.visible = false;
+    this.gateIdx++;
+    const n = this.runGates.length;
+    this.particles.burst(G.x, 2.3, G.z, this.theme.accent, 40, 9, 0.2, 0.8, 4);
+    this.rings.spawn(G.x, G.z, 6, this.theme.accent, 0.5);
+    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.08);
+    this.crystalsGot += 2;
+    this.app.sfx.play('rare');
+    const next = this.runGates[this.gateIdx];
+    if (next) {
+      next.group.visible = true;
+      this.app.ui.banner(`GATE ${this.gateIdx}/${n}`, this.gateIdx === n - 1 ? 'One more: the queen nests past the last gate' : 'Keep running: the next gate is lit', 1.8);
+    } else {
+      this.runDone = true;
+      this.app.ui.banner("THE CANYON'S END", 'Something vast stirs in the dust', 1.8);
+    }
   }
 
   applyShadows(on) {
@@ -452,6 +549,7 @@ export class Mission {
   buildGrid() {
     for (const a of this.grid.values()) a.length = 0;
     for (const e of this.enemies) {
+      if (e.under) continue;
       const k = this.key(Math.floor(e.x / CS), Math.floor(e.z / CS));
       let a = this.grid.get(k);
       if (!a) this.grid.set(k, (a = []));
@@ -477,7 +575,7 @@ export class Mission {
   nearest(x, z, maxR) {
     let best = null, bd = maxR * maxR;
     for (const e of this.enemies) {
-      if (e.dead || e.spawnT < 0.2) continue;
+      if (e.dead || e.under || e.spawnT < 0.2) continue;
       const d = dist2(e.x, e.z, x, z);
       if (d < bd) {
         bd = d;
@@ -1077,11 +1175,12 @@ export class Mission {
   spawnElite() {
     const P = this.player;
     const a = Math.random() * TAU;
-    const type = this.t > 60 ? 'brute' : 'scaleling';
+    const [early, late] = this.def.elites || ['scaleling', 'brute'];
+    const type = this.t > 60 ? late : early;
     this.spawn(type, P.x + Math.sin(a) * 18, P.z + Math.cos(a) * 18);
     const e = this.enemies[this.enemies.length - 1];
     e.elite = true;
-    e.hp *= type === 'brute' ? 5 : 14;
+    e.hp *= (type === late ? 350 : 140) / ENEMIES[type].hp;
     e.r *= 1.3;
     e.dmg *= 1.5;
     e.speed *= 0.9;
@@ -1165,7 +1264,7 @@ export class Mission {
     } else if (ev.type === 'pack') {
       const a = Math.random() * TAU;
       for (let i = 0; i < ev.count; i++) this.spawn(ev.enemy, P.x + Math.cos(a) * 21 + rand(-2.5, 2.5), P.z + Math.sin(a) * 21 + rand(-2.5, 2.5));
-      this.app.ui.banner('BRUTES INCOMING', '', 1.6);
+      this.app.ui.banner((ENEMIES[ev.enemy].name + 's').toUpperCase() + ' INCOMING', '', 1.6);
       this.app.sfx.play('alarm');
     }
   }
@@ -1179,6 +1278,22 @@ export class Mission {
       e.cd -= dt;
       e.haloCd -= dt;
       e.flash -= dt;
+      if (e.fixed) {
+        // a magma vent: it never moves; awake, it breeds burrowers and spits embers
+        if (!e.under && this.phase === 'play') {
+          e.shootCd -= dt;
+          if (e.shootCd <= 0) {
+            e.shootCd = rand(7, 9.5);
+            for (const k of ['burrower', 'mantling', 'mantling']) {
+              const a = rand(0, TAU);
+              this.spawn(k, e.x + Math.cos(a) * 2.8, e.z + Math.sin(a) * 2.8);
+            }
+            this.particles.burst(e.x, 2.4, e.z, 0xff7a1a, 18, 6, 0.18, 0.8, 4);
+          }
+          if (Math.random() < dt * 3) this.particles.burst(e.x + rand(-0.3, 0.3), 2.4, e.z + rand(-0.3, 0.3), 0xff9a3a, 2, 2, 0.1, 0.6, 3);
+        }
+        continue;
+      }
       let tx = P.x, tz = P.z;
       if (e.raider && B) {
         tx = B.x;
@@ -1268,6 +1383,91 @@ export class Mission {
             e.shootCd = rand(3.2, 4.6);
           }
         }
+      } else if (e.type === 'stalker') {
+        // stalks close, rears up (the wind-up), then pounces through where you stand
+        const J = e.leap;
+        if (!J) {
+          e.shootCd -= dt;
+          if (e.shootCd <= 0 && d < 6.5 && d > 2.2 && this.phase === 'play' && !e.raider) e.leap = { t: 0, dx, dz };
+        } else {
+          J.t += dt;
+          if (J.t < 0.65) {
+            ux = uz = 0;
+            e.tele = true;
+            if (J.t < 0.4) {
+              J.dx = dx;
+              J.dz = dz;
+            }
+          } else if (J.t < 0.95) {
+            e.tele = false;
+            ux = J.dx;
+            uz = J.dz;
+          } else {
+            e.leap = null;
+            e.tele = false;
+            e.shootCd = rand(3.2, 5);
+          }
+        }
+        e.hop = e.leap && e.leap.t >= 0.65 ? Math.sin(((e.leap.t - 0.65) / 0.3) * Math.PI) * 1.3 : 0;
+      } else if (e.type === 'hivewing') {
+        // circles on buzzing wings, then dives straight through you
+        const S = e.dive;
+        if (!S) {
+          const want = d > 8 ? 1 : d < 5 ? -0.6 : 0;
+          const s = Math.sin(e.phase * 0.3) > 0 ? 1 : -1;
+          ux = dx * want - dz * 0.9 * s;
+          uz = dz * want + dx * 0.9 * s;
+          e.shootCd -= dt;
+          if (e.shootCd <= 0 && d < 10 && this.phase === 'play' && !e.raider) e.dive = { t: 0, dx, dz };
+        } else {
+          S.t += dt;
+          if (S.t < 0.45) {
+            ux = uz = 0;
+            e.tele = true;
+            S.dx = dx;
+            S.dz = dz;
+          } else if (S.t < 1.1) {
+            e.tele = false;
+            ux = S.dx;
+            uz = S.dz;
+          } else {
+            e.dive = null;
+            e.tele = false;
+            e.shootCd = rand(3, 4.5);
+          }
+        }
+      } else if (e.type === 'burrower') {
+        // tunnels under the dust where nothing can touch it, surfaces under you, erupts, lingers exposed
+        const U = e.dig || (e.dig = { s: 'under', t: 0 });
+        U.t += dt;
+        if (U.s === 'under') {
+          e.under = true;
+          if (d < 2.4 && U.t > 1.2 && this.phase === 'play' && !e.raider) {
+            U.s = 'rise';
+            U.t = 0;
+            this.twists.hazards.push({ x: e.x, z: e.z, r: 2.4, t: 0, delay: 0.7, dmg: 0, ring: true });
+          }
+          if (Math.random() < dt * 8) this.particles.burst(e.x, 0.2, e.z, this.dustColor, 2, 2, 0.12, 0.4, 1);
+        } else if (U.s === 'rise') {
+          ux = uz = 0;
+          if (Math.random() < dt * 20) this.particles.burst(e.x + rand(-1, 1), 0.2, e.z + rand(-1, 1), 0xff7a1a, 2, 3, 0.12, 0.4, 2);
+          if (U.t >= 0.7) {
+            U.s = 'up';
+            U.t = 0;
+            e.under = false;
+            if (dist2(P.x, P.z, e.x, e.z) < 2.4 * 2.4) this.damagePlayer(e.dmg);
+            this.particles.burst(e.x, 0.4, e.z, 0xff7a1a, 18, 7, 0.18, 0.6, 4);
+            this.rings.spawn(e.x, e.z, 3, 0xff7a1a, 0.4);
+            for (let i = 0; i < 5; i++) {
+              const a = (i / 5) * TAU + rand(0, 1);
+              this.ebullets.push({ x: e.x, z: e.z, vx: Math.sin(a) * 6, vz: Math.cos(a) * 6, dmg: 6, life: 1.4 });
+            }
+            this.shake = Math.max(this.shake, 0.2);
+          }
+        } else if (U.t > 3.2) {
+          U.s = 'under';
+          U.t = 0;
+        }
       } else if (e.type === 'exploder') {
         // runs at you, then swells and blows up
         if (!e.fuse && d < 2.0 && this.phase === 'play') e.fuse = 0.001;
@@ -1295,6 +1495,9 @@ export class Mission {
         }
       }
       let sp = e.spawnT < 0.35 ? 0 : e.speed;
+      if (e.type === 'burrower') sp *= e.under ? 1.6 : 0.5;
+      if (e.leap) sp = e.leap.t >= 0.65 && e.leap.t < 0.95 ? 13 : 0;
+      if (e.dive) sp = e.dive.t >= 0.45 && e.dive.t < 1.1 ? 13 : 0;
       // chilled by the Frost Field
       if (e.frozen > 0) {
         e.frozen -= dt;
@@ -1336,7 +1539,7 @@ export class Mission {
           }
         }
       }
-      const k = Math.min(1, dt * (e.charge && e.charge.t >= 0.65 ? 14 : 5));
+      const k = Math.min(1, dt * ((e.charge && e.charge.t >= 0.65) || (e.leap && e.leap.t >= 0.65) || (e.dive && e.dive.t >= 0.45) ? 14 : 5));
       e.vx += (ux * sp - e.vx) * k;
       e.vz += (uz * sp - e.vz) * k;
       // separation from neighbours
@@ -1360,7 +1563,7 @@ export class Mission {
       e.kx *= kd;
       e.kz *= kd;
       // walk around props instead of through them (drones fly over)
-      if (e.type !== 'drone' && this.collide(e, e.r)) {
+      if (e.type !== 'drone' && !ENEMIES[e.type].fly && !e.under && this.collide(e, e.r)) {
         // slide sideways along the obstacle toward the target
         e.x += -dz * e.speed * dt * 0.6;
         e.z += dx * e.speed * dt * 0.6;
@@ -1383,7 +1586,7 @@ export class Mission {
       e.phase += dt * (2 + Math.hypot(e.vx, e.vz) * 2.2);
       // contact damage
       const pr = e.r + 0.45;
-      if (e.cd <= 0 && dist2(e.x, e.z, P.x, P.z) < pr * pr) {
+      if (e.cd <= 0 && e.dmg && !e.under && dist2(e.x, e.z, P.x, P.z) < pr * pr) {
         e.cd = 0.8;
         this.damagePlayer(e.dmg);
       }
@@ -1412,10 +1615,11 @@ export class Mission {
   }
 
   hit(e, dmg, kx, kz) {
-    if (e.dead) return;
+    if (e.dead || e.under) return;
     const crit = Math.random() < this.stats.crit;
     const vuln = e.frozen > 0 ? 1 + (e.vuln || 0) : 1;
     let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1);
+    if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
       // the elite's shell soaks most of it until it cracks
@@ -1451,13 +1655,14 @@ export class Mission {
   kill(e, drops) {
     if (e.dead) return;
     e.dead = true;
+    if (e.type === 'vent' && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
-    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' ? 0x7dffd8 : e.type === 'brute' ? 0xff6a3a : 0x9dff6a;
+    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' ? 0xff6a3a : 0x9dff6a;
     this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
-    if (this.corpses.length < 90) {
+    if (this.corpses.length < 90 && !e.fixed) {
       const kx = e.kx + e.vx * 0.3, kz = e.kz + e.vz * 0.3;
       this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, vx: kx * 0.4, vz: kz * 0.4, spin: rand(-8, 8), gold: e.elite || e.runner });
     }
@@ -1527,7 +1732,7 @@ export class Mission {
     if (this.boss && !this.boss.dead) return;
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
+    const m = Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     this.scene.add(m.group);
     const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : 1) * (1 + this.t / 400);
@@ -1592,6 +1797,9 @@ export class Mission {
     B.active = true;
     if (B.kind === 'warlord') return this.updateWarlord(B, dt);
     if (B.kind === 'abductor') return this.updateAbductor(B, dt);
+    if (B.kind === 'praetor') return this.updatePraetor(B, dt);
+    if (B.kind === 'seer') return this.updateSeer(B, dt);
+    if (B.kind === 'queen') return this.updateQueen(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
     const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
     const want = d > 8.5 ? 1 : d < 5.5 ? -0.6 : 0;
@@ -1818,6 +2026,280 @@ export class Mission {
       B.spawnCd = rage ? 6.5 : 9;
       for (let i = 0; i < (B.mini ? 2 : 3); i++) this.spawn('drone', B.x + rand(-2, 2), B.z + rand(-2, 2));
     }
+  }
+
+  // Mantid Praetor: walks you down; whirls its scythes in a ring (the red ring shows the reach),
+  // leaps across the field to land where you were going, and calls stalkers from the hive.
+  updatePraetor(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    const A = B.act;
+    if (A) {
+      A.t += dt;
+      if (A.type === 'whirl') {
+        B.y = 0;
+        if (A.t >= 0.75 && !A.hit) {
+          A.hit = true;
+          this.shake = Math.max(this.shake, 0.6);
+          this.app.sfx.play('whoosh');
+          this.rings.spawn(B.x, B.z, A.r * 1.15, 0xd8ff5a, 0.45);
+          this.particles.burst(B.x, 1.5, B.z, 0xd8ff5a, 30, 10, 0.18, 0.6, 2);
+          if (dist2(P.x, P.z, B.x, B.z) < A.r * A.r) this.damagePlayer(B.mini ? 15 : 24);
+          for (const e of this.query(B.x, B.z, A.r).slice()) {
+            const ex = e.x - B.x, ez = e.z - B.z, ed = Math.hypot(ex, ez) || 1;
+            e.kx += (ex / ed) * 9;
+            e.kz += (ez / ed) * 9;
+          }
+          if (rage) {
+            for (let i = 0; i < 14; i++) {
+              const a = (i / 14) * TAU;
+              this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 7, vz: Math.cos(a) * 7, dmg: 9, life: 3 });
+            }
+          }
+        }
+        if (A.t > 1.35) B.act = null;
+      } else if (A.type === 'leap') {
+        const k = clamp((A.t - 0.35) / A.dur, 0, 1);
+        if (A.t < 0.35) B.y = 0;
+        else {
+          B.x = lerp(A.x0, A.x1, k);
+          B.z = lerp(A.z0, A.z1, k);
+          B.y = Math.sin(k * Math.PI) * 7;
+        }
+        if (k >= 1 && !A.hit) {
+          A.hit = true;
+          B.y = 0;
+          this.shake = Math.max(this.shake, 0.9);
+          this.app.sfx.play('boom');
+          this.rings.spawn(B.x, B.z, A.r * 1.3, 0xd8ff5a, 0.5);
+          this.particles.burst(B.x, 0.3, B.z, this.dustColor, 40, 12, 0.22, 0.7, 3);
+          if (dist2(P.x, P.z, B.x, B.z) < A.r * A.r) this.damagePlayer(B.mini ? 16 : 26);
+          const n = B.mini ? 0 : rage ? 16 : 8;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * TAU + 0.2;
+            this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 6.5, vz: Math.cos(a) * 6.5, dmg: 9, life: 3 });
+          }
+        }
+        if (A.t > 0.35 + A.dur + 0.45) B.act = null;
+      }
+    } else {
+      B.y = 0;
+      const spd = rage ? 3.1 : 2.4;
+      B.x += (dx / d) * spd * dt;
+      B.z += (dz / d) * spd * dt;
+      B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-4 * dt));
+      if (this.phase === 'play') {
+        B.slamCd -= dt;
+        B.chargeCd -= dt;
+        if (B.slamCd <= 0 && d < 6.5) {
+          B.slamCd = rage ? 3.2 : 4.4;
+          const r = B.mini ? 4.2 : 5.6;
+          B.act = { type: 'whirl', t: 0, r };
+          this.twists.hazards.push({ x: B.x, z: B.z, r, t: 0, delay: 0.75, dmg: 0, ring: true });
+          this.app.sfx.play('alarm');
+        } else if (B.chargeCd <= 0 && d > 3.5) {
+          B.chargeCd = rage ? 4.6 : 6.5;
+          const tx = clamp(P.x + P.vx * 0.6, -ARENA_R + 5, ARENA_R - 5), tz = clamp(P.z + P.vz * 0.6, -ARENA_R + 5, ARENA_R - 5);
+          const r = B.mini ? 3.4 : 4.2, dur = 1.0;
+          B.act = { type: 'leap', t: 0, x0: B.x, z0: B.z, x1: tx, z1: tz, dur, r };
+          B.yaw = Math.atan2(tx - B.x, tz - B.z);
+          this.twists.hazards.push({ x: tx, z: tz, r, t: 0, delay: 0.35 + dur, dmg: 0, ring: true });
+          this.app.sfx.play('alarm');
+        }
+      }
+    }
+    if (!B.act || B.act.type !== 'leap') this.collide(B, B.r * 0.6);
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 3) {
+      B.x *= (ARENA_R - 3) / rr;
+      B.z *= (ARENA_R - 3) / rr;
+    }
+    if (this.phase !== 'play') return;
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 6.5 : 8.5;
+      for (let i = 0; i < (B.mini ? 2 : 3); i++) this.spawn(i ? 'mantling' : 'stalker', B.x + rand(-3, 3), B.z + rand(-3, 3));
+    }
+    if (!B.act && d < B.r + 0.6) this.damagePlayer(16);
+  }
+
+  // Mantid Seer: floats over the slope, calls lava down round you, throws fans of mind-lances,
+  // and blinks away when you close in. Burrowers answer its call.
+  updateSeer(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    const base = B.mini ? 0.72 : 1;
+    B.y = B.hoverY + Math.sin(B.t * 1.2) * 0.4;
+    B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-3 * dt));
+    const A = B.act;
+    if (A) {
+      A.t += dt;
+      if (A.type === 'blink') {
+        // it fades out, moves, and fades back in somewhere else
+        const s = A.t < 0.35 ? 1 - A.t / 0.35 : A.t < 0.55 ? 0 : Math.min(1, (A.t - 0.55) / 0.35);
+        B.model.group.scale.setScalar(Math.max(0.02, s) * base);
+        if (A.t >= 0.35 && !A.moved) {
+          A.moved = true;
+          B.x = A.x;
+          B.z = A.z;
+          this.particles.burst(B.x, B.y, B.z, 0x8ff6ff, 30, 8, 0.18, 0.6, 2);
+        }
+        if (A.t > 0.95) {
+          B.act = null;
+          B.model.group.scale.setScalar(base);
+        }
+      } else if (A.t > 0.9) B.act = null;
+    } else {
+      // keep its distance, drifting sideways
+      const want = d > 10 ? 1 : d < 7 ? -0.7 : 0;
+      const side = (rage ? 2.2 : 1.5) * (Math.sin(B.t * 0.4) >= 0 ? 1 : -1);
+      B.x += ((dx / d) * want * 3 + (-dz / d) * side) * dt;
+      B.z += ((dz / d) * want * 3 + (dx / d) * side) * dt;
+    }
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 4) {
+      B.x *= (ARENA_R - 4) / rr;
+      B.z *= (ARENA_R - 4) / rr;
+    }
+    if (this.phase !== 'play' || (A && A.type === 'blink')) return;
+    // the mountain answers: lava bombs round where you are going
+    B.beamCd -= dt;
+    if (B.beamCd <= 0) {
+      B.beamCd = rage ? 4.2 : 5.8;
+      B.act = { type: 'eruption', t: 0 };
+      const n = rage ? 8 : 6, cx = P.x + P.vx * 0.6, cz = P.z + P.vz * 0.6;
+      this.twists.hazards.push({ x: clamp(cx, -34, 34), z: clamp(cz, -34, 34), r: 2.4, t: 0, delay: 1.4, dmg: 22 });
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + rand(0, 0.5), r = rand(3.5, 6);
+        this.twists.hazards.push({ x: clamp(cx + Math.cos(a) * r, -34, 34), z: clamp(cz + Math.sin(a) * r, -34, 34), r: 2.1, t: 0, delay: 1.4 + rand(0, 0.6), dmg: 20 });
+      }
+      this.app.sfx.play('alarm');
+    }
+    B.volleyCd -= dt;
+    if (B.volleyCd <= 0) {
+      B.volleyCd = rage ? 1.8 : 2.6;
+      if (!B.act) B.act = { type: 'lance', t: 0 };
+      const a = Math.atan2(dx, dz), n = rage ? 7 : 5;
+      for (let i = 0; i < n; i++) {
+        const o = (i - (n - 1) / 2) * 0.16;
+        this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a + o) * 9, vz: Math.cos(a + o) * 9, dmg: 9, life: 4 });
+      }
+      this.app.sfx.play('bossfire');
+    }
+    B.chargeCd -= dt;
+    if (B.chargeCd <= 0 && (d < 4.5 || B.chargeCd < -6)) {
+      B.chargeCd = rage ? 5 : 7.5;
+      const a = rand(0, TAU), r = rand(9, 12);
+      B.act = { type: 'blink', t: 0, x: clamp(P.x + Math.cos(a) * r, -30, 30), z: clamp(P.z + Math.sin(a) * r, -30, 30) };
+      this.app.sfx.play('portal');
+    }
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 7 : 9.5;
+      for (let i = 0; i < (B.mini ? 2 : 3); i++) {
+        const a = rand(0, TAU);
+        this.spawn('burrower', P.x + Math.cos(a) * 8, P.z + Math.sin(a) * 8);
+      }
+    }
+  }
+
+  // Hive Queen: slow and huge. She spits acid where you are going, lays a brood that hatches at
+  // once, charges, and once wounded screams out rings of spines.
+  updateQueen(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    B.y = 0;
+    const A = B.act;
+    if (A) {
+      A.t += dt;
+      if (A.type === 'charge') {
+        if (A.t < 0.9) {
+          B.yaw = angleLerp(B.yaw, Math.atan2(A.dx, A.dz), 1 - Math.exp(-8 * dt));
+          B.flash = Math.sin(A.t * 40) > 0 ? 0.05 : 0;
+        } else if (A.t < 1.6) {
+          B.x += A.dx * 16 * dt;
+          B.z += A.dz * 16 * dt;
+          if (Math.random() < 0.7) this.particles.burst(B.x, 0.3, B.z, this.dustColor, 3, 3, 0.18, 0.4, 1);
+          if (!A.hit && dist2(P.x, P.z, B.x, B.z) < (B.r + 0.6) ** 2) {
+            A.hit = true;
+            this.damagePlayer(30);
+          }
+        } else B.act = null;
+      } else if (A.type === 'acid') {
+        if (A.t >= 0.5 && !A.fired) {
+          A.fired = true;
+          const n = rage ? 6 : 4;
+          for (let i = 0; i < n; i++) {
+            const lead = 0.6 + i * 0.25;
+            this.lobs.push({ x0: B.x, z0: B.z, x1: P.x + P.vx * lead + rand(-2.5, 2.5), z1: P.z + P.vz * lead + rand(-2.5, 2.5), t: 0, dur: 1.1 + i * 0.1 });
+          }
+          this.app.sfx.play('hit');
+        }
+        if (A.t > 1.0) B.act = null;
+      } else if (A.type === 'brood') {
+        if (A.t >= 0.6 && !A.fired) {
+          A.fired = true;
+          for (let i = 0; i < (B.mini ? 3 : rage ? 6 : 4); i++) {
+            const a = rand(0, TAU);
+            this.spawn('hivewing', B.x + Math.cos(a) * 3, B.z + Math.sin(a) * 3);
+          }
+          for (let i = 0; i < 5; i++) {
+            const a = rand(0, TAU);
+            this.spawn('mantling', B.x + Math.cos(a) * 3.5, B.z + Math.sin(a) * 3.5);
+          }
+          this.particles.burst(B.x, 1, B.z, 0xffb84a, 40, 8, 0.2, 0.8, 3);
+          this.rings.spawn(B.x, B.z, 5, 0xffb84a, 0.5);
+        }
+        if (A.t > 1.2) B.act = null;
+      } else if (A.type === 'screech') {
+        if (A.t >= 0.5 && !A.fired) {
+          A.fired = true;
+          this.shake = Math.max(this.shake, 0.6);
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * TAU;
+            this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 6.5, vz: Math.cos(a) * 6.5, dmg: 10, life: 4 });
+          }
+          this.app.sfx.play('bossfire');
+        }
+        if (A.t > 1.0) B.act = null;
+      } else B.act = null;
+    } else {
+      const spd = rage ? 2.3 : 1.7;
+      B.x += (dx / d) * spd * dt;
+      B.z += (dz / d) * spd * dt;
+      B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-2.5 * dt));
+      if (this.phase === 'play') {
+        B.volleyCd -= dt;
+        B.spawnCd -= dt;
+        B.chargeCd -= dt;
+        B.ringCd -= dt;
+        if (B.chargeCd <= 0 && d > 4 && d < 22) {
+          B.chargeCd = rage ? 5.5 : 7.5;
+          B.act = { type: 'charge', t: 0, dx: dx / d, dz: dz / d };
+          this.rings.spawn(B.x, B.z, 4, 0xff3d3d, 0.6);
+          this.app.sfx.play('alarm');
+        } else if (B.spawnCd <= 0) {
+          B.spawnCd = rage ? 8 : 11;
+          B.act = { type: 'brood', t: 0 };
+        } else if (rage && B.ringCd <= 0) {
+          B.ringCd = 5;
+          B.act = { type: 'screech', t: 0 };
+        } else if (B.volleyCd <= 0) {
+          B.volleyCd = rage ? 2.4 : 3.2;
+          B.act = { type: 'acid', t: 0 };
+        }
+      }
+    }
+    this.collide(B, B.r * 0.6);
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 3.5) {
+      B.x *= (ARENA_R - 3.5) / rr;
+      B.z *= (ARENA_R - 3.5) / rr;
+    }
+    if (!B.act && d < B.r + 0.6 && this.phase === 'play') this.damagePlayer(18);
   }
 
   hitBoss(dmg) {
@@ -2170,6 +2652,17 @@ export class Mission {
   // ---------------------------------------------------------------- objective & end
   checkObjective() {
     const o = this.def.obj;
+    if (o.type === 'vents' && !this.finalSpawned && this.ventsSealed >= this.vents.length && !(this.boss && !this.boss.dead)) {
+      this.finalSpawned = true;
+      this.spawnBoss(o.boss);
+    }
+    if (o.type === 'run' && !this.finalSpawned) {
+      if (!this.runDone) this.updateRun();
+      else if (!(this.boss && !this.boss.dead)) {
+        this.finalSpawned = true;
+        this.spawnBoss(o.boss);
+      }
+    }
     if ((o.type === 'survive' || o.type === 'defend') && this.t >= o.time && !this.finalSpawned) {
       if (o.boss) {
         // the timer is only half the stage: the guardian comes for you
@@ -2190,6 +2683,8 @@ export class Mission {
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
     if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + BOSSES[B.kind].name;
+    if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
+    if (o.type === 'run') return this.runDone ? 'FINISH IT' : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
     return 'MOTHERSHIP ARRIVES  ' + fmtTime(o.at - this.t);
@@ -2273,6 +2768,12 @@ export class Mission {
         progress = this.boss
           ? { label: this.boss.dead ? 'Mothership destroyed' : `Mothership ${Math.max(1, Math.round((this.boss.hp / this.boss.max) * 100))}% left`, v: 1 - this.boss.hp / this.boss.max }
           : { label: 'The mothership had not arrived yet', v: clamp(this.t / o.at, 0, 1) * 0.3 };
+      } else if (o.type === 'vents') {
+        const n = this.vents.length;
+        progress = { label: `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+      } else if (o.type === 'run') {
+        const n = this.runGates.length;
+        progress = { label: `Reached ${this.gateIdx} of ${n} gates`, v: (this.gateIdx + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
       } else progress = { label: `Held out ${Math.floor(this.t / 60)}:${String(Math.floor(this.t % 60)).padStart(2, '0')} of ${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}`, v: clamp(this.t / o.time, 0, 1) };
       const tips = [
         'Max a weapon and own its partner passive to EVOLVE it.',
@@ -2319,14 +2820,18 @@ export class Mission {
       // squash & stretch when hit
       e.sq = Math.max(0, (e.sq || 0) - dt * 7);
       const sxz = s * (1 + 0.22 * e.sq), sy = s * (1 - 0.2 * e.sq);
-      const drone = e.type === 'drone';
+      const drone = e.type === 'drone' || e.type === 'hivewing';
       const bob = drone ? Math.sin(e.phase * 1.3) * 0.15 : Math.abs(Math.sin(e.phase)) * 0.08;
       const roll = drone ? Math.sin(e.phase * 0.8) * 0.2 : Math.sin(e.phase) * 0.12;
       const sp2 = Math.hypot(e.vx, e.vz);
       const pitch = drone ? 0.12 + sp2 * 0.03 : 0.05 + Math.min(0.25, sp2 * 0.05);
-      const i = T.body.push(e.x, bob, e.z, e.yaw, sxz, sy, sxz, pitch, roll);
-      // a guard whose shield has cracked loses its glowing shield
-      if (!(e.type === 'guard' && e.shield <= 0)) T.glow.push(e.x, bob, e.z, e.yaw, sxz, sy, sxz, pitch, roll);
+      const fixed = !!e.fixed;
+      let by = fixed ? 0 : bob + (e.hop || 0);
+      if (e.dig) by -= e.dig.s === 'under' ? 0.45 : e.dig.s === 'rise' ? 0.45 * (1 - Math.min(1, e.dig.t / 0.7)) : 0;
+      const pi = fixed ? 0 : pitch, ro = fixed ? 0 : roll;
+      const i = T.body.push(e.x, by, e.z, e.yaw, sxz, sy, sxz, pi, ro);
+      // a guard whose shield has cracked loses its glowing shield; a sleeping vent shows no fire
+      if (!(e.type === 'guard' && e.shield <= 0) && !(fixed && e.under)) T.glow.push(e.x, by, e.z, e.yaw, sxz, sy, sxz, pi, ro);
       if (e.elite || e.runner) {
         const g = e.flash > 0 ? 4 : 1.6 + Math.sin(this.clock * 6) * 0.3;
         if (e.shell > 0) T.body.color(i, g * 0.8, g * 1.1, g * 1.6);
@@ -2335,6 +2840,8 @@ export class Mission {
       } else if (e.tele || e.fuse) {
         const f = 1.5 + Math.sin(this.clock * (e.fuse ? 40 : 30)) * 1;
         T.body.color(i, f * 1.8, f * 0.35, f * 0.3); // red warning: charge wind-up or exploder fuse
+      } else if (fixed && e.under) {
+        T.body.color(i, 0.5, 0.45, 0.45); // a vent still asleep
       } else if (e.frozen > 0) {
         T.body.color(i, 0.7, 1.1, 1.6); // chilled by the Frost Field
       } else {
@@ -2514,6 +3021,24 @@ export class Mission {
       B.model.group.position.y = B.y;
     }
 
+    if (this.runGates) {
+      const G = this.runGates[this.gateIdx];
+      if (G) {
+        G.ring.rotation.z += dt * 0.8;
+        G.veilMat.opacity = 0.12 + Math.sin(this.clock * 3) * 0.06;
+        G.beamMat.opacity = 0.18 + Math.sin(this.clock * 2) * 0.06;
+      }
+    }
+    if (this.guide) {
+      const tg = this.phase === 'play' && !P.dead ? this.objTarget() : null;
+      const gx = tg ? tg.x - P.x : 0, gz = tg ? tg.z - P.z : 0, gd = Math.hypot(gx, gz);
+      this.guide.visible = !!tg && gd > 5;
+      if (this.guide.visible) {
+        this.guide.position.set(P.x + (gx / gd) * 2.7, 0.09, P.z + (gz / gd) * 2.7);
+        this.guide.rotation.y = Math.atan2(gx, gz);
+        this.guide.material.opacity = 0.55 + Math.sin(this.clock * 5) * 0.25;
+      }
+    }
     // the sun's shadow box follows the hero
     this.sun.position.set(P.x - 8, 16, P.z + 6);
     this.sun.target.position.set(P.x, 0, P.z);

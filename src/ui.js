@@ -5,6 +5,13 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+// line icons for the world card's buttons (drawn in code, they take the button's colour)
+const ICON = {
+  guide: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.5"/><circle cx="12" cy="16.9" r=".7" fill="currentColor" stroke="none"/></svg>',
+  ark: '<svg viewBox="0 0 24 24"><path d="M12 2.8l6.6 6.6L12 21.2 5.4 9.4z"/><path d="M5.4 9.4h13.2M9 9.4l3 11.8 3-11.8M9.2 5.6 9 9.4M14.8 5.6l.2 3.8"/></svg>',
+  inner: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8.5" ry="3.2"/><path d="M3.5 8v.5c0 6 3.8 11.5 8.5 11.5s8.5-5.5 8.5-11.5V8"/><path d="M12 6.6c1.6 0 2.4.7 2.1 1.4-.4.9-2.3 1-3.2.3-.6-.5-.2-1.2.6-1.5"/><path d="M12 11.5v5.5M9.8 14.8 12 17l2.2-2.2"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M3 6.2 9 4l6 2.2L21 4v13.8L15 20l-6-2.2L3 20z"/><path d="M9 4v13.8M15 6.2V20"/></svg>',
+};
 
 export class UI {
   constructor(app) {
@@ -865,7 +872,10 @@ export class UI {
     $('owCry').textContent = S.crystals;
     if (!w.open) {
       let req = '';
-      if (w.need) {
+      if (w.opensAfter) {
+        const M = MISSIONS[w.opensAfter], src = WORLDS.find((x) => x.id === M.world);
+        req = `<div class="req"><span>Break the seal</span><small>Win <b>${M.name}</b> on ${src.name} to open ${w.name}.</small></div>`;
+      } else if (w.need) {
         const src = WORLDS.find((x) => x.id === w.need.world);
         const have = src.missions.reduce((s, m) => s + (S.stars[m] || 0), 0);
         const pct = Math.min(100, Math.round((have / w.need.stars) * 100));
@@ -911,8 +921,9 @@ export class UI {
         <div class="dpills">${diffs}</div>
         <div class="label">Hero</div>
         <div class="heroes">${heroes}</div>
-        <div class="sheet-btns"><button class="btn ghost" id="owGuide" aria-label="How power works">?</button><button class="btn ghost" id="owArk">Ark ◆</button>${app.overworld?.inWorld ? '' : '<button class="btn ghost" id="owInside" title="Go inside">⤵</button>'}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
+        <div class="sheet-btns"><button class="btn ghost ico" id="owGuide" title="How power works">${ICON.guide}<i>Guide</i></button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
+      if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
       sheet.querySelectorAll('.mrow').forEach((b) => (b.onclick = () => {
         app.selMission = b.dataset.m;
         this.openWorld(id);
