@@ -188,8 +188,8 @@ export function decorLuminary(kind, scene, R, obs, avoid, { freeSpot, placeProp 
 // Earth seen from the Moon's mirror: a great disc of Earth's map (reversed) hanging in the sky
 export function earthInTheSky(scene, mapCanvas) {
   const tex = new THREE.CanvasTexture(mapCanvas);
-  const m = new THREE.Mesh(new THREE.CircleGeometry(26, 64), new THREE.MeshBasicMaterial({ map: tex, color: 0x9fc0ff, transparent: true, opacity: 0.55, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.position.set(-30, 60, -150);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshBasicMaterial({ map: tex, color: 0x5a74b0, transparent: true, opacity: 0.28, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.set(-20, 95, -175);
   m.lookAt(0, 0, 0);
   scene.add(m);
   return m;

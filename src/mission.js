@@ -3,6 +3,7 @@ import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, D
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
+import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, glow, disposeTree } from './util.js';
@@ -142,6 +143,7 @@ export class Mission {
     if (this.def.start && path.length) avoid.push([(this.def.start[0] + path[0][0]) / 2, (this.def.start[1] + path[0][1]) / 2]);
     this.arena = Models.buildArena(sc, th, ARENA_R, avoid);
     this.obstacles = this.arena.obstacles;
+    if (th.decor === 'moon') Lum.earthInTheSky(sc, earthMapCanvas(512, true));
 
     this.hero = this.heroDef.id === 'oru' ? Models.makeOru() : Models.makeLyra();
     this.hero.group.scale.setScalar(1.3);
@@ -159,11 +161,16 @@ export class Mission {
       mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
-    this.tints = { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
+    this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {
       const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' ? this.maxEnemies + 90 : 190;
       const body = new Batch(geos[k].body, new THREE.MeshLambertMaterial({ vertexColors: true }), max, true);
       const gl = new Batch(geos[k].glow, new THREE.MeshBasicMaterial({ vertexColors: true }), max);
+      if (th.silver) {
+        // reflections: one silver body for every kind (their eyes still glow)
+        body.mesh.material.vertexColors = false;
+        body.mesh.material.color.set(th.silver);
+      }
       sc.add(body.mesh, gl.mesh);
       this.etypes[k] = { body, glow: gl };
     }
@@ -1156,7 +1163,7 @@ export class Mission {
     while (this.eventIdx < d.events.length && this.t >= d.events[this.eventIdx].t) this.runEvent(d.events[this.eventIdx++]);
     if (d.obj.type === 'boss' && !this.finalSpawned && this.t >= d.obj.at && !(this.boss && !this.boss.dead)) {
       this.finalSpawned = true;
-      this.spawnBoss('mothership');
+      this.spawnBoss(d.obj.boss || 'mothership');
     }
     if (d.solar && !(this.boss && !this.boss.dead)) {
       this.ringT = (this.ringT ?? 3) - dt;
@@ -1816,7 +1823,7 @@ export class Mission {
     if (this.boss && !this.boss.dead) return;
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
+    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     this.scene.add(m.group);
     const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : 1) * (1 + this.t / 400);
@@ -1829,6 +1836,12 @@ export class Mission {
       ringCd: 3.2, volleyCd: 2.2, spawnCd: 6, slamCd: 3.5, chargeCd: 6, beamCd: 6, spiralCd: 3, haloCd: 0,
       flash: 0, active: false, dead: false, deathT: 0, r: D.r * (mini ? 0.75 : 1),
     };
+    if (kind === 'shadow') {
+      // it rises where your reflection stands, straight across the centre
+      const mx = -P.x, mz = -P.z;
+      this.boss.x = Math.hypot(mx - P.x, mz - P.z) < 6 ? P.x + 8 : mx;
+      this.boss.z = Math.hypot(mx - P.x, mz - P.z) < 6 ? P.z : mz;
+    }
     const sub = mini ? 'A champion blocks your way' : D.sub;
     this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : D.name, sub, 3);
     this.app.sfx.play('boss');
@@ -1884,6 +1897,7 @@ export class Mission {
     if (B.kind === 'abductor') return this.updateAbductor(B, dt);
     if (B.kind === 'praetor') return this.updatePraetor(B, dt);
     if (B.kind === 'sentinel') return this.updateSentinel(B, dt);
+    if (B.kind === 'shadow') return this.updateShadow(B, dt);
     if (B.kind === 'seer') return this.updateSeer(B, dt);
     if (B.kind === 'queen') return this.updateQueen(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
@@ -2112,6 +2126,133 @@ export class Mission {
       B.spawnCd = rage ? 6.5 : 9;
       for (let i = 0; i < (B.mini ? 2 : 3); i++) this.spawn('drone', B.x + rand(-2, 2), B.z + rand(-2, 2));
     }
+  }
+
+  // your Shadow's body: your own hero, cast in dark violet glass
+  makeShadow() {
+    const H = this.heroDef.id === 'oru' ? Models.makeOru() : Models.makeLyra();
+    const violet = new THREE.Color(0x2a1048);
+    H.group.traverse((o) => {
+      if (!o.isMesh || o.userData.outline) return;
+      o.material = o.material.clone();
+      if (o.material.isMeshBasicMaterial) o.material.color = glow(0xb070ff, 2.4);
+      else {
+        o.material.color.multiplyScalar(0.22).lerp(violet, 0.55);
+        if (o.material.emissive) o.material.emissive.set(0x1a0638);
+      }
+    });
+    H.group.scale.setScalar(1.55);
+    const group = new THREE.Group();
+    group.add(H.group);
+    group.add(Models.lightPool(0x8a5cff, 3.4));
+    let last = 0;
+    const update = (B, t) => {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      last = t;
+      Models.animateHero(H, t, B.moving || 0, dt, false, false, 0);
+    };
+    return { group, inner: H.group, update, armoured: false };
+  }
+
+  // The Shadow: your reflection. It stands where your mirror image stands (straight across the
+  // centre), throws your own light back at you, sends out dark pulses, and now and then trades places.
+  updateShadow(B, dt) {
+    const P = this.player, rage = B.hp < B.max * 0.5;
+    B.y = 0;
+    const A = B.act;
+    if (A && A.type === 'swap') {
+      A.t += dt;
+      B.moving = 0;
+      if (A.t >= 1.0 && !A.done) {
+        A.done = true;
+        const px = P.x, pz = P.z;
+        P.x = B.x;
+        P.z = B.z;
+        B.x = px;
+        B.z = pz;
+        P.invuln = Math.max(P.invuln, 0.6);
+        this.collide(P, 0.45);
+        this.app.flash(0.35);
+        this.app.sfx.play('portal');
+        this.rings.spawn(P.x, P.z, 3, 0xb070ff, 0.5);
+        this.rings.spawn(B.x, B.z, 3, 0xb070ff, 0.5);
+      }
+      if (A.t > 1.3) B.act = null;
+    } else {
+      let mx = -P.x, mz = -P.z;
+      if (Math.hypot(mx - P.x, mz - P.z) < 5) {
+        // near the centre it keeps a few steps away
+        const a = Math.atan2(P.z, P.x) + Math.PI / 2;
+        mx = P.x + Math.cos(a) * 5;
+        mz = P.z + Math.sin(a) * 5;
+      }
+      const dx = mx - B.x, dz = mz - B.z, d = Math.hypot(dx, dz);
+      const spd = (rage ? 1.15 : 0.95) * this.stats.speed;
+      if (d > 0.2) {
+        const st = Math.min(d, spd * dt);
+        B.x += (dx / d) * st;
+        B.z += (dz / d) * st;
+      }
+      B.moving = d > 0.4 ? 1 : 0;
+    }
+    const tx = P.x - B.x, tz = P.z - B.z, td = Math.hypot(tx, tz) || 1;
+    B.yaw = angleLerp(B.yaw, Math.atan2(tx, tz), 1 - Math.exp(-8 * dt));
+    this.collide(B, B.r * 0.6);
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 2) {
+      B.x *= (ARENA_R - 2) / rr;
+      B.z *= (ARENA_R - 2) / rr;
+    }
+    if (this.phase !== 'play' || (A && A.type === 'swap')) return;
+    // hide from it and it comes for you: untouched for a while, it steps through the mirror to your side
+    B.calm = B.hp < (B.prevHp ?? B.hp) ? 0 : (B.calm || 0) + dt;
+    B.prevHp = B.hp;
+    if (B.calm > 9) {
+      B.calm = 0;
+      const a = rand(0, TAU);
+      this.particles.burst(B.x, 1.2, B.z, 0xb070ff, 24, 6, 0.15, 0.5, 2);
+      B.x = clamp(P.x + Math.cos(a) * 5.5, -ARENA_R + 3, ARENA_R - 3);
+      B.z = clamp(P.z + Math.sin(a) * 5.5, -ARENA_R + 3, ARENA_R - 3);
+      this.particles.burst(B.x, 1.2, B.z, 0xb070ff, 24, 6, 0.15, 0.5, 2);
+      this.rings.spawn(B.x, B.z, 3, 0xb070ff, 0.5);
+      this.app.ui.toast('Your Shadow steps through the mirror…', 1.6);
+      this.app.sfx.play('portal');
+    }
+    // your own bolts, turned against you
+    B.volleyCd -= dt;
+    if (B.volleyCd <= 0) {
+      B.volleyCd = rage ? 0.9 : 1.3;
+      const a = Math.atan2(tx, tz);
+      for (let i = -1; i <= 1; i++) this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a + i * 0.12) * 11, vz: Math.cos(a + i * 0.12) * 11, dmg: 8, life: 4 });
+    }
+    // a pulse of dark light
+    B.ringCd -= dt;
+    if (B.ringCd <= 0) {
+      B.ringCd = rage ? 4.5 : 6.5;
+      const n = rage ? 20 : 14, off = rand(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = off + (i / n) * TAU;
+        this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 6, vz: Math.cos(a) * 6, dmg: 9, life: 4 });
+      }
+      this.app.sfx.play('bossfire');
+    }
+    // trading places: a warning ring under you both, then the world flips
+    B.chargeCd -= dt;
+    if (B.chargeCd <= 0 && td > 6) {
+      B.chargeCd = rage ? 7 : 10;
+      B.act = { type: 'swap', t: 0 };
+      this.twists.hazards.push({ x: P.x, z: P.z, r: 1.6, t: 0, delay: 1, dmg: 0, ring: true });
+      this.twists.hazards.push({ x: B.x, z: B.z, r: 1.6, t: 0, delay: 1, dmg: 0, ring: true });
+      this.app.ui.banner('MIRROR', 'It is about to trade places with you', 1.2);
+      this.app.sfx.play('alarm');
+    }
+    // reflections come to its side
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 7 : 9;
+      for (let i = 0; i < 4; i++) this.spawn('scaleling', B.x + rand(-3, 3), B.z + rand(-3, 3));
+    }
+    if (td < B.r + 0.6) this.damagePlayer(12);
   }
 
   // Solar Sentinel: floats round you at a distance; throws rings of fire from its own heart, sweeps
@@ -2822,7 +2963,7 @@ export class Mission {
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ⏱ ' + fmtTime(this.t);
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
-    return 'MOTHERSHIP ARRIVES  ' + fmtTime(o.at - this.t);
+    return (o.arrive || 'MOTHERSHIP ARRIVES') + '  ' + fmtTime(o.at - this.t);
   }
 
   win() {
@@ -2903,8 +3044,8 @@ export class Mission {
       let progress;
       if (o.type === 'boss') {
         progress = this.boss
-          ? { label: this.boss.dead ? 'Mothership destroyed' : `Mothership ${Math.max(1, Math.round((this.boss.hp / this.boss.max) * 100))}% left`, v: 1 - this.boss.hp / this.boss.max }
-          : { label: 'The mothership had not arrived yet', v: clamp(this.t / o.at, 0, 1) * 0.3 };
+          ? { label: this.boss.dead ? `${o.label || 'Mothership'} destroyed` : `${o.label || 'Mothership'} ${Math.max(1, Math.round((this.boss.hp / this.boss.max) * 100))}% left`, v: 1 - this.boss.hp / this.boss.max }
+          : { label: `${o.label || 'The mothership'} had not come yet`, v: clamp(this.t / o.at, 0, 1) * 0.3 };
       } else if (o.type === 'vents') {
         const n = this.vents.length;
         progress = { label: `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };

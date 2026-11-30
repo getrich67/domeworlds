@@ -151,6 +151,7 @@ export const BOSSES = {
   praetor: { name: 'MANTID PRAETOR', hp: 1650, flying: false, y: 0, r: 2.0, sub: 'The keeper of the Face rises from the hive' },
   seer: { name: 'MANTID SEER', hp: 1800, flying: true, y: 3.6, r: 2.2, sub: 'It speaks to the mountain, and the mountain answers' },
   sentinel: { name: 'SOLAR SENTINEL', hp: 3400, flying: true, y: 3.4, r: 2.6, sub: "The keeper of the sun's heart" },
+  shadow: { name: 'SHADOW', hp: 2600, flying: false, y: 0, r: 1.0, sub: 'Your own reflection. It knows every move you make' },
   queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
 };
 
@@ -176,6 +177,12 @@ export const THEMES = {
     ground: [0x8a3a08, 0xe8962c], accent: 0xffd27a,
     hemi: [0xffd0a0, 0x401404, 1.0], sun: [0xffe0b0, 1.3], decor: 'sun', pad: 50,
     tints: { swarmer: [1.8, 0.85, 0.35] }, // the hatchlings of the sun burn orange
+  },
+  moon: {
+    sky: 0x05070f, fog: 0x0e1630, fogNear: 30, fogFar: 92,
+    ground: [0x4a5468, 0xaab4cc], accent: 0xb8d4ff,
+    hemi: [0xc8d8ff, 0x101830, 0.95], sun: [0xd8e4ff, 1.15], decor: 'moon', pad: 45,
+    silver: 0xb8c8e8, // everything in the mirror is a silver reflection
   },
   // Mars: red dust under a dark rust sky
   cydonia: {
@@ -279,6 +286,23 @@ export const MISSIONS = {
       { t: 44, type: 'runner' },
     ],
   },
+  EM: {
+    id: 'EM', world: 'earth', num: 2, tier: 3, trial: 'moon', name: 'Mirror of the Moon', theme: 'moon', hpMul: 1.35, requires: 'E3',
+    brief: 'In the Moon everything stands twice. At its heart your own reflection waits for you.',
+    obj: { type: 'boss', at: 60, boss: 'shadow', arrive: 'YOUR SHADOW WAKES IN', label: 'Your Shadow' }, goal: 'Hold out a minute, then defeat your own Shadow',
+    shard: '+15 health in every battle', elites: ['scaleling', 'brute'],
+    waves: [
+      { t: 0, rate: 1.3, mix: { scaleling: 0.6, spitter: 0.2, swarmer: 0.2 } },
+      { t: 25, rate: 2.0, mix: { scaleling: 0.45, spitter: 0.2, splitter: 0.15, swarmer: 0.2 } },
+      { t: 55, rate: 1.1, mix: { scaleling: 0.6, spitter: 0.2, swarmer: 0.2 } },
+    ],
+    portals: [[[-22, 0], [22, 0]]],
+    events: [
+      { t: 20, type: 'ring', enemy: 'scaleling', count: 20 },
+      { t: 35, type: 'runner' },
+      { t: 48, type: 'gemrain' },
+    ],
+  },
   // ---- Mars: the Mantid hive (World II)
   M1: {
     id: 'M1', world: 'mars', num: 1, tier: 4, name: 'The Face of Cydonia', theme: 'cydonia', hpMul: 1.45, requires: 'E3',
@@ -354,7 +378,7 @@ export const MISSIONS = {
 export const WORLDS = [
   {
     id: 'earth', name: 'Earth', tag: 'World I · Home', color: 0x2f86d6, land: 0x58b85c, pos: [0, 3.2, 3], r: 4.4, open: true,
-    missions: ['E1', 'E2', 'E3'], trials: ['ES'], lore: 'Home world. The Draco are landing at the old sites.',
+    missions: ['E1', 'E2', 'E3'], trials: ['ES', 'EM'], lore: 'Home world. The Draco are landing at the old sites.',
     sites: { E1: [-1.5, 0.9], E2: [1.7, -1.6], E3: [0.9, 2.0] },
   },
   {
