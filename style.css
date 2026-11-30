@@ -885,3 +885,6 @@ body.scan .scanfx { display: block; }
 
 /* the camera pad steps aside while a card is open (it sits before the card in the page, so ~ cannot reach it) */
 .layer:has(> #owSheet:not(.hidden)) > .camctl { display: none; }
+
+/* the world view keeps its stacking to itself: its top bar and its card's handle can never rise above a panel (the Guide, the Ark, the Council ...) */
+#ow { isolation: isolate; }
