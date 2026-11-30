@@ -48,6 +48,14 @@ export class Input {
       j.ox = j.cx = e.clientX;
       j.oy = j.cy = e.clientY;
       j.x = j.y = 0;
+      j.t0 = performance.now();
+      j.moved = 0;
+      // a quick tap then a touch again close by: dash (the thumb that steers never has to leave)
+      const tap = this.lastTap;
+      if (j.type === 'touch' && tap && j.t0 - tap.t < 300 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 70) {
+        this.lastTap = null;
+        if (app.mission && !app.paused) app.mission.dash();
+      }
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch (err) { /* ignore */ }
@@ -62,6 +70,7 @@ export class Input {
       j.cx = e.clientX;
       j.cy = e.clientY;
       if (j.type === 'mouse') return;
+      j.moved = Math.max(j.moved || 0, Math.hypot(e.clientX - j.ox, e.clientY - j.oy));
       let dx = e.clientX - j.ox, dy = e.clientY - j.oy;
       const d = Math.hypot(dx, dy);
       const R = this.radius;
@@ -77,7 +86,12 @@ export class Input {
       this.draw();
     });
     const end = (e) => {
-      if (e.pointerId === this.joy.id) this.release();
+      const j = this.joy;
+      if (e.pointerId !== j.id) return;
+      // remember a short, still touch: the first half of a double-tap
+      const short = j.type === 'touch' && e.type === 'pointerup' && performance.now() - (j.t0 || 0) < 220 && (j.moved || 0) < 16;
+      this.lastTap = short ? { t: performance.now(), x: e.clientX, y: e.clientY } : null;
+      this.release();
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);

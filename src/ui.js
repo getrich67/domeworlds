@@ -180,6 +180,7 @@ export class UI {
     this.cache = {};
     this.bannerT = 0;
     $('hPause').onclick = () => app.pause(true);
+    document.body.classList.toggle('touch', !!app.isMobile);
     press($('hUlt'), () => app.useUlt());
     press($('hDash'), () => app.mission && !app.paused && app.mission.dash());
     $('pResume').onclick = () => app.pause(false);
@@ -382,7 +383,7 @@ export class UI {
     $('hUltT').innerHTML = m.heroDef.ultName;
     $('hUlt').style.setProperty('--c', m.heroDef.color);
     $('hDash').style.setProperty('--c', m.heroDef.color);
-    $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '' : '<small>Shift</small>');
+    $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '<small>or 2× tap</small>' : '<small>Shift</small>');
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);
     this.ultCue(m);
