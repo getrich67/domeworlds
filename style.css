@@ -315,6 +315,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 /* damage numbers */
 #floaters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .fl { position: absolute; left: 0; top: 0; opacity: 0; font-weight: 900; font-size: 13px; color: #fff; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, 0.8); will-change: transform, opacity; }
+.fl.hurt { font-size: 16px; color: #ff5a6e; text-shadow: 0 1px 0 #3a0010, 0 0 10px rgba(255, 40, 70, 0.8); }
 .fl.crit { font-size: 19px; color: #ffd84d; text-shadow: 0 1px 0 #7a3a00, 0 0 10px rgba(255, 170, 40, 0.9); }
 
 /* combo */
@@ -761,3 +762,13 @@ body.scan .scanfx { display: block; }
 /* during a camera moment (intro, boss reveal, the end) the HUD fades out under the letterbox */
 #hud > * { transition: opacity 0.35s ease; }
 #hud.cine > * { opacity: 0 !important; pointer-events: none !important; }
+
+/* the dash button: its ring fills as the dash comes back */
+.dashbtn { position: absolute; right: calc(var(--safe-r) + 116px); bottom: calc(var(--safe-b) + 32px); width: 58px; height: 58px; border-radius: 50%; border: 0; padding: 0; background: conic-gradient(var(--c, var(--cyan)) var(--p, 100%), rgba(255, 255, 255, 0.1) 0); display: grid; place-items: center; cursor: pointer; }
+.dashbtn span { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #1a2a52, #070d22); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; letter-spacing: 0.1em; color: #8fa0c4; line-height: 1.1; }
+.dashbtn span small { font-size: 8px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.7; }
+.dashbtn.ready span { color: #fff; box-shadow: inset 0 0 12px color-mix(in srgb, var(--c, var(--cyan)) 45%, transparent); }
+/* health running low: a red edge that beats */
+.lowhp { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; box-shadow: inset 0 0 70px 6px rgba(255, 30, 60, 0.55); }
+.lowhp.on { opacity: calc(0.35 + var(--k, 0) * 0.65); animation: lowhp 0.9s ease-in-out infinite; }
+@keyframes lowhp { 50% { box-shadow: inset 0 0 110px 16px rgba(255, 30, 60, 0.7); } }

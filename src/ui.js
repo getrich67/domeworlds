@@ -40,6 +40,8 @@ export class UI {
           <div class="hpowers" id="hPowers"></div>
         </div>
         <button class="ult" id="hUlt"><span id="hUltT"></span></button>
+        <button class="dashbtn" id="hDash"><span id="hDashT">DASH</span></button>
+        <div class="lowhp" id="hLow"></div>
         <div class="ultglow" id="hUltGlow"></div>
         <div class="ultcue" id="hUltCue"></div>
       </div>
@@ -162,6 +164,7 @@ export class UI {
     this.bannerT = 0;
     $('hPause').onclick = () => app.pause(true);
     $('hUlt').onclick = () => app.useUlt();
+    $('hDash').onclick = () => app.mission && !app.paused && app.mission.dash();
     $('pResume').onclick = () => app.pause(false);
     $('pQuit').onclick = () => app.quitMission();
     $('pSound').onclick = () => this.openSound();
@@ -266,6 +269,8 @@ export class UI {
     this.show('hud');
     $('hUltT').innerHTML = m.heroDef.ultName;
     $('hUlt').style.setProperty('--c', m.heroDef.color);
+    $('hDash').style.setProperty('--c', m.heroDef.color);
+    $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '' : '<small>Shift</small>');
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').innerHTML = `<b>${m.heroDef.ultLabel || 'Ultimate'} ready</b><small>${this.app.isMobile ? 'tap the round button' : 'double right-click · or Space'}</small>`;
@@ -289,6 +294,18 @@ export class UI {
       el.classList.toggle('ready', v >= 100);
     });
     this.set('hUlt', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
+    const dashP = m.dashMax ? Math.round((1 - (m.dashCd || 0) / m.dashMax) * 100) : 100;
+    this.set('hDash', 'p', dashP, (el, v) => {
+      el.style.setProperty('--p', v + '%');
+      el.classList.toggle('ready', v >= 100);
+    });
+    this.set('hDash', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
+    // health running low: the screen's edge beats red, harder the lower it goes
+    const hpR = m.hp / m.stats.maxHp;
+    this.set('hLow', 'k', hpR < 0.35 && m.phase === 'play' ? Math.round((1 - hpR / 0.35) * 10) / 10 : -1, (el, v) => {
+      el.classList.toggle('on', v >= 0);
+      el.style.setProperty('--k', Math.max(0, v));
+    });
     const ready = ultP >= 100 && m.phase === 'play' && !m.player.dead;
     this.set('hUltCue', 'on', ready, (el, v) => {
       el.classList.toggle('on', v);
@@ -695,7 +712,7 @@ export class UI {
       const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
       if (el._txt !== f.text || el._crit !== f.crit) {
         el.textContent = f.text;
-        el.className = 'fl' + (f.crit ? ' crit' : '');
+        el.className = 'fl' + (f.crit === 'hurt' ? ' hurt' : f.crit ? ' crit' : '');
         el._txt = f.text;
         el._crit = f.crit;
       }

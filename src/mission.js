@@ -9,6 +9,8 @@ import { Twists } from './twists.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
+// the dash: how long it lasts, how fast it goes, how long until the next one
+const DASH_TIME = 0.17, DASH_SPEED = 27, DASH_COOLDOWN = 1.6;
 const CS = 2.5; // spatial grid cell size
 const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
 const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
@@ -114,8 +116,8 @@ export class Mission {
       this.app.ui.banner(this.def.name.toUpperCase(), this.def.goal + (this.diffIdx ? ' · ' + this.diff.name.toUpperCase() + ' MODE' : ''), 2.4);
       if ((app.save.hints || 0) < 5) {
         app.save.hints = (app.save.hints || 0) + 1;
-        const how = app.isMobile ? 'Drag anywhere to move · tap the round button for your ultimate'
-          : 'Hold the mouse to run toward it, or WASD · Space = ultimate';
+        const how = app.isMobile ? 'Drag anywhere to move · DASH to dodge · the round button for your ultimate'
+          : 'Hold the mouse to run toward it, or WASD · Shift = dash · Space = ultimate';
         setTimeout(() => app.ui.toast(how, 4), 2600);
       }
     }
@@ -154,6 +156,7 @@ export class Mission {
     this.hero.group.scale.setScalar(1.3);
     sc.add(this.hero.group);
     this.pool = Models.lightPool(this.heroDef.color);
+    this.heroCol = new THREE.Color(this.heroDef.color);
     this.pool.material.color.copy(glow(this.heroDef.color, 0.32));
     {
       const shade = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }));
@@ -634,7 +637,7 @@ export class Mission {
   floater(x, y, z, v, crit) {
     if (this.floaters.length > 40) return;
     if (!crit && Math.random() > (this.app.isMobile ? 0.3 : 0.6)) return;
-    this.floaters.push({ x: x + rand(-0.3, 0.3), y, z, text: String(Math.round(v)), crit, t: 0 });
+    this.floaters.push({ x: x + rand(-0.3, 0.3), y, z, text: (crit === 'hurt' ? '-' : '') + Math.max(1, Math.round(v)), crit, t: 0 });
   }
 
   // ---------------------------------------------------------------- spatial grid
@@ -702,6 +705,25 @@ export class Mission {
     }
     P.vx = damp(P.vx, tx, steer ? 22 : 16, dt);
     P.vz = damp(P.vz, tz, steer ? 22 : 16, dt);
+    this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      const D = this.dashDir;
+      P.vx = D.x * DASH_SPEED;
+      P.vz = D.z * DASH_SPEED;
+      // a streak of light behind, and afterimages of the hero
+      this.particles.burst(P.x, 0.9, P.z, this.heroCol, 3, 1.2, 0.15, 0.35, 0.5);
+      this.ghostT -= dt;
+      if (this.ghostT <= 0) {
+        this.ghostT = 0.05;
+        this.dropGhost();
+      }
+      // out of the dash at full running speed, the way it went
+      if (this.dashT <= 0) {
+        P.vx = D.x * sp;
+        P.vz = D.z * sp;
+      }
+    }
     P.x += P.vx * dt;
     P.z += P.vz * dt;
     const r = Math.hypot(P.x, P.z);
@@ -716,10 +738,11 @@ export class Mission {
         P.z = (P.z / d) * 2.4;
       }
     }
-    this.collide(P, 0.45);
+    if (!(this.dashT > 0)) this.collide(P, 0.45); // a dash passes through the crowd
     const spd = Math.hypot(P.vx, P.vz);
     P.moving = spd / sp;
-    if (spd > 0.4 || steer) {
+    if (this.dashT > 0) P.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
+    else if (spd > 0.4 || steer) {
       // face where you steer, not where the run still carries you
       const want = steer ? Math.atan2(mv.x, mv.z) : Math.atan2(P.vx, P.vz);
       const diff = angleLerp(0, want - P.yaw, 1);
@@ -753,6 +776,63 @@ export class Mission {
     return false;
   }
 
+  // the dash: a quick burst the way you steer (or face), untouchable for a moment, then a short wait
+  dash() {
+    const P = this.player;
+    if (this.phase !== 'play' || P.dead || (this.dashCd || 0) > 0 || this.app.paused || this.cine) return false;
+    const mv = this.app.input.move(this);
+    let dx = mv.x, dz = mv.z;
+    if (Math.hypot(dx, dz) < 0.1) {
+      dx = Math.sin(P.yaw);
+      dz = Math.cos(P.yaw);
+    }
+    const l = Math.hypot(dx, dz) || 1;
+    this.dashDir = { x: dx / l, z: dz / l };
+    this.dashT = DASH_TIME;
+    this.dashMax = DASH_COOLDOWN;
+    this.dashCd = DASH_COOLDOWN;
+    this.ghostT = 0;
+    P.invuln = Math.max(P.invuln, DASH_TIME + 0.15);
+    P.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
+    this.rings.spawn(P.x, P.z, 2.2, this.heroCol, 0.3);
+    this.particles.burst(P.x, 0.4, P.z, this.heroCol, 10, 4, 0.12, 0.35, 0.6);
+    this.kick(0.03);
+    this.app.sfx.play('whoosh');
+    return true;
+  }
+
+  // three see-through copies of the hero, left behind along a dash and fading
+  dropGhost() {
+    if (!this.ghosts) {
+      this.ghosts = [0, 1, 2, 3].map(() => {
+        const g = this.hero.group.clone(true);
+        const mat = new THREE.MeshBasicMaterial({ color: this.heroCol.clone().multiplyScalar(1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        g.traverse((o) => {
+          if (o.isMesh) o.material = mat;
+          else if (o.isSprite || o.isPoints || o.isLine) o.visible = false;
+        });
+        g.visible = false;
+        this.scene.add(g);
+        return { g, mat, t: 1 };
+      });
+      this.ghostI = 0;
+    }
+    const G = this.ghosts[this.ghostI++ % this.ghosts.length];
+    G.g.position.copy(this.hero.group.position);
+    G.g.rotation.copy(this.hero.group.rotation);
+    G.g.visible = true;
+    G.t = 0;
+  }
+
+  updateGhosts(dt) {
+    for (const G of this.ghosts || []) {
+      if (!G.g.visible) continue;
+      G.t += dt;
+      G.mat.opacity = 0.5 * Math.max(0, 1 - G.t / 0.32);
+      if (G.t >= 0.32) G.g.visible = false;
+    }
+  }
+
   damagePlayer(d) {
     const P = this.player;
     if (P.invuln > 0 || P.dead || this.phase !== 'play') return;
@@ -768,6 +848,11 @@ export class Mission {
     this.shake = Math.max(this.shake, 0.35);
     this.app.sfx.play('hurt');
     this.app.ui.hurt();
+    const taken = d * this.stats.armor;
+    this.hitstop = Math.max(this.hitstop, taken >= 15 ? 0.07 : 0.035);
+    this.rings.spawn(P.x, P.z, 2.4, 0xff3050, 0.3);
+    this.particles.burst(P.x, 1.2, P.z, 0xff4060, 8, 4.5, 0.12, 0.4, 2);
+    this.floater(P.x, 2.7, P.z, taken, 'hurt');
     if (this.hp <= 0) {
       this.hp = 0;
       this.lose('Your light went out');
@@ -3372,6 +3457,7 @@ export class Mission {
   // (bloom, exposure, sparks and rings), so the hero and the enemies always read. The Glow setting
   // (Full / Balanced / Soft) sets how far it goes.
   updateClarity() {
+    this.updateGhosts(this.realDt || 1 / 60);
     const rdt = this.realDt || 1 / 60, P = this.player, app = this.app;
     const G = { full: 1, balanced: 0.82, soft: 0.62 }[app.save.glow] ?? 0.82;
     const want = clamp((this.particles.p.length / this.particles.max) * 0.6 + (this.pickups.length / 240) * 0.35 + (this.query(P.x, P.z, 9).length / 45) * 0.4 + (this.powers.haste > 0 ? 0.1 : 0), 0, 1);
