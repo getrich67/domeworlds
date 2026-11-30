@@ -831,3 +831,20 @@ body.scan .scanfx { display: block; }
 
 /* on a phone the open card covers the world: make it solid enough to read at a glance */
 @media (max-aspect-ratio: 1/1) { .sheet { background: linear-gradient(165deg, rgba(18, 30, 64, 0.95), rgba(6, 10, 26, 0.97) 55%); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* ---- minimise any card: only its title bar stays, the world is all in view ---- */
+.headbtns { display: flex; gap: 8px; flex: none; }
+.minbtn { font-size: 15px; }
+.sheet.mini { max-height: none !important; overflow: hidden; cursor: pointer; }
+.sheet.mini > :not(.sheet-head):not(.sheet-grab) { display: none !important; }
+.sheet.mini .sheet-head p { display: none; }
+.sheet.mini .sheet-head h3 { font-size: 18px; }
+.sheet.mini .sheet-head { align-items: center; }
+@media (max-aspect-ratio: 1/1) {
+  .sheet { max-height: calc(100% - var(--safe-t) - 62px); }
+  .sheet.mini { padding-bottom: calc(var(--safe-b) + 10px); }
+}
+@media (min-aspect-ratio: 1/1) { .sheet.mini { padding-bottom: 12px; } }
+/* the world's tags pass under the top bar, never over it */
+.ow-top { z-index: 3; }
+.ow-top .icon-btn, .ow-top .cry { background: rgba(5, 10, 26, 0.86); }

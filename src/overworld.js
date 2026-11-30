@@ -3646,7 +3646,8 @@ export class Overworld {
     this.pitch = damp(this.pitch, this.pitchTarget, 6, dt);
 
     const cam = this.camera;
-    const sheetOpen = !!this.sel && !chase && !L;
+    // (a minimised card is only a bar: the world goes back to the middle)
+    const sheetOpen = !!this.sel && !chase && !L && !document.body.classList.contains('sheet-mini');
     // the world card covers one side of the screen (the bottom on a phone): the picture is shifted
     // on screen, not the aim, so the world sits beside the card from any angle, even straight above
     const lookDrop = sheetOpen && this.portrait ? 0.24 : 0;

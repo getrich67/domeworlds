@@ -270,18 +270,27 @@ export class UI {
   }
   hide(id) {
     $(id).classList.add('hidden');
-    if (id === 'owSheet') document.body.classList.remove('sheet-open');
+    if (id === 'owSheet') {
+      document.body.classList.remove('sheet-open', 'sheet-mini');
+      $('owSheet').classList.remove('mini');
+    }
   }
 
-  // On a phone held upright the card is a bottom sheet. It opens full, so everything on it is in
-  // view; tap its handle (or drag it down) to fold it to half and see the world, up to open it again.
+  // Every card can be minimised: a button beside ✕ folds it down to its title bar, so you can look
+  // at the world without losing the card; tap the bar (or the button again) to open it. On a phone
+  // its handle does the same: drag it down to fold, up to open.
   prepSheet(fresh) {
     const el = $('owSheet');
     document.body.classList.add('sheet-open');
+    // a different card (another world, place or luminary) always opens unfolded
+    const key = (el.querySelector('.sheet-head h3') || {}).textContent || '';
+    if (fresh || key !== el.dataset.key) this.sheetMini(false);
+    el.dataset.key = key;
+    if (fresh) el.scrollTop = 0;
     if (!el.querySelector('.sheet-grab')) {
       const g = document.createElement('button');
       g.className = 'sheet-grab';
-      g.setAttribute('aria-label', 'Show more');
+      g.setAttribute('aria-label', 'Fold or open the card');
       g.innerHTML = '<i></i>';
       el.prepend(g);
       let y0 = null;
@@ -294,15 +303,39 @@ export class UI {
       g.onpointerup = (e) => {
         const dy = y0 === null ? 0 : e.clientY - y0;
         y0 = null;
-        if (Math.abs(dy) < 10) el.classList.toggle('full');
-        else if (dy < 0) el.classList.add('full');
-        else if (el.classList.contains('full')) el.classList.remove('full');
-        else if ($('owClose')) $('owClose').click();
+        this.sheetMini(Math.abs(dy) < 10 ? !el.classList.contains('mini') : dy > 0);
       };
     }
-    if (fresh) {
-      el.classList.add('full');
-      el.scrollTop = 0;
+    // the minimise button, beside ✕
+    const head = el.querySelector('.sheet-head'), x = head && head.querySelector('.x');
+    if (x && !head.querySelector('.minbtn')) {
+      const grp = document.createElement('div');
+      grp.className = 'headbtns';
+      const mb = document.createElement('button');
+      mb.className = 'icon-btn minbtn';
+      mb.setAttribute('aria-label', 'Minimise');
+      mb.onclick = (e) => {
+        e.stopPropagation();
+        this.sheetMini(!el.classList.contains('mini'));
+      };
+      x.replaceWith(grp);
+      grp.append(mb, x);
+      // folded, the whole title bar opens it again
+      head.onclick = (e) => {
+        if (el.classList.contains('mini') && !e.target.closest('.x')) this.sheetMini(false);
+      };
+    }
+    this.sheetMini(el.classList.contains('mini'));
+  }
+
+  sheetMini(on) {
+    const el = $('owSheet');
+    el.classList.toggle('mini', on);
+    document.body.classList.toggle('sheet-mini', on);
+    const mb = el.querySelector('.minbtn');
+    if (mb) {
+      mb.textContent = on ? '▴' : '▾';
+      mb.title = on ? 'Open the card' : 'Minimise: see the world';
     }
   }
   set(id, key, val, fn) {
