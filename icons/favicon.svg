@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+      <linearGradient id="lwDome" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="46"><stop offset="0" stop-color="#fff6dc"/><stop offset=".5" stop-color="#ffd27a"/><stop offset="1" stop-color="#6fe7ff"/></linearGradient>
+      <linearGradient id="lwHz" gradientUnits="userSpaceOnUse" x1="3" y1="0" x2="61" y2="0"><stop offset="0" stop-color="#6fe7ff" stop-opacity="0"/><stop offset=".5" stop-color="#6fe7ff"/><stop offset="1" stop-color="#6fe7ff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="lwBeam" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="45"><stop offset="0" stop-color="#fff6dc"/><stop offset="1" stop-color="#ffd27a" stop-opacity=".25"/></linearGradient>
+      <radialGradient id="lwIn" gradientUnits="userSpaceOnUse" cx="32" cy="44" r="19"><stop offset="0" stop-color="#3a2f12" stop-opacity=".9"/><stop offset=".55" stop-color="#0d1838" stop-opacity=".92"/><stop offset="1" stop-color="#07102a" stop-opacity=".95"/></radialGradient>
+      <radialGradient id="lwPl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#eafcff"/><stop offset=".5" stop-color="#6fe7ff"/><stop offset="1" stop-color="#1b5d8a"/></radialGradient>
+      <radialGradient id="lwGlow" gradientUnits="userSpaceOnUse" cx="32" cy="16" r="12"><stop offset="0" stop-color="#ffd27a" stop-opacity=".45"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+          <radialGradient id="tile" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#16234f"/><stop offset="1" stop-color="#060918"/></radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tile)"/>
+  <svg x="1" y="6" width="62" height="50" viewBox="2 2 60 48">
+        <circle cx="32" cy="16" r="12" fill="url(#lwGlow)"/>
+        <g transform="translate(32 40) rotate(-14)"><path d="M-27 0A27 6.5 0 0 1 27 0" fill="none" stroke="#ffd27a" stroke-opacity=".38" stroke-width="1.3"/></g>
+        <path d="M13 44A19 19 0 0 1 51 44Z" fill="url(#lwIn)"/>
+        <path d="M23.5 44A8.5 19 0 0 1 40.5 44" fill="none" stroke="#6fe7ff" stroke-opacity=".55" stroke-width="1.2"/>
+        <path d="M15.3 35A16.7 2.6 0 0 0 48.7 35" fill="none" stroke="#6fe7ff" stroke-opacity=".45" stroke-width="1.1"/>
+        <path d="M32 27V44" stroke="url(#lwBeam)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M3 44H61" stroke="url(#lwHz)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M13 44A19 19 0 0 1 51 44" fill="none" stroke="url(#lwDome)" stroke-width="3.6" stroke-linecap="round"/>
+        <g transform="translate(32 40) rotate(-14)"><path d="M27 0A27 6.5 0 0 1 -27 0" fill="none" stroke="#ffd27a" stroke-opacity=".85" stroke-width="1.5"/><circle cx="24.5" cy="2.75" r="3.4" fill="url(#lwPl)"/></g>
+        <path d="M32 4C33.1 12.2 34.6 15.3 42.5 16.5 34.6 17.7 33.1 20.8 32 29 30.9 20.8 29.4 17.7 21.5 16.5 29.4 15.3 30.9 12.2 32 4Z" fill="#fff6dc"/>
+      </svg>
+</svg>

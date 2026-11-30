@@ -14,6 +14,7 @@ const fresh = () => ({
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
+  codeAt: 0, nudgeAt: 0, // this device: last backup code copied, last "keep it safe" reminder
   updated: 0,
 });
 
@@ -100,6 +101,8 @@ export function sanitize(d) {
   f.found = sites(d.found);
   f.solved = sites(d.solved);
   f.lastSeen = int(d.lastSeen, 0, Date.now());
+  f.codeAt = int(d.codeAt, 0, Date.now());
+  f.nudgeAt = int(d.nudgeAt, 0, Date.now());
   f.updated = int(d.updated, 0, Date.now());
   f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
   return f;

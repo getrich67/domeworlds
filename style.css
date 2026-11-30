@@ -909,3 +909,13 @@ body.scan .scanfx { display: block; }
 .touch .dashbtn span small { font-size: 8px; letter-spacing: 0.04em; margin-top: 1px; }
 .touch .dashbtn::before, .touch .ult::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
 .touch .ult::before { inset: -10px; }
+
+/* "keep your progress safe": a small card on the map, never over a panel */
+.keepnote { position: absolute; left: 50%; top: calc(var(--safe-t) + 66px); transform: translate(-50%, -14px); width: min(400px, 92vw); padding: 14px 16px 12px; border-radius: 16px; background: rgba(8, 18, 44, 0.96); border: 1px solid rgba(255, 210, 122, 0.55); box-shadow: 0 12px 44px rgba(0, 0, 0, 0.55); text-align: center; display: flex; flex-direction: column; gap: 4px; opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; z-index: 5; }
+.keepnote.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.keepnote b { color: #ffd27a; font-size: 15px; }
+.keepnote span { color: #cfe0ff; font-size: 13px; }
+.keepnote .btns { margin-top: 6px; }
+#ui:has(> .modal:not(.hidden)) .keepnote { display: none; }
+@media (max-aspect-ratio: 1/1) { .keepnote { top: calc(var(--safe-t) + 108px); } }
+@media (min-aspect-ratio: 1/1) { .keepnote { left: max(calc(var(--safe-l) + 70px + min(400px, 100% - 490px) / 2), calc((100% - var(--safe-r) - 412px) / 2)); width: min(400px, calc(100% - 490px)); } }

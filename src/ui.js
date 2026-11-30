@@ -1451,6 +1451,26 @@ export class UI {
     this.show('acct');
   }
 
+  // a reminder on the map: progress worth keeping, nothing keeping it yet
+  saveNudge() {
+    let el = $('keepNote');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'keepNote';
+      el.className = 'keepnote';
+      $('ui').appendChild(el);
+    }
+    const K = this.app.keep;
+    const how = K.ios ? 'Add the game to your Home Screen, or copy your save code.' : K.canInstall ? 'Install the game, or copy your save code.' : 'Browsers can clear saved games: copy your save code.';
+    el.innerHTML = `<b>Keep your progress safe</b><span>${how}</span><div class="btns"><button class="btn primary" id="keepGo">Keep it safe</button><button class="btn" id="keepLater">Later</button></div>`;
+    el.classList.add('on');
+    $('keepGo').onclick = () => {
+      el.classList.remove('on');
+      this.openAccount();
+    };
+    $('keepLater').onclick = () => el.classList.remove('on');
+  }
+
   refreshAccount() {
     if (!$('acct').classList.contains('hidden')) this.renderAccount();
   }
@@ -1474,9 +1494,19 @@ export class UI {
       acct = `<p>Signed in as <b id="acctName"></b> · ${C.lastSync ? 'synced ' + ago(C.lastSync) : 'not synced yet'}</p>
         <div class="btns"><button class="btn" id="acctSync">${C.busy ? 'Syncing…' : 'Sync now'}</button></div>`;
     }
-    const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+    const K = app.keep;
+    const days = S.codeAt ? Math.floor((Date.now() - S.codeAt) / 864e5) : -1;
+    let keep = '';
+    if (K.standalone) keep = '<p>✓ Installed as an app: it keeps your save.</p>';
+    else if (K.canInstall) keep = '<p>Install Domeworlds as an app: it opens full screen, and your save is kept.</p><div class="btns"><button class="btn primary" id="keepInstall">Install the game</button></div>';
+    else if (K.ios) keep = '<p>Safari clears the save of a site you have not opened for 7 days. Tap <b>Share</b>, then <b>Add to Home Screen</b>: the app keeps it.</p>';
+    else if (K.safari) keep = '<p>Safari clears the save of a site you have not opened for 7 days. Copy your save code below now and then.</p>';
+    else keep = '<p>Your save lives in this browser. Clearing its data would clear the save too: keep a save code.</p>';
+    if (K.persisted && !K.standalone) keep += '<p class="muted small">✓ This browser has agreed to keep the save.</p>';
+    keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
     $('acctBody').innerHTML = `
       <p class="muted">★ ${stars} stars · ◆ ${S.crystals} crystals · ${S.runs} runs · saved on this device</p>
+      <div class="asec"><h4>Keep this save safe</h4>${keep}</div>
       <div class="asec"><h4>Account</h4>${acct}</div>
       <div class="asec"><h4>Move to another device</h4>
         <p>Copy this code, then paste it on the other device under “Load a save code”.</p>
@@ -1485,8 +1515,13 @@ export class UI {
       <div class="asec"><h4>Load a save code</h4>
         <textarea id="codeIn" rows="3" placeholder="Paste a DW1… code here"></textarea>
         <div class="btns" id="codeBtns"><button class="btn" id="codeLoad">Load</button></div>
-        <p class="small" id="codeMsg"></p></div>
-      ${ios ? '<p class="muted small">On iPhone or iPad, add this page to your Home Screen so Safari keeps your save.</p>' : ''}`;
+        <p class="small" id="codeMsg"></p></div>`;
+    if ($('keepInstall')) {
+      $('keepInstall').onclick = async () => {
+        await K.install();
+        this.renderAccount();
+      };
+    }
     if ($('acctName')) $('acctName').textContent = C.name; // the name comes from the site: never as HTML
     $('codeOut').value = Save.exportCode(S);
     $('codeCopy').onclick = async () => {
@@ -1503,6 +1538,10 @@ export class UI {
         } catch (e2) { /* no clipboard in this frame */ }
       }
       $('codeCopy').textContent = ok ? 'Copied ✓' : 'Selected — press Ctrl+C';
+      if (ok) {
+        S.codeAt = Date.now();
+        Save.save();
+      }
     };
     $('codeLoad').onclick = () => {
       const r = Save.parseCode($('codeIn').value);

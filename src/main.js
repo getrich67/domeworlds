@@ -12,6 +12,7 @@ import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import * as Save from './save.js';
 import { Cloud } from './cloud.js';
+import { Keep } from './keep.js';
 import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, openWorlds } from './data.js';
 
 const params = new URLSearchParams(location.search);
@@ -104,6 +105,8 @@ class App {
 
     // account saves through the WordPress site, when the game is embedded there (off otherwise)
     this.cloud = new Cloud(this);
+    // keeping the save safe: storage that lasts, installing, a reminder to back up
+    this.keep = new Keep(this);
 
     // first visit: straight into the action, no menus
     const skip = params.has('map');
@@ -309,6 +312,7 @@ class App {
 
   // ------------------------------------------------------------ flow
   startMission(id, opts = {}) {
+    document.getElementById('keepNote')?.classList.remove('on');
     if (this.overworld) {
       this.overworld.dispose();
       this.overworld = null;
@@ -498,6 +502,7 @@ class App {
     if (r.won && r.diff) badges.push(['', 'HARD', 'NIGHTMARE'][r.diff] + ' CLEAR');
     r.badges = badges;
     Save.save();
+    if (r.won) this.keep.persist(); // progress worth keeping: ask the browser to keep it
     this.showHaul(() => this.afterResults(r, actions, unlocked, firstClear));
   }
 
@@ -543,6 +548,7 @@ class App {
       this.ui.openWorld(home);
     }
     if (boot) this.idleReward();
+    setTimeout(() => this.mode === 'overworld' && this.keep.nudge(), boot ? 6500 : 2200);
   }
 
   idleReward() {
