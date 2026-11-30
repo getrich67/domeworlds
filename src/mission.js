@@ -682,9 +682,17 @@ export class Mission {
     const mv = this.app.input.move(this);
     const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1);
     if (this.powers.haste > 0 && Math.random() < 0.5) this.particles.burst(P.x - P.vx * 0.04, 0.9, P.z - P.vz * 0.04, 0x7fe8ff, 1, 0.6, 0.1, 0.35, 0.2);
-    // quick but not instant acceleration reads as weight
-    P.vx = damp(P.vx, mv.x * sp, 11, dt);
-    P.vz = damp(P.vz, mv.z * sp, 11, dt);
+    // snappy: up to speed almost at once and quick to stop (a hint of weight, no slide)
+    const steer = Math.hypot(mv.x, mv.z) > 0.05, tx = mv.x * sp, tz = mv.z * sp;
+    const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz);
+    if (steer && cs > 0.8 && ts > 0.8 && (P.vx * tx + P.vz * tz) / (cs * ts) < 0.6) {
+      // a sharp turn: swing the run round to the new way instead of sliding through a stop
+      const k = 1 - Math.exp(-dt * 16), ux = lerp(P.vx / cs, tx / ts, k), uz = lerp(P.vz / cs, tz / ts, k), ul = Math.hypot(ux, uz) || 1;
+      P.vx = (ux / ul) * cs;
+      P.vz = (uz / ul) * cs;
+    }
+    P.vx = damp(P.vx, tx, steer ? 22 : 16, dt);
+    P.vz = damp(P.vz, tz, steer ? 22 : 16, dt);
     P.x += P.vx * dt;
     P.z += P.vz * dt;
     const r = Math.hypot(P.x, P.z);
@@ -702,10 +710,11 @@ export class Mission {
     this.collide(P, 0.45);
     const spd = Math.hypot(P.vx, P.vz);
     P.moving = spd / sp;
-    if (spd > 0.4) {
-      const want = Math.atan2(P.vx, P.vz);
+    if (spd > 0.4 || steer) {
+      // face where you steer, not where the run still carries you
+      const want = steer ? Math.atan2(mv.x, mv.z) : Math.atan2(P.vx, P.vz);
       const diff = angleLerp(0, want - P.yaw, 1);
-      P.yaw = angleLerp(P.yaw, want, 1 - Math.exp(-9 * dt));
+      P.yaw = angleLerp(P.yaw, want, 1 - Math.exp(-20 * dt));
       // bank into turns
       P.lean = damp(P.lean || 0, clamp(-diff * 0.7, -0.38, 0.38) * Math.min(1, P.moving), 8, dt);
     } else P.lean = damp(P.lean || 0, 0, 8, dt);
@@ -3356,7 +3365,7 @@ export class Mission {
     const cam = this.camera, P = this.player, B = this.boss;
     const rdt = this.realDt || 1 / 60;
     // look a little ahead of where the hero is running
-    let tgtx = P.x + P.vx * 0.3, tgtz = P.z + P.vz * 0.25;
+    let tgtx = P.x + P.vx * 0.18, tgtz = P.z + P.vz * 0.15;
     // during the boss fight, frame both the hero and the boss
     if (B && B.active) {
       tgtx += (B.x - P.x) * 0.35;
@@ -3368,7 +3377,7 @@ export class Mission {
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
-    let pitch = this.camPitch, yawOff = 0, follow = 5;
+    let pitch = this.camPitch, yawOff = 0, follow = 6.5;
     const C = this.cine;
     if (C) {
       C.t += rdt;

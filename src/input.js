@@ -114,24 +114,20 @@ export class Input {
         z += j.y * s;
       }
     } else if (j.id !== null && j.type === 'mouse' && mission) {
-      // run toward the ground point under the cursor; ease off when it is reached
+      // run the way the cursor points from the hero, as seen on screen. (Aiming at the ground under
+      // the cursor made the hero chase a target that slid as the camera followed: curved, late runs.)
+      // Full speed a short way out; it eases off as the cursor comes over the hero.
       const P = mission.player, cam = mission.camera;
       const rect = this.canvas.getBoundingClientRect();
-      const nx = ((j.cx - rect.left) / rect.width) * 2 - 1;
-      const ny = -((j.cy - rect.top) / rect.height) * 2 + 1;
-      const v = this._v.set(nx, ny, 0.5).unproject(cam);
-      const o = cam.position;
-      const dirY = v.y - o.y;
-      if (dirY < -1e-4) {
-        const t = -o.y / dirY;
-        const dx = o.x + (v.x - o.x) * t - P.x;
-        const dz = o.z + (v.z - o.z) * t - P.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.35) {
-          const s = Math.min(1, (d - 0.35) / 1.4) / d;
-          x += dx * s;
-          z += dz * s;
-        }
+      const hp = this._v.set(P.x, 0.6, P.z).project(cam);
+      const hx = rect.left + (hp.x * 0.5 + 0.5) * rect.width, hy = rect.top + (-hp.y * 0.5 + 0.5) * rect.height;
+      // the ground is foreshortened up the screen: a pixel up is further than a pixel across
+      const dx = j.cx - hx, dz = (j.cy - hy) / Math.max(0.4, Math.sin(mission.camPitch));
+      const d = Math.hypot(dx, dz), near = Math.min(rect.width, rect.height) * 0.045;
+      if (d > near * 0.35) {
+        const s = Math.min(1, (d - near * 0.35) / near) / d;
+        x += dx * s;
+        z += dz * s;
       }
       this.cursor.style.transform = `translate(${j.cx}px, ${j.cy}px) translate(-50%, -50%)`;
     }
