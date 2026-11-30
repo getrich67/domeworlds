@@ -1321,6 +1321,8 @@ export class WorldMap {
 
   // ---------------------------------------------------------------- input
   down(e) {
+    // a new gesture starts clean: fingers lifted in another view never reached this one
+    if (e.isPrimary) this.pointers.clear();
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey });
     this.glide.set(0, 0);
     this.lastPanT = performance.now();

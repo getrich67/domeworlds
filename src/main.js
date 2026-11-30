@@ -116,6 +116,15 @@ class App {
     setTimeout(() => loading.remove(), 800);
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
+    // if the phone drops the game's graphics (short of memory), save and come back rather than freeze
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      try {
+        this.saveNow();
+        this.ui.toast('Restoring the graphics…', 3);
+      } catch (err) { /* ignore */ }
+      setTimeout(() => location.reload(), 1200);
+    });
   }
 
   // ------------------------------------------------------------ sizing & quality
@@ -175,8 +184,31 @@ class App {
     this.perf(dt);
   }
   frame(dt) {
-    this.update(dt);
-    this.render();
+    try {
+      this.update(dt);
+    } catch (e) {
+      this.reportError(e);
+    }
+    try {
+      this.render();
+    } catch (e) {
+      this.reportError(e);
+    }
+  }
+
+  // An error in one frame must not freeze the game (before, it stopped every frame from being
+  // drawn: a frozen picture). It is shown once, briefly, so it can be screenshot and sent in.
+  reportError(e) {
+    const msg = String((e && e.message) || e).slice(0, 140);
+    this._errSeen = this._errSeen || new Set();
+    if (this._errSeen.has(msg)) return;
+    this._errSeen.add(msg);
+    console.error(e);
+    const at = (((e && e.stack) || '').match(/([a-z]+\.js)(?:\?[^:]*)?:(\d+)/i) || []).slice(1, 3).join(':');
+    const esc = (s) => s.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    try {
+      this.ui.toast(`Something went wrong (${esc(msg)}${at ? ' · ' + at : ''}). The game carried on; if it happens again, a screenshot of this helps.`, 7);
+    } catch (err) { /* ignore */ }
   }
   // a ripple across the screen (x, y from 0 to 1, from the bottom left)
   ripple(x = 0.5, y = 0.5) {

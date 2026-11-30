@@ -2913,6 +2913,12 @@ export class Overworld {
     }
     this.onDown = (e) => {
       if (this.app.mode !== 'overworld' || this.inSource) return;
+    // a new gesture starts clean: fingers lifted in another view never reached this one
+      if (e.isPrimary) {
+        touches.clear();
+        down = null;
+        this.dragging = false;
+      }
       if (this.gate) {
         this.gate.pointer(e, 'down');
         return;
@@ -3027,16 +3033,19 @@ export class Overworld {
       if (this.inHeart) {
         this.heart.up(e);
         down = null;
+        this.dragging = false;
         return;
       }
       if (this.inWorld) {
         this.worldMap.up(e);
         down = null;
+        this.dragging = false;
         return;
       }
       if (this.inside) {
         this.inner.up(e);
         down = null;
+        this.dragging = false;
         return;
       }
       if (!down || e.pointerId !== down.id) return;

@@ -233,6 +233,8 @@ export class SolHeart {
 
   // ---------------------------------------------------------------- input: drag to look round, zoom out to leave
   down(e) {
+    // a new gesture starts clean: fingers lifted in another view never reached this one
+    if (e.isPrimary) this.pointers.clear();
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
   }
 
