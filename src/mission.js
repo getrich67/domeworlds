@@ -250,6 +250,14 @@ export class Mission {
     this.strikeWarnB = add(new Batch(new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2), addMat(0xffb85a, 1.1, 0.5), 30));
     this.strikeB = add(new Batch(new THREE.IcosahedronGeometry(0.5, 1), addMat(0xffc070, 1.8, 1), 30));
     this.chakB = add(new Batch(new THREE.TorusGeometry(0.42, 0.09, 6, 22).rotateX(Math.PI / 2), addMat(0x9fe9ff, 2.0, 1), 24));
+    this.mines = [];
+    this.wisps = [];
+    this.wells = [];
+    this.mineB = add(new Batch(new THREE.OctahedronGeometry(0.32, 0), addMat(0xffe36b, 2.2, 1), 24));
+    this.mineRingB = add(new Batch(new THREE.RingGeometry(0.55, 0.68, 28).rotateX(-Math.PI / 2), addMat(0xffe36b, 1.4, 0.7), 24));
+    this.wispB = add(new Batch(new THREE.IcosahedronGeometry(0.2, 1), addMat(0xb8ffcf, 2.6, 1), 48));
+    this.wellB = add(new Batch(new THREE.RingGeometry(0.15, 1, 48, 1).rotateX(-Math.PI / 2), addMat(0x9a6aff, 1.1, 0.3), 6));
+    this.wellRimB = add(new Batch(new THREE.TorusGeometry(1, 0.06, 6, 48).rotateX(Math.PI / 2), addMat(0xd8b8ff, 2, 1), 6));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -563,6 +571,7 @@ export class Mission {
       this.slow -= dt;
       scale = Math.min(scale, this.slowScale);
     }
+    const heroDt = this.slow > 0 ? dt * scale : dt; // hit-stop freezes the world, never your hero
     dt *= scale;
     this.clock += dt;
     for (const k in this.powers) {
@@ -580,7 +589,8 @@ export class Mission {
       this.checkObjective();
     }
     this.buildGrid();
-    this.updatePlayer(dt);
+    this.updatePlayer(heroDt);
+    this.autoUlt();
     this.updateWeapons(dt);
     this.updateEnemies(dt);
     this.updateBoss(dt);
@@ -706,6 +716,10 @@ export class Mission {
     P.vx = damp(P.vx, tx, steer ? 22 : 16, dt);
     P.vz = damp(P.vz, tz, steer ? 22 : 16, dt);
     this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
+    if (this.dashQueued && this.dashCd <= 0) {
+      this.dashQueued = false;
+      this.dash();
+    }
     if (this.dashT > 0) {
       this.dashT -= dt;
       const D = this.dashDir;
@@ -776,9 +790,34 @@ export class Mission {
     return false;
   }
 
+  // a level-up: a ring of light bursts out and throws the nearest foes back (a breath of room)
+  levelBurst() {
+    const P = this.player;
+    if (P.dead) return;
+    this.rings.spawn(P.x, P.z, 5.5, 0xffe9a0, 0.5);
+    this.particles.burst(P.x, 1, P.z, 0xffe9a0, 22, 7, 0.14, 0.6, 3);
+    for (const e of this.query(P.x, P.z, 5.5)) {
+      if (e.dead || e.fixed) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+      e.kx = (e.kx || 0) + (dx / d) * 14;
+      e.kz = (e.kz || 0) + (dz / d) * 14;
+    }
+  }
+
+  // the ultimate on its own (a setting): when it is full and it counts — a crowd round you,
+  // the boss near, or your light running low
+  autoUlt() {
+    if (!this.app.save.autoUlt || this.ult < 1 || this.phase !== 'play' || this.cine) return;
+    const P = this.player, B = this.boss;
+    if (P.dead) return;
+    const bossNear = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 14 * 14;
+    if (bossNear || this.query(P.x, P.z, 7).length >= 12 || this.hp < this.stats.maxHp * 0.3) this.useUlt();
+  }
+
   // the dash: a quick burst the way you steer (or face), untouchable for a moment, then a short wait
   dash() {
     const P = this.player;
+    if ((this.dashCd || 0) > 0 && this.dashCd < 0.25) this.dashQueued = true; // pressed a touch early: it goes when ready
     if (this.phase !== 'play' || P.dead || (this.dashCd || 0) > 0 || this.app.paused || this.cine) return false;
     const mv = this.app.input.move(this);
     let dx = mv.x, dz = mv.z;
@@ -849,7 +888,7 @@ export class Mission {
     this.app.sfx.play('hurt');
     this.app.ui.hurt();
     const taken = d * this.stats.armor;
-    this.hitstop = Math.max(this.hitstop, taken >= 15 ? 0.07 : 0.035);
+    this.hitstop = Math.max(this.hitstop, taken >= 15 ? 0.05 : 0.025);
     this.rings.spawn(P.x, P.z, 2.4, 0xff3050, 0.3);
     this.particles.burst(P.x, 1.2, P.z, 0xff4060, 8, 4.5, 0.12, 0.4, 2);
     this.floater(P.x, 2.7, P.z, taken, 'hurt');
@@ -1017,6 +1056,51 @@ export class Mission {
         if (Math.random() < 0.5) this.particles.burst(P.x + rand(-r, r) * 0.7, 0.4, P.z + rand(-r, r) * 0.7, 0xbfefff, 3, 1, 0.08, 0.6, 1);
       }
     } else this.frostDisc.visible = this.frostRim.visible = false;
+    // Light Mines: dropped where you run; a foe that steps on one sets it off
+    if (W.mine) {
+      const s = WEAPONS.mine.stats(W.mine);
+      this.timers.mine = (this.timers.mine ?? 0.5) - dt;
+      if (this.timers.mine <= 0 && (P.moving > 0.3 || this.mines.length === 0)) {
+        this.timers.mine = s.cd * cdm;
+        if (this.mines.length >= s.max) this.mines.shift();
+        this.mines.push({ x: P.x, z: P.z, t: 0, arm: s.arm, r: s.r * area, dmg: s.dmg });
+      }
+    }
+    // Seeker Wisps: hunt foes wherever they are
+    if (W.wisp) {
+      const s = WEAPONS.wisp.stats(W.wisp);
+      this.timers.wisp = (this.timers.wisp ?? 0.6) - dt;
+      if (this.timers.wisp <= 0) {
+        this.timers.wisp = s.cd * cdm;
+        for (let i = 0; i < s.n + echo; i++) {
+          const a = rand(0, TAU);
+          this.wisps.push({ x: P.x, z: P.z, vx: Math.cos(a) * s.speed * 0.6, vz: Math.sin(a) * s.speed * 0.6, sp: s.speed, turn: s.turn, dmg: s.dmg, life: 3.2, tgt: null });
+        }
+      }
+    }
+    // Gravity Well: over the thickest crowd, drag them together, then burst
+    if (W.gravity) {
+      const s = WEAPONS.gravity.stats(W.gravity);
+      this.timers.gravity = (this.timers.gravity ?? 1.5) - dt;
+      if (this.timers.gravity <= 0) {
+        const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < 13 * 13);
+        if (near.length) {
+          this.timers.gravity = s.cd * cdm;
+          for (let i = 0; i < s.n; i++) {
+            let best = near[Math.floor(Math.random() * near.length)], bc = -1;
+            for (let k = 0; k < 6; k++) {
+              const e = near[Math.floor(Math.random() * near.length)], c = this.query(e.x, e.z, 3).length;
+              if (c > bc) {
+                bc = c;
+                best = e;
+              }
+            }
+            this.wells.push({ x: best.x, z: best.z, r: s.r * area, pull: s.pull, dmg: s.dmg, tick: s.tick, t: 0, life: s.life, tickT: 0 });
+          }
+          this.app.sfx.play('vortex');
+        } else this.timers.gravity = 0.3;
+      }
+    }
   }
 
   fireBeam(x, z, a, len, width, dmg) {
@@ -1103,6 +1187,81 @@ export class Mission {
       }
     }
     this.chakrams = this.chakrams.filter((c) => !c.done);
+    const B = this.boss;
+    // mines: armed after a moment; the first foe to touch one sets it off
+    for (const m of this.mines) {
+      m.t += dt;
+      if (m.t > 25) m.done = true;
+      if (m.t < m.arm || m.done) continue;
+      let trip = false;
+      for (const e of this.query(m.x, m.z, 1.6)) if (!e.dead && !e.under && dist2(e.x, e.z, m.x, m.z) < (0.8 + e.r) ** 2) trip = true;
+      if (!trip && B && B.active && !B.dead && dist2(B.x, B.z, m.x, m.z) < (0.8 + B.r) ** 2) trip = true;
+      if (trip) {
+        m.done = true;
+        this.blast(m.x, m.z, m.r, 0, m.dmg * this.stats.dmg);
+        if (B && B.active && dist2(B.x, B.z, m.x, m.z) < (m.r + B.r) ** 2) this.hitBoss(m.dmg);
+      }
+    }
+    this.mines = this.mines.filter((m) => !m.done);
+    // wisps: each picks a foe and curves onto it
+    for (const w of this.wisps) {
+      w.life -= dt;
+      if (w.life <= 0) {
+        w.done = true;
+        continue;
+      }
+      if (!w.tgt || w.tgt.dead || (w.tgt !== B && w.tgt.under)) {
+        const close = this.query(w.x, w.z, 9).filter((e) => !e.dead && !e.under);
+        w.tgt = close.length ? close[Math.floor(Math.random() * close.length)] : this.nearest(w.x, w.z, 22);
+        if (!w.tgt && B && B.active && !B.dead && dist2(B.x, B.z, w.x, w.z) < 22 * 22) w.tgt = B;
+      }
+      if (w.tgt) {
+        const dx = w.tgt.x - w.x, dz = w.tgt.z - w.z, d = Math.hypot(dx, dz) || 1;
+        const k = 1 - Math.exp(-w.turn * dt), vl = Math.hypot(w.vx, w.vz) || 1;
+        const ux = lerp(w.vx / vl, dx / d, k), uz = lerp(w.vz / vl, dz / d, k), ul = Math.hypot(ux, uz) || 1;
+        w.vx = (ux / ul) * w.sp;
+        w.vz = (uz / ul) * w.sp;
+        if (d < (w.tgt.r || 0.5) + 0.35) {
+          w.done = true;
+          if (w.tgt === B) this.hitBoss(w.dmg);
+          else this.hit(w.tgt, w.dmg, (w.vx / w.sp) * 2, (w.vz / w.sp) * 2);
+          this.particles.burst(w.x, 1, w.z, 0xb8ffcf, 4, 3, 0.09, 0.3, 1);
+          continue;
+        }
+      }
+      w.x += w.vx * dt;
+      w.z += w.vz * dt;
+      if (Math.random() < 0.25) this.particles.burst(w.x, 1, w.z, 0xb8ffcf, 1, 0.4, 0.07, 0.25, 0.2);
+    }
+    this.wisps = this.wisps.filter((w) => !w.done);
+    // wells: drag foes in, sting them, then burst
+    for (const g of this.wells) {
+      g.t += dt;
+      g.tickT -= dt;
+      const tick = g.tickT <= 0;
+      if (tick) g.tickT = 0.25;
+      for (const e of this.query(g.x, g.z, g.r + 1).slice()) {
+        if (e.dead || e.fixed || e.under) continue;
+        const dx = g.x - e.x, dz = g.z - e.z, d = Math.hypot(dx, dz);
+        if (d > g.r + e.r) continue;
+        if (d > 0.3) {
+          const step = Math.min(d - 0.25, g.pull * dt * (0.6 + 0.4 * (1 - d / g.r)));
+          e.x += (dx / d) * step;
+          e.z += (dz / d) * step;
+        }
+        if (tick) this.hit(e, g.tick, 0, 0);
+      }
+      if (Math.random() < 0.6) {
+        const a = rand(0, TAU);
+        this.particles.burst(g.x + Math.cos(a) * g.r, 0.5, g.z + Math.sin(a) * g.r, 0xc59bff, 1, 0.5, 0.08, 0.35, 0.3);
+      }
+      if (g.t >= g.life) {
+        g.done = true;
+        this.blast(g.x, g.z, g.r * 0.8, 0, g.dmg * this.stats.dmg);
+        if (B && B.active && dist2(B.x, B.z, g.x, g.z) < (g.r * 0.8 + B.r) ** 2) this.hitBoss(g.dmg);
+      }
+    }
+    this.wells = this.wells.filter((g) => !g.done);
     for (const b of this.beams) {
       if (!b.m.visible) continue;
       b.t += dt;
@@ -2861,6 +3020,7 @@ export class Mission {
       this.need = xpNeed(this.level);
       this.pendingLevels++;
       this.kick(0.06);
+      this.levelBurst();
     }
   }
 
@@ -3321,6 +3481,27 @@ export class Mission {
     this.chakB.begin();
     for (const c of this.chakrams) this.chakB.push(c.x, 0.9, c.z, c.spin, c.size, 1, c.size, 0.25);
     this.chakB.end();
+    this.mineB.begin();
+    this.mineRingB.begin();
+    for (const m of this.mines) {
+      const armed = m.t >= m.arm, s = armed ? 1 : 0.6;
+      this.mineB.push(m.x, 0.38 + Math.sin(this.clock * 5 + m.x) * 0.06, m.z, this.clock * 2, s);
+      this.mineRingB.push(m.x, 0.08, m.z, 0, s * (armed ? 1 + Math.sin(this.clock * 8 + m.z) * 0.1 : 1));
+    }
+    this.mineB.end();
+    this.mineRingB.end();
+    this.wispB.begin();
+    for (const w of this.wisps) this.wispB.push(w.x, 1.0, w.z, 0, 1);
+    this.wispB.end();
+    this.wellB.begin();
+    this.wellRimB.begin();
+    for (const g of this.wells) {
+      const k = g.t / g.life;
+      this.wellB.push(g.x, 0.1, g.z, -this.clock * 4, g.r, 1, g.r);
+      this.wellRimB.push(g.x, 0.45, g.z, this.clock * 3, g.r * (1 - 0.35 * k), 1, g.r * (1 - 0.35 * k));
+    }
+    this.wellB.end();
+    this.wellRimB.end();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
@@ -3489,7 +3670,7 @@ export class Mission {
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
-    let pitch = this.camPitch, yawOff = 0, follow = 6.5;
+    let pitch = this.camPitch, yawOff = 0, follow = 8.5;
     const C = this.cine;
     if (C) {
       C.t += rdt;

@@ -5,14 +5,14 @@ export const HEROES = {
   lyra: {
     id: 'lyra', name: 'Lyra', title: 'Star Guardian', color: '#6fe7ff',
     desc: 'Light-warrior from the Seven Sisters. Quick on her feet, fires bolts of light.',
-    hp: 100, speed: 6.4, start: { bolt: 1 },
+    hp: 100, speed: 6.85, start: { bolt: 1 },
     ult: 'flash', ultName: 'SOLAR<br>FLASH', ultLabel: 'Solar Flash',
     unlock: null,
   },
   oru: {
     id: 'oru', name: 'Oru', title: 'Ancient Builder', color: '#b48cff',
     desc: 'Crystal architect of a vanished race. Tougher, raises spires that shoot for him.',
-    hp: 130, speed: 5.5, start: { bolt: 1, spire: 1 },
+    hp: 130, speed: 5.9, start: { bolt: 1, spire: 1 },
     ult: 'grid', ultName: 'CRYSTAL<br>GRID', ultLabel: 'Crystal Grid',
     unlock: { mission: 'E1', text: 'Clear "Giza at Night"' },
   },
@@ -91,6 +91,33 @@ export const WEAPONS = {
     stats: (l) => (l >= 6
       ? { r: 5.6, dmg: 16, slow: 0.7, vuln: 0.35 }
       : { r: [2.6, 3.1, 3.1, 3.7, 3.9][l - 1], dmg: [4, 4, 6, 7, 8][l - 1], slow: [0.3, 0.3, 0.45, 0.45, 0.5][l - 1], vuln: l >= 5 ? 0.2 : 0 }),
+  },
+  // for kiting: lay a trail and lead the swarm over it
+  mine: {
+    name: 'Light Mines', icon: '✳', color: '#ffe36b', max: 5,
+    desc: ['Drops a mine of light where you run; a foe that touches it sets it off.', '+1 mine at once.', 'Bigger blasts.', 'Mines come faster, +1 mine.', '+60% damage, +1 mine.'],
+    evo: { with: 'swift', name: 'Starfield Trail', icon: '✴', desc: 'Every few steps a star falls behind you and bursts.' },
+    stats: (l) => (l >= 6
+      ? { max: 10, cd: 0.35, r: 3.2, dmg: 70, arm: 0.2 }
+      : { max: [2, 3, 3, 4, 5][l - 1], cd: [1.4, 1.4, 1.3, 1.0, 0.9][l - 1], r: [2.2, 2.2, 2.7, 2.7, 2.9][l - 1], dmg: [26, 26, 30, 32, 50][l - 1], arm: 0.45 }),
+  },
+  // for picking off what is far away: fliers, spitters, runners
+  wisp: {
+    name: 'Seeker Wisps', icon: '❖', color: '#b8ffcf', max: 5,
+    desc: ['Wisps of light hunt down foes, even far ones.', '+1 wisp.', '+40% damage.', '+1 wisp, faster.', '+2 wisps.'],
+    evo: { with: 'magnet', name: 'Soul Swarm', icon: '❋', desc: 'A swarm of wisps that never stops hunting.' },
+    stats: (l) => (l >= 6
+      ? { n: 7, dmg: 22, cd: 0.9, speed: 15, turn: 7 }
+      : { n: [1, 2, 2, 3, 5][l - 1], dmg: [14, 14, 20, 21, 22][l - 1], cd: [1.6, 1.6, 1.5, 1.3, 1.3][l - 1], speed: [11, 11, 11, 13, 13][l - 1], turn: 5 }),
+  },
+  // for combos: pull the crowd together, then hit it with everything
+  gravity: {
+    name: 'Gravity Well', icon: '⊚', color: '#c59bff', max: 5,
+    desc: ['Opens a well over the thickest crowd that drags foes together, then bursts.', 'Stronger pull, wider well.', '+50% burst damage.', 'Opens more often.', 'Two wells at once.'],
+    evo: { with: 'amplify', name: 'Event Horizon', icon: '◉', desc: 'A black star that swallows whole crowds.' },
+    stats: (l) => (l >= 6
+      ? { n: 2, r: 5.6, pull: 9, dmg: 110, tick: 8, cd: 3.4, life: 2.2 }
+      : { n: l >= 5 ? 2 : 1, r: [3.4, 4.0, 4.0, 4.2, 4.4][l - 1], pull: [4, 5.5, 5.5, 6, 6.5][l - 1], dmg: [40, 44, 66, 70, 74][l - 1], tick: [2, 2, 3, 3, 4][l - 1], cd: [6, 6, 5.6, 4.4, 4.2][l - 1], life: 1.6 }),
   },
 };
 

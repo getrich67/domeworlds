@@ -28,6 +28,11 @@ export class Input {
       this.release();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // where the mouse is, pressed or not (for "follow the mouse")
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') this.hover = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointerleave', () => (this.hover = null));
 
     canvas.addEventListener('pointerdown', (e) => {
       app.sfx.unlock();
@@ -97,6 +102,19 @@ export class Input {
     this.knob.style.transform = `translate(${ox + x * this.radius}px, ${oy + y * this.radius}px) translate(-50%, -50%)`;
   }
 
+  // which way (and how hard) to run so the hero heads for a screen point
+  steer(mission, cx, cy) {
+    const P = mission.player, cam = mission.camera;
+    const rect = this.canvas.getBoundingClientRect();
+    const hp = this._v.set(P.x, 0.6, P.z).project(cam);
+    const hx = rect.left + (hp.x * 0.5 + 0.5) * rect.width, hy = rect.top + (-hp.y * 0.5 + 0.5) * rect.height;
+    const dx = cx - hx, dz = (cy - hy) / Math.max(0.4, Math.sin(mission.camPitch));
+    const d = Math.hypot(dx, dz), near = Math.min(rect.width, rect.height) * 0.045;
+    if (d <= near * 0.35) return [0, 0];
+    const s = Math.min(1, (d - near * 0.35) / near) / d;
+    return [dx * s, dz * s];
+  }
+
   move(mission) {
     let x = 0, z = 0;
     const k = this.keys;
@@ -113,6 +131,11 @@ export class Input {
         x += j.x * s;
         z += j.y * s;
       }
+    } else if (mission && j.id === null && this.hover && this.app.save.mouseFollow && !k.size) {
+      // follow the mouse: no need to hold a button
+      const [sx, sz] = this.steer(mission, this.hover.x, this.hover.y);
+      x += sx;
+      z += sz;
     } else if (j.id !== null && j.type === 'mouse' && mission) {
       // run the way the cursor points from the hero, as seen on screen. (Aiming at the ground under
       // the cursor made the hero chase a target that slid as the camera followed: curved, late runs.)

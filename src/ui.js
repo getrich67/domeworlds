@@ -93,6 +93,8 @@ export class UI {
           <button class="btn" id="pView"></button>
           <button class="btn" id="pShake"></button>
           <button class="btn" id="pGlow"></button>
+          <button class="btn" id="pAutoUlt"></button>
+          <button class="btn" id="pMouse"></button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
         </div>
@@ -223,6 +225,17 @@ export class UI {
       app.saveNow();
       this.refreshPause();
     };
+    $('pAutoUlt').onclick = () => {
+      app.save.autoUlt = !app.save.autoUlt;
+      app.saveNow();
+      this.refreshPause();
+      if (app.mission) this.ultCue(app.mission);
+    };
+    $('pMouse').onclick = () => {
+      app.save.mouseFollow = !app.save.mouseFollow;
+      app.saveNow();
+      this.refreshPause();
+    };
     $('pGlow').onclick = () => {
       const order = ['balanced', 'soft', 'full'];
       app.save.glow = order[(order.indexOf(app.save.glow || 'balanced') + 1) % order.length];
@@ -273,7 +286,7 @@ export class UI {
     $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '' : '<small>Shift</small>');
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);
-    $('hUltCue').innerHTML = `<b>${m.heroDef.ultLabel || 'Ultimate'} ready</b><small>${this.app.isMobile ? 'tap the round button' : 'double right-click · or Space'}</small>`;
+    this.ultCue(m);
     $('hUltCue').onclick = () => this.app.useUlt();
     $('hBoss').classList.add('hidden');
     $('hBeacon').classList.toggle('hidden', !m.beacon);
@@ -388,6 +401,9 @@ export class UI {
       chakram: [['n', 'Discs'], ['dmg', 'Damage'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's']],
       meteor: [['n', 'Stars'], ['dmg', 'Damage'], ['r', 'Blast'], ['cd', 'Every', (v) => v, 's']],
       frost: [['r', 'Radius'], ['slow', 'Slow', (v) => Math.round(v * 100), '%'], ['dmg', 'Chill dmg'], ['vuln', 'Shatter', (v) => Math.round(v * 100), '%']],
+      mine: [['max', 'Mines'], ['dmg', 'Damage'], ['r', 'Blast'], ['cd', 'Every', (v) => v, 's']],
+      wisp: [['n', 'Wisps'], ['dmg', 'Damage'], ['cd', 'Every', (v) => v, 's']],
+      gravity: [['n', 'Wells'], ['r', 'Radius'], ['dmg', 'Burst'], ['cd', 'Every', (v) => v, 's']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
@@ -818,6 +834,8 @@ export class UI {
     $('pAuto').textContent = 'Upgrades: ' + (this.app.save.autoPick ? 'Auto-pick (no pause)' : 'Choose (pauses)');
     $('pView').textContent = 'Camera: ' + ({ normal: 'Normal', wide: 'Wide', close: 'Close' }[this.app.save.view || 'normal']);
     $('pShake').textContent = 'Screen shake: ' + (this.app.save.noShake ? 'Off' : 'On');
+    $('pAutoUlt').textContent = 'Ultimate: ' + (this.app.save.autoUlt ? 'Auto (when it counts)' : 'Manual');
+    $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
     $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
   }
   refreshSound() {
@@ -1052,6 +1070,12 @@ export class UI {
       app.overworld?.select(null);
     };
     this.show('owSheet');
+  }
+
+  // the "ultimate ready" cue: how to fire it (or that it fires itself)
+  ultCue(m) {
+    const how = this.app.save.autoUlt ? 'auto: fires when foes close in · or now' : this.app.isMobile ? 'tap the round button' : 'double right-click · or Space';
+    $('hUltCue').innerHTML = `<b>${m.heroDef.ultLabel || 'Ultimate'} ready</b><small>${how}</small>`;
   }
 
   // the world's grid: how much of it is lit, and the hidden places found under its fog
