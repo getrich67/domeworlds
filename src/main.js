@@ -387,24 +387,37 @@ class App {
     }, m);
   }
 
+  // a chest never stops the fight: its upgrades land at once with small popups, and the
+  // full chest show plays once at the end of the run with everything found
   openChest() {
     const m = this.mission;
-    if (this.save.autoPick) {
-      const res = m.openChest();
-      for (const c of res.rewards) {
-        const info = this.ui.cardInfo(c, m);
-        this.ui.autoGain(`<b>${info.icon}</b> ${info.name} <em>${c.kind === 'evo' ? 'EVOLVED!' : 'TREASURE'}</em>`, info.color);
-      }
-      this.ui.autoGain(`<b>◆</b> +${res.cry} crystals`, '#58e6ff');
-      this.sfx.play('burst');
-      return;
-    }
-    this.paused = true;
-    this.input.release();
     const res = m.openChest();
-    this.ui.showChest(res, m, () => {
-      this.paused = false;
-    });
+    const h = (m.haul = m.haul || { rewards: [], cry: 0, chests: 0 });
+    h.rewards.push(...res.rewards);
+    h.cry += res.cry;
+    h.chests++;
+    // one small line per chest: what it gave, as icons
+    const icons = res.rewards.map((c) => {
+      const info = this.ui.cardInfo(c, m);
+      return `<span style="color:${info.color}">${info.icon}</span>`;
+    }).join(' ');
+    const evo = res.rewards.some((c) => c.kind === 'evo');
+    this.ui.autoGain(`<b>✧</b> ${evo ? 'EVOLVED!' : 'Treasure'} ${icons} <em>+${res.cry} ◆</em>`, evo ? '#ffc94d' : '#ffd27a');
+    this.sfx.play('burst');
+  }
+
+  // the end of a run: the treasure found along the way, opened in one show
+  showHaul(then) {
+    const m = this.mission, h = m && m.haul;
+    if (!h || !h.rewards.length) return then();
+    // one card per weapon or power, at the highest level it reached; evolutions first
+    const best = new Map();
+    for (const c of h.rewards) best.set((c.kind === 'evo' ? 'e' : c.kind) + c.id, c);
+    const rewards = [...best.values()].sort((a, b) => (b.kind === 'evo') - (a.kind === 'evo')).slice(0, 8);
+    const count = h.rewards.length;
+    const title = h.chests > 1 ? `${h.chests} TREASURES FOUND!` : null;
+    this.input.release();
+    this.ui.showChest({ rewards, cry: h.cry, count }, m, then, { title });
   }
 
   pause(v) {
@@ -485,6 +498,10 @@ class App {
     if (r.won && r.diff) badges.push(['', 'HARD', 'NIGHTMARE'][r.diff] + ' CLEAR');
     r.badges = badges;
     Save.save();
+    this.showHaul(() => this.afterResults(r, actions, unlocked, firstClear));
+  }
+
+  afterResults(r, actions, unlocked, firstClear) {
     this.ui.showResults(r, actions);
     if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);

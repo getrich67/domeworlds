@@ -690,9 +690,10 @@ export class UI {
 
   // ------------------------------------------------------------ treasure chest
   // Treasure chest: build-up shake, burst of coins, rewards dealt out on light beams.
-  showChest(res, m, onDone) {
+  showChest(res, m, onDone, opts = {}) {
     const root = $('chest'), box = $('chestBox'), items = $('chestItems'), ok = $('chestOk'), coins = $('chestCoins');
     const tier = res.count >= 5 ? 'gold' : res.count >= 3 ? 'silver' : 'bronze';
+    const title = opts.title || (tier === 'gold' ? 'LEGENDARY TREASURE!' : tier === 'silver' ? 'GREAT TREASURE!' : 'TREASURE!');
     root.className = `layer modal chestfx ${tier}`;
     box.className = 'chest3d shake';
     items.innerHTML = '';
@@ -737,7 +738,7 @@ export class UI {
         s.el.classList.add('in');
         reveal(s, i);
       });
-      $('chestTitle').textContent = tier === 'gold' ? 'LEGENDARY TREASURE!' : tier === 'silver' ? 'GREAT TREASURE!' : 'TREASURE!';
+      $('chestTitle').textContent = title;
       $('chestCry').textContent = `+${res.cry} ◆`;
       $('chestSkip').classList.add('hidden');
       ok.classList.remove('hidden');
@@ -751,7 +752,7 @@ export class UI {
       box.className = 'chest3d open';
       this.app.flash(0.45);
       sfx.play('burst');
-      $('chestTitle').textContent = tier === 'gold' ? 'LEGENDARY TREASURE!' : tier === 'silver' ? 'GREAT TREASURE!' : 'TREASURE!';
+      $('chestTitle').textContent = title;
       const n = tier === 'gold' ? 46 : tier === 'silver' ? 34 : 24;
       for (let i = 0; i < n; i++) {
         const s = document.createElement('i');
