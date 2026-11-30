@@ -789,3 +789,28 @@ body.scan .scanfx { display: block; }
 .rdmg .drow em { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .rdmg .drow em b { display: block; height: 100%; border-radius: 4px; opacity: 0.85; }
 .rdmg .drow strong { text-align: right; font-weight: 800; color: #fff; }
+
+/* ---- phones held upright: the card is a bottom sheet that opens part-way ---- */
+.sheet-grab { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  .sheet { max-height: 50%; padding-top: 0; transition: max-height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sheet.full { max-height: calc(100% - var(--safe-t) - 62px); }
+  .sheet-grab { display: block; position: sticky; top: 0; z-index: 3; width: calc(100% + 32px); height: 24px; margin: 0 -16px 2px; border: 0; padding: 0; cursor: grab; touch-action: none; background: linear-gradient(rgba(16, 28, 62, 0.96), rgba(16, 28, 62, 0)); }
+  .sheet-grab i { display: block; width: 44px; height: 5px; border-radius: 3px; margin: 9px auto 0; background: rgba(255, 255, 255, 0.4); }
+  .sheet.full .sheet-grab i { background: rgba(111, 231, 255, 0.7); }
+  /* the card carries the name, so the big title steps aside and the world stays in view */
+  body.sheet-open .owtitle { opacity: 0 !important; }
+  .sheet-head h3 { font-size: 20px; letter-spacing: 0.1em; }
+  .sheet-head p { font-size: 12px; }
+  .sheet .seal { padding: 12px; margin-top: 10px; }
+  .sheet .sealicon { font-size: 26px; }
+  .sheet .seal > b { font-size: 12px; letter-spacing: 0.22em; }
+  .sheet .req { margin-top: 8px; }
+  .sheet .req small, .sheet .teaser span { font-size: 12.5px; line-height: 1.42; }
+  /* the top bar fits a narrow phone */
+  .ow-top { padding-left: calc(var(--safe-l) + 12px); padding-right: calc(var(--safe-r) + 10px); }
+  .ow-top .logo.small { font-size: clamp(13px, 4.1vw, 19px); letter-spacing: 0.1em; }
+  .ow-right { gap: 6px; }
+  .ow-right .icon-btn { width: 34px; height: 34px; }
+  .ow-right .cry { padding: 3px 8px; font-size: 13px; }
+}

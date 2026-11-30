@@ -264,10 +264,46 @@ export class UI {
   }
 
   show(id) {
-    $(id).classList.remove('hidden');
+    const el = $(id), fresh = el.classList.contains('hidden');
+    el.classList.remove('hidden');
+    if (id === 'owSheet') this.prepSheet(fresh);
   }
   hide(id) {
     $(id).classList.add('hidden');
+    if (id === 'owSheet') document.body.classList.remove('sheet-open');
+  }
+
+  // On a phone held upright the card is a bottom sheet: it opens part-way, so the world stays in
+  // view; tap its handle (or drag it up) to read it all, drag it down to fold it (or close it).
+  prepSheet(fresh) {
+    const el = $('owSheet');
+    document.body.classList.add('sheet-open');
+    if (!el.querySelector('.sheet-grab')) {
+      const g = document.createElement('button');
+      g.className = 'sheet-grab';
+      g.setAttribute('aria-label', 'Show more');
+      g.innerHTML = '<i></i>';
+      el.prepend(g);
+      let y0 = null;
+      g.onpointerdown = (e) => {
+        y0 = e.clientY;
+        try {
+          g.setPointerCapture(e.pointerId);
+        } catch (err) { /* ignore */ }
+      };
+      g.onpointerup = (e) => {
+        const dy = y0 === null ? 0 : e.clientY - y0;
+        y0 = null;
+        if (Math.abs(dy) < 10) el.classList.toggle('full');
+        else if (dy < 0) el.classList.add('full');
+        else if (el.classList.contains('full')) el.classList.remove('full');
+        else if ($('owClose')) $('owClose').click();
+      };
+    }
+    if (fresh) {
+      el.classList.remove('full');
+      el.scrollTop = 0;
+    }
   }
   set(id, key, val, fn) {
     if (this.cache[id + key] === val) return;
