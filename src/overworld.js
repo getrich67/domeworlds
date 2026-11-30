@@ -8,6 +8,7 @@ const LAND_REWARD = 120; // crystals for the first landing in each dome
 import { makeLightShip, makeTrafficHull } from './ships.js';
 import { InnerMap } from './innermap.js';
 import { WorldMap, earthMapCanvas, earthSky, lemXZ, earthSiteXZ, MAP_HALF } from './worldmap.js';
+import { makeSourceOrb } from './sourceorb.js';
 import { crystalPoint, crystalCluster, crystalMaterial } from './crystal.js';
 import { SolHeart, heartbeat } from './solheart.js';
 import { SourceRealm } from './source.js';
@@ -1873,7 +1874,7 @@ export class Overworld {
   buildShip() {
     // machined ivory-and-gold light-ship (ships.js)
     const { ship, body, engine } = makeLightShip();
-    ship.scale.setScalar(1.7);
+    ship.scale.setScalar(0.9); // smaller than the Moon
     this.ship = ship;
     this.shipBody = body;
     this.engine = engine;
@@ -2296,16 +2297,12 @@ export class Overworld {
       this.srcView.sprites.push(sp);
       return sp;
     };
-    this.srcView.core = add(new THREE.Mesh(new THREE.SphereGeometry(16, 32, 20), new THREE.MeshBasicMaterial({ color: glow(0xfff4dc, 3), transparent: true, opacity: 0, depthWrite: false, fog: false })));
-    this.srcView.core.position.copy(top);
-    this.srcView.corona = sprite(0xffe6b0, 1.3, 230);
+    // the Source itself: a living light, beautiful from every side (sourceorb.js)
+    this.srcView.orb = makeSourceOrb(NOISE_GLSL, softGlowTexture());
+    this.srcView.orb.g.position.copy(top);
+    add(this.srcView.orb.g);
+    this.srcView.corona = sprite(0xffe6b0, 0.5, 230);
     sprite(0xc9a8ff, 0.6, 520);
-    const edge = (geo, col) => {
-      const m = add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: glow(col, 1.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
-      m.position.copy(top);
-      return m;
-    };
-    this.srcView.shells = [edge(new THREE.IcosahedronGeometry(40, 0), 0xffe6b0), edge(new THREE.DodecahedronGeometry(62, 0), 0xd9c8ff)];
     // the threads: from every dome, and from home, up to the Source
     const thread = (from, col, o) => {
       const mid = from.clone().lerp(top, 0.5).add(new THREE.Vector3(from.x - C.x, 0, from.z - C.z).multiplyScalar(0.35));
@@ -2458,20 +2455,25 @@ export class Overworld {
       el.style.display = show && v ? 'block' : 'none';
       if (show && v) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
     };
-    put(K.srcLabel, onScreen(V.top));
+    put(K.srcLabel, onScreen(this._dp3 = (this._dp3 || new THREE.Vector3()).set(0, 1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(60).add(V.top)));
     // the rim of our universe's bubble, straight below (or above) its centre as the camera sees it
     const up = this._dp2.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
     const R = 330, C = this.uniCentre;
     const lo = C.clone().addScaledVector(up, -R), hi = C.clone().addScaledVector(up, R);
     let v = onScreen(lo);
     if (!v) v = onScreen(hi);
+    if (v) {
+      const sp = this._dp2.copy(V.top).project(this.camera);
+      if (Math.hypot((v.x - sp.x) * this.vw, (v.y - sp.y) * this.vh) < 260) v = null;
+    }
     put(K.label, v ? v.clone() : null);
   }
 
   // fade the view beyond the universe in and out with the zoom; it breathes with Sol's heart
   updateSourceView(dt, t, beat) {
     const V = this.srcView;
-    const want = !this.trip && this.domeView === null && !this.sel ? clamp((this.zoom - 6) / 4, 0, 1) : 0;
+    const near = this.zoom > 4.5 && this.focus.distanceTo(V.top) < 170 ? 1 : 0;
+    const want = !this.trip && this.domeView === null && !this.sel ? Math.max(clamp((this.zoom - 6) / 4, 0, 1), near) : 0;
     V.u = damp(V.u, want, 2, dt);
     V.g.visible = V.u > 0.01;
     if (!V.g.visible) {
@@ -2483,14 +2485,9 @@ export class Overworld {
       return;
     }
     const u = V.u;
-    V.core.material.opacity = u;
-    V.core.scale.setScalar(1 + beat * 0.06);
+    V.orb.update(dt, t, u, beat);
     V.corona.scale.setScalar(230 + beat * 30);
-    for (const sp of V.sprites) sp.material.opacity = u;
-    V.shells[0].rotation.y += dt * 0.1;
-    V.shells[0].rotation.x += dt * 0.04;
-    V.shells[1].rotation.y -= dt * 0.07;
-    for (const sh of V.shells) sh.material.opacity = u * 0.55;
+    for (const sp of V.sprites) sp.material.opacity = u * 0.8;
     for (const m of V.mats) {
       m.uniforms.uTime.value = t;
       m.uniforms.uA.value = u * (0.75 + beat * 0.5);
@@ -3458,10 +3455,12 @@ export class Overworld {
     // compact labels (name only) when the whole globe is small on screen
     this.labels.classList.toggle('far', this.dist > 110);
     for (const isl of this.islands) {
-      if (this.seaBlocks(isl.g.position)) {
+      if (this.seaBlocks(isl.g.position) || (this.sel && isl.w.id === this.sel)) {
         isl.label.style.display = 'none';
         continue;
       }
+      const family = (w) => w.id === 'earth' || !!w.onEarth;
+      const ghost = !!this.sel && family(isl.w) && family(this.island(this.sel).w);
       const below = !!isl.w.vortex, side = isl.w.onEarth && !below;
       v.copy(isl.g.position);
       v.y += below ? 0.75 : side ? 1.0 : isl.w.r * 0.45 + 0.5; // just above the land; the label stem points down to it
@@ -3472,6 +3471,7 @@ export class Overworld {
         const x = (v.x * 0.5 + 0.5) * this.vw, y = (-v.y * 0.5 + 0.5) * this.vh;
         isl.label.style.transform = side ? `translate(${x}px, ${y}px) translate(18px, -50%)` : `translate(${x}px, ${y}px) translate(-50%, ${below ? '14px' : '-100%'})`;
         isl.label.classList.toggle('side', side);
+        isl.label.classList.toggle('ghost', ghost);
         isl.label.classList.toggle('sel', isl.w.id === this.sel);
         isl.label.classList.toggle('below', below);
       }

@@ -242,6 +242,11 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .wlabel.below::after { top: auto; bottom: 100%; background: linear-gradient(rgba(127, 224, 160, 0), rgba(127, 224, 160, 0.7)); }
 /* a tag beside its place (the Moon, dancing over Earth) */
 .wlabel.side { padding: 2px 8px; }
+/* while you inspect Earth, the Moon and Inner Earth only whisper their names */
+.wlabel.ghost { background: none; border-color: transparent; box-shadow: none; padding: 0 4px; opacity: 0.8; }
+.wlabel.ghost small { display: none; }
+.wlabel.ghost b { font-size: 10px; text-shadow: 0 1px 4px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+.wlabel.ghost::after { display: none; }
 .wlabel.side::after { left: auto; right: 100%; top: 50%; width: 16px; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.5)); }
 .sheet { pointer-events: auto; position: absolute; left: 0; right: 0; bottom: 0; max-height: 64%; overflow: auto; background: var(--panel); border-top: 1px solid rgba(111, 231, 255, 0.3); border-radius: 22px 22px 0 0; padding: 16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px); box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5); animation: sheet 0.3s ease-out; }
 @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
