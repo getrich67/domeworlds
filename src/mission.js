@@ -514,6 +514,9 @@ export class Mission {
   resize(w, h) {
     const cam = this.camera;
     cam.aspect = w / h;
+    const upright = cam.aspect < 0.9;
+    cam.fov = upright ? 50 : 40;
+    this.camPitch = THREE.MathUtils.degToRad(upright ? 62 : 54);
     const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     this.camDist = clamp(Math.max(15.5 / (2 * t), 11.5 / (2 * t * cam.aspect)), 18, 38);
     cam.updateProjectionMatrix();

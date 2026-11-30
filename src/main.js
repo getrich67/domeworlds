@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission } from './mission.js';
+import { setGroundAniso } from './models.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -35,6 +36,7 @@ class App {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    setGroundAniso(this.renderer.capabilities.getMaxAnisotropy());
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     // tighter, cleaner glow: only truly bright things bloom, and the halo stays small
@@ -136,7 +138,8 @@ class App {
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(w, h);
-    this.bloom.resolution.set(w * 0.5, h * 0.5);
+    const bk = this.isMobile ? 0.35 : 0.5;
+    this.bloom.resolution.set(w * bk, h * bk);
     this.w = w;
     this.h = h;
     if (this.mission) this.mission.resize(w, h);

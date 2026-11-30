@@ -46,6 +46,11 @@ function tileNoise(x, y, size, base, oct) {
   return s;
 }
 
+let groundAniso = 4;
+export function setGroundAniso(n) {
+  groundAniso = Math.max(1, Math.min(16, n || 4));
+}
+
 export function groundDetail(decor) {
   const S = 512;
   const cv = document.createElement('canvas');
@@ -86,7 +91,7 @@ export function groundDetail(decor) {
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = groundAniso;
   return tex;
 }
 
