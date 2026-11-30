@@ -31,6 +31,13 @@ export class Input {
 
     canvas.addEventListener('pointerdown', (e) => {
       app.sfx.unlock();
+      if (e.pointerType === 'mouse' && e.button === 2) {
+        const now = performance.now();
+        if (now - (this.lastRight || 0) < 400) {
+          this.lastRight = 0;
+          app.useUlt();
+        } else this.lastRight = now;
+      }
       if (!app.acceptsMove() || this.joy.id !== null) return;
       e.preventDefault();
       const j = this.joy;

@@ -331,10 +331,12 @@ function lumPatch(mat, U) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vLumW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vLumW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'uniform vec3 uSunW; uniform vec3 uMoonW; uniform float uSunR; uniform float uMoonR; uniform float uNight; varying vec3 vLumW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      float lSun = 1.0 - smoothstep(uSunR * 0.3, uSunR, distance(vLumW.xz, uSunW.xz));
-      float lMoon = 1.0 - smoothstep(uMoonR * 0.25, uMoonR, distance(vLumW.xz, uMoonW.xz));
-      outgoingLight *= mix(uNight, 1.0, max(lSun, lMoon * 0.7));
-      outgoingLight += diffuseColor.rgb * (vec3(1.0, 0.8, 0.48) * lSun * 0.42 + vec3(0.55, 0.72, 1.0) * lMoon * 0.24);
+      float dS = distance(vLumW.xz, uSunW.xz), dM = distance(vLumW.xz, uMoonW.xz);
+      float lSun = 1.0 - smoothstep(uSunR * 0.25, uSunR, dS);
+      float lMoon = 1.0 - smoothstep(uMoonR * 0.2, uMoonR, dM);
+      float core = 1.0 - smoothstep(0.0, uSunR * 0.4, dS);
+      outgoingLight *= mix(uNight, 1.0, max(lSun, lMoon * 0.75));
+      outgoingLight += diffuseColor.rgb * (vec3(1.0, 0.8, 0.48) * (lSun * 0.42 + core * 0.3) + vec3(0.55, 0.72, 1.0) * lMoon * 0.32);
       #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'lum';
@@ -570,6 +572,8 @@ export class Overworld {
     this.pitchTarget = 0.6;
     this.dist = 64;
     this.pan = new THREE.Vector3(); // far out, dragging moves the whole view
+    this.zoomGoal = null; // far out, a tap glides the zoom here (and the view to zoomPan)
+    this.zoomPan = null;
     this.zoom = 1;
     this.focus = new THREE.Vector3(0, 3, 0);
     this.focusTarget = new THREE.Vector3(0, 3, 0);
@@ -1535,7 +1539,7 @@ export class Overworld {
   // a small sun and moon for one world (Earth's moon is the Moon itself)
   makeLuminaries(w, g, r, rockMat) {
     const earth = w.id === 'earth';
-    const U = { uSunW: { value: new THREE.Vector3() }, uMoonW: { value: new THREE.Vector3() }, uSunR: { value: r * (earth ? 0.62 : 0.7) }, uMoonR: { value: r * (earth ? 0.5 : 0.46) }, uNight: { value: earth ? 0.3 : 0.42 } };
+    const U = { uSunW: { value: new THREE.Vector3() }, uMoonW: { value: new THREE.Vector3() }, uSunR: { value: r * (earth ? 0.62 : 0.5) }, uMoonR: { value: r * (earth ? 0.5 : 0.38) }, uNight: { value: earth ? 0.3 : 0.28 } };
     g.traverse((o) => {
       if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material !== rockMat) lumPatch(o.material, U);
     });
@@ -1620,14 +1624,17 @@ export class Overworld {
         void main(){
           float n = fb(vL * 2.2 + vec3(0.0, uTime * 0.12, uTime * 0.08));
           float n2 = fb(vL * 5.0 - vec3(uTime * 0.25, 0.0, 0.0));
-          vec3 c = mix(vec3(0.16, 0.22, 0.42), vec3(0.3, 0.38, 0.6), n) * (0.8 + 0.4 * n2);
+          vec3 c = mix(vec3(0.6, 0.64, 0.72), vec3(0.88, 0.9, 0.96), n) * (0.86 + 0.18 * n2);
+          // darker seas of old lava, and pocked craters
+          c *= 0.78 + 0.22 * smoothstep(0.32, 0.62, fb(vL * 3.1 + 7.0));
+          c *= 0.9 + 0.1 * smoothstep(0.45, 0.55, fb(vL * 11.0 + 3.0));
           // Earth's map wrapped round the whole orb: the north at the top, the ice wall at the bottom
           float th = acos(clamp(vL.y, -1.0, 1.0)) / 3.14159265, az = atan(vL.z, vL.x);
           float land = texture2D(uMap, 0.5 + vec2(cos(az), sin(az)) * th * 0.49).r;
-          // the lands glow silver: the Earth's map, written in light
-          c = mix(c, vec3(0.92, 0.96, 1.05) * (0.85 + 0.25 * n2), smoothstep(0.25, 0.75, land));
+          // the Earth's map, mirrored in it: only a faint glow of light
+          c += vec3(0.1, 0.12, 0.16) * smoothstep(0.3, 0.8, land);
           float f = pow(1.0 - max(0.0, dot(vN, vV)), 2.2);
-          c += vec3(0.55, 0.75, 1.2) * f * 0.9;
+          c += vec3(0.55, 0.7, 1.0) * f * 0.6;
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -2370,7 +2377,7 @@ export class Overworld {
   // the Source like the petals of a flower, each on its own thread.
   buildCosmos() {
     const top = this.srcView.top, C = this.uniCentre, g = new THREE.Group();
-    const K = { g, mats: [], points: [], u: 0 };
+    const K = { g, mats: [], points: [], u: 0, others: [] };
     this.cosmos = K;
     const bubble = (pos, R, col) => {
       const m = new THREE.ShaderMaterial({
@@ -2429,7 +2436,7 @@ export class Overworld {
       // evenly round the Source, some a little higher, some lower: a flower of universes
       const a = (i / others.length) * Math.PI * 2 + 0.4;
       const pos = top.clone().add(new THREE.Vector3(Math.cos(a) * 1150, ((i % 3) - 1) * 110 - 20, Math.sin(a) * 1150));
-      bubble(pos, R, col);
+      K.others.push({ b: bubble(pos, R, col), pos, R });
       glints(pos, R, [col, 0xffffff, new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.5).getHex()], 70);
       thread(pos, col, R);
     });
@@ -2805,6 +2812,7 @@ export class Overworld {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const [a2, b2] = [...touches.values()];
         const after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
+        this.zoomGoal = this.zoomPan = null;
         if (before > 10 && after > 10) this.zoom = clamp(this.zoom * (before / after), this.zoomMin(), this.zoomMax());
         return;
       }
@@ -2918,6 +2926,7 @@ export class Overworld {
         this.warnedAway = true;
         this.app.ui.toast('You are in another dome now. The only way back is the trip home: tap the dome and choose <b>Return home</b>.', 4);
       }
+      this.zoomGoal = this.zoomPan = null;
       this.zoom = clamp(this.zoom * wheelFactor(e), this.zoomMin(), this.zoomMax());
     };
     c.addEventListener('pointerdown', this.onDown);
@@ -2938,6 +2947,33 @@ export class Overworld {
       if (own) this.openOuterWorld(...own.object.userData.outer);
       else this.viewDome(this.atDome);
       return;
+    }
+    if (this.cosmos && this.cosmos.u > 0.3 && this.domeView === null && !this.sel) {
+      const ray = this.raycaster.ray;
+      const dh = this.raycaster.intersectObjects(this.domePicks, false)[0];
+      if (dh) {
+        // a dome of ours: straight to it (its view sets the zoom)
+        this.zoomGoal = this.zoomPan = null;
+        this.viewDome(dh.object.userData.dome);
+        this.app.sfx.play('whoosh');
+        return;
+      }
+      if (ray.intersectsSphere(this._uniSphere || (this._uniSphere = new THREE.Sphere(this.uniCentre.clone(), 330)))) {
+        // our universe: glide all the way home
+        this.zoomGoal = 1.2;
+        this.zoomPan = new THREE.Vector3();
+        this.app.sfx.play('whoosh');
+        return;
+      }
+      const o = this.cosmos.others.find((q) => ray.intersectsSphere(new THREE.Sphere(q.pos, q.R)));
+      if (o) {
+        // another universe: closer to it; its gate stays shut
+        this.zoomGoal = Math.max(21, this.zoom * 0.6);
+        this.zoomPan = o.pos.clone().sub(this.srcView.top).multiplyScalar(0.85);
+        this.app.ui.toast('Another universe, on its own thread from the Source. Its gate is closed to us, for now.', 3.5);
+        this.app.sfx.play('whoosh');
+        return;
+      }
     }
     const pinHit = this.pinPicks && !this.seaBlocks(this.island('earth').g.position) ? this.raycaster.intersectObjects(this.pinPicks, false)[0] : null;
     if (pinHit) {
@@ -2965,6 +3001,7 @@ export class Overworld {
     const picks = this.pickables.filter((p) => !this.seaBlocks(this.island(p.userData.id).g.position));
     const hit = this.raycaster.intersectObjects(picks, false)[0];
     if (hit) {
+      if (this.zoom > 4.5) this.zoomGoal = 1.4;
       this.goTo(hit.object.userData.id);
       return;
     }
@@ -3053,7 +3090,7 @@ export class Overworld {
 
   // how far along the journey is: every stage won, every far dome landed in
   journey() {
-    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial);
+    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial && !MISSIONS[id].hidden);
     const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
     return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done: won === ids.length && S.landed.length >= OUTER.length };
   }
@@ -3224,6 +3261,11 @@ export class Overworld {
     if (far !== document.body.classList.contains('scan')) this.app.ui.scanFx(far, far ? this.outer[this.domeView].D.name : '');
     // away in another dome, the view never leaves it
     if (this.atDome !== null && !this.trip && this.domeView !== this.atDome) this.domeView = this.atDome;
+    if (this.zoomGoal !== null) {
+      this.zoom = damp(this.zoom, this.zoomGoal, 2.2, dt);
+      if (this.zoomPan) this.pan.lerp(this.zoomPan, 1 - Math.exp(-dt * 2.5));
+      if (Math.abs(this.zoom - this.zoomGoal) < 0.02 * this.zoomGoal) this.zoomGoal = this.zoomPan = null;
+    }
     if (this.zoom > this.zoomMax()) this.zoom = damp(this.zoom, this.zoomMax(), 4, dt);
     // thinner haze the further out you look, so far domes stay clear
     this.scene.fog.density = 0.0028 / Math.max(1, this.zoom / 2.5);

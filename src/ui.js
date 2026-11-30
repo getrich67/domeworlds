@@ -1,4 +1,5 @@
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN } from './data.js';
+import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
@@ -39,6 +40,8 @@ export class UI {
           <div class="hpowers" id="hPowers"></div>
         </div>
         <button class="ult" id="hUlt"><span id="hUltT"></span></button>
+        <div class="ultglow" id="hUltGlow"></div>
+        <div class="ultcue" id="hUltCue"></div>
       </div>
       <div class="layer banner" id="banner"><h1 id="bTitle"></h1><p id="bSub"></p></div>
       <div class="layer streak" id="streak"><b id="stkCall"></b><small id="stkSub"></small></div>
@@ -151,6 +154,7 @@ export class UI {
       <div class="cinebars" id="cineBars"><i></i><i></i></div>
       <div class="autogains" id="autoGains"></div>
       <div class="toast" id="toast"></div>
+      <div class="layer modal hidden" id="sanctum"><div class="panel sanctum" id="sanctumP"></div></div>
       <div class="hurt" id="hurt"></div>
     `;
     this.cache = {};
@@ -255,6 +259,10 @@ export class UI {
     this.show('hud');
     $('hUltT').innerHTML = m.heroDef.ultName;
     $('hUlt').style.setProperty('--c', m.heroDef.color);
+    $('hUltGlow').style.setProperty('--c', m.heroDef.color);
+    $('hUltCue').style.setProperty('--c', m.heroDef.color);
+    $('hUltCue').innerHTML = `<b>${m.heroDef.ultLabel || 'Ultimate'} ready</b><small>${this.app.isMobile ? 'tap the round button' : 'double right-click · or Space'}</small>`;
+    $('hUltCue').onclick = () => this.app.useUlt();
     $('hBoss').classList.add('hidden');
     $('hBeacon').classList.toggle('hidden', !m.beacon);
   }
@@ -274,6 +282,12 @@ export class UI {
       el.classList.toggle('ready', v >= 100);
     });
     this.set('hUlt', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
+    const ready = ultP >= 100 && m.phase === 'play' && !m.player.dead;
+    this.set('hUltCue', 'on', ready, (el, v) => {
+      el.classList.toggle('on', v);
+      $('hUltGlow').classList.toggle('on', v);
+      if (v) this.app.sfx.play('rare');
+    });
     const B = m.boss;
     this.set('hBoss', 'show', !!B && (B.active || B.dead), (el, v) => el.classList.toggle('hidden', !v));
     if (B) {
@@ -938,7 +952,9 @@ export class UI {
       if (w.id === 'inner') $('owBelow').onclick = () => app.overworld?.lookBelow();
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
     } else {
-      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission)) app.selMission = this.firstOpenMission(w);
+      const SM = MISSIONS[app.selMission];
+      const foundHere = SM && SM.hidden && SM.world === w.id && S.found.includes(w.id + ':' + app.selMission);
+      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere) app.selMission = this.firstOpenMission(w);
       const rows = w.missions.map((mid) => {
         const M = MISSIONS[mid];
         const open = !M.requires || (S.stars[M.requires] || 0) > 0;
@@ -968,6 +984,7 @@ export class UI {
             <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Free ' + w.name + ' to open its ' + (M.trial === 'sun' ? 'sun' : 'moon')}</small></span>
             <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
         }).join('')}</div>` : ''}
+        ${this.gridHTML(w)}
         <div class="label">Difficulty</div>
         <div class="dpills">${diffs}</div>
         <div class="label">Hero</div>
@@ -975,9 +992,19 @@ export class UI {
         <div class="sheet-btns"><button class="btn ghost ico" id="owGuide" title="How power works">${ICON.guide}<i>Guide</i></button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
-      sheet.querySelectorAll('.mrow').forEach((b) => (b.onclick = () => {
+      sheet.querySelectorAll('.mrow[data-m]').forEach((b) => (b.onclick = () => {
         app.selMission = b.dataset.m;
         this.openWorld(id);
+      }));
+      // a sanctum row: go to it on the map
+      sheet.querySelectorAll('.mrow[data-s]').forEach((b) => (b.onclick = () => {
+        const sid = b.dataset.s, ow = app.overworld;
+        if (!ow) return;
+        if (ow.worldMap && ow.worldMap.id === id) ow.worldMap.openHidden(sid);
+        else {
+          ow.enterWorld(id);
+          setTimeout(() => app.overworld?.worldMap?.openHidden(sid), 1800);
+        }
       }));
       sheet.querySelectorAll('.dpill').forEach((b) => (b.onclick = () => {
         app.selDiff = +b.dataset.d;
@@ -998,6 +1025,110 @@ export class UI {
       app.overworld?.select(null);
     };
     this.show('owSheet');
+  }
+
+  // the world's grid: how much of it is lit, and the hidden places found under its fog
+  gridHTML(w) {
+    const app = this.app, S = app.save, G = gridStats(w.id, S);
+    if (!G) return '';
+    const ICONS = { rescue: '✚', lair: '⚔', sanctum: '✧', well: '☾' };
+    const rows = (HIDDEN[w.id] || []).filter((H) => S.found.includes(w.id + ':' + H.id)).map((H) => {
+      const M = MISSIONS[H.id];
+      if (M) {
+        return `<button class="mrow secret ${H.id === app.selMission ? 'sel' : ''}" data-m="${H.id}"><span class="mnum">${ICONS[H.kind]}</span>
+          <span class="minfo"><b>${M.name}</b><small>${M.goal}</small></span><span class="mstars">${stars(S.stars[H.id] || 0)}</span></button>`;
+      }
+      const done = S.solved.includes(w.id + ':' + H.id);
+      const what = done ? 'Solved · ' + H.gift : (H.night ? 'Wakes only under the Moon · ' : '') + 'A ring puzzle · ' + H.reward + ' ◆ and a gift';
+      return `<button class="mrow secret" data-s="${H.id}"><span class="mnum">${ICONS[H.kind]}</span>
+        <span class="minfo"><b>${H.name}</b><small>${what}</small></span><span class="mstars">${done ? '✦' : '›'}</span></button>`;
+    }).join('');
+    const left = G.hidden - G.found;
+    const more = left ? `<div class="mrow ghostrow"><span class="mnum">?</span><span class="minfo"><b>${left} more under the mist</b><small>Fly low over the map to find ${left === 1 ? 'it' : 'them'}</small></span></div>` : '';
+    return `<div class="gridstat"><div class="label">The grid · ${G.pct}% lit</div><div class="gbar"><i style="width:${G.pct}%"></i></div>
+      <small>${G.lit.size} of ${G.regions} regions lit · ${Math.round(G.explored * 100)}% explored · ${G.found}/${G.hidden} hidden places found</small></div>
+      ${rows || more ? `<div class="label">Discovered</div><div class="missions secret">${rows}${more}</div>` : ''}`;
+  }
+
+  // A sanctum's ring puzzle: turn the rings until every light points up to the gate. A tap turns
+  // a ring one step, and the ring(s) outside it with it, so the order you solve them in matters.
+  openSanctum(o) {
+    const app = this.app, S = app.save, H = o.H;
+    const n = H.rings || 3, steps = H.steps || 6, couple = H.couple || 1;
+    const P = $('sanctumP');
+    P.style.setProperty('--c', H.color || '#b08aff');
+    const close = () => this.hide('sanctum');
+    const head = `<h2>${H.name}</h2><p class="lore">${H.lore}</p>`;
+    const R0 = 30, dR = 24, c = R0 + dR * (n - 1) + 30, size = c * 2;
+    const solved = S.solved.includes(o.key);
+    const pos = new Array(n).fill(0);
+    if (!solved && !o.asleep) {
+      // scramble with real moves, so it can always be solved
+      for (let k = 0; k < n * 3 + 2; k++) this.sanctumTurn(pos, Math.floor(Math.random() * n), steps, couple);
+      if (pos.every((p) => p % steps === 0)) this.sanctumTurn(pos, 0, steps, couple);
+    }
+    const ringSvg = (i) => {
+      const r = R0 + dR * i;
+      let dots = '';
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2;
+        dots += `<circle class="dot" cx="${(c + Math.sin(a) * r).toFixed(1)}" cy="${(c - Math.cos(a) * r).toFixed(1)}" r="1.8"/>`;
+      }
+      return `<g class="ring" data-i="${i}" style="transform-origin:${c}px ${c}px;transform:rotate(${(pos[i] * 360) / steps}deg)">
+        <circle class="track" cx="${c}" cy="${c}" r="${r}"/>${dots}<circle class="key" cx="${c}" cy="${c - r}" r="5.5"/>
+        <circle class="hit" cx="${c}" cy="${c}" r="${r}" stroke-width="${dR}"/></g>`;
+    };
+    let seed = '';
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 6) * Math.PI * 2, rr = k === 6 ? 0 : 9;
+      seed += `<circle cx="${(c + Math.sin(a) * rr).toFixed(1)}" cy="${(c - Math.cos(a) * rr).toFixed(1)}" r="9"/>`;
+    }
+    const svg = `<svg class="rings ${solved ? 'solved' : ''} ${o.asleep ? 'asleep' : ''}" viewBox="0 0 ${size} ${size}">
+      <line class="gate" x1="${c}" y1="${c}" x2="${c}" y2="6"/><g class="seed">${seed}</g>${Array.from({ length: n }, (_, i) => ringSvg(i)).join('')}</svg>`;
+    let foot;
+    if (solved) foot = `<div class="gift">✦ Solved · ${H.gift}</div>`;
+    else if (o.asleep) {
+      const t = o.wait ? `in about ${Math.floor(o.wait / 60)}:${String(o.wait % 60).padStart(2, '0')}` : 'when the Moon comes round again';
+      foot = `<div class="gift sleep">☾ The well sleeps. It wakes when the Moon stands over it: ${t}.</div>`;
+    } else foot = `<p class="moves" id="snMoves">Tap a ring to turn it. Each ring turns the one outside it too.</p>`;
+    P.innerHTML = `${head}${svg}${foot}<div class="sheet-btns"><button class="btn ${solved || o.asleep ? 'primary' : 'ghost'}" id="snClose">${solved || o.asleep ? 'Close' : 'Leave it for now'}</button></div>`;
+    $('snClose').onclick = close;
+    if (!solved && !o.asleep) {
+      let moves = 0, done = false;
+      P.querySelectorAll('.ring .hit').forEach((h) => (h.onclick = () => {
+        if (done) return;
+        const i = +h.parentNode.dataset.i;
+        const from = pos.slice();
+        this.sanctumTurn(pos, i, steps, couple);
+        moves++;
+        // turn forward only (the cumulative angle never runs back)
+        P.querySelectorAll('.ring').forEach((g) => {
+          const j = +g.dataset.i;
+          if (pos[j] !== from[j]) g.style.transform = `rotate(${(pos[j] * 360) / steps}deg)`;
+        });
+        app.sfx.play('click');
+        $('snMoves').textContent = `Moves: ${moves}`;
+        if (pos.every((p) => p % steps === 0)) {
+          done = true;
+          setTimeout(() => {
+            P.querySelector('svg').classList.add('solved');
+            S.solved.push(o.key);
+            S.crystals += H.reward;
+            app.saveNow();
+            app.sfx.play('win');
+            if ($('owCry')) $('owCry').textContent = S.crystals;
+            $('snMoves').outerHTML = `<div class="gift">✦ The ${H.kind === 'well' ? 'well wakes' : 'sanctum opens'}. +${H.reward} ◆ · Gift: ${H.gift}</div>`;
+            $('snClose').textContent = 'Take the gift';
+            $('snClose').className = 'btn primary';
+          }, 450);
+        }
+      }));
+    }
+    this.show('sanctum');
+  }
+
+  sanctumTurn(pos, i, steps, couple) {
+    for (let j = i; j <= Math.min(pos.length - 1, i + couple); j++) pos[j]++;
   }
 
   // ------------------------------------------------------------ sound & music

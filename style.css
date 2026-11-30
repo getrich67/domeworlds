@@ -66,6 +66,15 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .ult span { width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #1a2a52, #070d22); display: grid; place-items: center; text-align: center; font-weight: 900; font-size: 11px; letter-spacing: 0.08em; line-height: 1.15; color: #b9c7e6; }
 .ult.ready span { color: #fff; background: radial-gradient(circle at 40% 35%, #fff6d0, var(--c, var(--cyan)) 70%); color: #04121f; }
 .ult.ready { animation: ultpulse 0.9s ease-in-out infinite; box-shadow: 0 0 30px var(--c, var(--cyan)); }
+/* the ultimate is full: the screen's edge glows in the hero's colour and a cue says how to fire it */
+.ultglow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; box-shadow: inset 0 0 90px 10px color-mix(in srgb, var(--c, var(--cyan)) 55%, transparent); }
+.ultglow.on { opacity: 1; animation: ultglow 1.4s ease-in-out infinite; }
+@keyframes ultglow { 50% { opacity: 0.45; } }
+.ultcue { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 34px); transform: translate(-50%, 16px) scale(0.9); opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 20px; border-radius: 999px; background: rgba(6, 12, 28, 0.62); border: 1px solid var(--c, var(--cyan)); box-shadow: 0 0 22px color-mix(in srgb, var(--c, var(--cyan)) 60%, transparent); backdrop-filter: blur(6px); cursor: pointer; }
+.ultcue.on { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; animation: ultcue 1.4s ease-in-out infinite; }
+.ultcue b { font-size: 15px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #fff; text-shadow: 0 0 12px var(--c, var(--cyan)); }
+.ultcue small { font-size: 11px; letter-spacing: 0.06em; color: #cfe0ff; }
+@keyframes ultcue { 50% { box-shadow: 0 0 40px var(--c, var(--cyan)); } }
 @keyframes ultpulse { 50% { transform: scale(1.08); } }
 .hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px rgba(255, 40, 70, 0.7); }
 .hurt.on { animation: hurt 0.45s ease-out; }
@@ -242,6 +251,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .wlabel.below::after { top: auto; bottom: 100%; background: linear-gradient(rgba(127, 224, 160, 0), rgba(127, 224, 160, 0.7)); }
 /* a tag beside its place (the Moon, dancing over Earth) */
 .wlabel.side { padding: 2px 8px; }
+/* hidden places, and the regions of the grid that are lit */
+.wlabel.secret { border-color: rgba(176, 138, 255, 0.7); color: #f0e8ff; box-shadow: 0 0 14px rgba(176, 138, 255, 0.4); }
+.wlabel.region.lit { border-color: rgba(255, 210, 122, 0.75); color: #ffe6b0; box-shadow: 0 0 14px rgba(255, 190, 90, 0.35); }
 .wlabel.suntag { border-color: rgba(255, 210, 122, 0.55); color: #ffe6b0; box-shadow: 0 0 12px rgba(255, 190, 90, 0.25); }
 .wlabel.suntag small { color: #ffd27a; }
 /* while you inspect Earth, the Moon and Inner Earth only whisper their names */
@@ -709,3 +721,38 @@ body.scan .scanfx { display: block; }
 .sheet-btns .btn.ico:hover i { color: #dff6ff; }
 #ui .btn.primary { color: #04121f; }
 #ui .sheet-btns .btn.primary { font-weight: 900; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
+
+/* a region still under the fog of war */
+.wlabel.fogged { opacity: 0.3; filter: blur(0.4px); }
+
+/* the world card: the grid, and the places found under the fog */
+.gridstat { margin: 12px 0 2px; text-align: left; }
+.gridstat .gbar { height: 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 6px 0 5px; }
+.gridstat .gbar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #6fe7ff, #ffd27a); box-shadow: 0 0 10px rgba(255, 210, 122, 0.5); }
+.gridstat small { display: block; font-size: 12px; color: #d4e6ff; }
+.mrow.secret .mnum { background: radial-gradient(circle, rgba(176, 138, 255, 0.45), rgba(120, 80, 220, 0.12)); color: #e2d4ff; text-shadow: 0 0 8px #b08aff; }
+.mrow.secret.sel { border-color: #b08aff; background: rgba(176, 138, 255, 0.1); box-shadow: 0 0 18px rgba(176, 138, 255, 0.2); }
+.mrow.secret small { color: #c8b8ef; }
+.mrow.ghostrow { opacity: 0.55; cursor: default; }
+
+/* a sanctum's ring puzzle */
+.panel.sanctum { width: min(430px, 100%); background: rgba(8, 10, 28, 0.86); border-color: color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6), 0 0 50px color-mix(in srgb, var(--c) 22%, transparent); }
+.panel.sanctum h2 { color: #fff; text-shadow: 0 0 18px var(--c); }
+.sanctum .lore { font-size: 13px; line-height: 1.45; color: #cfdcf5; margin: 6px 4px 6px; }
+.sanctum svg.rings { width: min(300px, 74vw); height: auto; display: block; margin: 2px auto 4px; overflow: visible; }
+.rings .track { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1.5; }
+.rings .dot { fill: rgba(255, 255, 255, 0.28); }
+.rings .key { fill: var(--c); filter: drop-shadow(0 0 6px var(--c)); }
+.rings .hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer; }
+.rings .ring { transition: transform 0.38s cubic-bezier(0.3, 1.4, 0.5, 1); transform-box: view-box; }
+.rings .ring:hover .track { stroke: color-mix(in srgb, var(--c) 65%, transparent); stroke-width: 2.5; }
+.rings .gate { stroke: var(--c); stroke-width: 2; opacity: 0.55; stroke-dasharray: 3 5; }
+.rings .seed circle { fill: none; stroke: var(--c); stroke-width: 1; opacity: 0.35; }
+.rings.asleep { opacity: 0.35; filter: grayscale(0.6); }
+.rings.solved .key { fill: #ffd27a; filter: drop-shadow(0 0 10px #ffb84a); }
+.rings.solved .gate { stroke: #ffd27a; opacity: 1; stroke-dasharray: none; stroke-width: 3; filter: drop-shadow(0 0 8px #ffb84a); }
+.rings.solved .seed circle { stroke: #ffd27a; opacity: 1; filter: drop-shadow(0 0 5px #ffb84a); }
+.rings.solved .track { stroke: rgba(255, 210, 122, 0.5); }
+.sanctum .moves { font-size: 12px; color: #9fb3d4; letter-spacing: 0.06em; margin: 2px 0 6px; }
+.sanctum .gift { margin: 6px 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 210, 122, 0.1); border: 1px solid rgba(255, 210, 122, 0.45); color: #ffe6b0; font-size: 13px; }
+.sanctum .gift.sleep { background: rgba(200, 220, 255, 0.08); border-color: rgba(200, 220, 255, 0.4); color: #dfe8ff; }

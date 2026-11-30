@@ -3,7 +3,7 @@
 // pole in the middle, Antarctica as the ice wall round the rim. Other places are generated from
 // their own palette and named regions. Drag to pan, wheel or pinch to zoom; zoom out to leave.
 import * as THREE from 'three';
-import { WORLDS, MISSIONS, FACTIONS } from './data.js';
+import { WORLDS, MISSIONS, FACTIONS, HIDDEN } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor } from './util.js';
 import { makeLightShip } from './ships.js';
 import { outerInfo } from './outer.js';
@@ -45,6 +45,40 @@ const geo = (lat, lon) => {
   return [Math.sin(a) * r, Math.cos(a) * r];
 };
 
+// Fog of war: the land you have not explored lies under drifting mist. uFogTex holds the explored
+// cells (white = seen); the mist is soft-edged and always moving.
+const FOG_GLSL = `
+  uniform sampler2D uFogTex; uniform float uFogT;
+  float fogHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float fogNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(fogHash(i), fogHash(i + vec2(1.0, 0.0)), f.x), mix(fogHash(i + vec2(0.0, 1.0)), fogHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+  float fogAt(vec2 xz){
+    float seen = texture2D(uFogTex, (xz + ${HALF.toFixed(1)}) / ${W.toFixed(1)}).r;
+    float n = fogNoise(xz * 0.012 + vec2(uFogT * 0.05, uFogT * 0.03)) * 0.6 + fogNoise(xz * 0.031 - uFogT * 0.04) * 0.4;
+    return (1.0 - smoothstep(0.2, 0.8, seen + (n - 0.5) * 0.4)) * (1.0 - smoothstep(${(HALF * 0.99).toFixed(1)}, ${(HALF * 1.02).toFixed(1)}, length(xz)));
+  }
+  vec3 fogMix(vec3 c, vec2 xz){
+    float f = fogAt(xz);
+    float n = fogNoise(xz * 0.02 + uFogT * 0.06);
+    float lit = smoothstep(0.015, 0.22, dot(c, vec3(0.3, 0.59, 0.11)));
+    return mix(c, vec3(0.56, 0.62, 0.72) * (0.72 + 0.4 * n) * mix(0.16, 1.0, lit), f * 0.9);
+  }
+`;
+function fogPatch(mat, U) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec2 vFogXZ;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_INSTANCING
+        vFogXZ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;
+      #else
+        vFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
+      #endif`);
+    sh.fragmentShader = 'varying vec2 vFogXZ;\n' + FOG_GLSL + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = fogMix(outgoingLight, vFogXZ);\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'fog';
+  mat.needsUpdate = true;
+}
+
 // Earth's sky, shared by the map inside and the small Earth on the globe: the sun and the Moon
 // dance along a figure-eight (the infinity path, A wide) that slowly turns. One loop a minute, one
 // turn in six; when the game starts the sun stands over Giza.
@@ -75,6 +109,54 @@ export function earthSky(time, out = {}) {
   return out;
 }
 // where an Earth stage sits on the small Earth of the globe (disc radius r)
+// How lit a home world's grid is, from the save alone (so the world card can show it from the
+// globe too). A region is lit once it is explored and every stage and hidden place in it is done.
+export function gridStats(id, S) {
+  const P = PLACES[id], w = WORLDS.find((x) => x.id === id);
+  if (!P || !w || !w.open || !['earth', 'mars'].includes(id)) return null;
+  const N = 32, cs = W / N, hex = S.explored[id] || '';
+  const bit = (x, z) => {
+    const i = Math.floor((x + HALF) / cs), j = Math.floor((z + HALF) / cs);
+    if (!hex || i < 0 || j < 0 || i >= N || j >= N) return 0;
+    const k = j * N + i;
+    return (parseInt(hex[k >> 2], 16) >> (k & 3)) & 1;
+  };
+  const pos = (a, b) => (P.real ? geo(a, b) : [a * HALF * 0.8, b * HALF * 0.8]);
+  let disc = 0, seen = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = -HALF + (i + 0.5) * cs, z = -HALF + (j + 0.5) * cs;
+    if (Math.hypot(x, z) > HALF * 0.97) continue;
+    disc++;
+    seen += bit(x, z);
+  }
+  const regions = P.regions.map(([name, a, b]) => ({ name, xz: pos(a, b) }));
+  const nearest = ([x, z]) => {
+    let best = regions[0], d = 1e9;
+    for (const R of regions) {
+      const dd = Math.hypot(R.xz[0] - x, R.xz[1] - z);
+      if (dd < d) {
+        d = dd;
+        best = R;
+      }
+    }
+    return best.name;
+  };
+  const SR = P.stageRegions || {}, hid = HIDDEN[id] || [];
+  const isFound = (H) => S.found.includes(id + ':' + H.id);
+  const isDone = (H) => isFound(H) && (MISSIONS[H.id] ? (S.stars[H.id] || 0) > 0 : S.solved.includes(id + ':' + H.id));
+  const lit = new Set();
+  for (const R of regions) {
+    if (!bit(...R.xz)) continue;
+    if (w.missions.some((mid) => SR[mid] === R.name && !((S.stars[mid] || 0) > 0))) continue;
+    if (hid.some((H) => nearest(H.ll ? geo(...H.ll) : pos(...H.at)) === R.name && !isDone(H))) continue;
+    lit.add(R.name);
+  }
+  return {
+    pct: Math.round((lit.size / regions.length) * 100), lit, regions: regions.length, explored: disc ? seen / disc : 0,
+    found: hid.filter(isFound).length, done: hid.filter(isDone).length, hidden: hid.length,
+  };
+}
+
 export function earthSiteXZ(mid, r) {
   const ll = PLACES.earth.sites[mid];
   return ll ? geo(...ll).map((v) => (v * r) / HALF) : [0, 0];
@@ -431,6 +513,7 @@ export class WorldMap {
     this.scatter(pal);
     this.places();
     if (this.O) this.buildSignal();
+    this.buildFog();
     // your light-ship, over the land
     const L = makeLightShip();
     L.ship.scale.setScalar(10);
@@ -711,6 +794,7 @@ export class WorldMap {
         ev.stopPropagation();
         if (info.heart) this.diveHeart();
         else if (info.signal) this.tapSignal();
+        else if (info.hiddenSite) this.openHidden(info.hiddenSite);
         else if (info.mid) {
           this.app.selMission = info.mid;
           this.app.ui.openWorld(this.id);
@@ -719,7 +803,7 @@ export class WorldMap {
     }
     el.style.display = 'none';
     this.ow.labels.appendChild(el);
-    this.labels.push({ el, p: new THREE.Vector3(x, y ?? Math.max(2, this.heightAt(x, z)) + 6, z) });
+    this.labels.push({ el, kind, info, p: new THREE.Vector3(x, y ?? Math.max(2, this.heightAt(x, z)) + 6, z) });
     return el;
   }
 
@@ -746,6 +830,246 @@ export class WorldMap {
     addEventListener('keydown', this.onKey);
     addEventListener('keyup', this.onKey);
     this.app.canvas.addEventListener('contextmenu', this.onCtx);
+  }
+
+  // ---------------------------------------------------------------- fog of war
+  // On the open home worlds the land starts under mist. Flying low clears it (the expedition),
+  // and each open stage clears the land round itself. Explored land is saved as 32×32 cells.
+  buildFog() {
+    if (this.O || !this.w.open || !['earth', 'mars'].includes(this.id)) return;
+    const S = this.app.save, N = 32;
+    const bits = new Uint8Array(N * N);
+    const hex = S.explored[this.id];
+    if (hex) for (let i = 0; i < 256; i++) {
+      const v = parseInt(hex[i], 16);
+      for (let b = 0; b < 4; b++) bits[i * 4 + b] = (v >> b) & 1;
+    }
+    const data = new Uint8Array(N * N * 4);
+    const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    tex.magFilter = tex.minFilter = THREE.LinearFilter;
+    this.fog = { N, bits, data, tex, U: { uFogTex: { value: tex }, uFogT: { value: 0 } }, dirty: true, saveT: 0 };
+    for (const p of this.pins) {
+      const M = MISSIONS[p.mid];
+      if (!M.requires || (S.stars[M.requires] || 0) > 0) this.reveal(p.p.x, p.p.z, 75);
+    }
+    this.fogTex();
+    this.scene.traverse((o) => {
+      const m = o.material;
+      if (!o.isMesh || !m || !m.isMeshStandardMaterial || m.transparent) return;
+      if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+      fogPatch(m, this.fog.U);
+    });
+    Object.assign(this.seaMat.uniforms, this.fog.U);
+    this.seaMat.fragmentShader = FOG_GLSL + this.seaMat.fragmentShader.replace('gl_FragColor = vec4(c, 1.0);', 'c = fogMix(c, vP.xz);\n          gl_FragColor = vec4(c, 1.0);');
+    this.seaMat.needsUpdate = true;
+    this.buildHidden();
+    this.grid = gridStats(this.id, S);
+  }
+
+  // ---------------------------------------------------------------- hidden places
+  buildHidden() {
+    this.hidden = [];
+    for (const H of HIDDEN[this.id] || []) {
+      const [x0, z0] = H.ll ? this.gp(...H.ll) : [H.at[0] * HALF * 0.8, H.at[1] * HALF * 0.8];
+      // on land, as near as can be to where it was meant to be
+      let x = x0, z = z0;
+      for (let k = 1; k < 90 && this.heightAt(x, z) < 1.2; k++) {
+        const a = k * 2.399, r = k * 2.5;
+        x = x0 + Math.cos(a) * r;
+        z = z0 + Math.sin(a) * r;
+      }
+      const key = this.id + ':' + H.id;
+      const site = { H, key, x, z, found: this.app.save.found.includes(key) };
+      this.hidden.push(site);
+      if (site.found) this.showHidden(site, false);
+    }
+  }
+
+  // the place shows itself: a stage becomes a pin in its own colour; a sanctum, rings of light
+  showHidden(site, fresh) {
+    const H = site.H, sc = this.scene, y = Math.max(0, this.heightAt(site.x, site.z));
+    const M = MISSIONS[H.id];
+    site.col = { rescue: 0xffa040, lair: 0xff4a5a, sanctum: new THREE.Color(H.color || '#b08aff').getHex(), well: 0xdfe8ff }[H.kind];
+    if (M) {
+      const beamMat = new THREE.MeshBasicMaterial({ color: glow(site.col, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2, 70, 12, 1, true), beamMat);
+      beam.position.set(site.x, y + 35, site.z);
+      const gemMat = new THREE.MeshBasicMaterial({ color: glow(site.col, 2.6) });
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), gemMat);
+      gem.scale.y = 1.7;
+      gem.position.set(site.x, y + 52, site.z);
+      sc.add(beam, gem);
+      this.pins.push({ mid: H.id, p: new THREE.Vector3(site.x, y, site.z), gem, gemMat, beamMat, col: site.col });
+      this.label('✦ ' + M.name, site.x, site.z, 'site secret', y + 60, { mid: H.id });
+    } else {
+      const g = new THREE.Group();
+      g.position.set(site.x, y, site.z);
+      const mat = new THREE.MeshBasicMaterial({ color: glow(site.col, 2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const base = new THREE.Mesh(new THREE.TorusGeometry(8, 0.45, 8, 64), mat);
+      base.rotation.x = Math.PI / 2;
+      base.position.y = 2;
+      const r1 = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.35, 8, 48), mat);
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.35, 8, 48), mat);
+      r1.position.y = r2.position.y = 12;
+      r2.rotation.y = Math.PI / 2;
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), mat);
+      core.position.y = 12;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.8, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: glow(site.col, 1.1), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.position.y = 30;
+      g.add(base, r1, r2, core, beam);
+      sc.add(g);
+      site.marker = g;
+      site.mat = mat;
+      site.spin = [r1, r2, core];
+      this.label('✧ ' + H.name, site.x, site.z, 'site secret', y + 40, { hiddenSite: H.id });
+    }
+    if (fresh) {
+      this.app.save.found.push(site.key);
+      this.app.saveNow();
+      this.app.ui.banner('DISCOVERED', H.name, 2.6);
+      this.app.sfx.play('rare');
+      this.reveal(site.x, site.z, 60);
+    }
+  }
+
+  // is the Moon shining on (x, z)? (only the worlds with a sky have one)
+  moonOver(x, z) {
+    return !!(this.dn && this._mp) && Math.hypot(this._mp.x - x, this._mp.y - z) < 150;
+  }
+
+  // seconds until the Moon shines on (x, z) again (0: not within the next seven minutes)
+  moonWait(x, z) {
+    if (!this.dn) return 0;
+    const now = performance.now() / 1000, K = {}, v = new THREE.Vector2();
+    for (let k = 1; k < 420; k++) {
+      earthSky(now + k, K);
+      this.lemPos(K.s + Math.PI / 2, K.phi, v);
+      if (Math.hypot(v.x - x, v.y - z) < 150) return k;
+    }
+    return 0;
+  }
+
+  openHidden(id) {
+    const s = (this.hidden || []).find((q) => q.H.id === id);
+    if (!s || !s.found || this.launching || this.heartDive) return;
+    if (MISSIONS[id]) {
+      this.app.selMission = id;
+      this.app.ui.openWorld(this.id);
+      return;
+    }
+    this.focusTarget.set(s.x, 0, s.z);
+    this.hTarget = Math.min(this.hTarget, 180);
+    const asleep = !!s.H.night && !this.moonOver(s.x, s.z);
+    this.app.ui.openSanctum({ H: s.H, key: s.key, asleep, wait: asleep ? this.moonWait(s.x, s.z) : 0 });
+    this.app.sfx.play('click');
+  }
+
+  reveal(x, z, r) {
+    const F = this.fog;
+    if (!F) return 0;
+    const N = F.N, cs = W / N;
+    let added = 0;
+    const i0 = Math.max(0, Math.floor((x - r + HALF) / cs)), i1 = Math.min(N - 1, Math.floor((x + r + HALF) / cs));
+    const j0 = Math.max(0, Math.floor((z - r + HALF) / cs)), j1 = Math.min(N - 1, Math.floor((z + r + HALF) / cs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cx = -HALF + (i + 0.5) * cs, cz = -HALF + (j + 0.5) * cs;
+      if (Math.hypot(cx - x, cz - z) > r + cs * 0.5 || F.bits[j * N + i]) continue;
+      F.bits[j * N + i] = 1;
+      added++;
+    }
+    if (added) {
+      F.dirty = true;
+      F.unsaved = true;
+    }
+    return added;
+  }
+
+  fogTex() {
+    const F = this.fog;
+    for (let k = 0; k < F.N * F.N; k++) {
+      const v = F.bits[k] ? 255 : 0;
+      F.data[k * 4] = F.data[k * 4 + 1] = F.data[k * 4 + 2] = v;
+      F.data[k * 4 + 3] = 255;
+    }
+    F.tex.needsUpdate = true;
+    F.dirty = false;
+  }
+
+  saveFog() {
+    const F = this.fog;
+    let hex = '';
+    for (let i = 0; i < 256; i++) {
+      let v = 0;
+      for (let b = 0; b < 4; b++) v |= F.bits[i * 4 + b] << b;
+      hex += v.toString(16);
+    }
+    this.app.save.explored[this.id] = hex;
+    this.app.saveNow();
+    F.unsaved = false;
+  }
+
+  // has this spot been explored? (true where there is no fog)
+  seenAt(x, z) {
+    const F = this.fog;
+    if (!F) return true;
+    const cs = W / F.N, i = Math.floor((x + HALF) / cs), j = Math.floor((z + HALF) / cs);
+    return i < 0 || j < 0 || i >= F.N || j >= F.N ? true : !!F.bits[j * F.N + i];
+  }
+
+  // how much of the land has been explored (0..1)
+  exploredShare() {
+    const F = this.fog;
+    if (!F) return 1;
+    const cs = W / F.N;
+    let land = 0, seen = 0;
+    for (let j = 0; j < F.N; j++) for (let i = 0; i < F.N; i++) {
+      const x = -HALF + (i + 0.5) * cs, z = -HALF + (j + 0.5) * cs;
+      if (Math.hypot(x, z) > HALF * 0.97 || this.maskAt(x, z) < 0.4) continue;
+      land++;
+      if (F.bits[j * F.N + i]) seen++;
+    }
+    return land ? seen / land : 1;
+  }
+
+  updateFog(dt, t) {
+    const F = this.fog;
+    F.U.uFogT.value = t;
+    // flying low clears the mist under you: the lower, the wider
+    if (this.active && !this.launching && !this.heartDive && this.h < 300 && this.reveal(this.focus.x, this.focus.z, 40 + (300 - this.h) * 0.15) && !this.fogHint) {
+      this.fogHint = true;
+      this.app.ui.toast('The mist lifts where you fly low. Hidden places wait under it.', 3.5);
+    }
+    if (F.dirty) this.fogTex();
+    const S = this.app.save;
+    for (const s of this.hidden) {
+      if (!s.found) {
+        // found once the mist over it lifts (the Moon Well also needs the Moon over it)
+        if (this.seenAt(s.x, s.z) && (!s.H.night || this.moonOver(s.x, s.z))) {
+          s.found = true;
+          this.showHidden(s, true);
+        }
+        continue;
+      }
+      if (!s.marker) continue;
+      const solved = S.solved.includes(s.key), awake = !s.H.night || this.moonOver(s.x, s.z);
+      s.mat.color.copy(glow(solved ? 0xffd27a : s.col, awake ? 2.2 : 0.45));
+      s.spin[0].rotation.y += dt * 0.9;
+      s.spin[1].rotation.y += dt * 0.9;
+      s.spin[2].rotation.y -= dt * 1.6;
+    }
+    // the grid: a region lights up once it is explored and everything in it is done
+    F.gridT = (F.gridT || 0) - dt;
+    if (F.gridT <= 0) {
+      F.gridT = 1;
+      const G = gridStats(this.id, S);
+      if (this.grid && G) for (const name of G.lit) if (!this.grid.lit.has(name)) this.app.ui.toast(`✦ <b>${name}</b> is lit · the grid of ${this.w.name} is ${G.pct}% lit`, 3.5);
+      this.grid = G;
+    }
+    F.saveT -= dt;
+    if (F.unsaved && F.saveT <= 0) {
+      F.saveT = 1.5;
+      this.saveFog();
+    }
   }
 
   // a place on the map: glide over it and show its card
@@ -997,6 +1321,11 @@ export class WorldMap {
     }
     const hit = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return;
+    const hs = (this.hidden || []).find((s) => s.found && s.marker && Math.hypot(hit.x - s.x, hit.z - s.z) < 14);
+    if (hs) {
+      this.openHidden(hs.H.id);
+      return;
+    }
     const pin = this.pins.find((p) => Math.hypot(hit.x - p.p.x, hit.z - p.p.z) < 16);
     if (pin) {
       this.app.selMission = pin.mid;
@@ -1025,6 +1354,7 @@ export class WorldMap {
     this.seaMat.uniforms.uTime.value = t;
     if (this.swirl) this.swirl.uniforms.uTime.value = t;
     if (this.sig) this.updateSignal(dt);
+    if (this.fog) this.updateFog(dt, t);
     if (this.solRing) {
       const b = heartbeat(t);
       this.solRing.rotation.z = t * 0.2;
@@ -1044,7 +1374,7 @@ export class WorldMap {
       const M = MISSIONS[p.mid];
       const open = !M.requires || (this.app.save.stars[M.requires] || 0) > 0;
       const cleared = (this.app.save.stars[p.mid] || 0) > 0;
-      const col = cleared ? 0xffd27a : open ? 0x6fe7ff : 0x6a7088;
+      const col = cleared ? 0xffd27a : p.col || (open ? 0x6fe7ff : 0x6a7088);
       p.gemMat.color.set(col).multiplyScalar(open ? 2.6 : 0.9);
       p.beamMat.color.set(col).multiplyScalar(1.4);
       p.gem.rotation.y += dt * (this.app.selMission === p.mid ? 3 : 1);
@@ -1146,11 +1476,16 @@ export class WorldMap {
       if (vis) {
         L.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
         L.el.classList.toggle('small', !big);
+        if (this.fog && L.kind === 'region') {
+          L.el.classList.toggle('fogged', !this.seenAt(L.p.x, L.p.z));
+          L.el.classList.toggle('lit', !!this.grid && this.grid.lit.has(L.info.name));
+        }
       }
     }
   }
 
   dispose() {
+    if (this.fog && this.fog.unsaved) this.saveFog();
     for (const L of this.labels) L.el.remove();
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();

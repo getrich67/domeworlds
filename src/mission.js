@@ -73,6 +73,11 @@ export class Mission {
     // the luminary shards you have earned stay with you
     if ((app.save.stars.ES || 0) > 0) this.base.dmg *= 1.1;
     if ((app.save.stars.EM || 0) > 0) this.base.maxHp += 15;
+    // and so do the gifts of the sanctums you have solved
+    const solved = app.save.solved || [];
+    if (solved.includes('earth:seed')) this.base.pickR *= 1.15;
+    if (solved.includes('earth:well')) this.base.speed *= 1.05;
+    if (solved.includes('mars:pyramid')) this.base.dmg *= 1.05;
     // run modifiers: rerolls / banishes / luck / combo / crits / chests
     this.rerolls = 2 + (ark.reroll || 0);
     this.banishes = 1;
@@ -1825,12 +1830,13 @@ export class Mission {
     const D = BOSSES[kind];
     const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
+    else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
-    const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : 1) * (1 + this.t / 400);
+    const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : this.def.obj.bossHp || 1) * (1 + this.t / 400);
     const P = this.player;
     const a = Math.random() * TAU;
     this.boss = {
-      kind, mini, name: (mini ? '' : '') + D.name, flying: D.flying, hoverY: D.y,
+      kind, mini, name: (!mini && this.def.obj.bossName) || D.name, flying: D.flying, hoverY: D.y,
       x: D.flying ? P.x : P.x + Math.sin(a) * 12, z: D.flying ? P.z - 13 : P.z + Math.cos(a) * 12,
       y: D.flying ? 26 : -4, yaw: 0, hp, max: hp, model: m, t: 0, enter: D.flying ? 3 : 1.6,
       ringCd: 3.2, volleyCd: 2.2, spawnCd: 6, slamCd: 3.5, chargeCd: 6, beamCd: 6, spiralCd: 3, haloCd: 0,
@@ -2938,6 +2944,13 @@ export class Mission {
         this.spawnBoss(o.boss);
       }
     }
+    // a rescue: free enough of the frozen explorers; it ends when every pod is freed or lost
+    if (o.type === 'rescue') {
+      const T = this.twists;
+      if (T.podTotal - T.lost < o.need) this.lose('Too many explorers were taken');
+      else if (T.rescued + T.lost >= T.podTotal) this.win();
+      return;
+    }
     if ((o.type === 'survive' || o.type === 'defend') && this.t >= o.time && !this.finalSpawned) {
       if (o.boss) {
         // the timer is only half the stage: the guardian comes for you
@@ -2957,7 +2970,8 @@ export class Mission {
     const o = this.def.obj;
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
-    if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + BOSSES[B.kind].name;
+    if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + B.name;
+    if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ⏱ ' + fmtTime(this.t);
@@ -3038,7 +3052,9 @@ export class Mission {
       const objR = this.beacon ? this.beacon.hp / this.beacon.max : 1;
       const ratio = Math.min(hpR, objR);
       const par = this.def.obj.par;
-      const stars = !won ? 0 : par ? (this.t <= par[0] ? 3 : this.t <= par[1] ? 2 : 1) : 1 + (ratio >= 0.5 ? 1 : 0) + (ratio >= 0.85 ? 1 : 0);
+      const Tw = this.twists, rescue = this.def.obj.type === 'rescue';
+      const stars = !won ? 0 : rescue ? 1 + (Tw.rescued > this.def.obj.need ? 1 : 0) + (Tw.rescued >= Tw.podTotal ? 1 : 0)
+        : par ? (this.t <= par[0] ? 3 : this.t <= par[1] ? 2 : 1) : 1 + (ratio >= 0.5 ? 1 : 0) + (ratio >= 0.85 ? 1 : 0);
       this.crystalsGot += this.chestsPending * 12; // chests picked up after the end
       const o = this.def.obj;
       let progress;
@@ -3049,6 +3065,8 @@ export class Mission {
       } else if (o.type === 'vents') {
         const n = this.vents.length;
         progress = { label: `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+      } else if (o.type === 'rescue') {
+        progress = { label: `Freed ${Tw.rescued} of ${Tw.podTotal} explorers`, v: clamp(Tw.rescued / o.need, 0, 1) };
       } else if (o.type === 'run') {
         const n = this.runGates.length;
         progress = { label: `Reached ${this.gateIdx} of ${n} gates`, v: (this.gateIdx + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };

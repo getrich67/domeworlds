@@ -422,8 +422,8 @@ class App {
     }
     S.lastSeen = Date.now();
     Save.save();
-    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial);
-    const next = MISSIONS[r.id].trial ? undefined : order[order.indexOf(r.id) + 1];
+    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden);
+    const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden ? undefined : order[order.indexOf(r.id) + 1];
     const actions = [];
     if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
     if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
@@ -449,6 +449,7 @@ class App {
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free — the Mantid hive falls silent', 4.5), 600);
     else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
+    else if (firstClear && MISSIONS[r.id].hidden) setTimeout(() => this.ui.toast(`✦ <b>${MISSIONS[r.id].name}</b> is cleared. The grid grows brighter.`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].num === 1 && !MISSIONS[r.id].trial) setTimeout(() => this.ui.toast('The grid lights up: <b>two roads</b> open from here. Choose your way.', 4.5), 600);
   }
 

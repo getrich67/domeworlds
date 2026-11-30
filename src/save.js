@@ -11,7 +11,9 @@ const fresh = () => ({
   muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8,
   homecoming: false, // the journey home to the Source is complete
-  charted: [], landed: [], signals: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
+  charted: [], landed: [], signals: [],
+  // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
+  explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
   updated: 0,
 });
 
@@ -87,6 +89,13 @@ export function sanitize(d) {
   f.homecoming = !!d.homecoming;
   f.signals = Array.isArray(d.signals) ? [...new Set(d.signals.filter((x) => typeof x === 'string' && /^[0-4]:[0-4]$/.test(x)))] : [];
   f.landed = domes(d.landed);
+  f.explored = {};
+  if (d.explored && typeof d.explored === 'object' && !Array.isArray(d.explored)) {
+    for (const [k, v] of Object.entries(d.explored)) if (/^[a-z]{2,12}$/.test(k) && typeof v === 'string' && /^[0-9a-f]{256}$/.test(v)) f.explored[k] = v;
+  }
+  const sites = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && /^[a-z]{2,12}:[A-Za-z0-9]{1,16}$/.test(x)))] : []);
+  f.found = sites(d.found);
+  f.solved = sites(d.solved);
   f.lastSeen = int(d.lastSeen, 0, Date.now());
   f.updated = int(d.updated, 0, Date.now());
   f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
@@ -117,6 +126,14 @@ export function merge(a, b) {
   out.homecoming = a.homecoming || b.homecoming;
   out.signals = [...new Set([...a.signals, ...b.signals])];
   out.landed = [...new Set([...a.landed, ...b.landed])];
+  out.found = [...new Set([...a.found, ...b.found])];
+  out.solved = [...new Set([...a.solved, ...b.solved])];
+  // explored land: either copy's explored cells count
+  out.explored = { ...a.explored };
+  for (const [k, v] of Object.entries(b.explored)) {
+    const x = out.explored[k];
+    out.explored[k] = x ? Array.from(v, (ch, i) => (parseInt(ch, 16) | parseInt(x[i], 16)).toString(16)).join('') : v;
+  }
   const rich = wealth(b) > wealth(a) ? b : a;
   out.crystals = rich.crystals;
   out.ark = { ...rich.ark };
@@ -148,7 +165,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals'];
+const PROGRESS = ['crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

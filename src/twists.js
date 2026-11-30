@@ -27,6 +27,7 @@ export class Twists {
     this.meteorT = 0;
     this.meteorAcc = 0;
     this.rescued = 0;
+    this.lost = 0;
     this.podTotal = m.def.pods || 0;
     this.podIdx = 0;
     this.portalHint = false;
@@ -217,6 +218,7 @@ export class Twists {
       if (pod.p >= 1) this.rescue(pod);
       else if (pod.life <= 0) {
         pod.done = true;
+        this.lost++;
         m.scene.remove(pod.g);
         m.app.ui.toast('An explorer was taken by the Greys…', 2.5);
       }

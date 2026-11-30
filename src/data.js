@@ -204,6 +204,27 @@ export const THEMES = {
   },
 };
 
+// Hidden places: each open home world hides some under the fog of its map. They show only once
+// you fly over them. A mission site (rescue, lair) becomes a stage you can play; a sanctum is a
+// ring puzzle with a gift. The Moon Well shows itself only while the Moon shines on it.
+export const HIDDEN = {
+  earth: [
+    { id: 'ER', kind: 'rescue', name: 'The Lost Expedition', ll: [72, -40] },
+    { id: 'EL', kind: 'lair', name: "The Warlord's Lair", ll: [43, 105] },
+    { id: 'seed', kind: 'sanctum', name: 'Sanctum of the Seed', ll: [-25, 131], color: '#b08aff', rings: 3, steps: 6, couple: 1, reward: 80,
+      lore: 'A circle of red stone in the desert. Under it, the Seed of Life waits to be woken: turn its rings until every light points to the gate.',
+      gift: 'The light reaches you from 15% further' },
+    { id: 'well', kind: 'well', name: 'The Moon Well', ll: [-16, -69], night: true, color: '#dfe8ff', rings: 4, steps: 8, couple: 1, reward: 120,
+      lore: 'A silver lake high in the mountains. When the Moon stands over it, the water remembers the sky.',
+      gift: 'You move 5% faster' },
+  ],
+  mars: [
+    { id: 'pyramid', kind: 'sanctum', name: 'The Buried Pyramid', at: [-0.55, 0.62], color: '#ff9a5a', rings: 4, steps: 6, couple: 2, reward: 150,
+      lore: 'Its tip still shows above the red dust. The Mantid never found the way in. The rings in its door are older than the hive.',
+      gift: '+5% power in every battle' },
+  ],
+};
+
 export const MISSIONS = {
   E1: {
     id: 'E1', world: 'earth', num: 1, tier: 1, name: 'Giza at Night', theme: 'giza', hpMul: 1.0,
@@ -301,6 +322,52 @@ export const MISSIONS = {
       { t: 20, type: 'ring', enemy: 'scaleling', count: 20 },
       { t: 35, type: 'runner' },
       { t: 48, type: 'gemrain' },
+    ],
+  },
+  // ---- hidden stages: found under the fog of Earth's map (they do not count toward the Source)
+  ER: {
+    id: 'ER', world: 'earth', num: 4, tier: 2, hidden: 'rescue', name: 'The Lost Expedition', theme: 'ice', hpMul: 1.25,
+    brief: 'An expedition vanished on the Greenland ice. Seven explorers still live, frozen in pods, and the Greys are coming for them.',
+    obj: { type: 'rescue', need: 5 }, goal: 'Free at least 5 of the 7 frozen explorers · ★★★ save all seven',
+    pods: 7, elites: ['scaleling', 'guard'],
+    waves: [
+      { t: 0, rate: 1.3, mix: { scaleling: 0.7, drone: 0.3 } },
+      { t: 25, rate: 2.0, mix: { scaleling: 0.5, drone: 0.25, guard: 0.12, splitter: 0.13 } },
+      { t: 55, rate: 2.4, mix: { scaleling: 0.4, drone: 0.22, guard: 0.14, splitter: 0.12, exploder: 0.12 } },
+      { t: 80, rate: 2.8, mix: { scaleling: 0.36, drone: 0.2, guard: 0.14, splitter: 0.12, exploder: 0.1, brute: 0.08 } },
+    ],
+    portals: [[[-22, -14], [22, 14]]],
+    events: [
+      { t: 6, type: 'pod' },
+      { t: 18, type: 'pod' },
+      { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'scaleling', count: 18 },
+      { t: 42, type: 'pod' },
+      { t: 50, type: 'runner' },
+      { t: 54, type: 'pod' },
+      { t: 62, type: 'gemrain' },
+      { t: 66, type: 'pod' },
+      { t: 72, type: 'pack', enemy: 'brute', count: 3 },
+      { t: 78, type: 'pod' },
+    ],
+  },
+  EL: {
+    id: 'EL', world: 'earth', num: 5, tier: 3, hidden: 'lair', name: "The Warlord's Lair", theme: 'giza', hpMul: 1.45,
+    brief: 'Under the Gobi sands the Draco breed their champions. The eldest sleeps here. Wake it, and end it.',
+    obj: { type: 'boss', at: 50, boss: 'warlord', arrive: 'THE ELDER WARLORD WAKES IN', label: 'The Elder Warlord', bossName: 'ELDER WARLORD', bossHp: 2.4, bossScale: 1.25 },
+    goal: 'Break through its guard, then slay the Elder Warlord',
+    mini: { at: 22, kind: 'warlord' }, elites: ['guard', 'brute'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { scaleling: 0.6, guard: 0.2, swarmer: 0.2 } },
+      { t: 20, rate: 2.1, mix: { scaleling: 0.4, guard: 0.2, brute: 0.12, spitter: 0.14, swarmer: 0.14 } },
+      { t: 50, rate: 1.2, mix: { scaleling: 0.5, guard: 0.2, swarmer: 0.3 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'scaleling', count: 20 },
+      { t: 34, type: 'pack', enemy: 'brute', count: 4 },
+      { t: 40, type: 'runner' },
+      { t: 70, type: 'gemrain' },
     ],
   },
   // ---- Mars: the Mantid hive (World II)
