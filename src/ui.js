@@ -120,6 +120,7 @@ export class UI {
           <button class="icon-btn" id="camUp" title="Tilt up (R)" aria-label="Tilt up">▲</button>
           <button class="icon-btn" id="camDn" title="Tilt down (F)" aria-label="Tilt down">▼</button>
           <button class="icon-btn" id="camN" title="Face north" aria-label="Face north"><i id="camNeedle">N</i></button>
+          <button class="icon-btn gyrobtn hidden" id="camGyro" title="Look around by tilting your phone" aria-label="Gyroscope"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5a8 8 0 0 0 0 5M19.5 9.5a8 8 0 0 1 0 5"/><path d="M11 17h2"/></svg></button>
         </div>
         <div class="sheet hidden" id="owSheet"></div>
         <button class="btn dome-btn" id="owDome">⤵ Enter the dome</button>
@@ -191,6 +192,12 @@ export class UI {
       b.onpointerup = b.onpointerleave = b.onpointercancel = () => wm() && wm().camRelease();
     }
     $('camN').onclick = () => wm() && wm().camReset();
+    // the gyroscope: only where there is one (phones and tablets)
+    if ('DeviceOrientationEvent' in window && (navigator.maxTouchPoints || 0) > 0) {
+      $('camGyro').classList.remove('hidden');
+      $('camCtl').classList.add('has-gyro');
+    }
+    $('camGyro').onclick = () => this.toggleGyro();
     $('soundClose').onclick = () => {
       this.hide('soundP');
       if (this.soundFromPause) this.showPause(true);
@@ -1010,6 +1017,66 @@ export class UI {
   }
 
   // the camera pad in the far views (universe, Source, every universe)
+  // Look around by moving the phone: turn it to turn the view, tilt it to tilt the view. An iPhone
+  // asks first (the request must come from the tap itself); tap the button again to stop.
+  async toggleGyro() {
+    if (this.gyroOn) {
+      this.gyroOff();
+      this.toast('Gyroscope off', 1.6);
+      return;
+    }
+    const D = window.DeviceOrientationEvent;
+    try {
+      if (D && typeof D.requestPermission === 'function') {
+        const r = await D.requestPermission();
+        if (r !== 'granted') {
+          this.toast('Motion access was not allowed. You can allow it in Settings › Apps › Safari › Motion & Orientation Access.', 5);
+          return;
+        }
+      }
+    } catch (err) {
+      this.toast('This browser does not allow motion access here.', 3.5);
+      return;
+    }
+    this.gyroOn = true;
+    this.gyroSeen = false;
+    this.gyroLast = null;
+    this._gyroH = this._gyroH || ((e) => this.onGyro(e));
+    window.addEventListener('deviceorientation', this._gyroH);
+    $('camGyro').classList.add('on');
+    this.toast('Turn and tilt your phone to look around · tap the button again to stop', 3.5);
+    // nothing comes in: this device has no gyroscope
+    setTimeout(() => {
+      if (this.gyroOn && !this.gyroSeen) {
+        this.gyroOff();
+        this.toast('No gyroscope found on this device.', 3);
+      }
+    }, 1800);
+  }
+
+  gyroOff() {
+    if (this._gyroH) window.removeEventListener('deviceorientation', this._gyroH);
+    this.gyroOn = false;
+    $('camGyro').classList.remove('on');
+  }
+
+  // each reading moves the view by how much the phone moved since the last one, so it adds to
+  // dragging rather than fighting it
+  onGyro(e) {
+    if (e.alpha == null && e.beta == null) return;
+    this.gyroSeen = true;
+    const now = { a: e.alpha || 0, b: e.beta || 0 }, L = this.gyroLast;
+    this.gyroLast = now;
+    if (!L || this.app.mode !== 'overworld' || !this.app.overworld) return;
+    let da = now.a - L.a;
+    if (da > 180) da -= 360;
+    if (da < -180) da += 360;
+    const db = now.b - L.b;
+    if (Math.abs(da) > 40 || Math.abs(db) > 40) return; // a jump in the reading, not a turn
+    const r = Math.PI / 180;
+    this.app.overworld.gyro(da * r, -db * r * 0.8);
+  }
+
   // the house is always there (it leads to the platform's home page), so nothing to toggle
   homeBtn() {}
 

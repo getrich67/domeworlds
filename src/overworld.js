@@ -2723,6 +2723,22 @@ export class Overworld {
   }
 
   // back to the centre, the usual angle
+  // the gyroscope (a button on phones): turning the phone turns the view, tilting it tilts it
+  gyro(dYaw, dPitch) {
+    if (this.inWorld) {
+      this.worldMap.gyro(dYaw, dPitch);
+      return;
+    }
+    if (this.inside || this.inHeart || this.inSource || this.trip || this.launching) return;
+    this.yawDrag = (this.yawDrag || 0) + dYaw;
+    const far = this.zoom > 4.5 && !this.sel && this.domeView === null;
+    const under = !!this.sel && !!this.island(this.sel).w.under;
+    this.pitchTarget = clamp(this.pitchTarget + dPitch, far ? -1.3 : this.sel ? (under ? -0.3 : 0.25) : -0.55, far ? 1.45 : under ? 0.45 : 1.42);
+    if (this.sel) this.inspectPitch = this.pitchTarget;
+    if (far) this.userView = true;
+    this.lastDrag = performance.now();
+  }
+
   // Home: back to the start, our dome seen from the usual height with nothing picked
   // (from another dome, the journey home)
   goHome() {

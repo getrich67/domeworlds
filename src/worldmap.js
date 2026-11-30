@@ -1373,6 +1373,14 @@ export class WorldMap {
     this.glide.lerp(this._gv.set((mx / el) * 0.6, (mz / el) * 0.6), 0.5);
   }
 
+  // the gyroscope: the phone's turn and tilt turn and tilt the map
+  gyro(dYaw, dPitch) {
+    if (this.launching || this.heartDive) return;
+    this.yaw += dYaw;
+    this.tilt = clamp(this.tilt + dPitch, 0.3, 1.5);
+    this.goal = null;
+  }
+
   keepInside(v) {
     const d = Math.hypot(v.x, v.z);
     if (d > HALF * 0.95) {
