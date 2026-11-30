@@ -5,6 +5,17 @@ import { MUSIC } from './audio.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
+// act on touch-down, not on click: a tap from a second finger (the first one steering)
+// often never becomes a click. Keyboard activation still works through click.
+const press = (el, fn) => {
+  el.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  };
+  el.onclick = (e) => e.detail === 0 && fn();
+};
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // line icons for the world card's buttons (drawn in code, they take the button's colour)
 const ICON = {
@@ -169,8 +180,8 @@ export class UI {
     this.cache = {};
     this.bannerT = 0;
     $('hPause').onclick = () => app.pause(true);
-    $('hUlt').onclick = () => app.useUlt();
-    $('hDash').onclick = () => app.mission && !app.paused && app.mission.dash();
+    press($('hUlt'), () => app.useUlt());
+    press($('hDash'), () => app.mission && !app.paused && app.mission.dash());
     $('pResume').onclick = () => app.pause(false);
     $('pQuit').onclick = () => app.quitMission();
     $('pSound').onclick = () => this.openSound();
@@ -375,7 +386,7 @@ export class UI {
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);
     this.ultCue(m);
-    $('hUltCue').onclick = () => this.app.useUlt();
+    press($('hUltCue'), () => this.app.useUlt());
     $('hBoss').classList.add('hidden');
     $('hBeacon').classList.toggle('hidden', !m.beacon);
   }

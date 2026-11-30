@@ -30,19 +30,16 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // where the mouse is, pressed or not (for "follow the mouse")
     canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse') this.hover = { x: e.clientX, y: e.clientY };
+      if (e.pointerType !== 'mouse') return;
+      this.hover = { x: e.clientX, y: e.clientY };
+      // a button pressed while another is already held comes as a move, not a press
+      if (e.button === 2 && e.buttons & 2) this.rightPress();
     });
     canvas.addEventListener('pointerleave', () => (this.hover = null));
 
     canvas.addEventListener('pointerdown', (e) => {
       app.sfx.unlock();
-      if (e.pointerType === 'mouse' && e.button === 2) {
-        const now = performance.now();
-        if (now - (this.lastRight || 0) < 400) {
-          this.lastRight = 0;
-          app.useUlt();
-        } else this.lastRight = now;
-      }
+      if (e.pointerType === 'mouse' && e.button === 2) this.rightPress();
       if (!app.acceptsMove() || this.joy.id !== null) return;
       e.preventDefault();
       const j = this.joy;
@@ -84,6 +81,15 @@ export class Input {
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
+  }
+
+  // two right-clicks in quick succession fire the ultimate, whatever else is held
+  rightPress() {
+    const now = performance.now();
+    if (now - (this.lastRight || 0) < 400) {
+      this.lastRight = 0;
+      this.app.useUlt();
+    } else this.lastRight = now;
   }
 
   release() {
