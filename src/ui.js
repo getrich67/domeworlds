@@ -285,9 +285,10 @@ export class UI {
   prepSheet(fresh) {
     const el = $('owSheet');
     document.body.classList.add('sheet-open');
-    // a different card (another world, place or luminary) always opens unfolded
+    // a different card (another world, place or luminary) opens fresh: folded on a phone (the world
+    // stays in view, its main button in reach), open on a wide screen
     const key = (el.querySelector('.sheet-head h3') || {}).textContent || '';
-    if (fresh || key !== el.dataset.key) this.sheetMini(false);
+    if (fresh || key !== el.dataset.key) this.sheetMini(matchMedia('(max-aspect-ratio: 1/1)').matches);
     el.dataset.key = key;
     if (fresh) el.scrollTop = 0;
     if (!el.querySelector('.sheet-grab')) {

@@ -836,7 +836,8 @@ body.scan .scanfx { display: block; }
 .headbtns { display: flex; gap: 8px; flex: none; }
 .minbtn { font-size: 15px; }
 .sheet.mini { max-height: none !important; overflow: hidden; cursor: pointer; }
-.sheet.mini > :not(.sheet-head):not(.sheet-grab) { display: none !important; }
+.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns) { display: none !important; }
+.sheet.mini .sheet-btns { margin-top: 8px; padding-top: 4px; background: none; }
 .sheet.mini .sheet-head p { display: none; }
 .sheet.mini .sheet-head h3 { font-size: 18px; }
 .sheet.mini .sheet-head { align-items: center; }
