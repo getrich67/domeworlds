@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
+import * as Lum from './luminaries.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, glow, disposeTree } from './util.js';
@@ -68,6 +69,9 @@ export class Mission {
       dmg: 1 + ark.power * 0.06,
       pickR: 3.0 * (1 + ark.magnet * 0.12),
     };
+    // the luminary shards you have earned stay with you
+    if ((app.save.stars.ES || 0) > 0) this.base.dmg *= 1.1;
+    if ((app.save.stars.EM || 0) > 0) this.base.maxHp += 15;
     // run modifiers: rerolls / banishes / luck / combo / crits / chests
     this.rerolls = 2 + (ark.reroll || 0);
     this.banishes = 1;
@@ -151,10 +155,11 @@ export class Mission {
       spitter: Models.spitterGeo(), exploder: Models.exploderGeo(), guard: Models.guardGeo(),
       splitter: Models.splitterGeo(), splitling: Models.splitterGeo(true), swarmer: Models.swarmerGeo(),
       flamer: Models.flamerGeo(),
+      flare: Lum.flareGeo(),
       mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
-    this.tints = { swarmer: [1.25, 1.3, 0.7] };
+    this.tints = { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {
       const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' ? this.maxEnemies + 90 : 190;
       const body = new Batch(geos[k].body, new THREE.MeshLambertMaterial({ vertexColors: true }), max, true);
@@ -302,6 +307,62 @@ export class Mission {
 
   // Mars: the vents to seal up Olympus, the light gates down Valles Marineris, and an arrow
   // on the ground that points the way to the next one
+  // a ring of fire: a band rising out of (x, z) with a few gaps to slip through; it only hurts you
+  spawnFireRing(x, z, nGaps = 3, speed = 7) {
+    if (!this.ringMat) {
+      this.ringMat = new THREE.MeshBasicMaterial({ color: glow(0xff8a2a, 2.3), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      this.fireRings = this.fireRings || [];
+    }
+    const gw = 0.6, off = rand(0, TAU), gaps = [];
+    for (let i = 0; i < nGaps; i++) gaps.push((((off + (i / nGaps) * TAU + rand(-0.35, 0.35)) % TAU) + TAU) % TAU);
+    gaps.sort((p, q) => p - q);
+    const g = new THREE.Group();
+    g.position.set(x, 0.14, z);
+    for (let i = 0; i < nGaps; i++) {
+      const a0 = gaps[i] + gw, a1 = i + 1 < nGaps ? gaps[i + 1] : gaps[0] + TAU;
+      if (a1 - a0 > 0.05) g.add(new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 96, 1, a0, a1 - a0).rotateX(-Math.PI / 2), this.ringMat));
+    }
+    this.scene.add(g);
+    this.fireRings.push({ x, z, r: 0.8, speed, gaps, gw, g, hit: false });
+    this.app.sfx.play('whoosh');
+  }
+
+  updateFireRings(dt) {
+    if (!this.fireRings || !this.fireRings.length) return;
+    const P = this.player;
+    for (const F of this.fireRings) {
+      F.r += F.speed * dt;
+      F.g.scale.setScalar(F.r);
+      if (!F.hit && this.phase === 'play' && !P.dead) {
+        const dx = P.x - F.x, dz = P.z - F.z, d = Math.hypot(dx, dz);
+        if (d > F.r * 0.93 - 0.45 && d < F.r + 0.45) {
+          // the ring's arcs run the other way round from the world's angle (the geometry is laid flat)
+          const th = (((-Math.atan2(dz, dx)) % TAU) + TAU) % TAU;
+          const inGap = F.gaps.some((s) => (((th - s) % TAU) + TAU) % TAU < F.gw);
+          if (!inGap) {
+            F.hit = true;
+            this.damagePlayer(14 * this.diff.dmg);
+            this.particles.burst(P.x, 0.8, P.z, 0xff8a2a, 12, 5, 0.12, 0.4, 2);
+          }
+        }
+      }
+      if (F.r > ARENA_R + 6) F.done = true;
+    }
+    for (const F of this.fireRings) if (F.done) this.dropRing(F);
+    this.fireRings = this.fireRings.filter((F) => !F.done);
+  }
+
+  dropRing(F) {
+    this.scene.remove(F.g);
+    F.g.traverse((o) => o.geometry && o.geometry.dispose());
+  }
+
+  clearRings() {
+    if (!this.fireRings) return;
+    for (const F of this.fireRings) this.dropRing(F);
+    this.fireRings = [];
+  }
+
   buildObjective() {
     const O = this.def.obj, sc = this.scene;
     if (O.type === 'vents') {
@@ -506,6 +567,7 @@ export class Mission {
     this.updateExtras(dt);
     this.updateBeacon(dt);
     this.twists.update(dt);
+    this.updateFireRings(dt);
     this.updateBeam(dt);
     for (const c of this.corpses) c.t += dt;
     this.corpses = this.corpses.filter((c) => c.t < 0.32);
@@ -1096,6 +1158,19 @@ export class Mission {
       this.finalSpawned = true;
       this.spawnBoss('mothership');
     }
+    if (d.solar && !(this.boss && !this.boss.dead)) {
+      this.ringT = (this.ringT ?? 3) - dt;
+      if (this.ringT <= 0) {
+        this.ringT = Math.max(3.4, 5.8 - this.t / 40);
+        this.spawnFireRing(0, 0, this.t > 40 ? 2 : 3, 6.5 + this.t / 50);
+        this.rings.spawn(0, 0, 3, 0xffd27a, 0.5);
+      }
+      this.flareT = (this.flareT ?? 10) - dt;
+      if (this.flareT <= 0 && !this.twists.laserShot) {
+        this.flareT = rand(8, 11);
+        this.twists.fireLaser({ x: 0, z: 0 });
+      }
+    }
     // a mini-boss partway through
     if (d.mini && !this.miniSpawned && this.t >= d.mini.at && !(this.boss && !this.boss.dead)) {
       this.miniSpawned = true;
@@ -1418,7 +1493,7 @@ export class Mission {
           }
         }
         e.hop = e.leap && e.leap.t >= 0.65 ? Math.sin(((e.leap.t - 0.65) / 0.3) * Math.PI) * 1.3 : 0;
-      } else if (e.type === 'hivewing') {
+      } else if (e.type === 'hivewing' || e.type === 'flare') {
         // circles on buzzing wings, then dives straight through you
         const S = e.dive;
         if (!S) {
@@ -1668,7 +1743,7 @@ export class Mission {
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
-    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' ? 0xff6a3a : 0x9dff6a;
+    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
     this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
     if (this.corpses.length < 90 && !e.fixed) {
@@ -1741,7 +1816,7 @@ export class Mission {
     if (this.boss && !this.boss.dead) return;
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
+    const m = kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     this.scene.add(m.group);
     const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : 1) * (1 + this.t / 400);
@@ -1759,6 +1834,7 @@ export class Mission {
     this.app.sfx.play('boss');
     this.shake = 0.8;
     this.ebullets.length = 0;
+    this.clearRings();
     // boss reveal: the camera turns to the boss in slow motion, then comes back to you
     const dur = mini ? 1.5 : 2.4;
     this.cine = { kind: 'boss', t: 0, dur, mini };
@@ -1807,6 +1883,7 @@ export class Mission {
     if (B.kind === 'warlord') return this.updateWarlord(B, dt);
     if (B.kind === 'abductor') return this.updateAbductor(B, dt);
     if (B.kind === 'praetor') return this.updatePraetor(B, dt);
+    if (B.kind === 'sentinel') return this.updateSentinel(B, dt);
     if (B.kind === 'seer') return this.updateSeer(B, dt);
     if (B.kind === 'queen') return this.updateQueen(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
@@ -2034,6 +2111,54 @@ export class Mission {
     if (B.spawnCd <= 0) {
       B.spawnCd = rage ? 6.5 : 9;
       for (let i = 0; i < (B.mini ? 2 : 3); i++) this.spawn('drone', B.x + rand(-2, 2), B.z + rand(-2, 2));
+    }
+  }
+
+  // Solar Sentinel: floats round you at a distance; throws rings of fire from its own heart, sweeps
+  // flares, calls sunspots down where you stand, and wakes Flare Sprites.
+  updateSentinel(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    B.y = B.hoverY + Math.sin(B.t * 1.4) * 0.35;
+    const want = d > 10 ? 1 : d < 6.5 ? -0.6 : 0, side = (rage ? 2.4 : 1.6) * (Math.sin(B.t * 0.35) >= 0 ? 1 : -1);
+    B.x += ((dx / d) * want * 3.2 + (-dz / d) * side) * dt;
+    B.z += ((dz / d) * want * 3.2 + (dx / d) * side) * dt;
+    B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-3 * dt));
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 4) {
+      B.x *= (ARENA_R - 4) / rr;
+      B.z *= (ARENA_R - 4) / rr;
+    }
+    if (B.act) {
+      B.act.t += dt;
+      if (B.act.t > 0.6) B.act = null;
+    }
+    if (this.phase !== 'play') return;
+    B.ringCd -= dt;
+    if (B.ringCd <= 0) {
+      B.ringCd = rage ? 3.4 : 4.8;
+      B.act = { type: 'ring', t: 0 };
+      this.spawnFireRing(B.x, B.z, rage ? 2 : 3, rage ? 8.5 : 7.5);
+    }
+    B.laserCd = (B.laserCd ?? 5) - dt;
+    if (B.laserCd <= 0 && !this.twists.laserShot) {
+      B.laserCd = rage ? 5 : 7;
+      this.twists.fireLaser(B);
+    }
+    B.beamCd -= dt;
+    if (B.beamCd <= 0) {
+      // sunspots: the ground under you darkens, then burns
+      B.beamCd = rage ? 5.5 : 7.5;
+      for (let i = 0; i < (rage ? 4 : 3); i++) {
+        const a = rand(0, TAU), r = i ? rand(3, 5) : 0;
+        this.twists.hazards.push({ x: clamp(P.x + P.vx * 0.5 + Math.cos(a) * r, -34, 34), z: clamp(P.z + P.vz * 0.5 + Math.sin(a) * r, -34, 34), r: 2.2, t: 0, delay: 1.3 + i * 0.15, dmg: 18 });
+      }
+    }
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 7 : 9;
+      for (let i = 0; i < 3; i++) this.spawn('flare', B.x + rand(-3, 3), B.z + rand(-3, 3));
     }
   }
 
@@ -2694,6 +2819,7 @@ export class Mission {
     if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + BOSSES[B.kind].name;
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
+    if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ⏱ ' + fmtTime(this.t);
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
     return 'MOTHERSHIP ARRIVES  ' + fmtTime(o.at - this.t);
@@ -2702,6 +2828,7 @@ export class Mission {
   win() {
     if (this.phase !== 'play') return;
     this.phase = 'won';
+    this.clearRings();
     this.endT = 0;
     this.vacuum = true;
     this.pendingLevels = 0;
@@ -2769,7 +2896,8 @@ export class Mission {
       const hpR = this.hp / this.stats.maxHp;
       const objR = this.beacon ? this.beacon.hp / this.beacon.max : 1;
       const ratio = Math.min(hpR, objR);
-      const stars = won ? 1 + (ratio >= 0.5 ? 1 : 0) + (ratio >= 0.85 ? 1 : 0) : 0;
+      const par = this.def.obj.par;
+      const stars = !won ? 0 : par ? (this.t <= par[0] ? 3 : this.t <= par[1] ? 2 : 1) : 1 + (ratio >= 0.5 ? 1 : 0) + (ratio >= 0.85 ? 1 : 0);
       this.crystalsGot += this.chestsPending * 12; // chests picked up after the end
       const o = this.def.obj;
       let progress;
@@ -2829,7 +2957,7 @@ export class Mission {
       // squash & stretch when hit
       e.sq = Math.max(0, (e.sq || 0) - dt * 7);
       const sxz = s * (1 + 0.22 * e.sq), sy = s * (1 - 0.2 * e.sq);
-      const drone = e.type === 'drone' || e.type === 'hivewing';
+      const drone = e.type === 'drone' || e.type === 'hivewing' || e.type === 'flare';
       const bob = drone ? Math.sin(e.phase * 1.3) * 0.15 : Math.abs(Math.sin(e.phase)) * 0.08;
       const roll = drone ? Math.sin(e.phase * 0.8) * 0.2 : Math.sin(e.phase) * 0.12;
       const sp2 = Math.hypot(e.vx, e.vz);

@@ -2673,7 +2673,10 @@ export class Overworld {
     }
     const isl = this.island(this.sel || 'earth');
     const pin = isl.pins.find((p) => p.mid === mid);
-    const pos = pin ? pin.gem.getWorldPosition(new THREE.Vector3()) : isl.g.position.clone();
+    const T = MISSIONS[mid] && MISSIONS[mid].trial;
+    const pos = T === 'sun' && isl.lum ? isl.lum.sun.getWorldPosition(new THREE.Vector3())
+      : T === 'moon' ? this.island('moon').g.position.clone().setY(this.island('moon').g.position.y + 1)
+      : pin ? pin.gem.getWorldPosition(new THREE.Vector3()) : isl.g.position.clone();
     this.launching = { t: 0, pos, cb, warped: false };
     this.app.ui.closeSheet();
     this.app.ui.hideWorldTitle();
@@ -3032,7 +3035,7 @@ export class Overworld {
 
   // how far along the journey is: every stage won, every far dome landed in
   journey() {
-    const S = this.app.save, ids = Object.keys(MISSIONS);
+    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial);
     const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
     return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done: won === ids.length && S.landed.length >= OUTER.length };
   }

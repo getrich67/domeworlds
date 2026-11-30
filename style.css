@@ -694,6 +694,13 @@ body.scan .scanfx { display: block; }
 .sheet-btns.stack .btn.big { font-size: 15px; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 13px 14px; }
 .sheet-btns .primary { flex: 1; min-width: 0; }
 .sheet-btns.stack { background: linear-gradient(rgba(10, 16, 38, 0), rgba(10, 16, 38, 0.9) 14px); }
+/* the luminary trials on a world's card */
+.mrow.trial.sun .mnum { background: radial-gradient(circle, rgba(255, 210, 122, 0.45), rgba(255, 150, 60, 0.15)); color: #ffd27a; text-shadow: 0 0 8px #ff9a3a; }
+.mrow.trial.moon .mnum { background: radial-gradient(circle, rgba(200, 220, 255, 0.4), rgba(120, 150, 220, 0.12)); color: #e4ecff; text-shadow: 0 0 8px #9fc0ff; }
+.mrow.trial.sun.sel { border-color: #ffd27a; background: rgba(255, 210, 122, 0.1); box-shadow: 0 0 18px rgba(255, 190, 90, 0.2); }
+.mrow.trial.moon.sel { border-color: #cfe0ff; background: rgba(200, 220, 255, 0.08); box-shadow: 0 0 18px rgba(170, 200, 255, 0.2); }
+.mrow.trial small { color: #c9b98f; }
+.mrow.trial.moon small { color: #b8c6e8; }
 .sheet-btns .btn.ghost.ico { min-width: 48px; padding: 7px 5px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .sheet-btns .btn.ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sheet-btns .btn.ico i { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #9fb3d4; }

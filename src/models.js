@@ -5,6 +5,7 @@ import { part, mergeParts, glow, fbm, clamp, rand, TAU } from './util.js';
 export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
 import { decorMars, marsGround } from './mars.js';
+import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
   sphere: (r = 1, w = 12, h = 8) => new THREE.SphereGeometry(r, w, h),
@@ -67,6 +68,8 @@ export function groundDetail(decor) {
         v = 0.92 + (m - 0.5) * 0.22 + crack + streak;
       } else if (decor === 'cydonia' || decor === 'olympus' || decor === 'canyon') {
         v = marsGround(decor, n, m, x, y, S);
+      } else if (decor === 'sun' || decor === 'moon') {
+        v = lumGround(decor, n, m, x, y, S);
       } else {
         // old stone tiles with moss
         const tx = (x % 128) < 3 || (y % 128) < 3 ? -0.28 : 0;
@@ -766,6 +769,10 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'giza') decorGiza(scene, R, obstacles, avoid);
   if (th.decor === 'ice') animated.push(decorIce(scene, R, obstacles, avoid));
   if (th.decor === 'atlantis') animated.push(decorAtlantis(scene, R, obstacles, avoid));
+  if (th.decor === 'sun' || th.decor === 'moon') {
+    const f = decorLuminary(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
+    if (f) animated.push(f);
+  }
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

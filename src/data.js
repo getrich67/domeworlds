@@ -136,6 +136,8 @@ export const ENEMIES = {
   // circles on its wings, then dives straight through you
   hivewing: { name: 'Hive Wing', hp: 16, speed: 4.4, dmg: 7, xp: 2, r: 0.5, scale: 1, cry: 0.08, fly: true },
   // the volcano's vents: they never move; seal them one by one
+  // the Sun's own sparks: they circle, then dive through you
+  flare: { name: 'Flare Sprite', hp: 14, speed: 4.6, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
   vent: { name: 'Magma Vent', hp: 520, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
 };
 
@@ -148,6 +150,7 @@ export const BOSSES = {
   abductor: { name: 'GREY ABDUCTOR', hp: 1750, flying: true, y: 4.6, r: 2.7, sub: 'It has come for the beacon' },
   praetor: { name: 'MANTID PRAETOR', hp: 1650, flying: false, y: 0, r: 2.0, sub: 'The keeper of the Face rises from the hive' },
   seer: { name: 'MANTID SEER', hp: 1800, flying: true, y: 3.6, r: 2.2, sub: 'It speaks to the mountain, and the mountain answers' },
+  sentinel: { name: 'SOLAR SENTINEL', hp: 3400, flying: true, y: 3.4, r: 2.6, sub: "The keeper of the sun's heart" },
   queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
 };
 
@@ -166,6 +169,13 @@ export const THEMES = {
     sky: 0x02161c, fog: 0x05313b, fogNear: 28, fogFar: 88,
     ground: [0x0f3640, 0x22686a], accent: 0x5fffd8,
     hemi: [0x9ff6ff, 0x0a2228, 0.8], sun: [0xd8fff8, 1.1], decor: 'atlantis',
+  },
+  // the luminaries: inside a world's Sun, inside its Moon
+  sun: {
+    sky: 0x1c0804, fog: 0x3c1606, fogNear: 30, fogFar: 92,
+    ground: [0x8a3a08, 0xe8962c], accent: 0xffd27a,
+    hemi: [0xffd0a0, 0x401404, 1.0], sun: [0xffe0b0, 1.3], decor: 'sun', pad: 50,
+    tints: { swarmer: [1.8, 0.85, 0.35] }, // the hatchlings of the sun burn orange
   },
   // Mars: red dust under a dark rust sky
   cydonia: {
@@ -252,6 +262,23 @@ export const MISSIONS = {
       { t: 34, type: 'runner' },
     ],
   },
+  // ---- the luminaries: optional trials, open once their world is free (they do not count toward the Source)
+  ES: {
+    id: 'ES', world: 'earth', num: 1, tier: 3, trial: 'sun', name: 'Trial of the Sun', theme: 'sun', hpMul: 1.35, requires: 'E3',
+    brief: "Inside Earth's sun the fire never rests. Run through its rings before the heat takes you.",
+    obj: { type: 'survive', time: 75, boss: 'sentinel', par: [105, 135] }, goal: 'Slip through the rings of fire, then put out the Solar Sentinel · ★★★ under 1:45',
+    shard: '+10% power in every battle', elites: ['flamer', 'flamer'], solar: true,
+    waves: [
+      { t: 0, rate: 1.3, mix: { flare: 0.4, flamer: 0.25, swarmer: 0.35 } },
+      { t: 25, rate: 1.9, mix: { flare: 0.35, flamer: 0.3, exploder: 0.15, swarmer: 0.2 } },
+      { t: 50, rate: 2.3, mix: { flare: 0.35, flamer: 0.3, exploder: 0.2, swarmer: 0.15 } },
+    ],
+    portals: [],
+    events: [
+      { t: 30, type: 'gemrain' },
+      { t: 44, type: 'runner' },
+    ],
+  },
   // ---- Mars: the Mantid hive (World II)
   M1: {
     id: 'M1', world: 'mars', num: 1, tier: 4, name: 'The Face of Cydonia', theme: 'cydonia', hpMul: 1.45, requires: 'E3',
@@ -327,7 +354,7 @@ export const MISSIONS = {
 export const WORLDS = [
   {
     id: 'earth', name: 'Earth', tag: 'World I · Home', color: 0x2f86d6, land: 0x58b85c, pos: [0, 3.2, 3], r: 4.4, open: true,
-    missions: ['E1', 'E2', 'E3'], lore: 'Home world. The Draco are landing at the old sites.',
+    missions: ['E1', 'E2', 'E3'], trials: ['ES'], lore: 'Home world. The Draco are landing at the old sites.',
     sites: { E1: [-1.5, 0.9], E2: [1.7, -1.6], E3: [0.9, 2.0] },
   },
   {

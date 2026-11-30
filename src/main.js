@@ -422,8 +422,8 @@ class App {
     }
     S.lastSeen = Date.now();
     Save.save();
-    const order = Object.keys(MISSIONS);
-    const next = order[order.indexOf(r.id) + 1];
+    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial);
+    const next = MISSIONS[r.id].trial ? undefined : order[order.indexOf(r.id) + 1];
     const actions = [];
     if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
     if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });

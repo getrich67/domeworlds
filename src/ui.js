@@ -903,7 +903,7 @@ export class UI {
       if (w.id === 'inner') $('owBelow').onclick = () => app.overworld?.lookBelow();
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
     } else {
-      if (!w.missions.includes(app.selMission)) app.selMission = this.firstOpenMission(w);
+      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission)) app.selMission = this.firstOpenMission(w);
       const rows = w.missions.map((mid) => {
         const M = MISSIONS[mid];
         const open = !M.requires || (S.stars[M.requires] || 0) > 0;
@@ -925,6 +925,14 @@ export class UI {
         <div class="sheet-head"><div><h3>${w.name}</h3><p>${w.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
         ${this.rulerHTML(w)}${this.factHTML(w)}
         <div class="missions">${rows}</div>
+        ${(w.trials || []).length ? `<div class="label">Luminaries</div><div class="missions trials">${w.trials.map((mid) => {
+          const M = MISSIONS[mid], open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
+          const icon = M.trial === 'sun' ? '☀' : '☾';
+          return `<button class="mrow trial ${M.trial} ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+            <span class="mnum">${icon}</span>
+            <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Free ' + w.name + ' to open its ' + (M.trial === 'sun' ? 'sun' : 'moon')}</small></span>
+            <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
+        }).join('')}</div>` : ''}
         <div class="label">Difficulty</div>
         <div class="dpills">${diffs}</div>
         <div class="label">Hero</div>
