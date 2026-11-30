@@ -14,7 +14,7 @@ import { SolHeart, heartbeat } from './solheart.js';
 import { SourceRealm } from './source.js';
 
 import { OUTER, outerInfo } from './outer.js';
-import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor } from './util.js';
+import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum } from './util.js';
 
 const ROUTES = [
   ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
@@ -2364,7 +2364,7 @@ export class Overworld {
     if (ok) S.crystals += orbs * 2;
     if (ok && !S.charted.includes(b)) S.charted.push(b);
     this.app.saveNow();
-    document.getElementById('owCry').textContent = S.crystals;
+    document.getElementById('owCry').textContent = fmtNum(S.crystals);
     if (!ok) {
       // thrown back down the wormhole, to where you set out from
       const L = this.tunL, P = this.tunnel.position, end = T.legs[T.i + 1].end;

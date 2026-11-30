@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 
 export const TAU = Math.PI * 2;
+export function fmtNum(n) {
+  n = Math.floor(+n || 0);
+  if (n < 1000) return String(n);
+  const short = (v, d) => String(Math.floor(v * 10 ** d) / 10 ** d);
+  if (n < 1e6) return short(n / 1e3, n < 1e5 ? 1 : 0) + 'K';
+  if (n < 1e9) return short(n / 1e6, n < 1e8 ? 1 : 0) + 'M';
+  return short(n / 1e9, 1) + 'B';
+}
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);

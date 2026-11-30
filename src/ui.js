@@ -3,6 +3,7 @@ import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
+import { fmtNum } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // act on touch-down, not on click: a tap from a second finger (the first one steering)
@@ -408,7 +409,7 @@ export class UI {
     this.set('hXp', 'w', Math.round((m.xp / m.need) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
     this.set('hHp', 'w', Math.round((m.hp / m.stats.maxHp) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
     this.set('hHpT', 't', Math.ceil(m.hp) + ' / ' + m.stats.maxHp, (el, v) => (el.textContent = v));
-    this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = v));
+    this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = fmtNum(v)));
     this.set('hObj', 't', m.objectiveText(), (el, v) => (el.textContent = v));
     const ultP = Math.round(m.ult * 100);
     this.set('hUlt', 'p', ultP, (el, v) => {
@@ -1015,7 +1016,7 @@ export class UI {
     this.updateFloaters(null);
     this.show('ow');
     this.refreshSound();
-    $('owCry').textContent = this.app.save.crystals;
+    $('owCry').textContent = fmtNum(this.app.save.crystals);
   }
   hideOverworld() {
     this.hide('ow');
@@ -1207,7 +1208,7 @@ export class UI {
     const w = WORLDS.find((x) => x.id === id);
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
-    $('owCry').textContent = S.crystals;
+    $('owCry').textContent = fmtNum(S.crystals);
     if (!w.open) {
       let req = '';
       if (w.opensAfter) {
@@ -1415,7 +1416,7 @@ export class UI {
             S.crystals += H.reward;
             app.saveNow();
             app.sfx.play('win');
-            if ($('owCry')) $('owCry').textContent = S.crystals;
+            if ($('owCry')) $('owCry').textContent = fmtNum(S.crystals);
             $('snMoves').outerHTML = `<div class="gift">✦ The ${H.kind === 'well' ? 'well wakes' : 'sanctum opens'}. +${H.reward} ◆ · Gift: ${H.gift}</div>`;
             $('snClose').textContent = 'Take the gift';
             $('snClose').className = 'btn primary';
@@ -1536,7 +1537,7 @@ export class UI {
     if (K.persisted && !K.standalone) keep += '<p class="muted small">✓ This browser has agreed to keep the save.</p>';
     keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
     $('acctBody').innerHTML = `
-      <p class="muted">★ ${stars} stars · ◆ ${S.crystals} crystals · ${S.runs} runs · saved on this device</p>
+      <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · ${S.runs} runs · saved on this device</p>
       <div class="asec"><h4>Keep this save safe</h4>${keep}</div>
       <div class="asec"><h4>Account</h4>${acct}</div>
       <div class="asec"><h4>Move to another device</h4>
@@ -1729,7 +1730,7 @@ export class UI {
     const sheet = $('owSheet');
     this.foldNext = true;
     $('owHint').classList.add('hidden');
-    $('owCry').textContent = this.app.save.crystals;
+    $('owCry').textContent = fmtNum(this.app.save.crystals);
     const label = away ? '⟲ Return home' : viaRift ? '⟿ Through the rift' : '◐ Through Sol';
     sheet.innerHTML = `
       <div class="sheet-head"><div><h3>${info.name}</h3></div><button class="icon-btn x" id="owClose">✕</button></div>
@@ -1844,7 +1845,7 @@ export class UI {
   openSignal(c) {
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
-    $('owCry').textContent = this.app.save.crystals;
+    $('owCry').textContent = fmtNum(this.app.save.crystals);
     sheet.innerHTML = `
       <div class="placecard signal">
         <div class="pc-top"><small>${c.fresh ? 'SIGNAL FOUND' : 'A SIGNAL YOU FOUND'}</small><button class="icon-btn x" id="owClose">✕</button></div>
@@ -1919,7 +1920,7 @@ export class UI {
   openOuterInside(O, { scan, known, locked, charted, landed, label, onTravel, signal }) {
     const T = O.T, sheet = $('owSheet');
     $('owHint').classList.add('hidden');
-    $('owCry').textContent = this.app.save.crystals;
+    $('owCry').textContent = fmtNum(this.app.save.crystals);
     const first = landed && landed.first;
     const head = scan ? 'LONG-RANGE SCAN' : first ? 'FIRST LANDING' : 'YOU HAVE LANDED';
     const note = scan
@@ -2021,11 +2022,11 @@ export class UI {
       return `<div class="arow"><div><b>${a.name}</b><small>${a.desc}</small><div class="pips">${pips}</div></div>
         <button class="btn ${!max && S.crystals >= cost ? 'primary' : 'ghost'}" data-k="${k}" ${max || S.crystals < cost ? 'disabled' : ''}>${max ? 'MAX' : cost + ' ◆'}</button></div>`;
     }).join('');
-    $('arkRows').innerHTML = `<div class="arkcry">◆ ${S.crystals}</div>` + rows;
+    $('arkRows').innerHTML = `<div class="arkcry">◆ ${fmtNum(S.crystals)}</div>` + rows;
     $('arkRows').querySelectorAll('button[data-k]').forEach((b) => (b.onclick = () => {
       this.app.buyArk(b.dataset.k);
       this.openArk();
-      $('owCry').textContent = S.crystals;
+      $('owCry').textContent = fmtNum(S.crystals);
     }));
     this.show('ark');
   }

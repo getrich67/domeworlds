@@ -146,7 +146,10 @@ class App {
     this.bloom.resolution.set(w * bk, h * bk);
     this.w = w;
     this.h = h;
-    if (this.mission) this.mission.resize(w, h);
+    if (this.mission) {
+      this.mission.resize(w, h);
+      this.ui.ultCue(this.mission); // the "ready" sign picks its size again (a phone turned, a window narrowed)
+    }
     if (this.overworld) this.overworld.resize(w, h);
   }
   setQuality(q) {
