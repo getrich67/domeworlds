@@ -154,6 +154,15 @@ export class Mission {
     this.hero.group.scale.setScalar(1.3);
     sc.add(this.hero.group);
     this.pool = Models.lightPool(this.heroDef.color);
+    this.pool.material.color.copy(glow(this.heroDef.color, 0.32));
+    {
+      const shade = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }));
+      shade.position.y = -0.02;
+      shade.renderOrder = -1;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(this.heroDef.color, 1.25), transparent: true, opacity: 0.85, depthWrite: false }));
+      ring.position.y = 0.02;
+      this.pool.add(shade, ring);
+    }
     sc.add(this.pool);
 
     this.etypes = {};
@@ -3356,6 +3365,23 @@ export class Mission {
     }
 
     this.updateCamera();
+    this.updateClarity();
+  }
+
+  // Keep the picture clear when the fight gets thick: the busier the screen, the softer the glow
+  // (bloom, exposure, sparks and rings), so the hero and the enemies always read. The Glow setting
+  // (Full / Balanced / Soft) sets how far it goes.
+  updateClarity() {
+    const rdt = this.realDt || 1 / 60, P = this.player, app = this.app;
+    const G = { full: 1, balanced: 0.82, soft: 0.62 }[app.save.glow] ?? 0.82;
+    const want = clamp((this.particles.p.length / this.particles.max) * 0.6 + (this.pickups.length / 240) * 0.35 + (this.query(P.x, P.z, 9).length / 45) * 0.4 + (this.powers.haste > 0 ? 0.1 : 0), 0, 1);
+    this.busy = damp(this.busy || 0, want, 2.5, rdt);
+    const b = this.busy;
+    app.bloom.strength = 0.6 * G * (1 - 0.5 * b);
+    app.bloom.threshold = 1.05 + (1 - G) * 0.3 + 0.3 * b;
+    app.renderer.toneMappingExposure = 1 - (0.12 + 0.35 * (1 - G)) * b;
+    this.particles.gain = (0.4 + 0.6 * G) * (1 - 0.62 * b);
+    this.rings.gain = (0.4 + 0.6 * G) * (1 - 0.55 * b);
   }
 
   // ---------------------------------------------------------------- camera director

@@ -57,6 +57,7 @@ export class Particles {
     this.p = [];
     this.max = max;
     this._c = new THREE.Color();
+    this.gain = 1; // how bright the sparks are (the mission lowers it when the screen gets busy)
   }
   burst(x, y, z, color, n, speed = 5, size = 0.14, life = 0.5, up = 2) {
     const c = typeof color === 'number' ? this._c.set(color) : color;
@@ -89,7 +90,8 @@ export class Particles {
       }
       const k = q.life / q.max;
       const idx = b.push(q.x, q.y, q.z, 0, q.size * (0.3 + 0.7 * k));
-      b.color(idx, q.r * k * 1.7, q.g * k * 1.7, q.b * k * 1.7);
+      const g = k * 1.7 * this.gain;
+      b.color(idx, q.r * g, q.g * g, q.b * g);
       this.p[w++] = q;
     }
     this.p.length = w;
@@ -153,6 +155,7 @@ export class Lightning {
 export class Rings {
   constructor(scene, count = 8) {
     this.pool = [];
+    this.gain = 1;
     const geo = new THREE.RingGeometry(0.82, 1, 56).rotateX(-Math.PI / 2);
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
@@ -171,7 +174,7 @@ export class Rings {
     s.dur = dur;
     s.r = r;
     s.m.position.set(x, y, z);
-    s.m.material.color.set(color).multiplyScalar(2.5);
+    s.m.material.color.set(color).multiplyScalar(1.9 * this.gain);
   }
   update(dt) {
     for (const s of this.pool) {

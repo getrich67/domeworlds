@@ -90,6 +90,7 @@ export class UI {
           <button class="btn" id="pAuto"></button>
           <button class="btn" id="pView"></button>
           <button class="btn" id="pShake"></button>
+          <button class="btn" id="pGlow"></button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
         </div>
@@ -216,6 +217,12 @@ export class UI {
       const order = ['normal', 'wide', 'close'];
       app.save.view = order[(order.indexOf(app.save.view || 'normal') + 1) % order.length];
       if (app.mission) app.mission.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view];
+      app.saveNow();
+      this.refreshPause();
+    };
+    $('pGlow').onclick = () => {
+      const order = ['balanced', 'soft', 'full'];
+      app.save.glow = order[(order.indexOf(app.save.glow || 'balanced') + 1) % order.length];
       app.saveNow();
       this.refreshPause();
     };
@@ -794,6 +801,7 @@ export class UI {
     $('pAuto').textContent = 'Upgrades: ' + (this.app.save.autoPick ? 'Auto-pick (no pause)' : 'Choose (pauses)');
     $('pView').textContent = 'Camera: ' + ({ normal: 'Normal', wide: 'Wide', close: 'Close' }[this.app.save.view || 'normal']);
     $('pShake').textContent = 'Screen shake: ' + (this.app.save.noShake ? 'Off' : 'On');
+    $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';

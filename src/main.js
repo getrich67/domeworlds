@@ -223,6 +223,11 @@ class App {
     // the low setting skips the glow, but a stargate ripple still plays
     if (QUALITY[this.quality].bloom || this.rip) {
       this.bloom.enabled = QUALITY[this.quality].bloom;
+      if (this.mode !== 'mission') {
+        this.bloom.strength = 0.6;
+        this.bloom.threshold = 1.05;
+        this.renderer.toneMappingExposure = 1;
+      }
       this.renderPass.scene = view.scene;
       this.renderPass.camera = view.camera;
       this.composer.render();
