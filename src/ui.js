@@ -113,7 +113,7 @@ export class UI {
         </div>
         <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
         <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
-        <button class="btn homebtn hidden" id="owHome" title="Back home: our dome">⌂ Home</button>
+        <button class="icon-btn homebtn hidden" id="owHome" title="Home: back to our dome" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.4V20h4.4v-5.6h3.6V20h4.4V9.4"/></svg></button>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
           <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
