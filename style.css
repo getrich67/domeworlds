@@ -872,3 +872,9 @@ body.scan .scanfx { display: block; }
   .wlabel:not(.inner) { padding: 2px 7px; }
   .wlabel:not(.inner) b { font-size: 11px; letter-spacing: 0.05em; }
 }
+
+/* phones: the hint is one short line, clear of the dome button, and fades once read */
+@media (max-aspect-ratio: 1/1) {
+  .ow-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; letter-spacing: 0.14em; transition: opacity 1.2s; }
+  .ow-hint.read { opacity: 0 !important; animation: none; }
+}

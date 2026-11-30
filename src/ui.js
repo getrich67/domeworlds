@@ -1020,7 +1020,7 @@ export class UI {
       $('camCtl').classList.add('hidden');
       $('owDome').classList.remove('hidden');
       $('owDome').textContent = '⤴ Leave the Heart';
-      $('owHint').textContent = 'Drag to look round · pinch or scroll to zoom · zoom out to leave';
+      this.hint('Drag to look round · pinch or scroll to zoom · zoom out to leave', 'Drag to look · pinch to zoom');
       return;
     }
     $('owMap2d').classList.toggle('hidden', !world);
@@ -1031,11 +1031,23 @@ export class UI {
     $('owMap2d').textContent = '2D map';
     if (world) {
       $('owDome').textContent = '⤴ Leave ' + world;
-      $('owHint').textContent = 'Drag to explore · right-drag, two fingers or the buttons to turn and tilt · zoom out to leave';
+      this.hint('Drag to explore · right-drag, two fingers or the buttons to turn and tilt · zoom out to leave', 'Drag to explore · pinch to zoom');
       return;
     }
     $('owDome').textContent = inside ? '⤴ Leave the dome' : '⤵ Enter the dome';
-    $('owHint').textContent = inside ? 'Drag to explore · pinch or scroll to zoom · tap a land' : 'Tap a world · drag down to see Sol · tap a far dome to travel · zoom out for the whole universe';
+    if (inside) this.hint('Drag to explore · pinch or scroll to zoom · tap a land', 'Tap a land · pinch to zoom');
+    else this.hint('Tap a world · drag down to see Sol · tap a far dome to travel · zoom out for the whole universe', 'Tap a world · pinch to zoom out');
+  }
+
+  // the hint under the view: on a phone held upright a short one, and it fades once read
+  hint(long, short) {
+    const el = $('owHint'), phone = matchMedia('(max-aspect-ratio: 1/1)').matches;
+    const text = phone ? short : long;
+    if (el.textContent === text) return;
+    el.textContent = text;
+    el.classList.remove('read');
+    clearTimeout(this.hintT);
+    if (phone) this.hintT = setTimeout(() => el.classList.add('read'), 7000);
   }
 
   cine(on) {
