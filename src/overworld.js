@@ -1918,8 +1918,18 @@ export class Overworld {
     this.scene.add(this.trail);
   }
 
+  // where the ship waits at a world: docked beside its stargate, just outside the world's grid,
+  // as a craft waits at a port, rising and settling a little (it never flies circles in a world's sky)
   hoverPoint(id, t, out) {
     const isl = this.island(id);
+    if (isl.gate) {
+      const o = isl.gate.out;
+      out.copy(isl.gate.base);
+      out.x += -o.z * 2.0 + o.x * 0.5;
+      out.z += o.x * 2.0 + o.z * 0.5;
+      out.y = isl.gate.base.y + 1.45 + Math.sin(t * 1.1 + isl.phase) * 0.12;
+      return out;
+    }
     const r = isl.w.r;
     const a = t * 0.5;
     return out.set(isl.g.position.x + Math.cos(a) * r * 0.75, isl.g.position.y + r * 0.35 + 1.6, isl.g.position.z + Math.sin(a) * r * 0.75);
@@ -3295,11 +3305,18 @@ export class Overworld {
     } else {
       const target = this.atDome !== null ? this.domeHover(this.atDome, t, new THREE.Vector3()) : this.hoverPoint(this.shipAt, t, new THREE.Vector3());
       ship.position.lerp(target, 1 - Math.exp(-dt * 4));
+      if (this.atDome === null && ship.position.distanceToSquared(target) < 0.25) {
+        const home = this.island(this.shipAt).g.position;
+        ship.rotation.y = angleLerp(ship.rotation.y, Math.atan2(home.x - ship.position.x, home.z - ship.position.z), 1 - Math.exp(-dt * 2.5));
+        this.shipBody.rotation.x = damp(this.shipBody.rotation.x, 0, 4, dt);
+        this.shipBody.rotation.z = damp(this.shipBody.rotation.z, Math.sin(t * 0.9) * 0.04, 4, dt);
+        this.docked = true;
+      } else this.docked = false;
     }
     const tcam = this.tripCam();
     const vel = ship.position.clone().sub(prev);
     if (vel.lengthSq() > 4) vel.set(0, 0, 0); // ignore the warp jump
-    if (vel.lengthSq() > 1e-7 && !this.gate) {
+    if (vel.lengthSq() > 1e-7 && !this.gate && !(this.docked && !this.trip && !this.flight)) {
       const yaw = Math.atan2(vel.x, vel.z);
       ship.rotation.y = angleLerp(ship.rotation.y, yaw, 1 - Math.exp(-dt * 8));
       const pitchS = -Math.atan2(vel.y, Math.hypot(vel.x, vel.z));
