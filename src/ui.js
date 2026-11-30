@@ -892,6 +892,8 @@ export class UI {
 
   cine(on) {
     $('cineBars').classList.toggle('on', !!on);
+    // the HUD steps aside while the letterbox is down (it only covered the bars)
+    $('hud').classList.toggle('cine', !!on);
   }
 
   worldTitle(w) {

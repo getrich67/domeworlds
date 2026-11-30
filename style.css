@@ -757,3 +757,7 @@ body.scan .scanfx { display: block; }
 .sanctum .moves { font-size: 12px; color: #9fb3d4; letter-spacing: 0.06em; margin: 2px 0 6px; }
 .sanctum .gift { margin: 6px 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 210, 122, 0.1); border: 1px solid rgba(255, 210, 122, 0.45); color: #ffe6b0; font-size: 13px; }
 .sanctum .gift.sleep { background: rgba(200, 220, 255, 0.08); border-color: rgba(200, 220, 255, 0.4); color: #dfe8ff; }
+
+/* during a camera moment (intro, boss reveal, the end) the HUD fades out under the letterbox */
+#hud > * { transition: opacity 0.35s ease; }
+#hud.cine > * { opacity: 0 !important; pointer-events: none !important; }
