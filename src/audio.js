@@ -72,8 +72,20 @@ export const MUSIC = {
   },
 };
 
+// the announcer's lines (audio/voice/<take>.mp3), several takes where a call comes often
+const VOICES = {
+  c25: ['c25_1', 'c25_2'], c50: ['c50_1', 'c50_2'], c100: ['c100_1'], c200: ['c200_1'], c300: ['c300_1'],
+  c400: ['c400_1'], c500: ['c500_1'], c600: ['c600_1'],
+  m12: ['m12_1', 'm12_2'], m25: ['m25_1', 'm25_2'], m50: ['m50_1'],
+  ult: ['ult_1', 'ult_2'], evolve: ['evolve_1'], boss: ['boss_1'], elite: ['elite_1'], arms: ['arms_1'],
+  treasure: ['treasure_1'], win: ['win_1'], lose: ['lose_1'], revive: ['revive_1'], record: ['record_1'],
+};
+
 export class Sfx {
   constructor() {
+    this.voiceOff = false; // the announcer can be switched off in the settings
+    this.vLast = {};
+    this.vBufs = {};
     this.ctx = null;
     this.muted = false;
     this.last = {};
@@ -96,12 +108,19 @@ export class Sfx {
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = this.sfxVol;
       this.sfxBus.connect(this.master);
+      this.voiceBus = this.ctx.createGain();
+      this.voiceBus.gain.value = Math.min(1, this.sfxVol * 1.15);
+      this.voiceBus.connect(this.master);
       this.noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       if (this.wantPad) this.startPad(this.wantPad, this.wantTheme);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.wantVoices) {
+      this.wantVoices = false;
+      this.preloadVoices();
+    }
   }
   // volumes 0..1, applied smoothly
   setVolumes(music, sfx) {
@@ -110,6 +129,85 @@ export class Sfx {
     if (!this.ctx) return;
     this.musicBus.gain.setTargetAtTime(this.musicVol, this.ctx.currentTime, 0.08);
     this.sfxBus.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.08);
+    this.voiceBus.gain.setTargetAtTime(Math.min(1, this.sfxVol * 1.15), this.ctx.currentTime, 0.08);
+  }
+
+  // ---- the announcer: recorded lines, fetched on first use; one voice at a time, the bigger call wins
+  announce(id, prio = 1) {
+    if (!this.ctx || this.muted || this.voiceOff) return;
+    const takes = VOICES[id];
+    if (!takes) return;
+    const busy = () => this.vNow && this.ctx.currentTime < this.vNow.end && prio <= this.vNow.prio;
+    if (busy()) return;
+    let k = Math.floor(Math.random() * takes.length);
+    if (takes.length > 1 && takes[k] === this.vLast[id]) k = (k + 1) % takes.length; // never the same take twice running
+    const name = takes[k];
+    this.vLast[id] = name;
+    const asked = this.ctx.currentTime;
+    this.loadVoice(name).then((buf) => {
+      if (!buf || !this.ctx || this.muted || this.voiceOff) return;
+      const t = this.ctx.currentTime;
+      if (t - asked > 0.6 || busy()) return; // too late to be about the moment, or something bigger is on
+      if (this.vNow && this.vNow.src) {
+        try {
+          this.vNow.src.stop();
+        } catch (e) { /* already ended */ }
+      }
+      const s = this.ctx.createBufferSource();
+      s.buffer = buf;
+      s.connect(this.voiceBus);
+      s.start();
+      this.vNow = { src: s, end: t + buf.duration - 0.3, prio };
+      // the music dips under the voice
+      const g = this.musicBus.gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(this.musicVol * 0.35, t, 0.04);
+      g.setTargetAtTime(this.musicVol, t + Math.max(0.2, buf.duration - 0.3), 0.25);
+    });
+  }
+  // a recorded effect: true if it played (else the caller falls back to the synthesized one)
+  sample(file, vol = 0.9) {
+    const key = 'sfx/' + file;
+    const b = this.vBufs[key];
+    if (!b) {
+      this.loadFile(key);
+      return false;
+    }
+    if (!b.ready) return false;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = b.ready;
+    g.gain.value = vol;
+    s.connect(g).connect(this.sfxBus);
+    s.start();
+    return true;
+  }
+  loadFile(key) {
+    const p = fetch(`./audio/${key}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => ab && new Promise((res) => this.ctx.decodeAudioData(ab, res, () => res(null))))
+      .catch(() => null);
+    p.then((buf) => (p.ready = buf));
+    this.vBufs[key] = p;
+    return p;
+  }
+  loadVoice(name) {
+    if (!this.vBufs[name]) {
+      this.vBufs[name] = fetch(`./audio/voice/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => ab && new Promise((res) => this.ctx.decodeAudioData(ab, res, () => res(null))))
+        .catch(() => null);
+    }
+    return this.vBufs[name];
+  }
+  // fetch the lines a battle is sure to need, so the first call is on time
+  preloadVoices() {
+    if (!this.ctx) {
+      this.wantVoices = true;
+      return;
+    }
+    if (this.voiceOff) return;
+    for (const id of ['c25', 'c50', 'm12', 'ult']) for (const n of VOICES[id]) this.loadVoice(n);
+    for (const f of ['slam', 'slam_big', 'multikill']) if (!this.vBufs['sfx/' + f]) this.loadFile('sfx/' + f);
   }
 
   // switch the music style; the current scene's music restarts in the new style
@@ -172,6 +270,9 @@ export class Sfx {
       case 'tick': this.tone('square', 1900, 0, 0.025, 0.02); break;
       case 'rare': [880, 1320, 1760].forEach((f, i) => this.tone('triangle', f, 0, 0.14, 0.05, i * 0.05)); break;
       case 'combo': [659, 880, 1175, 1568].forEach((f, i) => this.tone('square', f, 0, 0.1, 0.035, i * 0.05)); break;
+      case 'slam': if (this.sample('slam', 0.85)) break; this.noise(0.18, 0.12, 900, 6000); this.tone('sine', 150, 42, 0.55, 0.3, 0.12); this.noise(0.45, 0.16, 3500, 200, 0.12); [1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, 0, 0.5, 0.025, 0.16 + i * 0.05)); break;
+      case 'slamBig': if (this.sample('slam_big', 0.95)) break; this.noise(0.3, 0.14, 600, 7000); this.tone('sine', 120, 30, 1.1, 0.38, 0.22); this.tone('sawtooth', 60, 40, 0.6, 0.05, 0.22); this.noise(0.9, 0.18, 5000, 150, 0.22); [523, 784, 1047, 1568, 2093].forEach((f, i) => this.tone('triangle', f, 0, 0.9, 0.04, 0.26 + i * 0.04)); break;
+      case 'mkill': if (this.sample('multikill', 0.8)) break; this.noise(0.1, 0.16, 9000, 2500); this.tone('sawtooth', 2400, 300, 0.22, 0.04); this.tone('sine', 220, 60, 0.3, 0.18, 0.03); break;
       case 'chest': this.tone('sine', 140, 220, 0.5, 0.12); this.noise(0.6, 0.05, 1500, 300); break;
       case 'burst': this.noise(0.5, 0.2, 8000, 400); [523, 784, 1047, 1568].forEach((f, i) => this.tone('triangle', f, 0, 0.4, 0.06, 0.05 + i * 0.04)); break;
       case 'evolve': [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone('triangle', f, 0, 0.35, 0.07, i * 0.06)); this.noise(1, 0.08, 9000, 500); break;

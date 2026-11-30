@@ -8,7 +8,7 @@ const BACKUP = KEY + '.backup';
 const fresh = () => ({
   v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
   ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
-  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false,
+  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8,
   homecoming: false, // the journey home to the Source is complete
   charted: [], landed: [], signals: [],
@@ -81,6 +81,7 @@ export function sanitize(d) {
   f.glow = ['full', 'balanced', 'soft'].includes(d.glow) ? d.glow : 'balanced';
   f.autoUlt = !!d.autoUlt;
   f.mouseFollow = !!d.mouseFollow;
+  f.announcer = d.announcer !== false;
   f.quality = QUALITIES.includes(d.quality) ? d.quality : 'auto';
   f.view = VIEWS.includes(d.view) ? d.view : 'normal';
   f.hints = int(d.hints, 0, 99);

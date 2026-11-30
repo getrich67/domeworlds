@@ -846,6 +846,7 @@ export class Mission {
     this.particles.burst(x, 1, z, col, 24, 6, 0.14, 0.7, 4);
     this.app.ui.banner('ARMS CACHE', `${ARMS[id].name} inside · the swarm will come for it`, 2.2);
     this.app.sfx.play('chest');
+    this.app.sfx.announce('arms', 4);
   }
 
   takeArms(id) {
@@ -1577,6 +1578,7 @@ export class Mission {
   useUlt() {
     if (this.ult < 1 || this.phase !== 'play' || this.player.dead) return false;
     this.ult = 0;
+    this.app.sfx.announce('ult', 6);
     this.kick(-0.16); // the view blows outward with the ultimate
     if (this.heroDef.ult === 'grid') {
       const P = this.player;
@@ -1728,6 +1730,7 @@ export class Mission {
   // golden elites carry a treasure chest
   spawnElite() {
     const P = this.player;
+    this.app.sfx.announce('elite', 4);
     const a = Math.random() * TAU;
     const [early, late] = this.def.elites || ['scaleling', 'brute'];
     const type = this.t > 60 ? late : early;
@@ -2251,14 +2254,41 @@ export class Mission {
       this.combo++;
       this.comboT = 2.2;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
+      // beating your best combo ever (a real one) is worth a shout, once a run
+      const best = (this.app.save.best && this.app.save.best.combo) || 0;
+      if (!this.recordCalled && best >= 50 && this.combo === best + 1) {
+        this.recordCalled = true;
+        this.app.ui.toast('<b>NEW BEST COMBO!</b>', 1.6);
+        this.app.sfx.announce('record', 2);
+      }
+      // many kills at once (a blast, the ultimate): overkill, wipeout, annihilation
+      if (this.clock - (this.burstAt || -9) > 0.6) {
+        this.burstAt = this.clock;
+        this.burstN = 0;
+        this.burstTier = 0;
+      }
+      this.burstN++;
+      const bt = this.burstN >= 50 ? 3 : this.burstN >= 25 ? 2 : this.burstN >= 12 ? 1 : 0;
+      if (bt > this.burstTier) {
+        this.burstTier = bt;
+        this.app.ui.multikill(['', 'OVERKILL', 'WIPEOUT', 'ANNIHILATION'][bt], this.burstN, bt);
+        this.app.sfx.play('mkill');
+        this.app.sfx.announce(['', 'm12', 'm25', 'm50'][bt], bt + 1);
+      }
       if (this.combo >= this.nextMilestone) {
         const m = this.nextMilestone;
         this.nextMilestone = m < 100 ? m * 2 : m + 100;
         const bonus = Math.round(m / 5);
         this.gainXp(bonus);
-        const call = m >= 300 ? 'ASCENDED' : m >= 200 ? 'GODLIKE' : m >= 100 ? 'LIGHTSTORM' : m >= 50 ? 'UNSTOPPABLE' : 'RAMPAGE';
-        this.app.ui.streak(call, m, bonus);
+        // the ladder climbs: each step a bigger word, a bigger voice, a bigger slam
+        const step = m >= 600 ? 7 : m >= 500 ? 6 : m >= 400 ? 5 : m >= 300 ? 4 : m >= 200 ? 3 : m >= 100 ? 2 : m >= 50 ? 1 : 0;
+        const call = ['RAMPAGE', 'UNSTOPPABLE', 'LIGHTSTORM', 'GODLIKE', 'ASCENDED', 'SUPERNOVA', 'LEGENDARY', 'BEYOND THE LIGHT'][step];
+        const tier = Math.min(5, 1 + Math.floor(step * 0.7));
+        this.app.ui.streak(call, m, bonus, tier);
         this.app.sfx.play('combo');
+        this.app.sfx.play(step >= 3 ? 'slamBig' : 'slam');
+        this.app.sfx.announce(['c25', 'c50', 'c100', 'c200', 'c300', 'c400', 'c500', 'c600'][step], 3 + step);
+        if (step >= 2) this.app.flash(0.12 + step * 0.03);
         this.rings.spawn(this.player.x, this.player.z, 4, 0xffd27a, 0.4);
       }
     }
@@ -2291,6 +2321,7 @@ export class Mission {
   // kind: 'mothership' | 'warlord' | 'abductor'; mini-bosses are smaller, drop a chest and don't end the stage
   spawnBoss(kind = 'mothership', mini = false) {
     if (this.boss && !this.boss.dead) return;
+    this.app.sfx.announce('boss', mini ? 5 : 8);
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
     const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
@@ -3364,6 +3395,7 @@ export class Mission {
       this.app.flash(0.6);
       this.app.sfx.play('evolve');
       this.app.ui.banner('EVOLUTION!', WEAPONS[c.id].evo.name, 2.2);
+      this.app.sfx.announce('evolve', 7);
     } else if (c.kind === 'w') this.weapons[c.id] = c.level;
     if (c.kind === 'w' || c.kind === 'evo') this.checkSynergies();
     if (c.kind === 'p') {
@@ -3508,6 +3540,7 @@ export class Mission {
 
   revive() {
     this.revived = true;
+    this.app.sfx.announce('revive', 9);
     this.phase = 'play';
     this.done = null;
     this.endT = 0;

@@ -188,7 +188,6 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 
 /* kill-streak callout */
 .streak { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: calc(var(--safe-t) + 150px); opacity: 0; }
-.streak b { font-size: clamp(26px, 7vw, 44px); font-weight: 900; font-style: italic; letter-spacing: 0.08em; background: linear-gradient(180deg, #fff6d0, #ffb84d 60%, #ff5a3a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(255, 150, 50, 0.7)); }
 .streak small { font-size: 12px; font-weight: 800; letter-spacing: 0.2em; color: #ffe7b0; text-shadow: 0 2px 4px #000; }
 .streak.on { animation: streak 1.5s ease-out forwards; }
 @keyframes streak { 0% { opacity: 0; transform: scale(2) rotate(-4deg); } 12% { opacity: 1; transform: scale(1) rotate(-4deg); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(0.95) rotate(-4deg) translateY(-10px); } }
@@ -919,3 +918,35 @@ body.scan .scanfx { display: block; }
 #ui:has(> .modal:not(.hidden)) .keepnote { display: none; }
 @media (max-aspect-ratio: 1/1) { .keepnote { top: calc(var(--safe-t) + 108px); } }
 @media (min-aspect-ratio: 1/1) { .keepnote { left: max(calc(var(--safe-l) + 70px + min(400px, 100% - 490px) / 2), calc((100% - var(--safe-r) - 412px) / 2)); width: min(400px, calc(100% - 490px)); } }
+
+/* ---- big words: letters slam in one by one, light rays and a ring burst behind them ---- */
+.streak b { position: relative; font-size: min(clamp(28px, 7.4vw, 50px), calc(118vw / var(--len, 10))); font-weight: 900; font-style: italic; letter-spacing: 0.07em; white-space: nowrap; filter: drop-shadow(0 0 14px var(--glow, rgba(255, 150, 50, 0.75))) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55)); }
+.streak b span { display: inline-block; background: var(--grad, linear-gradient(180deg, #fff6d0, #ffb84d 60%, #ff5a3a)); background-size: 100% 200%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.streak.on b span { animation: stkLetter 0.46s cubic-bezier(0.2, 1.7, 0.4, 1) backwards, stkShine 1.2s linear 0.3s; animation-delay: calc(var(--i) * 0.032s), calc(0.3s + var(--i) * 0.03s); }
+@keyframes stkLetter { 0% { opacity: 0; transform: translateY(-34px) scale(2.4) rotate(-14deg); filter: blur(5px); } 55% { opacity: 1; filter: blur(0); } 100% { opacity: 1; transform: none; } }
+@keyframes stkShine { 0%, 100% { background-position: 0 0; } 50% { background-position: 0 100%; } }
+.streak .stk-rays, .streak .stk-ring { position: absolute; left: 50%; top: calc(var(--safe-t) + 150px + clamp(28px, 7.4vw, 50px) * 0.6); width: min(560px, 120vw); aspect-ratio: 1; transform: translate(-50%, -50%) scale(0.2); border-radius: 50%; pointer-events: none; opacity: 0; }
+.streak .stk-rays { background: repeating-conic-gradient(from 0deg, var(--ray, rgba(255, 214, 140, 0.38)) 0deg 5deg, transparent 5deg 16deg); -webkit-mask: radial-gradient(circle, #000 12%, transparent 62%); mask: radial-gradient(circle, #000 12%, transparent 62%); }
+.streak .stk-ring { width: min(320px, 80vw); border: 3px solid var(--ray, rgba(255, 214, 140, 0.8)); box-shadow: 0 0 24px var(--ray, rgba(255, 214, 140, 0.6)), inset 0 0 18px var(--ray, rgba(255, 214, 140, 0.4)); }
+.streak.on .stk-rays { animation: stkRays 1.5s ease-out forwards; }
+.streak.on .stk-ring { animation: stkRing 0.7s ease-out 0.05s forwards; }
+@keyframes stkRays { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15) rotate(40deg); } }
+@keyframes stkRing { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.2); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } }
+.streak.t2 { --grad: linear-gradient(180deg, #fffbe8, #ff9d3a 55%, #ff2d55); --glow: rgba(255, 90, 60, 0.8); --ray: rgba(255, 150, 110, 0.4); }
+.streak.t3 { --grad: linear-gradient(180deg, #ffffff, #8ff3ff 50%, #2f8dff); --glow: rgba(90, 200, 255, 0.9); --ray: rgba(140, 230, 255, 0.45); }
+.streak.t4 { --grad: linear-gradient(180deg, #fff0ff, #ff7af5 50%, #7b3dff); --glow: rgba(200, 90, 255, 0.9); --ray: rgba(230, 150, 255, 0.45); }
+.streak.t5 { --grad: linear-gradient(180deg, #ffffff, #ffe9a6 30%, #8ff3ff 60%, #ff7af5); --glow: rgba(255, 255, 255, 0.95); --ray: rgba(255, 245, 210, 0.55); }
+.streak.t5 b { font-size: min(clamp(30px, 8.4vw, 58px), calc(118vw / var(--len, 10))); }
+/* a burst of kills at once: a quick slash of words, lower on the screen */
+.mkill { display: flex; justify-content: center; align-items: flex-start; padding-top: calc(var(--safe-t) + 37vh); opacity: 0; pointer-events: none; }
+.mkill b { position: relative; font-size: clamp(20px, 5vw, 32px); font-weight: 900; font-style: italic; letter-spacing: 0.1em; white-space: nowrap; transform: skewX(-12deg); color: #fff; text-shadow: 0 0 10px rgba(255, 120, 60, 0.95), 0 0 26px rgba(255, 60, 40, 0.6), 0 3px 0 rgba(0, 0, 0, 0.6); }
+.mkill b::after { content: ''; position: absolute; left: -30%; right: -30%; top: 48%; height: 3px; background: linear-gradient(90deg, transparent, #fff, rgba(255, 140, 80, 0.9), transparent); box-shadow: 0 0 12px #ff8a50; transform: scaleX(0); }
+.mkill b span { display: inline-block; }
+.mkill.on { animation: mkill 1.1s ease-out forwards; }
+.mkill.on b span { animation: mkLetter 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; animation-delay: calc(var(--i) * 0.018s); }
+.mkill.on b::after { animation: mkSlash 0.35s ease-out forwards; }
+.mkill.t2 b { color: #fff3e0; text-shadow: 0 0 12px rgba(255, 60, 90, 1), 0 0 30px rgba(255, 40, 80, 0.7), 0 3px 0 rgba(0, 0, 0, 0.6); }
+.mkill.t3 b { font-size: clamp(24px, 6vw, 40px); color: #fff; text-shadow: 0 0 14px rgba(255, 255, 255, 1), 0 0 34px rgba(255, 60, 200, 0.8), 0 3px 0 rgba(0, 0, 0, 0.6); }
+@keyframes mkill { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes mkLetter { 0% { opacity: 0; transform: translateX(40px) scale(1.6); } 100% { opacity: 1; transform: none; } }
+@keyframes mkSlash { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }

@@ -73,6 +73,7 @@ class App {
     this.sfx.style = this.save.musicStyle;
     this.sfx.musicVol = this.save.musicVol;
     this.sfx.sfxVol = this.save.sfxVol;
+    this.sfx.voiceOff = this.save.announcer === false;
     this.ui = new UI(this);
     this.input = new Input(this.canvas, this);
 
@@ -313,6 +314,7 @@ class App {
   // ------------------------------------------------------------ flow
   startMission(id, opts = {}) {
     document.getElementById('keepNote')?.classList.remove('on');
+    this.sfx.preloadVoices();
     if (this.overworld) {
       this.overworld.dispose();
       this.overworld = null;
@@ -422,6 +424,7 @@ class App {
     const title = h.chests > 1 ? `${h.chests} TREASURES FOUND!` : null;
     this.input.release();
     this.ui.showChest({ rewards, cry: h.cry, count }, m, then, { title });
+    this.sfx.announce('treasure', 5);
   }
 
   pause(v) {
@@ -442,6 +445,7 @@ class App {
     this.resultsShown = true;
     this.paused = true;
     const m = this.mission;
+    this.sfx.announce(r.won ? 'win' : 'lose', 9);
     // one second chance per mission (the natural slot for a rewarded ad later)
     if (!r.won && !m.revived) {
       this.ui.showResults(r, [

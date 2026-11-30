@@ -57,7 +57,8 @@ export class UI {
         <div class="ultcue" id="hUltCue"></div>
       </div>
       <div class="layer banner" id="banner"><h1 id="bTitle"></h1><p id="bSub"></p></div>
-      <div class="layer streak" id="streak"><b id="stkCall"></b><small id="stkSub"></small></div>
+      <div class="layer streak" id="streak"><i class="stk-rays"></i><i class="stk-ring"></i><b id="stkCall"></b><small id="stkSub"></small></div>
+      <div class="layer mkill" id="mkill"><b id="mkCall"></b></div>
       <div class="layer modal hidden" id="lvlup"><div class="panel">
         <h2>LEVEL UP</h2><p class="muted" id="lvlHint">Choose a gift of light</p>
         <div id="lvLoadout"></div>
@@ -108,6 +109,7 @@ export class UI {
           <button class="btn" id="pGlow"></button>
           <button class="btn" id="pAutoUlt"></button>
           <button class="btn" id="pMouse"></button>
+          <button class="btn" id="pVoice"></button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
         </div>
@@ -251,6 +253,13 @@ export class UI {
       if (app.mission) app.mission.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view];
       app.saveNow();
       this.refreshPause();
+    };
+    $('pVoice').onclick = () => {
+      app.save.announcer = app.save.announcer === false;
+      app.sfx.voiceOff = !app.save.announcer;
+      app.saveNow();
+      this.refreshPause();
+      if (app.save.announcer) app.sfx.announce('c50', 9);
     };
     $('pAutoUlt').onclick = () => {
       app.save.autoUlt = !app.save.autoUlt;
@@ -814,13 +823,34 @@ export class UI {
     setTimeout(() => el.remove(), 2600);
   }
 
-  streak(call, n, bonus) {
-    $('stkCall').textContent = call + '!';
+  // big words: each letter slams in, light rays and a ring burst behind, colour by how big the call is
+  letters(el, text) {
+    el.innerHTML = '';
+    [...text].forEach((ch, i) => {
+      const s = document.createElement('span');
+      s.textContent = ch === ' ' ? '\u00a0' : ch;
+      s.style.setProperty('--i', i);
+      el.appendChild(s);
+    });
+  }
+  streak(call, n, bonus, tier = 1) {
+    this.letters($('stkCall'), call + '!');
+    $('stkCall').style.setProperty('--len', call.length + 1);
     $('stkSub').textContent = `${n} kill combo · +${bonus} light`;
+    $('streak').className = 'layer streak t' + tier;
     const s = $('streak');
     s.classList.remove('on');
     void s.offsetWidth;
     s.classList.add('on');
+  }
+
+  // a burst of kills at once: a quick slash of words lower on the screen
+  multikill(call, n, tier = 1) {
+    const el = $('mkill');
+    this.letters($('mkCall'), `${call}! ×${n}`);
+    el.className = 'layer mkill t' + tier;
+    void el.offsetWidth;
+    el.classList.add('on');
   }
 
   comboBurst(n, bonus) {
@@ -970,6 +1000,7 @@ export class UI {
     $('pShake').textContent = 'Screen shake: ' + (this.app.save.noShake ? 'Off' : 'On');
     $('pAutoUlt').textContent = 'Ultimate: ' + (this.app.save.autoUlt ? 'Auto (when it counts)' : 'Manual');
     $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
+    $('pVoice').textContent = 'Announcer: ' + (this.app.save.announcer === false ? 'Off' : 'On');
     $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
   }
   refreshSound() {
