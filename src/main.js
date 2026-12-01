@@ -449,6 +449,7 @@ class App {
   showHaul(then) {
     const m = this.mission, h = m && m.haul;
     if (!h || !h.rewards.length) return then();
+    this.ui.cine(false); // the stage's closing letterbox would cover the top and bottom of the show
     // one card per weapon or power, at the highest level it reached; evolutions first
     const best = new Map();
     for (const c of h.rewards) best.set((c.kind === 'evo' ? 'e' : c.kind) + c.id, c);

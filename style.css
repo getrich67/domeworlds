@@ -997,3 +997,21 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
   #lvlup .card .rtag { top: -8px; font-size: 8px; }
   #lvlup .cards { gap: 12px; }
 }
+
+/* the treasure show fits any screen: it scrolls when taller than the screen (the auto margins
+   centre it when there is room, and never push its top out of reach) */
+.chestfx { justify-content: flex-start; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(var(--safe-t) + 14px) 0 calc(var(--safe-b) + 18px); }
+.chestfx > :first-child { margin-top: auto; }
+.chestfx > :last-child { margin-bottom: auto; }
+@media (max-width: 500px), (max-height: 700px) {
+  .chest-stage { transform: scale(0.72); margin: -22px 0 -28px; }
+  .chestfx h2 { font-size: clamp(18px, 5.4vw, 26px); letter-spacing: 0.1em; text-align: center; }
+  .chest-row { gap: 8px; padding: 0 8px; }
+  .rcard { width: calc((min(100vw, 520px) - 64px) / 3); padding: 10px 6px 9px; border-radius: 13px; }
+  .rcard .cicon { width: 40px; height: 40px; font-size: 22px; margin-bottom: 5px; border-radius: 11px; }
+  .rcard b { font-size: 12px; }
+  .rcard em { font-size: 8px; letter-spacing: 0.12em; }
+  .rcard small { font-size: 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .rcard.done .beam { height: 80px; }
+  .chestfx .chest-cry { font-size: 20px; }
+}
