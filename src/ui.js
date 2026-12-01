@@ -112,8 +112,34 @@ export class UI {
         <div class="rtip" id="rTip"></div>
         <div class="btns" id="rBtns"></div>
       </div></div>
+      <div class="layer hidden" id="ow">
+        <div class="ow-top">
+          <button class="icon-btn homebtn" id="owHome" title="Home: The Lightworkers" aria-label="Home: The Lightworkers"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.4V20h4.4v-5.6h3.6V20h4.4V9.4"/></svg></button>
+          <div class="ow-right">
+            <div class="cry"><b>◆</b><span id="owCry">0</span></div>
+            <button class="cry ruby" id="owRubyBtn" title="Rubies · the Store" aria-label="Rubies and the Store"><b>♦</b><span id="owRuby">0</span></button>
+            <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
+            <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account">☁</button>
+            <button class="icon-btn" id="owSound" aria-label="Sound"></button>
+            <button class="icon-btn" id="owSet" aria-label="Settings" title="Settings">⚙</button>
+          </div>
+        </div>
+        <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
+        <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
+        <div class="camctl hidden" id="camCtl">
+          <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
+          <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
+          <button class="icon-btn" id="camUp" title="Tilt up (R)" aria-label="Tilt up">▲</button>
+          <button class="icon-btn" id="camDn" title="Tilt down (F)" aria-label="Tilt down">▼</button>
+          <button class="icon-btn" id="camN" title="Face north" aria-label="Face north"><i id="camNeedle">N</i></button>
+          <button class="icon-btn gyrobtn hidden" id="camGyro" title="Look around by tilting your phone" aria-label="Gyroscope"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5a8 8 0 0 0 0 5M19.5 9.5a8 8 0 0 1 0 5"/><path d="M11 17h2"/></svg></button>
+        </div>
+        <div class="sheet hidden" id="owSheet"></div>
+        <button class="btn dome-btn" id="owDome">⤵ Enter the dome</button>
+        <button class="btn dome-btn map2d hidden" id="owMap2d">2D map</button>
+      </div>
       <div class="layer modal hidden" id="pause"><div class="panel">
-        <h2>PAUSED</h2>
+        <h2 id="pTitle">PAUSED</h2>
         <div class="btns col">
           <button class="btn primary" id="pResume">Resume</button>
           <button class="btn" id="pSound"></button>
@@ -130,34 +156,9 @@ export class UI {
           <button class="btn" id="pCtl">Controls</button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
+          <button class="btn primary" id="pDone" hidden>Done</button>
         </div>
       </div></div>
-      <div class="layer hidden" id="ow">
-        <div class="ow-top">
-          <div class="logo small" id="owLogo" title="Back to our dome">DOMEWORLDS</div>
-          <div class="ow-right">
-            <div class="cry"><b>◆</b><span id="owCry">0</span></div>
-            <button class="cry ruby" id="owRubyBtn" title="Rubies · the Store" aria-label="Rubies and the Store"><b>♦</b><span id="owRuby">0</span></button>
-            <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
-            <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account">☁</button>
-            <button class="icon-btn" id="owSound" aria-label="Sound"></button>
-          </div>
-        </div>
-        <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
-        <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
-        <button class="icon-btn homebtn" id="owHome" title="Home: The Lightworkers" aria-label="Home: The Lightworkers"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.4V20h4.4v-5.6h3.6V20h4.4V9.4"/></svg></button>
-        <div class="camctl hidden" id="camCtl">
-          <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
-          <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
-          <button class="icon-btn" id="camUp" title="Tilt up (R)" aria-label="Tilt up">▲</button>
-          <button class="icon-btn" id="camDn" title="Tilt down (F)" aria-label="Tilt down">▼</button>
-          <button class="icon-btn" id="camN" title="Face north" aria-label="Face north"><i id="camNeedle">N</i></button>
-          <button class="icon-btn gyrobtn hidden" id="camGyro" title="Look around by tilting your phone" aria-label="Gyroscope"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5a8 8 0 0 0 0 5M19.5 9.5a8 8 0 0 1 0 5"/><path d="M11 17h2"/></svg></button>
-        </div>
-        <div class="sheet hidden" id="owSheet"></div>
-        <button class="btn dome-btn" id="owDome">⤵ Enter the dome</button>
-        <button class="btn dome-btn map2d hidden" id="owMap2d">2D map</button>
-      </div>
       <div class="layer modal hidden" id="ark"><div class="panel">
         <h2>THE ARK</h2><p class="muted">Permanent upgrades. Your Ark also gathers crystals while you are away.</p>
         <div id="arkRows"></div>
@@ -223,6 +224,8 @@ export class UI {
     press($('hJump'), () => app.mission && !app.paused && app.mission.jump());
     $('pResume').onclick = () => app.pause(false);
     $('pQuit').onclick = () => app.quitMission();
+    $('owSet').onclick = () => this.openSettings();
+    $('pDone').onclick = () => $('pause').classList.add('hidden');
     $('pSound').onclick = () => this.openSound();
     $('pQuality').onclick = () => {
       app.cycleQuality();
@@ -266,7 +269,6 @@ export class UI {
       app.saveNow();
       location.href = 'https://thelightworkers.co.uk/';
     };
-    $('owLogo').onclick = () => app.overworld && app.overworld.goHome();
     $('owDome').onclick = () => {
       const ow = app.overworld;
       if (!ow) return;
@@ -1059,9 +1061,25 @@ export class UI {
 
   // ------------------------------------------------------------ pause
   showPause(v) {
-    if (v) this.refreshPause();
+    if (v) {
+      this.settingsMode(false);
+      this.refreshPause();
+    }
     $('pause').classList.toggle('hidden', !v);
   }
+  // the same list from the map: every setting, ready before a run
+  openSettings() {
+    this.settingsMode(true);
+    this.refreshPause();
+    this.show('pause');
+  }
+  settingsMode(on) {
+    $('pTitle').textContent = on ? 'SETTINGS' : 'PAUSED';
+    $('pResume').hidden = on;
+    $('pQuit').hidden = on;
+    $('pDone').hidden = !on;
+  }
+
   refreshPause() {
     $('pSound').textContent = 'Sound & music' + (this.app.sfx.muted ? ' (muted)' : '');
     $('pQuality').textContent = 'Graphics: ' + this.app.qualityLabel();
