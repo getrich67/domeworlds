@@ -2763,6 +2763,7 @@ export class Overworld {
     // our own universe: every dome in one bubble
     const ourR = 330;
     K.ours = bubble(C.clone(), ourR, 0x8fd8ff, 0.55); // (a fainter grid: the domes inside show through)
+    K.oursAura = K.auras[K.auras.length - 1];
     // the others, round the Source like petals
     const others = [
       [0xff7ab0, 190], [0xffd27a, 220], [0x7affc8, 170], [0xb08aff, 230], [0xff9a5a, 160], [0x7fb8ff, 210], [0xe0a0ff, 180],
@@ -2802,14 +2803,19 @@ export class Overworld {
       this.labels.appendChild(K.srcLabel);
       this._dp2 = new THREE.Vector3();
     }
-    const want = !this.trip && this.domeView === null && !this.sel ? clamp((this.zoom - 12) / 8, 0, 1) : 0;
-    K.u = damp(K.u, want, 1.6, dt);
-    K.g.visible = K.u > 0.01;
+    // two measures: K.u, how far out the view is (the "All That Is" title, its tags, the Source's
+    // great glow, tapping our domes from out here), and K.vis, how much the other universes show.
+    // They show as soon as the Source is in view and stay while you zoom in towards it: they used
+    // to fade with K.u, so a universe close in front of you melted away as you came nearer.
+    const free = !this.trip && this.domeView === null && !this.sel;
+    K.u = damp(K.u, free ? clamp((this.zoom - 12) / 8, 0, 1) : 0, 1.6, dt);
+    K.vis = damp(K.vis || 0, free ? Math.max(clamp((this.zoom - 5) / 3, 0, 1), this.srcView.u) : 0, 1.6, dt);
+    K.g.visible = K.vis > 0.01;
     if (!K.g.visible) {
       this.nameCosmos();
       return;
     }
-    const u = K.u;
+    const u = K.vis;
     for (const m of K.mats) {
       m.uniforms.uA.value = u;
       if (m.uniforms.uTime) m.uniforms.uTime.value = t;
@@ -2821,7 +2827,11 @@ export class Overworld {
       A.s.scale.setScalar(A.R * (3.4 + Math.sin(t * 0.5 + A.ph) * 0.12));
     }
     for (const S of K.spin) S.b.rotation.y += dt * S.sp;
-    K.halo.material.opacity = u * 0.32;
+    // our own universe's bubble only when the view is far out (closer in, it would lie over the
+    // domes it holds)
+    K.ours.material.uniforms.uA.value = K.u;
+    K.oursAura.s.material.opacity = K.u * (0.3 + Math.sin(t * 0.5 + K.oursAura.ph) * 0.06);
+    K.halo.material.opacity = K.u * 0.32;
     K.g.rotation.set(0, 0, 0);
     this.nameCosmos();
   }
