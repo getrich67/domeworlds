@@ -2144,7 +2144,7 @@ export class UI {
     if (K.persisted && !K.standalone) keep += '<p class="muted small">✓ This browser has agreed to keep the save.</p>';
     keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
     $('acctBody').innerHTML = `
-      <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · ${S.runs} runs · saved on this device</p>
+      <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · <span class="t-ruby">♦ ${fmtNum(S.rubies || 0)}</span> rubies${S.blue ? ` · <span class="t-blue">♦ ${S.blue}</span> blue` : ''} · ${S.runs} runs · saved on this device</p>
       <p class="small dashrow"><a class="dashlink" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener">Your dashboard ↗</a> <span class="muted">your saves, Daily results, weekly place and fastest clears, on thelightworkers.co.uk</span></p>
       ${C && C.kind === 'pk' ? `<div class="asec"><h4>Account</h4>${acct}</div><div class="asec"><h4>Keep this save safe</h4>${keep}</div>` : `<div class="asec"><h4>Keep this save safe</h4>${keep}</div>
       <div class="asec"><h4>Account</h4>${acct}</div>`}
