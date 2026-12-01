@@ -248,7 +248,17 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .dome-row .rowbreak { flex-basis: 100%; height: 0; margin-top: -8px; }
 /* on a game portal (src/portal.js): no home link to our site, no sign-in or cloud save of our own,
    no online boards (they live on our servers) */
-body.portal #owHome, body.portal #owSave, body.portal #owBoards { display: none !important; }
+body.portal #owHome, body.portal #owSave, body.portal #owBoards, body.portal .btn.web { display: none !important; }
+/* What's new: one row per change, each with a way to see it */
+.news { max-width: 460px; }
+.news h2 { text-align: center; }
+.wnwhen { margin: 2px 0 8px; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #9fb3d4; text-align: center; }
+.wnrow { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px dashed rgba(255, 255, 255, 0.12); }
+.wnrow > i { font-style: normal; font-size: 20px; text-align: center; color: #ffd27a; }
+.wnrow p { margin: 0; font-size: 13px; line-height: 1.4; color: #c9d6ef; text-align: left; }
+.news .btns .btn { white-space: nowrap; }
+.wnrow p b { color: #fff; }
+.wnrow .btn.small { padding: 6px 10px; font-size: 12px; white-space: nowrap; }
 .wlabel.inner { font-size: 13px; padding: 4px 12px; }
 .wlabel.inner b { font-size: 15px; }
 .wlabel.inner.small b { font-size: 11px; }

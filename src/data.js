@@ -1356,6 +1356,19 @@ export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3' }
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
 const NEWEST = 'venus';
+
+// What's new: shown once on the map to a player who played before it (newest first; n only grows).
+// go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct'.
+// web: only where the game runs on its own site (a portal has no boards or accounts)
+export const NEWS = [
+  { n: 1, day: '2026-12-01', items: [
+    { icon: '♀', go: 'world:venus', text: '<b>World IV: Venus.</b> Three stages in the cloud cities of the Orion Syndicate: Corsairs that dart in for the kill, Wardens that shield them, and the Broker himself.' },
+    { icon: '✦', go: 'hero:vesper', text: '<b>Vesper, the Evening Star.</b> A Sentinel of Venus joins when Venus is free. Every 5 s a star falls on the toughest foe near her.' },
+    { icon: '▶', go: 'hero:', text: '<b>Try a hero first.</b> Tap a locked hero to watch them fight, then play one free run a day with them.' },
+    { icon: '🏆', go: 'boards', web: true, text: '<b>Your name on the boards.</b> Choose a name and it shows on every board, on your past times too.' },
+    { icon: '✉', go: 'acct', web: true, text: '<b>Sign in with email.</b> No passkey on this device? A code sent to your email signs you in, and keeps your progress on every device.' },
+  ] },
+];
 // a stage can be played: the one before it is won (or a branch preview opens the newest chapter)
 export const stageOpen = (M, stars) => !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === NEWEST);
 export function openWorlds(stars) {

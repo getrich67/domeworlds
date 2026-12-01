@@ -1,4 +1,4 @@
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS } from './data.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
@@ -197,6 +197,8 @@ export class UI {
           <button class="btn" id="pVoice"></button>
           <button class="btn" id="pSpeed"></button>
           <button class="btn" id="pFps"></button>
+          <button class="btn" id="pNews">What's new</button>
+          <button class="btn web" id="pFb">Send feedback ↗</button>
           <button class="btn" id="pAcct">Account &amp; save</button>
           <button class="btn" id="pCtl">Controls</button>
           <button class="btn" id="pGuide">How power works</button>
@@ -222,6 +224,11 @@ export class UI {
         <h2>THE STORE</h2>
         <div id="storeBody"></div>
         <div class="btns"><button class="btn primary" id="storeClose">Done</button></div>
+      </div></div>
+      <div class="layer modal hidden" id="newsP"><div class="panel news">
+        <h2>WHAT'S NEW</h2>
+        <div id="newsBody"></div>
+        <div class="btns"><button class="btn web" id="newsFb">Feedback ↗</button><button class="btn primary" id="newsClose">Play</button></div>
       </div></div>
       <div class="layer modal hidden" id="acct"><div class="panel acct">
         <h2>YOUR PROGRESS</h2>
@@ -355,6 +362,13 @@ export class UI {
     $('pGuide').onclick = () => this.openGuide();
     $('pCtl').onclick = () => this.controlsCard(true);
     $('pAcct').onclick = () => this.openAccount();
+    $('pNews').onclick = () => this.openNews(true);
+    $('newsClose').onclick = () => this.hide('newsP');
+    // feedback goes to the contact page on the website (its Feedback topic), in a new tab
+    $('pFb').onclick = $('newsFb').onclick = () => {
+      app.saveNow();
+      window.open('https://thelightworkers.co.uk/contact/?topic=feedback', '_blank', 'noopener');
+    };
     $('ctlClose').onclick = () => this.hide('ctl');
     $('pAuto').onclick = () => {
       app.save.autoPick = !app.save.autoPick;
@@ -1971,6 +1985,37 @@ export class UI {
     const g = GOALS.find((x) => x.id === u.goal);
     if (!g) return u.text.toLowerCase();
     return `${u.text.toLowerCase()} (${Math.min(g.n || 1, Goals.value(g, S))}/${g.n || 1})`;
+  }
+
+  // ------------------------------------------------------------ what's new
+  // The newest update (from Settings: the last three). Each line can open what it names.
+  openNews(all) {
+    const app = this.app, S = app.save;
+    const web = !document.body.classList.contains('portal');
+    const when = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+    $('newsBody').innerHTML = NEWS.slice(0, all ? 3 : 1).map((e) => `<div class="wnwhen">${esc(when(e.day))}</div>`
+      + e.items.filter((it) => web || !it.web).map((it) => `<div class="wnrow"><i>${it.icon}</i><p>${it.text}</p>${it.go ? `<button class="btn small" data-go="${esc(it.go)}">Show me</button>` : ''}</div>`).join('')).join('');
+    $('newsBody').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => this.newsGo(b.dataset.go)));
+    S.newsSeen = Math.max(S.newsSeen || 0, NEWS[0].n);
+    app.saveNow();
+    this.show('newsP');
+  }
+
+  newsGo(go) {
+    const app = this.app, S = app.save, ow = app.overworld;
+    const [k, v] = go.split(':');
+    this.hide('newsP');
+    this.hide('pause');
+    if (k === 'world') {
+      // (from inside a dome or a world's map, the way back is the player's: say where to look)
+      if (app.mode !== 'overworld' || !ow || ow.inWorld || ow.inside || ow.inHeart) return this.toast(`On the star map, tap <b>${esc(WORLDS.find((w) => w.id === v)?.name || v)}</b>`, 3.5);
+      ow.select(v);
+      this.openWorld(v);
+    } else if (k === 'hero') {
+      const id = v || Object.keys(HEROES).find((h) => !S.heroes.includes(h));
+      if (id) this.openHeroPreview(id);
+    } else if (k === 'boards') this.openBoard(undefined, 'today');
+    else if (k === 'acct') this.openAccount();
   }
 
   // A locked hero's preview: a clip of them in battle, what they bring, how far the player is from

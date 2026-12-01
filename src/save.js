@@ -19,6 +19,7 @@ const fresh = () => ({
   blue: 0, astral: { keys: 0, armor: 0, head: 0, seen: 0 }, // blue rubies (from the Astral Vault) and what they bought at the Ark
   rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', rubyDay: '', // rubyDay: the day the day's-first-win rubies were last paid
   trials: {}, // a locked hero's free trial run: the day each hero was last tried (one a day)
+  newsSeen: 0, // the last What's new shown (NEWS n)
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -124,6 +125,7 @@ export function sanitize(d) {
   f.solved = sites(d.solved);
   f.lastSeen = int(d.lastSeen, 0, Date.now());
   f.codeAt = int(d.codeAt, 0, Date.now());
+  f.newsSeen = int(d.newsSeen, 0, 1e6);
   f.rubies = int(d.rubies, 0, 1e7);
   f.life = {};
   for (const k of LIFE) f.life[k] = int(d.life && d.life[k], 0, 1e12);
@@ -246,6 +248,7 @@ export function merge(a, b) {
   out.seenIntro = a.seenIntro || b.seenIntro;
   out.hints = Math.max(a.hints, b.hints);
   out.lastSeen = Math.max(a.lastSeen, b.lastSeen);
+  out.newsSeen = Math.max(a.newsSeen || 0, b.newsSeen || 0);
   out.updated = Date.now();
   return out;
 }

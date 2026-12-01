@@ -17,7 +17,7 @@ import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS } from './data.js';
 import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
@@ -145,8 +145,9 @@ class App {
     this.keep = new Keep(this);
     if (this.save.showFps) this.ui.fpsMeter();
 
-    // first visit: straight into the action, no menus
+    // first visit: straight into the action, no menus (and nothing is "new" to a new player)
     const skip = params.has('map');
+    if (!this.save.seenIntro && !this.save.runs) this.save.newsSeen = NEWS[0].n;
     if (!this.save.seenIntro && !skip) this.startMission('E1', { surge: true });
     else this.goOverworld(true);
     // ?source: a preview of the last stage, the return to the Source
@@ -1084,7 +1085,12 @@ class App {
       this.preGoals = null;
       setTimeout(() => this.ui.toast(`<b>Goals have arrived.</b> ${n} already done by you: their rewards are yours`, 5), 5400);
     }
-    setTimeout(() => this.mode === 'overworld' && !(this.overworld && this.overworld.inSource) && this.keep.nudge(), boot ? 6500 : 2200);
+    // what changed since this player last played: once, a moment after the map opens
+    const onMap = () => this.mode === 'overworld' && !(this.overworld && this.overworld.inSource);
+    const news = boot && (this.save.newsSeen || 0) < NEWS[0].n;
+    if (news) setTimeout(() => onMap() && this.ui.openNews(), 1500);
+    // (the weekly "keep it safe" reminder waits for a visit without news)
+    else setTimeout(() => onMap() && this.keep.nudge(), boot ? 6500 : 2200);
   }
 
   idleReward() {
