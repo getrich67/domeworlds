@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://play.thelightworkers.co.uk/sitemap.xml

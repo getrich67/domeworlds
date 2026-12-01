@@ -968,3 +968,6 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 .mrow.mode.sel { border-color: #58e6ff; background: rgba(88, 230, 255, 0.08); }
 .mrow.mode.rush.sel { border-color: #ff7a90; background: rgba(255, 84, 112, 0.08); }
 @media (max-width: 400px) { .ow-right .cry.ruby { padding: 3px 7px; } }
+
+/* the loading screen links back to the platform */
+#loading .by { margin-top: 10px; color: #8aa3c7; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }

@@ -1,0 +1,6 @@
+# keep the pages.dev copies out of search: the real game is play.thelightworkers.co.uk
+https://domeworlds.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.domeworlds.pages.dev/*
+  X-Robots-Tag: noindex
