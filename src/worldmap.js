@@ -11,6 +11,7 @@ import { crystalCluster, crystalMaterial } from './crystal.js';
 import { heartbeat } from './solheart.js';
 import { makeLightPath } from './lightpath.js';
 import { makeRelic, relicTheme } from './relic.js';
+import { noiseTexture } from './innermap.js';
 
 const W = 800; // the map is W × W world units
 const HALF = W / 2;
@@ -75,7 +76,9 @@ const ROUTE_FRAG = `uniform float uTime; uniform float uLit; uniform float uDone
     float d = fract(vUv.x / 11.0 - uTime * 0.5);
     float dash = smoothstep(0.0, 0.06, d) * (1.0 - smoothstep(0.42, 0.5, d));
     float dots = step(0.5, fract(vUv.x / 4.0));
-    float lockedA = edge * 0.16 * (0.4 + 0.6 * dots);
+    // (locked, the road is dim and dotted, but a faint slow light still flows along it: energy
+    // waiting)
+    float lockedA = edge * 0.16 * (0.4 + 0.6 * dots) + core * 0.75 * pow(0.5 + 0.5 * sin(vUv.x * 0.21 - uTime * 1.3), 6.0);
     float openA = edge * 0.22 + core * dash * 1.5;
     float doneA = edge * 0.3 + core * (0.7 + 0.5 * smoothstep(0.7, 1.0, fract(vUv.x / 40.0 - uTime * 0.25)));
     float a = mix(mix(lockedA, openA, uLit), doneA, uDone) * ends;
@@ -397,6 +400,73 @@ export class WorldMap {
     this.maskN = N;
   }
 
+  // The picture of the shallows the sea reads, made once from the land mask: red, the coast as it
+  // is; green, a little blurred (the surf hugs it); blue, much blurred (the lagoons spread round it).
+  // One read of it per pixel, where the sea used to read the mask eight times and work out a
+  // noise sum besides.
+  shoreTexture() {
+    const S = 512;
+    const layer = (blur) => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#000';
+      x.fillRect(0, 0, S, S);
+      x.filter = blur ? `blur(${blur}px)` : 'none';
+      x.drawImage(this.maskCanvas, 0, 0, S, S);
+      return x.getImageData(0, 0, S, S).data;
+    };
+    const a = layer(0), n = layer(3), w = layer(14), data = new Uint8Array(S * S * 4);
+    // (rows turned over: the picture's first row is the map's far edge, as the canvas texture had it)
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const s = (j * S + i) * 4, d = ((S - 1 - j) * S + i) * 4;
+      data[d] = a[s];
+      data[d + 1] = n[s];
+      data[d + 2] = w[s];
+      data[d + 3] = 255;
+    }
+    const t = new THREE.DataTexture(data, S, S);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  // The land's colour, worked out for every pixel from its height: the beach (darker where the
+  // sea wets it), then lowland into upland into rock into the peaks, blended and mottled, with
+  // the edges of the bands wandering a little. (Worked out at the land's points, every band
+  // edge followed the steps of the land's grid.) The fog of war is drawn here too, if the world
+  // has one (it is built before the land is first drawn).
+  terrainPatch(mat, pal) {
+    const U = {
+      uNoise: { value: noiseTexture() }, uSO: { value: (this.so % 1) },
+      uSand: { value: pal[1].clone() }, uHigh: { value: pal[3].clone() }, uPeak: { value: pal[4].clone() },
+      uRock: { value: pal[3].clone().lerp(new THREE.Color(0x857a68), 0.65) }, uIce: { value: new THREE.Color(0xeef4f8) },
+    };
+    mat.onBeforeCompile = (sh) => {
+      const fog = this.fog;
+      Object.assign(sh.uniforms, U, fog ? fog.U : {});
+      sh.vertexShader = 'attribute float aIce; varying float vIce; varying vec3 vTP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vIce = aIce; vTP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform sampler2D uNoise; uniform float uSO; uniform vec3 uSand; uniform vec3 uHigh; uniform vec3 uPeak; uniform vec3 uRock; uniform vec3 uIce; varying float vIce; varying vec3 vTP;\n'
+        + (fog ? FOG_GLSL : '')
+        + sh.fragmentShader.replace('#include <color_fragment>', `
+          float y = vTP.y;
+          float n = texture2D(uNoise, vTP.xz * 0.0045 + uSO).r * 0.6 + texture2D(uNoise, vTP.xz * 0.019 - uSO).g * 0.4;
+          vec3 tc = uSand * (0.72 + 0.28 * smoothstep(-0.4, 1.2, y));
+          if (y > 1.0) {
+            float yy = y + (n - 0.5) * 4.0;
+            tc = mix(tc, vColor.rgb, smoothstep(1.2, 2.6, y));
+            tc = mix(tc, uHigh, smoothstep(7.0, 11.5, yy));
+            tc = mix(tc, uRock, smoothstep(13.0, 17.0, yy));
+            tc = mix(tc, uPeak, smoothstep(18.5, 22.0, yy));
+            tc *= 0.84 + n * 0.34;
+          }
+          tc = mix(tc, uIce, vIce * smoothstep(0.2, 0.8, y));
+          diffuseColor.rgb *= tc;`);
+      if (fog) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = fogMix(outgoingLight, vTP.xz);\n#include <opaque_fragment>');
+    };
+    mat.customProgramCacheKey = () => 'terrain' + (this.fog ? 'F' : '');
+  }
+
   maskAt(wx, wz) {
     const N = this.maskN, M = this.mask;
     const fx = clamp(((wx + HALF) / W) * N - 0.5, 0, N - 1.001), fz = clamp(((wz + HALF) / W) * N - 0.5, 0, N - 1.001);
@@ -407,7 +477,12 @@ export class WorldMap {
 
   heightAt(wx, wz) {
     const m = this.maskAt(wx, wz);
-    if (m < 0.35) return -2;
+    // (the sea floor slopes up to the beach, rather than stepping: so the shore, where the land
+    // meets the water, follows the coast's own curve instead of the steps of the land's grid)
+    if (m < 0.35) {
+      const k = clamp((m - 0.12) / 0.23, 0, 1);
+      return -2 + 2.6 * k * k * (3 - 2 * k);
+    }
     const k = (m - 0.35) / 0.65;
     const n = fbm(wx * 0.012 + 3 + this.so, wz * 0.012 - 7, 5);
     const ridge = 1 - Math.abs(fbm(wx * 0.02 - this.so, wz * 0.02 + 11, 3) * 2 - 1);
@@ -479,23 +554,19 @@ export class WorldMap {
     this.makeMask();
 
     // the terrain
-    const segs = this.app.isMobile ? 170 : 300;
+    const segs = (this.segs = this.app.isMobile ? 170 : 300);
     const g = new THREE.PlaneGeometry(W, W, segs, segs).rotateX(-Math.PI / 2);
-    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-    const rockC = new THREE.Color(0x857a68);
-    const ice = new THREE.Color(0xeef4f8), sand = new THREE.Color(0xd9be82), jungle = new THREE.Color(0x2a7a34);
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), iceA = new Float32Array(pos.count), c = new THREE.Color();
+    const sand = new THREE.Color(0xd9be82), jungle = new THREE.Color(0x2a7a34);
+    // each point of the land carries only its lowland colour (Earth's deserts and jungles in it)
+    // and how icy it is; the bands by height are worked out per pixel (see terrainPatch)
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const y = this.heightAt(x, z);
       pos.setY(i, y);
       const r = Math.hypot(x, z) / HALF;
-      if (y < 0.4) c.copy(pal[0]);
-      else if (y < 1.4) c.copy(pal[1]);
-      else if (y < 9) c.copy(pal[2]);
-      else if (y < 14) c.copy(pal[3]);
-      else if (y < 20) c.copy(pal[3]).lerp(rockC, 0.65);
-      else c.copy(pal[4]);
-      if (this.P.real && !lum && y > 0.4) {
+      c.copy(pal[2]);
+      if (this.P.real && !lum) {
         // Earth's climate bands: snow at the pole and on the ice wall, sand in the dry belts
         const lat = 90 - (r / 0.98) * 180;
         const dry = (lat > 14 && lat < 36) || (lat < -18 && lat > -32);
@@ -503,33 +574,53 @@ export class WorldMap {
         if (dry && y < 15 && n2 > 0.38) c.lerp(sand, clamp((n2 - 0.38) * 4, 0, 0.9));
         if (lat > 8 && lat < 14 && y < 8) c.lerp(sand, 0.35);
         if (Math.abs(lat) < 10 && y < 8) c.lerp(jungle, 0.5);
-        if (r < 0.12 || r > 0.84 || lat > 66) c.lerp(ice, 0.85);
+        if (r < 0.12 || r > 0.84 || lat > 66) iceA[i] = 0.85;
       }
       col[i * 3] = c.r;
       col[i * 3 + 1] = c.g;
       col[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aIce', new THREE.BufferAttribute(iceA, 1));
     g.computeVertexNormals();
-    sc.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, emissive: lum ? 0x18223a : 0x000000 })));
+    // (smooth shading: lit face by face, the land's grid showed as a mosaic of squares)
+    const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, emissive: lum ? 0x18223a : 0x000000 });
+    this.terrainPatch(landMat, pal);
+    sc.add(new THREE.Mesh(g, landMat));
 
-    // the sea, with shallows near the coasts (read from the mask) and a map grid
-    const tex = new THREE.CanvasTexture(this.maskCanvas);
+    // the sea: lagoons round every coast, surf rolling off the shores, ripples and the glitter of
+    // the light on them (one read of the picture of the shallows, three of a small noise picture),
+    // and the map grid
     this.seaMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uMask: { value: tex }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : 0x1f8fa0) },
-        uSun: { value: new THREE.Vector2() }, uMoonP: { value: new THREE.Vector2() }, uDN: { value: this.dn ? 1 : 0 } },
+      uniforms: { uTime: { value: 0 }, uMask: { value: this.shoreTexture() }, uNoise: { value: noiseTexture() }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : 0x1f8fa0) },
+        uSun: { value: new THREE.Vector2() }, uMoonP: { value: new THREE.Vector2() }, uDN: { value: this.dn ? 1 : 0 }, uLightDir: { value: sun.position.clone().normalize() } },
       vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform float uTime; uniform sampler2D uMask; uniform float u2D; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec2 uSun; uniform vec2 uMoonP; uniform float uDN; varying vec3 vP; varying vec2 vUv; ${this.deps.NOISE_GLSL}
+      fragmentShader: `uniform float uTime; uniform sampler2D uMask; uniform sampler2D uNoise; uniform float u2D; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec2 uSun; uniform vec2 uMoonP; uniform float uDN; uniform vec3 uLightDir; varying vec3 vP; varying vec2 vUv;
         void main(){
-          vec2 uv = vUv; // the canvas texture is already flipped to match the land
-          float near = 0.0;
-          for (int i = 0; i < 8; i++) {
-            float a = float(i) * 0.785;
-            near = max(near, texture2D(uMask, uv + vec2(cos(a), sin(a)) * 0.012).r);
-          }
-          float c1 = fb(vec3(vP.xz * 0.02, uTime * 0.06));
-          float caust = pow(max(0.0, 1.0 - abs(c1 - 0.5) * 2.0), 6.0);
-          vec3 c = mix(uDeep, uShallow, near * 0.7) + uShallow * caust * 0.15;
+          vec4 sh = texture2D(uMask, vUv);
+          float m = sh.r, near = sh.g, wide = sh.b;
+          // ripples: two layers of the noise picture drifting across each other
+          vec2 q = vP.xz * 0.012;
+          float n1 = texture2D(uNoise, q + vec2(uTime * 0.011, uTime * 0.006)).r;
+          float n2 = texture2D(uNoise, q * 2.3 + vec2(-uTime * 0.014, uTime * 0.009)).g;
+          float w = n1 * 0.6 + n2 * 0.4;
+          float caust = pow(max(0.0, 1.0 - abs(w - 0.5) * 2.0), 6.0);
+          // deep water, the lagoons round every coast, palest right at the beach
+          vec3 c = mix(uDeep, uShallow, smoothstep(0.0, 0.42, wide) * 0.72);
+          c = mix(c, mix(uShallow, vec3(0.85, 0.95, 0.95), 0.12), smoothstep(0.08, 0.32, near) * 0.45);
+          c += uShallow * caust * (0.1 + wide * 0.22);
+          // the surf: lines of foam that roll out from each shore and break up as they go (the
+          // shore itself lies where the land mask is about 0.27)
+          float band = smoothstep(0.09, 0.17, m) * (1.0 - smoothstep(0.23, 0.28, m));
+          float roll = smoothstep(0.62, 0.95, 0.5 + 0.5 * sin(m * 48.0 - uTime * 1.5 + w * 5.0));
+          float foam = band * (0.2 + 0.8 * roll) * smoothstep(0.32, 0.62, w + m * 1.2);
+          c = mix(c, vec3(0.9, 0.97, 1.0), foam * 0.45);
+          // glitter: the light caught on the ripples (small quick wavelets for the sparkle)
+          vec3 V = normalize(cameraPosition - vP);
+          vec2 fine = texture2D(uNoise, q * 9.0 + vec2(uTime * 0.05, -uTime * 0.035)).rg - 0.5;
+          vec3 N = normalize(vec3((n1 - 0.5) * 0.3 + fine.x * 0.5, 1.0, (n2 - 0.5) * 0.3 + fine.y * 0.5));
+          float rl = max(dot(reflect(-V, N), uLightDir), 0.0);
+          c += vec3(1.0, 0.94, 0.8) * (pow(rl, 400.0) * 1.0 + pow(rl, 30.0) * 0.03) * (1.0 - foam);
           // the map grid: rings and meridians, stronger in the 2D view
           float r = length(vP.xz) / ${HALF.toFixed(1)};
           float ang = atan(vP.z, vP.x);
@@ -735,6 +826,18 @@ export class WorldMap {
         this.sleepers.push(r);
       }
     }
+    // a world with no stages of its own still keeps its sacred places: a relic by each of its
+    // first three named places, softly awake
+    this.shrines = [];
+    if (!(w.missions && w.missions.length) && !this.O) {
+      for (const [, a, b] of this.P.regions.slice(0, 3)) {
+        const [x, z] = posOf(a + 0.07, b + 0.07);
+        if (this.heightAt(x, z) < 0.5) continue;
+        const r = makeRelic(this.relicTheme(), x, z, (u, v) => this.heightAt(u, v));
+        this.scene.add(r.group);
+        this.shrines.push(r);
+      }
+    }
     if (w.missions && w.open) {
       for (const mid of w.missions) {
         const [x, z] = siteXZ(mid);
@@ -760,7 +863,6 @@ export class WorldMap {
         sc.add(road);
         // sparks of light travel a road once it is open
         const sparks = makeLightPath(new THREE.CatmullRomCurve3(geo.userData.mid), { core: false, halo: 0, comets: 3, spark: 4.5, speed: 28, anchors: false, color: 0x9ff6ff });
-        sparks.group.visible = false;
         sparks.group.renderOrder = 3;
         sc.add(sparks.group);
         this.leyLines.push({ mat, from: M.requires, to: p.mid, sparks });
@@ -771,7 +873,8 @@ export class WorldMap {
   // this world's relic (Earth, Mars and the Moon have their own; any other world a crystal in its
   // own colour)
   relicTheme() {
-    const col = this.w.color ?? (this.O ? this.O.T.pal[4] : this.id === 'sol' ? SOL_PAL[4] : this.pal()[4]);
+    // (a world's land colour is its brighter one: its aura)
+    const col = this.w.land ?? this.w.color ?? (this.O ? this.O.T.pal[4] : this.id === 'sol' ? SOL_PAL[4] : this.pal()[4]);
     return relicTheme(this.O ? 'outer' : this.id, col);
   }
 
@@ -782,6 +885,14 @@ export class WorldMap {
     const pin = { mid, p: new THREE.Vector3(x, relic.top, z), g: relic.group, relic, accent: col, ph: Math.random() };
     this.pins.push(pin);
     return pin;
+  }
+
+  // the highest the drawn land stands in the square of its grid round (x, z)
+  landTop(x, z) {
+    const step = W / this.segs, i = Math.floor((x + HALF) / step), j = Math.floor((z + HALF) / step);
+    let top = -2;
+    for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) top = Math.max(top, this.heightAt(-HALF + (i + a) * step, -HALF + (j + b) * step));
+    return top;
   }
 
   // a road between two stages, lying on the land (and on the sea): it bends a little, like a real
@@ -801,7 +912,9 @@ export class WorldMap {
       const [x, z] = pts[i], [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[Math.min(N, i + 1)];
       const tl = Math.hypot(x1 - x0, z1 - z0) || 1, ox = -(z1 - z0) / tl * HW, oz = (x1 - x0) / tl * HW;
       if (i) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
-      const y = Math.max(0, this.heightAt(x, z), this.heightAt(x + ox, z + oz), this.heightAt(x - ox, z - oz)) + 1.4;
+      // (over the land as it is drawn: between its points the land can stand higher than the
+      // height worked out at the road's own point, and the road sank into the hills)
+      const y = Math.max(0, this.landTop(x, z), this.landTop(x + ox, z + oz), this.landTop(x - ox, z - oz)) + 1.1;
       pos.push(x + ox, y, z + oz, x - ox, y, z - oz);
       mid.push(new THREE.Vector3(x, y + 0.6, z));
       uv.push(along, 0, along, 1);
@@ -1502,12 +1615,11 @@ export class WorldMap {
       L.mat.uniforms.uLit.value = damp(L.mat.uniforms.uLit.value, lit ? 1 : 0, 3, dt);
       L.mat.uniforms.uDone.value = damp(L.mat.uniforms.uDone.value, done ? 1 : 0, 3, dt);
       L.mat.uniforms.uC.value.set(done ? 0xffd27a : lit ? 0x8ff0ff : 0x8a96b8);
+      // sparks run along every road: dim while it is locked (energy waiting), bright once open,
+      // gold once both its stages are won
       if (L.sparks) {
-        L.sparks.group.visible = lit;
-        if (lit) {
-          L.sparks.color.set(done ? 0xffe0a0 : 0x9ff6ff);
-          L.sparks.update(t);
-        }
+        L.sparks.color.set(done ? 0xffe0a0 : lit ? 0x9ff6ff : 0x5f74b8);
+        L.sparks.update(t);
       }
     }
     // the relics: asleep until their stage opens, awake in the world's aura, gold once won
@@ -1519,6 +1631,7 @@ export class WorldMap {
       p.relic.update(t, dt, cleared ? 'won' : open ? 'open' : 'locked', this.app.selMission === p.mid, dbh, p.accent);
     }
     for (const r of this.sleepers || []) r.update(t, dt, 'sealed', false, dbh);
+    for (const r of this.shrines || []) r.update(t, dt, 'dormant', false, dbh);
     // the light-ship drifts over the land
     const a = t * 0.12;
     this.ship.position.set(Math.cos(a) * HALF * 0.35, 45, Math.sin(a) * HALF * 0.35);

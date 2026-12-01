@@ -52,7 +52,7 @@ const smooth = (a, b, x) => {
 // their ripples and wisps from it: one texture read costs a phone a fraction of the noise sums
 // the sea used to work out for every pixel, every frame.
 let _noiseTex = null;
-function noiseTexture(N = 128) {
+export function noiseTexture(N = 128) {
   if (_noiseTex) return _noiseTex;
   const hash = (x, y, s) => {
     let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2246822519)) | 0;

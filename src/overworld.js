@@ -2210,7 +2210,8 @@ export class Overworld {
       const open = this.island(a).w.open && (this.island(b).w.open || this.island(b).w.next);
       return {
         curve: this.routeCurve(a, b),
-        o: { color: open ? 0x6fe7ff : 0x8a7ad8, alpha: open ? 1 : 0.4, width: 0.055, halo: 3.6, comets: open ? 2 : 0, spark: 0.55, speed: 3.2, anchorR: 0.5, segments: 72, pulse: 2.6 },
+        // (a locked route still carries one faint spark: energy waiting, never a dead line)
+        o: { color: open ? 0x6fe7ff : 0x8a7ad8, alpha: open ? 1 : 0.4, width: 0.055, halo: 3.6, comets: open ? 2 : 1, spark: 0.55, speed: 3.2, anchorR: 0.5, segments: 72, pulse: 2.6 },
       };
     });
     const batch = makeLightPathBatch(items);

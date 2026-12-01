@@ -330,10 +330,11 @@ export function makeRelic(theme, x, z, floorAt) {
   return {
     group: g,
     top, // the height of the dais (where the relic stands)
-    // state: 'sealed' | 'locked' | 'open' | 'won'; chosen: this stage is the one picked; h: the
-    // drawing buffer's height in pixels (for the motes' size)
+    // state: 'sealed' (its world not yet open) | 'dormant' (a sacred place with no stage) |
+    // 'locked' | 'open' | 'won'; chosen: this stage is the one picked; h: the drawing buffer's
+    // height in pixels (for the motes' size)
     update(t, dt, state, chosen, h, accent) {
-      const goal = state === 'sealed' ? 0.08 : state === 'locked' ? 0.3 : 1;
+      const goal = state === 'sealed' ? 0.16 : state === 'locked' ? 0.3 : state === 'dormant' ? 0.55 : 1;
       on = damp(on, goal, 2.5, dt);
       U.uOn.value = on;
       U.uTime.value = t + ph * 40;
@@ -352,8 +353,8 @@ export function makeRelic(theme, x, z, floorAt) {
       rings[1].m.material.uniforms.uC.value.copy(col);
       aura.material.color.copy(col);
       pulseMat.color.copy(col);
-      const spd = (state === 'sealed' ? 0.25 : 1) * (chosen ? 3 : 1);
-      MU.uSpd.value = state === 'sealed' ? 0.3 : 1;
+      const spd = (state === 'sealed' ? 0.25 : state === 'dormant' ? 0.6 : 1) * (chosen ? 3 : 1);
+      MU.uSpd.value = state === 'sealed' ? 0.3 : state === 'dormant' ? 0.7 : 1;
       spinT += dt * spd;
       for (const [o, k] of spin) o.rotation.y = spinT * k;
       rings[0].m.rotation.z = spinT * 0.5;
