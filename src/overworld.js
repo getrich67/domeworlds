@@ -1,7 +1,7 @@
 // The world map: floating worlds under a great glass dome.
 // A small light-ship flies the routes between worlds; the camera chases it.
 import * as THREE from 'three';
-import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY, SKIES } from './data.js';
+import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY, SKIES, stageOpen } from './data.js';
 import { GateRun, GATE } from './gate.js';
 
 const LAND_REWARD = 120; // crystals for the first landing in each dome
@@ -3838,7 +3838,7 @@ export class Overworld {
       const selW = this.sel === isl.w.id;
       for (const p of isl.pins) {
         const M = MISSIONS[p.mid];
-        const open = !M.requires || (this.app.save.stars[M.requires] || 0) > 0;
+        const open = stageOpen(M, this.app.save.stars);
         const cleared = (this.app.save.stars[p.mid] || 0) > 0;
         const col = cleared ? 0xffd27a : open ? 0x6fe7ff : 0x6a7088;
         const chosen = selW && this.app.selMission === p.mid;

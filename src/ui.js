@@ -2,7 +2,7 @@ import { RUBY, RUBY_PACKS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -1487,7 +1487,7 @@ export class UI {
       if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere && !modeHere) app.selMission = this.firstOpenMission(w);
       const rows = w.missions.map((mid) => {
         const M = MISSIONS[mid];
-        const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+        const open = stageOpen(M, S.stars);
         const st = S.stars[mid] || 0;
         return `<button class="mrow ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
           <span class="mnum">${M.num}</span>
@@ -2689,7 +2689,7 @@ export class UI {
     let pick = w.missions[0];
     for (const mid of w.missions) {
       const M = MISSIONS[mid];
-      const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+      const open = stageOpen(M, S.stars);
       if (open) pick = mid;
       if (open && !(S.stars[mid] > 0)) return mid;
     }

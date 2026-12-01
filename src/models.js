@@ -5,6 +5,7 @@ import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot } from './util.j
 export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
 import { decorMars, marsGround } from './mars.js';
+import { decorFarside, farsideGround } from './moon.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -73,6 +74,8 @@ export function groundDetail(decor) {
         v = 0.92 + (m - 0.5) * 0.22 + crack + streak;
       } else if (decor === 'cydonia' || decor === 'olympus' || decor === 'canyon') {
         v = marsGround(decor, n, m, x, y, S);
+      } else if (decor === 'farside') {
+        v = farsideGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -1477,6 +1480,7 @@ export function buildArena(scene, th, R, avoid = []) {
     const f = decorLuminary(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);
   }
+  if (th.decor === 'farside') animated.push(decorFarside(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

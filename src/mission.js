@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
+import * as Moon from './moon.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -12,7 +13,7 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
-const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7 };
+const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
@@ -283,11 +284,12 @@ export class Mission {
       flamer: Models.flamerGeo(),
       flare: Lum.flareGeo(),
       mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
+      walker: Moon.walkerGeo(), relay: Moon.relayGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {
-      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' ? this.maxEnemies + 90 : 190;
+      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' || k === 'walker' ? this.maxEnemies + 90 : 190;
       const body = new Batch(geos[k].body, new THREE.MeshLambertMaterial({ vertexColors: true }), max, true);
       const gl = new Batch(geos[k].glow, new THREE.MeshBasicMaterial({ vertexColors: true }), max);
       if (th.silver) {
@@ -536,7 +538,7 @@ export class Mission {
     const O = this.def.obj, sc = this.scene;
     if (O.type === 'vents') {
       this.vents = O.vents.map(([x, z], i) => {
-        this.spawn('vent', x, z);
+        this.spawn(O.kind || 'vent', x, z); // (kind: 'relay' on the Moon; a magma vent elsewhere)
         const e = this.enemies[this.enemies.length - 1];
         e.fixed = true;
         e.yaw = rand(0, TAU);
@@ -584,8 +586,9 @@ export class Mission {
     if (i >= 0) this.obstacles.splice(i, 1);
     this.ventsSealed++;
     const n = this.vents.length;
-    this.particles.burst(e.x, 2, e.z, 0xff9a3a, 60, 12, 0.3, 1, 6);
-    this.rings.spawn(e.x, e.z, 7, 0xffb070, 0.6);
+    const relay = e.type === 'relay';
+    this.particles.burst(e.x, 2, e.z, relay ? 0x8ff6ff : 0xff9a3a, 60, 12, 0.3, 1, 6);
+    this.rings.spawn(e.x, e.z, 7, relay ? 0xbffaff : 0xffb070, 0.6);
     this.shake = Math.max(this.shake, 0.7);
     this.app.flash(0.3);
     this.app.sfx.play('boom');
@@ -596,9 +599,11 @@ export class Mission {
       const g = 1 + this.t / 150;
       next.hp *= g;
       next.maxHp *= g;
-      this.rings.spawn(next.x, next.z, 5, 0xff7a1a, 0.8);
-      this.app.ui.banner(`VENT SEALED ${this.ventsSealed}/${n}`, 'The next vent wakes higher up the slope', 2.2);
-    } else this.app.ui.banner(`ALL ${n} VENTS SEALED`, 'The mountain falls silent…', 2.2);
+      this.rings.spawn(next.x, next.z, 5, relay ? 0x8ff6ff : 0xff7a1a, 0.8);
+      if (relay) this.app.ui.banner(`RELAY CUT ${this.ventsSealed}/${n}`, 'The next relay powers up', 2.2);
+      else this.app.ui.banner(`VENT SEALED ${this.ventsSealed}/${n}`, 'The next vent wakes higher up the slope', 2.2);
+    } else if (relay) this.app.ui.banner(`ALL ${n} RELAYS CUT`, 'The Overseer turns its mind to you…', 2.2);
+    else this.app.ui.banner(`ALL ${n} VENTS SEALED`, 'The mountain falls silent…', 2.2);
   }
 
   updateRun() {
@@ -2158,13 +2163,13 @@ export class Mission {
           e.shootCd -= dt;
           if (e.shootCd <= 0) {
             e.shootCd = rand(8.5, 11);
-            for (const k of ['burrower', 'mantling']) {
+            for (const k of e.type === 'relay' ? ['walker', 'drone'] : ['burrower', 'mantling']) {
               const a = rand(0, TAU);
               this.spawn(k, e.x + Math.cos(a) * 2.8, e.z + Math.sin(a) * 2.8);
             }
-            this.particles.burst(e.x, 2.4, e.z, 0xff7a1a, 18, 6, 0.18, 0.8, 4);
+            this.particles.burst(e.x, e.type === 'relay' ? 4.2 : 2.4, e.z, e.type === 'relay' ? 0x8ff6ff : 0xff7a1a, 18, 6, 0.18, 0.8, 4);
           }
-          if (Math.random() < dt * 3) this.particles.burst(e.x + rand(-0.3, 0.3), 2.4, e.z + rand(-0.3, 0.3), 0xff9a3a, 2, 2, 0.1, 0.6, 3);
+          if (Math.random() < dt * 3) this.particles.burst(e.x + rand(-0.3, 0.3), e.type === 'relay' ? 4.2 : 2.4, e.z + rand(-0.3, 0.3), e.type === 'relay' ? 0xbffaff : 0xff9a3a, 2, 2, 0.1, 0.6, 3);
         }
         continue;
       }
@@ -2256,6 +2261,18 @@ export class Mission {
             e.tele = false;
             e.shootCd = rand(3.2, 4.6);
           }
+        }
+      } else if (e.type === 'walker') {
+        // a Grey walker: a fair way off, it blinks: gone in a flash, and back a few steps nearer
+        // (it stops short of you)
+        e.shootCd -= dt;
+        if (e.shootCd <= 0 && d > 5 && d < 16 && this.phase === 'play' && !e.raider) {
+          e.shootCd = rand(3.5, 6);
+          const step = Math.min(4.5, d - 3);
+          this.particles.burst(e.x, 1, e.z, 0x8ff6ff, 6, 3, 0.1, 0.4, 3);
+          e.x += dx * step;
+          e.z += dz * step;
+          this.particles.burst(e.x, 1, e.z, 0xdffcff, 8, 4, 0.12, 0.45, 3);
         }
       } else if (e.type === 'stalker') {
         // stalks close, rears up (the wind-up), then pounces through where you stand
@@ -2550,7 +2567,7 @@ export class Mission {
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
-    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
+    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
     this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
     if (this.corpses.length < 90 && !e.fixed) {
@@ -2669,7 +2686,7 @@ export class Mission {
     this.app.sfx.announce('boss', mini ? 5 : 8);
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : Models.makeMothership();
+    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
@@ -2750,6 +2767,7 @@ export class Mission {
     if (B.kind === 'shadow') return this.updateShadow(B, dt);
     if (B.kind === 'seer') return this.updateSeer(B, dt);
     if (B.kind === 'queen') return this.updateQueen(B, dt);
+    if (B.kind === 'overseer') return this.updateOverseer(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
     const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
     const want = d > 8.5 ? 1 : d < 5.5 ? -0.6 : 0;
@@ -2978,6 +2996,122 @@ export class Mission {
     if (B.spawnCd <= 0) {
       B.spawnCd = rage ? 6.5 : 9;
       for (let i = 0; i < (B.mini ? 2 : 3); i++) this.spawn('drone', B.x + rand(-2, 2), B.z + rand(-2, 2));
+    }
+  }
+
+  // The Overseer: it hovers at a distance and thinks at you. Mind-lances in a fan; mind-spears that
+  // strike where you stand (a red mark first); it splits away in a flash, leaving an echo of itself
+  // that bursts into a ring of lances; wounded, it locks your mind and draws you in under its brow.
+  updateOverseer(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    B.y = B.hoverY + Math.sin(B.t * 1.2) * 0.4;
+    if (!B.lock) {
+      const want = d > 12 ? 1 : d < 8 ? -0.7 : 0;
+      const side = rage ? 1.8 : 1.2;
+      B.x += ((dx / d) * want * 3 + (-dz / d) * side) * dt;
+      B.z += ((dz / d) * want * 3 + (dx / d) * side) * dt;
+    }
+    B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), Math.min(1, dt * 3));
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 4) {
+      B.x *= (ARENA_R - 4) / rr;
+      B.z *= (ARENA_R - 4) / rr;
+    }
+    // the echoes it leaves behind burst into rings of lances
+    if (B.echoes) {
+      for (const E of B.echoes) {
+        E.t += dt;
+        if (Math.random() < dt * 24) this.particles.burst(E.x + rand(-0.7, 0.7), B.hoverY + rand(0, 2.4), E.z + rand(-0.7, 0.7), 0x8ff6ff, 2, 2, 0.1, 0.5, 3);
+        if (!E.done && E.t >= 0.9) {
+          E.done = true;
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * TAU;
+            this.ebullets.push({ x: E.x, z: E.z, vx: Math.sin(a) * 6, vz: Math.cos(a) * 6, dmg: 8, life: 4 });
+          }
+          this.rings.spawn(E.x, E.z, 4, 0x8ff6ff, 0.5);
+        }
+      }
+      B.echoes = B.echoes.filter((E) => !E.done);
+    }
+    if (this.phase !== 'play') return;
+    // mind-lances: a fan of them, at you
+    B.volleyCd -= dt;
+    if (B.volleyCd <= 0) {
+      B.volleyCd = rage ? 1.7 : 2.4;
+      const a0 = Math.atan2(dx, dz), n = rage ? 7 : 5;
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k - (n - 1) / 2) * 0.16;
+        this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 7.5, vz: Math.cos(a) * 7.5, dmg: 9, life: 4 });
+      }
+    }
+    // mind-spears: three red marks, one under you, then they strike
+    B.slamCd -= dt;
+    if (B.slamCd <= 0 && !B.spears) {
+      B.slamCd = rage ? 4.5 : 6.5;
+      B.spears = [[P.x, P.z], [P.x + rand(-5, 5), P.z + rand(-5, 5)], [P.x + rand(-5, 5), P.z + rand(-5, 5)]].map(([x, z]) => ({ x, z, t: 0 }));
+      for (const S of B.spears) this.warn.cone(S.x, S.z, 0, 2.3, Math.PI, 1.1, { fillT: 1.05 });
+      this.app.sfx.play('alarm');
+    }
+    if (B.spears) {
+      for (const S of B.spears) {
+        S.t += dt;
+        if (!S.hit && S.t >= 1.05) {
+          S.hit = true;
+          this.rings.spawn(S.x, S.z, 3, 0x8ff6ff, 0.5);
+          this.particles.burst(S.x, 1.5, S.z, 0xdffcff, 26, 9, 0.18, 0.7, 4);
+          if (dist2(P.x, P.z, S.x, S.z) < 2.3 * 2.3) this.damagePlayer(22, 'Mind spear');
+        }
+      }
+      if (B.spears.every((S) => S.hit)) B.spears = null;
+    }
+    // the split: a flash, it is somewhere else, and its echo is left behind to burst
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0 && !B.lock) {
+      B.spawnCd = rage ? 7 : 10;
+      (B.echoes = B.echoes || []).push({ x: B.x, z: B.z, t: 0 });
+      this.particles.burst(B.x, B.y + 1, B.z, 0x8ff6ff, 40, 10, 0.2, 0.8, 5);
+      const a = rand(0, TAU), r = rand(9, 12);
+      let nx = P.x + Math.sin(a) * r, nz = P.z + Math.cos(a) * r;
+      const nr = Math.hypot(nx, nz);
+      if (nr > ARENA_R - 4) {
+        nx *= (ARENA_R - 4) / nr;
+        nz *= (ARENA_R - 4) / nr;
+      }
+      B.x = nx;
+      B.z = nz;
+      this.particles.burst(B.x, B.y + 1, B.z, 0xdffcff, 40, 10, 0.2, 0.8, 5);
+      this.app.flash(0.15);
+      this.app.sfx.play('portal');
+      // a few walkers step out of its light (none come during a duel: spawn refuses them then)
+      for (let i = 0; i < 2; i++) this.spawn('walker', B.x + rand(-2, 2), B.z + rand(-2, 2));
+    }
+    // mind-lock, once wounded: it draws you in under its brow; run against it
+    if (rage) {
+      B.beamCd -= dt;
+      if (!B.lock && B.beamCd <= 0) {
+        B.lock = { t: 0, dur: B.mini ? 2.2 : 3 };
+        this.app.ui.banner('MIND LOCK!', 'It is drawing you in: run against it', 1.6);
+        this.app.sfx.play('alarm');
+      }
+    }
+    if (B.lock) {
+      B.lock.t += dt;
+      const pull = Math.min(1, dt * 0.55);
+      P.x += (B.x - P.x) * pull;
+      P.z += (B.z - P.z) * pull;
+      if (dist2(P.x, P.z, B.x, B.z) < 9) {
+        B.lockTick = (B.lockTick || 0) - dt;
+        if (B.lockTick <= 0) {
+          B.lockTick = 0.5;
+          this.damagePlayer(7, 'Mind lock');
+        }
+      }
+      if (B.lock.t >= B.lock.dur) {
+        B.lock = null;
+        B.beamCd = 7.5;
+      }
     }
   }
 
@@ -4134,7 +4268,7 @@ export class Mission {
     if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + B.name;
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
-    if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
+    if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `${o.kind === 'relay' ? 'CUT THE RELAYS' : 'SEAL THE VENTS'}  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ' + this.parText();
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
@@ -4474,7 +4608,7 @@ export class Mission {
           : { label: `${o.label || 'The mothership'} had not come yet`, v: clamp(this.t / o.at, 0, 1) * 0.3 };
       } else if (o.type === 'vents') {
         const n = this.vents.length;
-        progress = { label: `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+        progress = { label: o.kind === 'relay' ? `Cut ${this.ventsSealed} of ${n} relays` : `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
       } else if (o.type === 'rescue') {
         progress = { label: `Freed ${Tw.rescued} of ${Tw.podTotal} explorers`, v: clamp(Tw.rescued / o.need, 0, 1) };
       } else if (o.type === 'run') {

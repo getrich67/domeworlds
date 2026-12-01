@@ -305,6 +305,10 @@ export const ENEMIES = {
   // the Sun's own sparks: they circle, then dive through you
   flare: { name: 'Flare Sprite', hp: 14, speed: 4.6, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
   vent: { name: 'Magma Vent', hp: 520, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
+  // the Greys of the Moon's far side: the walker blinks across the ground toward you
+  walker: { name: 'Grey Walker', hp: 16, speed: 3.2, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
+  // their relay masts: they never move; cut them one by one
+  relay: { name: 'Grey Relay', hp: 560, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -319,6 +323,7 @@ export const BOSSES = {
   sentinel: { name: 'SOLAR SENTINEL', hp: 3400, flying: true, y: 3.4, r: 2.6, sub: "The keeper of the sun's heart" },
   shadow: { name: 'SHADOW', hp: 2600, flying: false, y: 0, r: 1.0, sub: 'Your own reflection. It knows every move you make' },
   queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
+  overseer: { name: 'THE OVERSEER', hp: 2200, flying: true, y: 4.2, r: 2.4, sub: 'The mind behind every Grey on the far side' },
 };
 
 export const THEMES = {
@@ -381,6 +386,13 @@ export const THEMES = {
     ground: [0x74341a, 0xae6a3c], accent: 0xffc27a,
     hemi: [0xffd2b0, 0x4a1c0c, 1.05], sun: [0xffe0c0, 1.4], decor: 'canyon', pad: 48,
     meteor: ['ROCKFALL', 'The canyon walls are coming down: dodge the red circles'],
+  },
+  // the far side of the Moon: grey dust under a black sky, Earth hanging over the horizon
+  farside: {
+    sky: 0x010205, fog: 0x070a12, fogNear: 34, fogFar: 100,
+    ground: [0x55585f, 0x9a9ea6], accent: 0x8ff6ff,
+    hemi: [0xc8d4e8, 0x0c0e14, 0.9], sun: [0xf4f6ff, 1.35], decor: 'farside', pad: 44,
+    meteor: ['MICROMETEORS', 'Nothing up here stops them: dodge the red circles'],
   },
 };
 
@@ -735,6 +747,72 @@ export const MISSIONS = {
       { t: 140, type: 'meteors' },
     ],
   },
+  // ---- the far side of the Moon: the Greys' bases (World III)
+  L1: {
+    id: 'L1', world: 'moon', num: 1, tier: 6, name: 'The Far Side', theme: 'farside', hpMul: 1.6, requires: 'M3',
+    brief: 'Behind the Moon, where Earth never looks, the Greys built their bases. Land, and hold.',
+    obj: { type: 'survive', time: 150, boss: 'abductor', bossName: 'GREY HARVESTER', bossHp: 1.3, bossScale: 1.15 }, goal: 'Survive 2:30, then bring down the Harvester',
+    elites: ['walker', 'splitter'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { walker: 0.85, drone: 0.15 } },
+      { t: 20, rate: 1.6, mix: { walker: 0.64, drone: 0.18, splitter: 0.1, swarmer: 0.08 } },
+      { t: 50, rate: 2.05, mix: { walker: 0.54, drone: 0.18, splitter: 0.14, swarmer: 0.06, exploder: 0.08 } },
+      { t: 85, rate: 2.45, mix: { walker: 0.48, drone: 0.18, splitter: 0.14, exploder: 0.1, spitter: 0.1 } },
+      { t: 120, rate: 2.75, mix: { walker: 0.44, drone: 0.2, splitter: 0.16, exploder: 0.1, spitter: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
+    events: [
+      { t: 28, type: 'ring', enemy: 'walker', count: 20 },
+      { t: 40, type: 'runner' },
+      { t: 55, type: 'meteors' },
+      { t: 70, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 92, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'walker', count: 28 },
+      { t: 118, type: 'meteors' },
+      { t: 132, type: 'pack', enemy: 'splitter', count: 6 },
+    ],
+  },
+  L2: {
+    id: 'L2', world: 'moon', num: 2, tier: 7, name: 'The Silent Relays', theme: 'farside', hpMul: 1.65, requires: 'L1',
+    brief: 'Three relay masts carry the Overseer\'s voice to every Grey on the Moon. Cut them, and it will answer in person.',
+    obj: { type: 'vents', kind: 'relay', vents: [[0, 10], [-14, -8], [12, -20]], boss: 'overseer', bossName: 'THE OVERSEER\'S ECHO', bossHp: 0.62, bossScale: 0.8 },
+    goal: 'Cut the three relays, then drive off the Overseer\'s echo',
+    start: [0, 26], elites: ['walker', 'splitter'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { walker: 0.8, drone: 0.2 } },
+      { t: 25, rate: 1.7, mix: { walker: 0.6, drone: 0.2, splitter: 0.12, swarmer: 0.08 } },
+      { t: 60, rate: 2.15, mix: { walker: 0.52, drone: 0.2, splitter: 0.14, exploder: 0.08, spitter: 0.06 } },
+      { t: 100, rate: 2.55, mix: { walker: 0.46, drone: 0.2, splitter: 0.14, exploder: 0.1, spitter: 0.1 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'walker', count: 30 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'splitter', count: 7 },
+    ],
+  },
+  L3: {
+    id: 'L3', world: 'moon', num: 3, tier: 7, name: 'The Overseer\'s Throne', theme: 'farside', hpMul: 1.7, requires: 'L1',
+    brief: 'Under the largest dome, the Overseer sits on its throne and thinks for every Grey at once. Break its crown, and the far side goes dark.',
+    obj: { type: 'boss', at: 50, boss: 'overseer', arrive: 'THE OVERSEER WAKES IN', label: 'The Overseer' }, goal: 'Hold out under the dome, then defeat the Overseer',
+    mini: { at: 22, kind: 'abductor' }, elites: ['walker', 'splitter'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { walker: 0.7, drone: 0.2, swarmer: 0.1 } },
+      { t: 20, rate: 2.2, mix: { walker: 0.5, drone: 0.2, splitter: 0.14, spitter: 0.08, exploder: 0.08 } },
+      { t: 50, rate: 1.2, mix: { walker: 0.6, drone: 0.25, swarmer: 0.15 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'walker', count: 22 },
+      { t: 34, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 40, type: 'runner' },
+      { t: 70, type: 'gemrain' },
+    ],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -750,7 +828,11 @@ export const WORLDS = [
     lore: 'The Face of Cydonia looks up from the red dust. The Mantid hive lies under it.',
     teaser: 'Mantid hives · the Face of Cydonia · red dust storms',
   },
-  { id: 'moon', name: 'Moon', color: 0x9aa0ab, land: 0xc9ced8, pos: [0, 3.2, 3], r: 0.9, onEarth: true, lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.' },
+  {
+    id: 'moon', name: 'Moon', tag: 'World III · The Far Side', color: 0x9aa0ab, land: 0xc9ced8, pos: [0, 3.2, 3], r: 0.9, onEarth: true,
+    lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.',
+    opensAfter: 'M3', missions: ['L1', 'L2', 'L3'], trials: ['EM'], teaser: 'Grey bases · the Overseer · Earth in a black sky',
+  },
   { id: 'saturn', name: 'Saturn', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6, lore: 'Hexagon storms and ringed citadels.' },
   { id: 'maldek', name: 'Maldek Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6, lore: 'The shattered world. Its shards still remember.' },
   { id: 'venus', name: 'Venus', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6, lore: 'Cloud cities of the high ones.' },
@@ -1147,13 +1229,18 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
+// a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
+// chapter opens straight away so it can be tried; the live site keeps the real way to open it
+export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
+// a stage can be played: the one before it is won (or a branch preview opens the newest chapter)
+export const stageOpen = (M, stars) => !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === 'moon');
 export function openWorlds(stars) {
   for (const w of WORLDS) {
     if (!w.opensAfter) continue;
-    w.open = (stars[w.opensAfter] || 0) > 0;
+    w.open = (stars[w.opensAfter] || 0) > 0 || (PREVIEW && w.id === 'moon');
     w.next = !w.open;
   }
 }
