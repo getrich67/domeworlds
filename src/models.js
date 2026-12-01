@@ -1,6 +1,6 @@
 // Every model in the game is built here from primitives: no model or texture files.
 import * as THREE from 'three';
-import { part, mergeParts, glow, fbm, clamp, rand, TAU } from './util.js';
+import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot } from './util.js';
 // the machines (bosses and ships) are built in ships.js, the teardown way
 export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
@@ -527,15 +527,492 @@ export function makeOru(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, ...costumeExtra(cos, body, P.glow ?? 0xb48cff) } };
 }
 
-// Sera, the Tide Singer: a slender singer of the Sirian tides, sea-green and silver, with
-// wings of sea-light
-export function makeSera(cos = null) {
-  return makeLyra(cos || { pal: { armor: 0x4fc8b8, gold: 0xcfe8ff, hair: 0x23407a, suit: 0x0c2a36, cape: 0x1fb8a8, glow: 0x5ff0d0, gglow: 0x9ff6ff }, extra: 'wings' });
+// ---------------------------------------------------------------------------
+// The legendary heroes (earned through goals or bought with rubies) are built by hand in far
+// more detail than the first two: hundreds of shaped pieces, painted in gradients, fused per
+// limb into a few meshes (metal, cloth, light), so they cost no more to draw than Lyra.
+// ---------------------------------------------------------------------------
+// place: scale, turn (x, then y, then z) and move a geometry; paint: one colour or a gradient
+// along y; fuse: many painted pieces into one geometry
+function place(geo, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
+  geo.scale(scale[0], scale[1], scale[2]);
+  if (rot[0]) geo.rotateX(rot[0]);
+  if (rot[1]) geo.rotateY(rot[1]);
+  if (rot[2]) geo.rotateZ(rot[2]);
+  return geo.translate(pos[0], pos[1], pos[2]);
+}
+const _pa = new THREE.Color(), _pb = new THREE.Color();
+function paint(geo, c1, c2 = null, y0 = 0, y1 = 1) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const p = g.attributes.position, a = new Float32Array(p.count * 3);
+  _pa.set(c1);
+  _pb.set(c2 ?? c1);
+  for (let i = 0; i < p.count; i++) {
+    const k = c2 === null ? 0 : clamp((p.getY(i) - y0) / (y1 - y0), 0, 1);
+    a[i * 3] = _pa.r + (_pb.r - _pa.r) * k;
+    a[i * 3 + 1] = _pa.g + (_pb.g - _pa.g) * k;
+    a[i * 3 + 2] = _pa.b + (_pb.b - _pa.b) * k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+function fuse(list) {
+  const n = list.reduce((s, g) => s + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  let at = 0;
+  for (const g of list) {
+    pos.set(g.attributes.position.array, at);
+    nor.set(g.attributes.normal.array, at);
+    col.set(g.attributes.color.array, at);
+    at += g.attributes.position.count * 3;
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+// a limb's pieces, one mesh per kind of surface
+function kit(parent, M, sets) {
+  const out = {};
+  for (const k in sets) {
+    if (!sets[k].length) continue;
+    out[k] = new THREE.Mesh(fuse(sets[k]), M[k]);
+    parent.add(out[k]);
+  }
+  return out;
+}
+// the surfaces of a legendary hero: polished metal, cloth and skin, the hero's light (one shared
+// material in the hero's colour, so the power stages recolour it), and soft additive light
+function legendMats(glowCol, gglowCol) {
+  return {
+    metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.5 }),
+    matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide }),
+    light: new THREE.MeshBasicMaterial({ vertexColors: true, color: glow(glowCol, 2.3) }),
+    soft: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    halo: new THREE.MeshBasicMaterial({ color: glow(gglowCol, 2.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  };
+}
+// a tube along a curve that narrows toward its end (hair, ribbons)
+function taperTube(curve, r, segs = 16, end = 0.25, radial = 6) {
+  const g = new THREE.TubeGeometry(curve, segs, r, radial, false);
+  const p = g.attributes.position, uv = g.attributes.uv, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const u = uv.getX(i);
+    curve.getPointAt(u, c);
+    v.fromBufferAttribute(p, i).sub(c).multiplyScalar(1 - (1 - end) * u).add(c);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 
-// Kael, the Sun Warden: a heavy warden of the old sun temples, bronze and gold, crowned in light
+// Sera, the Tide Singer: a slender singer of the Sirian tides in pearl and sea-glass armour, a
+// skirt of scale petals, hair that flows like water, fins of light on her back, and the Tide
+// Staff, a crescent holding a pearl of the sea. She glides more than she runs; three drops of
+// living water circle her.
+export function makeSera(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0x5ff0d0;
+  const C = { pearl: P.armor ?? 0xd4f2ec, teal: 0x23a594, deep: 0x0f5f63, navy: P.suit ?? 0x0c2232, silver: P.gold ?? 0xe8f2ff, hair: P.hair ?? 0x27398e, tip: 0x37d2c4, skin: 0xe6ddd6 };
+  const M = legendMats(glowCol, P.gglow ?? 0x9ff6ff);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+
+  // body: a corset of sea-glass, pearl shells over the heart, a belt with a shell clasp
+  S.matte.push(paint(place(G.cap(0.14, 0.12, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.navy));
+  S.metal.push(paint(place(G.cap(0.165, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.72]), C.deep, C.pearl, 1.02, 1.42));
+  // a gorget of silver lames, and a great scallop of pearl fanning up from the heart
+  for (let i = 0; i < 2; i++) S.metal.push(paint(place(new THREE.TorusGeometry(0.162 - i * 0.008, 0.016, 5, 24, Math.PI), [0, 1.42 - i * 0.045, 0], [Math.PI / 2, 0, 0], [1, 1, 0.76]), C.silver));
+  for (let i = 0; i < 7; i++) S.metal.push(paint(place(G.cone(0.022, 0.17, 4), [Math.sin((i - 3) * 0.32) * 0.07, 1.3 + Math.cos((i - 3) * 0.32) * 0.07, 0.122], [0, 0, -(i - 3) * 0.32], [1, 1, 0.45]), C.pearl, C.silver, 1.28, 1.42));
+  S.metal.push(paint(place(G.torus(0.13, 0.024, 6, 30), [0, 1.46, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.silver));
+  S.metal.push(paint(place(G.torus(0.158, 0.022, 6, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), C.silver));
+  for (let i = 0; i < 5; i++) S.metal.push(paint(place(G.cone(0.02, 0.13, 4), [0, 1.06, 0.13], [0, 0, (i - 2) * 0.42]), C.silver));
+  S.light.push(paint(place(G.sphere(0.042, 12, 10), [0, 1.27, 0.125]), 0xffffff));
+  S.light.push(paint(place(G.torus(0.134, 0.008, 4, 30), [0, 1.47, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), 0xbfffff));
+  S.light.push(paint(place(G.torus(0.162, 0.007, 4, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), 0xbfffff));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.box(0.01, 0.26, 0.01), [sx * 0.1, 1.2, 0.105], [0, 0, sx * 0.25]), 0x9fe8e0));
+  // shoulders: layered scallop shells, and fins of sea-glass sweeping up and back
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      S.metal.push(paint(place(new THREE.SphereGeometry(0.12 - i * 0.028, 16, 8, 0, TAU, 0, Math.PI / 2), [sx * (0.25 + i * 0.03), 1.42 - i * 0.05, 0], [0, 0, -sx * (0.45 + i * 0.2)], [1.1, 0.7, 1]), i ? C.teal : C.pearl, i ? C.deep : C.silver, 1.3, 1.5));
+    }
+    S.metal.push(paint(place(G.cone(0.03, 0.3, 4), [sx * 0.31, 1.58, -0.05], [-0.35, 0, -sx * 0.6]), C.silver, C.pearl, 1.45, 1.7));
+    S.light.push(paint(place(G.oct(0.022), [sx * 0.39, 1.71, -0.1]), 0xffffff));
+  }
+  // neck, head and face; the glow of her eyes and a pearl on the brow
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.52, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.15, 20, 14), [0, 1.68, 0], [0, 0, 0], [0.95, 1.04, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.022, 8, 6), [sx * 0.055, 1.685, 0.142], [0, 0, 0], [1.4, 0.75, 0.6]), 0xffffff));
+  S.light.push(paint(place(G.oct(0.024), [0, 1.775, 0.13], [0, 0, 0], [1, 1.4, 0.7]), 0xffffff));
+  // hair: a crown of deep blue turning to sea-green at the ends (swept back, the face clear),
+  // locks beside the face
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.163, 20, 12, 0, TAU, 0, Math.PI * 0.44), [0, 1.69, -0.02], [-0.5, 0, 0]), C.hair, C.hair));
+  S.matte.push(paint(place(G.sphere(0.13, 14, 10), [0, 1.62, -0.09], [0, 0, 0], [1.05, 1.1, 0.9]), C.hair));
+  for (const sx of [-1, 1]) S.matte.push(paint(place(G.cap(0.035, 0.22, 4, 8), [sx * 0.125, 1.57, 0.03], [0, 0, sx * 0.08]), C.tip, C.hair, 1.45, 1.7));
+  // the crest: three fins of silver over the brow
+  S.metal.push(paint(place(G.cone(0.034, 0.34, 4), [0, 1.9, -0.04], [-0.55, 0, 0]), C.silver, C.pearl, 1.78, 2.05));
+  for (const sx of [-1, 1]) S.metal.push(paint(place(G.cone(0.026, 0.25, 4), [sx * 0.09, 1.86, -0.03], [-0.4, 0, -sx * 0.55]), C.silver, C.pearl, 1.76, 1.98));
+  kit(body, M, S);
+
+  // hair that flows like water: two streams behind her, swaying with every step
+  const hair = [];
+  for (const sx of [-1, 1]) {
+    const h = limb(body, sx * 0.05, 1.64, -0.13);
+    const L = { matte: [], light: [] };
+    for (let j = 0; j < 2; j++) {
+      const o = j * 0.05;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * o, 0, 0), new THREE.Vector3(sx * (0.05 + o), -0.25, -0.08), new THREE.Vector3(sx * (0.02 + o), -0.52, -0.13), new THREE.Vector3(sx * (0.08 + o * 1.5), -0.78 + j * 0.12, -0.08),
+      ]);
+      L.matte.push(paint(taperTube(curve, 0.042 - j * 0.008, 18, 0.2), C.tip, C.hair, -0.75, -0.05));
+      const e = curve.getPointAt(1);
+      L.light.push(paint(place(G.sphere(0.018, 8, 6), [e.x, e.y, e.z]), 0xffffff));
+    }
+    kit(h, M, L);
+    hair.push(h);
+  }
+  // the skirt: two layers of scale petals, sea-green over midnight, flaring out at the hem
+  const skirt = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], metal: [] };
+    const petal = (w, len, r0, flare, a, c1, c2) => {
+      const g = new THREE.PlaneGeometry(w, len, 1, 5);
+      g.translate(0, -len / 2, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = -p.getY(i) / len;
+        p.setX(i, p.getX(i) * (1 + k * 0.9) * (1 - Math.max(0, k - 0.85) * 2.4));
+        p.setZ(i, r0 + flare * k * k + 0.02 * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      return paint(g, c1, c2, -len, 0);
+    };
+    for (let i = 0; i < 10; i++) K.matte.push(petal(0.13, 0.48, 0.13, 0.16, (i / 10) * TAU + 0.31, C.navy, C.deep));
+    for (let i = 0; i < 10; i++) K.matte.push(petal(0.15, 0.56, 0.15, 0.2, (i / 10) * TAU, C.tip, C.teal));
+    // a silver hem bead on every outer petal
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU;
+      K.metal.push(paint(place(G.sphere(0.018, 6, 5), [Math.sin(a) * 0.36, -0.53, Math.cos(a) * 0.36]), C.silver));
+    }
+    kit(skirt, M, K);
+  }
+  // legs: slender, silver at the knee, sea-glass greaves, boots with a fin at the heel
+  const legL = limb(body, -0.1, 0.92, 0), legR = limb(body, 0.1, 0.92, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.072, 0.36), [0, -0.24, 0]), C.navy)],
+      metal: [
+        paint(place(G.sphere(0.068, 12, 8), [0, -0.47, 0.035], [0, 0, 0], [1, 0.85, 0.75]), C.silver),
+        paint(place(G.cyl(0.07, 0.048, 0.36, 12), [0, -0.66, 0]), C.deep, C.teal, -0.84, -0.5),
+        paint(place(G.box(0.1, 0.07, 0.22), [0, -0.875, 0.04]), C.silver),
+        paint(place(G.cone(0.032, 0.2, 4), [0, -0.8, -0.1], [-2.2, 0, 0]), C.silver, C.pearl, -0.9, -0.7),
+      ],
+      light: [paint(place(G.torus(0.066, 0.01, 4, 18), [0, -0.56, 0], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // arms: sea-glass bracers with a fin of silver, a ring of light at the wrist
+  const armL = limb(body, -0.25, 1.4, 0), armR = limb(body, 0.25, 1.4, 0);
+  for (const [A, sx] of [[armL, -1], [armR, 1]]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.05, 0.22), [0, -0.16, 0]), C.navy), paint(place(G.sphere(0.05, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [
+        paint(place(G.sphere(0.055, 10, 8), [0, -0.3, 0]), C.silver),
+        paint(place(G.cyl(0.058, 0.046, 0.2, 10), [0, -0.42, 0]), C.deep, C.teal, -0.52, -0.32),
+        paint(place(G.cone(0.022, 0.24, 3), [sx * 0.05, -0.38, -0.03], [0, 0, sx * 0.35]), C.silver, C.pearl, -0.5, -0.26),
+      ],
+      light: [paint(place(G.torus(0.052, 0.009, 4, 16), [0, -0.51, 0], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // the Tide Staff: a silver shaft wound with a ribbon of sea-glass, a crescent holding a pearl
+  const staff = limb(armR, 0, -0.57, 0.04);
+  {
+    const helix = [];
+    for (let i = 0; i <= 40; i++) {
+      const k = i / 40, a = k * TAU * 4;
+      helix.push(new THREE.Vector3(Math.cos(a) * 0.032, -0.5 + k * 1.25, Math.sin(a) * 0.032));
+    }
+    kit(staff, M, {
+      metal: [
+        paint(place(G.cyl(0.017, 0.017, 1.55, 8), [0, 0.18, 0]), C.silver),
+        paint(place(new THREE.TorusGeometry(0.13, 0.02, 6, 28, Math.PI * 1.35), [0, 1.0, 0], [0, 0, -Math.PI * 0.175 + Math.PI]), C.silver, C.pearl, 0.9, 1.1),
+        paint(place(G.cone(0.03, 0.12, 4), [0, -0.63, 0], [Math.PI, 0, 0]), C.silver),
+      ],
+      matte: [paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 80, 0.009, 4, false), C.teal, C.tip, -0.5, 0.75)],
+      light: [paint(place(G.sphere(0.062, 14, 10), [0, 1.0, 0]), 0xffffff), paint(place(G.oct(0.02), [0.06, 0.86, 0], [0, 0, 0], [1, 1.6, 1]), 0xbfffff), paint(place(G.oct(0.02), [-0.06, 0.86, 0], [0, 0, 0], [1, 1.6, 1]), 0xbfffff)],
+    });
+    staff.rotation.x = -0.25;
+  }
+  // fins of light on her back: five spines and a membrane fading from sea-glow to nothing
+  const wings = [];
+  for (const sx of [-1, 1]) {
+    const w = limb(body, sx * 0.08, 1.38, -0.12);
+    const spines = [], tips = [];
+    for (let j = 0; j < 5; j++) {
+      const len = 0.95 - j * 0.12, a = -sx * (0.25 + j * 0.3);
+      const g = G.cone(0.012, len, 4);
+      g.translate(0, len / 2, 0);
+      spines.push(paint(place(g, [0, 0, 0], [0, 0, a]), 0xffffff));
+      tips.push(new THREE.Vector3(-Math.sin(a) * len, Math.cos(a) * len, 0));
+    }
+    // the membrane: a fan from the root through the spine tips, bowing in between
+    const pos = [], col = [], root = new THREE.Vector3(), c0 = new THREE.Color(0x3ff0d8).multiplyScalar(0.55), c1 = new THREE.Color(0x0a4a50).multiplyScalar(0.3);
+    for (let j = 0; j < tips.length - 1; j++) {
+      const a = tips[j], b = tips[j + 1], m = a.clone().add(b).multiplyScalar(0.42);
+      for (const [p, q] of [[a, m], [m, b]]) {
+        pos.push(root.x, root.y, root.z, p.x, p.y, p.z, q.x, q.y, q.z);
+        col.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c1.r, c1.g, c1.b);
+      }
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    mg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    mg.computeVertexNormals();
+    w.add(new THREE.Mesh(mg, M.soft));
+    kit(w, M, { light: spines });
+    w.rotation.x = -1.05;
+    wings.push(w);
+  }
+  // three drops of living water circling her
+  const orbs = limb(body, 0, 1.1, 0);
+  const drops = [];
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Group();
+    kit(d, M, { light: [paint(place(G.sphere(0.04, 10, 8), [0, 0, 0], [0, 0, 0], [1, 1.25, 1]), 0xffffff)], soft: [paint(G.sphere(0.085, 10, 8), 0x1a6a64)] });
+    orbs.add(d);
+    drops.push(d);
+  }
+  // the halo: a ring of water with drops strung on it
+  const hs = [place(G.torus(0.2, 0.011, 6, 44), [0, 0, 0])];
+  for (let i = 0; i < 8; i++) hs.push(place(G.oct(0.022), [Math.cos((i / 8) * TAU) * 0.2, Math.sin((i / 8) * TAU) * 0.2, 0], [0, 0, (i / 8) * TAU], [1, 1.5, 1]));
+  const halo = new THREE.Mesh(fuse(hs.map((g) => paint(g, 0xffffff))), M.halo);
+  halo.position.set(0, 1.98, -0.06);
+  halo.rotation.x = Math.PI / 2 - 0.25;
+  body.add(halo);
+  // her pearl: a tear of sea-light that follows her
+  const crystal = new THREE.Mesh(place(G.sphere(0.07, 14, 10), [0, 0, 0], [0, 0, 0], [0.8, 1.3, 0.8]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    // she glides: a short stride, a float above the ground
+    legL.rotation.x *= 0.5;
+    legR.rotation.x *= 0.5;
+    body.position.y += 0.06 + Math.sin(t * 2.2) * 0.035;
+    skirt.rotation.x = run * 0.28 + Math.sin(t * 3) * 0.03;
+    skirt.rotation.y = Math.sin(t * 1.7) * 0.08;
+    hair[0].rotation.x = 0.15 + run * 0.6 + Math.sin(t * 3.4) * 0.09;
+    hair[1].rotation.x = 0.15 + run * 0.6 + Math.sin(t * 3.4 + 0.8) * 0.09;
+    hair[0].rotation.z = Math.sin(t * 2.1) * 0.08;
+    hair[1].rotation.z = Math.sin(t * 2.1 + 1) * 0.08;
+    orbs.rotation.y = t * 1.4;
+    drops.forEach((d, i) => {
+      const a = (i / 3) * TAU;
+      d.position.set(Math.cos(a) * 0.62, Math.sin(t * 2.6 + i * 2) * 0.22 + (i - 1) * 0.18, Math.sin(a) * 0.62);
+    });
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, staff, anim } };
+}
+
+// Kael, the Sun Warden: a towering warden of the old sun temples in layered bronze plate, a
+// sun of gold on his breast, a crest of sun-blades on his helm, a crimson cape and tabard, the
+// Sun Shield on his arm and the Dawnspear in his hand. A corona turns behind his head, and
+// embers rise round him all the time.
 export function makeKael(cos = null) {
-  return makeOru(cos || { pal: { obs: 0x5a3d22, stone: 0xb8894a, gold: 0xffd27a, glow: 0xffb347, gglow: 0xffe08a }, extra: 'crown' });
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xffb347;
+  const C = { bronze: P.obs ?? 0x8f5a2a, bronzeHi: 0xc08a4a, gold: P.gold ?? 0xf5c75a, iron: 0x2a201b, cloth: 0x9c2a22, clothDk: 0x4a0f0d, ivory: 0xeadcbc };
+  const M = legendMats(glowCol, P.gglow ?? 0xffe08a);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+
+  // the cuirass: a turned shell of bronze, brighter toward the shoulders
+  const prof = [[0.2, 0.94], [0.31, 1.0], [0.37, 1.14], [0.385, 1.3], [0.36, 1.44], [0.27, 1.56], [0.15, 1.61]].map(([r, y]) => new THREE.Vector2(r, y));
+  S.metal.push(paint(place(new THREE.LatheGeometry(prof, 20), [0, 0, 0], [0, 0, 0], [1, 1, 0.8]), C.bronze, C.bronzeHi, 0.95, 1.55));
+  S.matte.push(paint(place(G.cap(0.25, 0.08, 4, 14), [0, 0.9, 0], [0, 0, 0], [1, 0.8, 0.8]), C.iron));
+  S.matte.push(paint(place(G.cyl(0.1, 0.13, 0.14, 12), [0, 1.63, 0]), C.iron));
+  // gold at the neck and the belt, a buckle, plates hanging over the hips
+  S.metal.push(paint(place(G.torus(0.155, 0.026, 6, 28), [0, 1.6, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.gold));
+  S.metal.push(paint(place(G.torus(0.305, 0.036, 6, 36), [0, 0.98, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.gold));
+  S.metal.push(paint(place(G.box(0.13, 0.11, 0.05), [0, 0.98, 0.25]), C.gold));
+  for (const a of [0.42, -0.42, Math.PI - 0.5, Math.PI + 0.5, 1.35, -1.35]) {
+    S.metal.push(paint(place(G.box(0.19, 0.26, 0.035), [Math.sin(a) * 0.27, 0.8, Math.cos(a) * 0.23], [-0.18, a, 0]), C.bronze, C.bronzeHi, 0.68, 0.92));
+    S.metal.push(paint(place(G.box(0.19, 0.025, 0.04), [Math.sin(a) * 0.275, 0.675, Math.cos(a) * 0.235], [-0.18, a, 0]), C.gold));
+  }
+  // the sun on his breast: a dark disc, twelve golden rays, a molten heart
+  S.metal.push(paint(place(G.cyl(0.115, 0.115, 0.03, 24), [0, 1.3, 0.29], [Math.PI / 2, 0, 0]), C.iron));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU, L = i % 2 ? 0.1 : 0.15;
+    S.metal.push(paint(place(G.cone(0.024, L, 4), [Math.cos(a) * (0.12 + L / 2), 1.3 + Math.sin(a) * (0.12 + L / 2), 0.29], [0, 0, a - Math.PI / 2], [1, 1, 0.5]), C.gold));
+  }
+  S.light.push(paint(place(G.sphere(0.075, 16, 12), [0, 1.3, 0.305], [0, 0, 0], [1, 1, 0.45]), 0xffffff));
+  S.light.push(paint(place(G.torus(0.095, 0.008, 4, 28), [0, 1.3, 0.31]), 0xffd9a0));
+  // molten seams down the cuirass
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.box(0.012, 0.32, 0.012), [sx * 0.2, 1.2, 0.26], [0, sx * 0.55, 0]), 0xffc890));
+  S.light.push(paint(place(G.torus(0.37, 0.008, 4, 40), [0, 1.14, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), 0xffc890));
+  // pauldrons: three lames of bronze edged in gold, crowned with sun-spikes
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const r = 0.21 - i * 0.035;
+      S.metal.push(paint(place(new THREE.SphereGeometry(r, 18, 8, 0, TAU, 0, Math.PI / 2), [sx * (0.45 + i * 0.035), 1.5 - i * 0.075, 0], [0, 0, -sx * (0.4 + i * 0.22)], [1.15, 0.75, 1]), i % 2 ? C.bronze : C.bronzeHi, i % 2 ? C.bronzeHi : C.gold, 1.35, 1.62));
+      S.metal.push(paint(place(G.torus(r * 1.12, 0.014, 4, 28), [sx * (0.45 + i * 0.035), 1.5 - i * 0.075, 0], [Math.PI / 2, 0, -sx * (0.4 + i * 0.22)], [1.03, 1, 0.9]), C.gold));
+    }
+    for (let i = 0; i < 3; i++) S.metal.push(paint(place(G.cone(0.032, 0.22 - i * 0.04, 4), [sx * (0.4 + i * 0.075), 1.66 - i * 0.03, -0.03], [0, 0, -sx * (0.25 + i * 0.25)]), C.gold));
+  }
+  // the helm: bronze with cheek guards, a burning visor, a gold circlet and a crest of sun-blades
+  S.metal.push(paint(place(G.sphere(0.175, 18, 14), [0, 1.82, 0], [0, 0, 0], [1, 1.08, 1.05]), C.bronze, C.bronzeHi, 1.7, 1.98));
+  for (const sx of [-1, 1]) S.metal.push(paint(place(G.box(0.05, 0.18, 0.15), [sx * 0.14, 1.75, 0.06], [0, sx * 0.25, 0]), C.bronze));
+  S.metal.push(paint(place(G.box(0.03, 0.13, 0.04), [0, 1.765, 0.185]), C.gold));
+  S.metal.push(paint(place(G.torus(0.178, 0.016, 4, 30), [0, 1.9, 0], [Math.PI / 2, 0, 0], [1, 1, 1.05]), C.gold));
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * (0.15 + (i / 6) * 0.7), L = i === 3 ? 0.34 : i % 2 ? 0.24 : 0.28;
+    S.metal.push(paint(place(G.box(0.035, L, 0.018), [Math.cos(a) * (0.14 + L / 2), 1.86 + Math.sin(a) * (0.14 + L / 2), -0.06], [0, 0, a - Math.PI / 2]), C.gold, 0xffe7a8, 1.95, 2.25));
+  }
+  S.light.push(paint(place(G.box(0.17, 0.026, 0.02), [0, 1.81, 0.18]), 0xffffff));
+  kit(body, M, S);
+
+  // the cape: heavy crimson with a gold bar at the shoulders and a sun on the back
+  const cape = limb(body, 0, 1.52, -0.25);
+  {
+    const g = new THREE.PlaneGeometry(0.66, 1.08, 2, 6);
+    g.translate(0, -0.54, 0);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const k = -p.getY(i);
+      p.setX(i, p.getX(i) * (1 + k * 0.35));
+      p.setZ(i, -Math.abs(p.getX(i)) * 0.32 * (0.4 + k) - k * 0.05);
+    }
+    g.computeVertexNormals();
+    const K = { matte: [paint(g, C.clothDk, C.cloth, -1.08, -0.1)], metal: [paint(place(G.box(0.7, 0.06, 0.08), [0, 0, 0.02]), C.gold)] };
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      K.metal.push(paint(place(G.cone(0.018, 0.09, 3), [Math.cos(a) * 0.11, -0.42 + Math.sin(a) * 0.11, -0.13], [0, 0, a - Math.PI / 2]), C.gold));
+    }
+    K.metal.push(paint(place(G.cyl(0.07, 0.07, 0.02, 16), [0, -0.42, -0.125], [Math.PI / 2, 0, 0]), C.gold));
+    kit(cape, M, K);
+  }
+  // the tabard: a crimson panel in front, bordered in gold, a sun stitched on it
+  const tabard = limb(body, 0, 0.97, 0.26);
+  kit(tabard, M, {
+    matte: [paint(place(G.box(0.22, 0.52, 0.015), [0, -0.27, 0]), C.cloth, C.clothDk, -0.5, 0)],
+    metal: [
+      paint(place(G.box(0.025, 0.52, 0.02), [-0.11, -0.27, 0.004]), C.gold), paint(place(G.box(0.025, 0.52, 0.02), [0.11, -0.27, 0.004]), C.gold),
+      paint(place(G.box(0.24, 0.03, 0.02), [0, -0.52, 0.004]), C.gold), paint(place(G.cyl(0.055, 0.055, 0.02, 16), [0, -0.24, 0.01], [Math.PI / 2, 0, 0]), C.gold),
+    ],
+  });
+  // legs: iron under bronze greaves, gold at the knee, molten seams
+  const legL = limb(body, -0.17, 0.82, 0), legR = limb(body, 0.17, 0.82, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.12, 0.28), [0, -0.2, 0]), C.iron)],
+      metal: [
+        paint(place(G.sphere(0.095, 12, 10), [0, -0.42, 0.05], [0, 0, 0], [1, 0.9, 0.8]), C.gold),
+        paint(place(G.cone(0.032, 0.12, 4), [0, -0.42, 0.14], [Math.PI / 2, 0, 0]), C.gold),
+        paint(place(G.cyl(0.118, 0.1, 0.32, 14), [0, -0.62, 0]), C.bronze, C.bronzeHi, -0.78, -0.46),
+        paint(place(G.torus(0.113, 0.016, 4, 22), [0, -0.47, 0], [Math.PI / 2, 0, 0]), C.gold),
+        paint(place(G.box(0.2, 0.12, 0.3), [0, -0.76, 0.05]), C.bronze),
+        paint(place(G.box(0.16, 0.07, 0.08), [0, -0.77, 0.2]), C.gold),
+      ],
+      light: [paint(place(G.torus(0.104, 0.009, 4, 22), [0, -0.68, 0], [Math.PI / 2, 0, 0]), 0xffd0a0)],
+    });
+  }
+  // arms: iron, bronze vambraces, gold gauntlets, a molten ring at the wrist
+  const armL = limb(body, -0.48, 1.42, 0), armR = limb(body, 0.48, 1.42, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.09, 0.22), [0, -0.16, 0]), C.iron)],
+      metal: [
+        paint(place(G.cyl(0.1, 0.085, 0.24, 14), [0, -0.42, 0]), C.bronze, C.bronzeHi, -0.54, -0.3),
+        paint(place(G.torus(0.098, 0.016, 4, 22), [0, -0.31, 0], [Math.PI / 2, 0, 0]), C.gold),
+        paint(place(G.box(0.15, 0.14, 0.15), [0, -0.61, 0]), C.gold),
+      ],
+      light: [paint(place(G.torus(0.088, 0.009, 4, 22), [0, -0.53, 0], [Math.PI / 2, 0, 0]), 0xffd0a0)],
+    });
+  }
+  // the Sun Shield on his left arm: a bronze disc, a rim of gold, sixteen rays, a burning boss
+  const shield = limb(armL, -0.14, -0.42, 0.02);
+  {
+    const K = {
+      metal: [paint(place(G.cyl(0.34, 0.34, 0.05, 28), [0, 0, 0], [Math.PI / 2, 0, 0]), C.bronze, C.bronzeHi, -0.34, 0.34), paint(place(G.torus(0.34, 0.03, 6, 36), [0, 0, 0]), C.gold)],
+      light: [paint(place(G.sphere(0.08, 14, 10), [0, 0, 0.03], [0, 0, 0], [1, 1, 0.5]), 0xffffff), paint(place(G.torus(0.19, 0.01, 4, 32), [0, 0, 0.03]), 0xffc890)],
+    };
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU, L = i % 2 ? 0.08 : 0.13;
+      K.metal.push(paint(place(G.cone(0.02, L, 3), [Math.cos(a) * (0.1 + L / 2), Math.sin(a) * (0.1 + L / 2), 0.035], [0, 0, a - Math.PI / 2], [1, 1, 0.5]), C.gold));
+    }
+    kit(shield, M, K);
+    shield.rotation.y = -Math.PI / 2;
+  }
+  // the Dawnspear in his right hand: an iron haft bound in gold, a sun-disc blade, a long point
+  const spear = limb(armR, 0, -0.6, 0.06);
+  {
+    const K = {
+      matte: [paint(place(G.cyl(0.024, 0.024, 2.0, 8), [0, 0.3, 0]), C.iron)],
+      metal: [
+        paint(place(G.torus(0.13, 0.022, 6, 30), [0, 1.36, 0]), C.gold),
+        paint(place(G.cone(0.05, 0.34, 4), [0, 1.66, 0]), C.gold, C.ivory, 1.5, 1.82),
+        paint(place(G.cone(0.035, 0.1, 4), [0, -0.74, 0], [Math.PI, 0, 0]), C.gold),
+      ],
+      light: [paint(place(G.sphere(0.055, 12, 10), [0, 1.36, 0]), 0xffffff)],
+    };
+    for (const y of [-0.05, 0.1, 1.15]) K.metal.push(paint(place(G.torus(0.032, 0.01, 4, 14), [0, y, 0], [Math.PI / 2, 0, 0]), C.gold));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      K.metal.push(paint(place(G.cone(0.016, 0.09, 3), [Math.cos(a) * 0.2, 1.36 + Math.sin(a) * 0.2, 0], [0, 0, a - Math.PI / 2], [1, 1, 0.6]), C.gold));
+    }
+    kit(spear, M, K);
+    spear.rotation.x = -0.2;
+  }
+  // the corona behind his head: sixteen blades of light and a ring, turning slowly
+  const cs = [place(G.torus(0.27, 0.012, 6, 48), [0, 0, 0])];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU, L = i % 2 ? 0.12 : 0.2;
+    cs.push(place(G.cone(0.016, L, 3), [Math.cos(a) * (0.29 + L / 2), Math.sin(a) * (0.29 + L / 2), 0], [0, 0, a - Math.PI / 2], [1, 1, 0.4]));
+  }
+  const halo = new THREE.Mesh(fuse(cs.map((g) => paint(g, 0xffffff))), M.halo);
+  halo.position.set(0, 1.86, -0.24);
+  body.add(halo);
+  // his sun-shard, and the embers that rise round him
+  const crystal = new THREE.Mesh(place(G.oct(0.13), [0, 0, 0], [0, 0, 0], [1, 1.8, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const NE = 22, ep = new Float32Array(NE * 3), embers = [];
+  for (let i = 0; i < NE; i++) embers.push({ a: rand(0, TAU), r: rand(0.35, 0.75), y: rand(0, 2.4), s: rand(0.35, 0.8) });
+  const eg = new THREE.BufferGeometry();
+  eg.setAttribute('position', new THREE.BufferAttribute(ep, 3));
+  const emberPts = new THREE.Points(eg, new THREE.PointsMaterial({ size: 0.07, map: softDot(), color: glow(glowCol, 2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  emberPts.frustumCulled = false;
+  group.add(emberPts);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    // embers rise and drift round him (and fade with him when he falls)
+    for (let i = 0; i < NE; i++) {
+      const e = embers[i];
+      e.y += dt * e.s;
+      e.a += dt * 0.6;
+      if (e.y > 2.5) {
+        e.y = 0.1;
+        e.r = rand(0.35, 0.75);
+      }
+      ep[i * 3] = Math.cos(e.a) * e.r;
+      ep[i * 3 + 1] = dead ? -10 : e.y;
+      ep[i * 3 + 2] = Math.sin(e.a) * e.r;
+    }
+    eg.attributes.position.needsUpdate = true;
+    if (dead) return;
+    // a heavy tread; the tabard swings with it
+    legL.rotation.x *= 0.85;
+    legR.rotation.x *= 0.85;
+    tabard.rotation.x = -run * 0.4 - Math.abs(Math.sin(t * 5)) * 0.05 * run;
+    spear.rotation.z = Math.sin(t * 1.3) * 0.04;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, tabard, shield, spear, embers: emberPts, anim } };
 }
 
 // every hero's model by id
@@ -569,6 +1046,8 @@ export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
   }
   if (p.crown) p.crown.rotation.y = t * 0.8;
   if (p.orbit) p.orbit.rotation.y = t * 1.7;
+  // the legendary heroes move in their own way too (a glide, flowing hair, rising embers)
+  if (p.anim) p.anim(t, run, dt, dead);
   if (dead) {
     H.fall = Math.min(1, H.fall + dt * 1.6);
     p.body.rotation.x = -H.fall * 1.45;

@@ -2888,9 +2888,10 @@ export class Mission {
     const H = (Models.HERO_MODELS[this.heroDef.id] || Models.makeLyra)();
     const violet = new THREE.Color(0x2a1048);
     H.group.traverse((o) => {
-      if (!o.isMesh || o.userData.outline) return;
+      if (!(o.isMesh || o.isPoints) || o.userData.outline) return;
       o.material = o.material.clone();
-      if (o.material.isMeshBasicMaterial) o.material.color = glow(0xb070ff, 2.4);
+      if (!o.material.color) return; // (a shader of its own keeps its look)
+      if (o.material.isMeshBasicMaterial || o.isPoints) o.material.color = glow(0xb070ff, 2.4);
       else {
         o.material.color.multiplyScalar(0.22).lerp(violet, 0.55);
         if (o.material.emissive) o.material.emissive.set(0x1a0638);
