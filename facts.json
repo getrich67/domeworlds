@@ -230,6 +230,13 @@
       "title": "Sun Warden",
       "lineage": "Lyran starseed",
       "legendary": true
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "title": "Evening Star",
+      "lineage": "Venusian sentinel",
+      "legendary": true
     }
   ],
   "weapons": 12,
@@ -246,6 +253,6 @@
       "status": "test"
     }
   ],
-  "updated": "2026-12-01T20:28:46.002Z",
-  "version": "dc649df3fb"
+  "updated": "2026-12-01T22:11:37.626Z",
+  "version": "5335301b8a"
 }
