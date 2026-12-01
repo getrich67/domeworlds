@@ -415,9 +415,14 @@ export class UI {
     el.classList.remove('hidden');
     // a panel never sits under the cinematic letterbox (it hid the top and the buttons)
     if (el.classList.contains('modal')) this.cine(false);
-    if (id === 'owSheet') this.prepSheet(fresh);
+    if (id === 'owSheet') {
+      this.prepSheet(fresh);
+      if (fresh) this.sheetAt = performance.now();
+    }
   }
   hide(id) {
+    // (a world's card shut again within moments of opening: counted, a sign a player may be lost)
+    if (id === 'owSheet' && !$(id).classList.contains('hidden') && performance.now() - (this.sheetAt || 0) < 6000) this.app.quickClose();
     $(id).classList.add('hidden');
     if (id === 'owSheet') {
       document.body.classList.remove('sheet-open', 'sheet-mini');

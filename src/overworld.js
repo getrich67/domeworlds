@@ -3473,6 +3473,7 @@ export class Overworld {
     }
     const dh = this.outer[0].g.visible ? this.raycaster.intersectObjects(this.domePicks, false)[0] : null;
     if (dh) this.viewDome(dh.object.userData.dome);
+    else this.app.deadTap(); // a tap on nothing (counted: a sign a player may be lost)
   }
 
   resize(w, h) {

@@ -1,6 +1,8 @@
 // Anonymous play statistics, sent to the Lightworkers stats worker (stats.thelightworkers.co.uk):
 // how many are playing right now, and a few steps of the play funnel (opened the game, started a
-// run, played a full minute, won, came back), each counted once per player per day.
+// run, played a full minute, won, came back), each counted once per player per day. Also the game's
+// health, counted the same way: errors (their message and place in the code), freezes, the frame
+// rate a run settles at, and signs a player is lost on the maps. Read at stats.../health.
 // The only id is a random one made in this browser. No cookies, no names, nothing personal.
 // Off when the browser asks not to be tracked (Do Not Track / Global Privacy Control), when storage
 // is blocked (every visit would look new), and away from the game's own sites.
@@ -68,6 +70,24 @@ export function ev(e, beacon = false) {
   post('/event', { e, d: KIND }, beacon);
 }
 
+// a battle was started in this visit (see "nobattle" above)
+let playedVisit = false;
+export function played() {
+  playedVisit = true;
+}
+
+// An error in the game: its message and where in the game's code it happened (nothing else: no
+// names, no save). Each different error is sent once a visit, ten at most; the health page lists them.
+const errSent = new Set();
+export function err(msg, at) {
+  if (!ON || !msg) return;
+  const k = msg + '|' + at;
+  if (errSent.has(k) || errSent.size >= 10) return;
+  errSent.add(k);
+  ev('err');
+  post('/err', { msg: String(msg).slice(0, 160), at: String(at || '').slice(0, 48), d: KIND });
+}
+
 // where this player is right now, for the website's live "In the dome right now": the stage (a
 // mission id such as E1, or 'map'), the hero and the difficulty (0 normal, 1 hard, 2 nightmare).
 // Nothing else: no names, no ids beyond the random one above. Sent with every beat, and at once
@@ -112,6 +132,8 @@ export function start(save) {
     // the game closed inside a run's first minute: a player who quit early
     const r = run && run();
     if (r && !r.done && r.t < 60) ev('quit1', true);
+    // a visit of twenty seconds or more that ended without a battle (a player who may have been lost)
+    if (!playedVisit && performance.now() > 20000) ev('nobattle', true);
   });
   if (!document.hidden) on();
 

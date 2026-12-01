@@ -157,12 +157,41 @@ class App {
     // if the phone drops the game's graphics (short of memory), save and come back rather than freeze
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      Tel.ev('ctx', true); // counted (the game's health): the page reloads in a moment
       try {
         this.saveNow();
         this.ui.toast('Restoring the graphics…', 3);
       } catch (err) { /* ignore */ }
       setTimeout(() => location.reload(), 1200);
     });
+    // errors outside a frame (a button's handler, a promise) are reported too, if they come from the
+    // game's own code (a browser add-on's errors are not ours to count)
+    addEventListener('error', (ev) => {
+      const file = ev.filename || '';
+      if (!/\/src\/\w+\.js/.test(file)) return;
+      Tel.err(String((ev.error && ev.error.message) || ev.message || 'error').slice(0, 140), (file.match(/(\w+\.js)/) || [])[1] + ':' + (ev.lineno || 0));
+    });
+    addEventListener('unhandledrejection', (ev) => {
+      const r = ev.reason, st = (r && r.stack) || '';
+      const at = (st.match(/\/src\/(\w+\.js)(?:\?[^:]*)?:(\d+)/) || []).slice(1, 3).join(':');
+      if (at) Tel.err(String((r && r.message) || r).slice(0, 140), at);
+    });
+  }
+
+  // Signs a player is lost on the maps (each counted once a day, see telemetry): five taps on
+  // nothing within twenty seconds, or a world's card shut again within moments, three times in
+  // forty seconds with no battle started between
+  deadTap() {
+    const now = performance.now();
+    this._dead = (this._dead || []).filter((t) => now - t < 20000);
+    this._dead.push(now);
+    if (this._dead.length >= 5) Tel.ev('deadtap');
+  }
+  quickClose() {
+    const now = performance.now();
+    this._flips = (this._flips || []).filter((t) => now - t < 40000);
+    this._flips.push(now);
+    if (this._flips.length >= 3) Tel.ev('flip');
   }
 
   // ------------------------------------------------------------ sizing & quality
@@ -261,9 +290,11 @@ class App {
     requestAnimationFrame(this.loop);
     // a slow frame (a busy phone) is caught up in steps of at most 1/30 s, so the game never
     // drops into slow motion; only a long stall (a tab in the background) is cut short
-    const dt = Math.min((now - this.clockLast) / 1000, 0.1);
+    const raw = now - this.clockLast;
+    const dt = Math.min(raw / 1000, 0.1);
     this.clockLast = now;
     if (dt <= 0) return;
+    this.health(raw, now);
     // (the automatic quality first: a resize clears the canvas, so it must come before this
     // frame is drawn, never after it, or the screen shows one blank frame: a flicker)
     this.perf(Math.min(dt, 1 / 20));
@@ -276,6 +307,31 @@ class App {
         const el = document.getElementById('fpsMeter');
         if (el) el.textContent = Math.round(this.fpsN / this.fpsT) + ' fps · ' + QUALITY[this.quality].label + (this.dprScale < 1 ? ' · res ' + Math.round(this.dprScale * 100) + '%' : '');
         this.fpsN = this.fpsT = 0;
+      }
+    }
+  }
+  // The game's health, counted (once a day each, see telemetry): a freeze (a frame over a quarter of
+  // a second; not the first seconds of loading, nor the frame after the game was in the background),
+  // five of them in one visit, and in battle the frame rate a run settles at, once it has run a minute
+  // (under 30, 30 to 50, 50 and up). Only the counts leave the game.
+  health(raw, now) {
+    if (document.hidden) {
+      this._hiddenAt = now;
+      return;
+    }
+    if (raw > 250 && now > 6000 && now - (this._hiddenAt || -1e9) > 1500) {
+      this._stalls = (this._stalls || 0) + 1;
+      Tel.ev('stall');
+      if (this._stalls === 5) Tel.ev('stall5');
+    }
+    const m = this.mission;
+    if (this.mode === 'mission' && m && !this.paused && m.phase === 'play' && raw < 1000) {
+      this._runF = (this._runF || 0) + 1;
+      this._runT = (this._runT || 0) + raw / 1000;
+      if (!m.fpsSent && m.t >= 60 && this._runT > 20) {
+        m.fpsSent = true;
+        const fps = this._runF / this._runT;
+        Tel.ev(fps < 30 ? 'fps1' : fps < 50 ? 'fps2' : 'fps3');
       }
     }
   }
@@ -306,6 +362,7 @@ class App {
     this._errSeen.add(msg);
     console.error(e);
     const at = (((e && e.stack) || '').match(/([a-z]+\.js)(?:\?[^:]*)?:(\d+)/i) || []).slice(1, 3).join(':');
+    Tel.err(msg, at); // and reported (counted per error per day, see the health page)
     const esc = (s) => s.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
     try {
       this.ui.toast(`Something went wrong (${esc(msg)}${at ? ' · ' + at : ''}). The game carried on; if it happens again, a screenshot of this helps.`, 7);
@@ -329,7 +386,17 @@ class App {
         this.ripplePass.enabled = false;
       }
     }
-    if (this.mode === 'overworld' && this.overworld) this.overworld.update(dt);
+    if (this.mode === 'overworld' && this.overworld) {
+      this.overworld.update(dt);
+      // two minutes on the maps this visit without starting a battle (counted: a player may be lost)
+      if (!this.playedVisit) {
+        this.mapTime = (this.mapTime || 0) + dt;
+        if (this.mapTime > 120 && !this.map2mSent) {
+          this.map2mSent = true;
+          Tel.ev('map2m');
+        }
+      }
+    }
     if (this.mode === 'mission' && this.mission) {
       const m = this.mission;
       // (in the Astral Vault the battle, its level-ups and its chests all wait)
@@ -481,6 +548,11 @@ class App {
     }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
     Tel.ev('run');
+    // (a battle started this visit: the "lost on the maps" signs start over, the frame rate is the run's own)
+    Tel.played();
+    this.playedVisit = true;
+    this._flips = [];
+    this._runF = this._runT = 0;
     // (the website's live "who is where": the stage, hero and difficulty; the run as it stands is
     // added once this run exists, so a "Try again" never reports the last run's level)
     Tel.runInfo(null);

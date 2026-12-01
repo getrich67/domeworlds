@@ -782,7 +782,9 @@ export class InnerMap {
     if (this.isles.some((I) => Math.hypot(hit.x - I.x, hit.z - I.z) < I.r * 1.2)) {
       this.app.ui.toast('Uncharted land · a future chapter', 2.2);
       this.app.sfx.play('seal');
+      return;
     }
+    this.app.deadTap(); // a tap on the open sea (counted: a sign a player may be lost)
   }
 
   resize(w, h) {
