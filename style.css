@@ -1037,3 +1037,27 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 .touch .dashbtn::before, .touch .jumpbtn::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
 .touch .ult::before { inset: -6px; }
 .touch .ultcue.compact { right: calc(var(--safe-r) + 112px); bottom: calc(var(--safe-b) + 54px); }
+
+/* phones: the results buttons are compact: the main one alone on a full-width line, the rest side by side, all on one line */
+@media (max-width: 500px) {
+  #rBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #rBtns .btn { min-width: 0; padding: 11px 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rBtns .btn.primary { grid-column: 1 / -1; }
+  #rBtns .btn:only-child, #rBtns .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
+
+/* computers: bigger battle buttons with a wider click area, a glow under the mouse, a press,
+   and a wiggle when a click lands on one that is still recharging */
+body:not(.touch) .ult { width: 96px; height: 96px; }
+body:not(.touch) .ult span { width: 80px; height: 80px; font-size: 12px; }
+body:not(.touch) .dashbtn { width: 70px; height: 70px; right: calc(var(--safe-r) + 128px); bottom: calc(var(--safe-b) + 35px); }
+body:not(.touch) .jumpbtn { width: 70px; height: 70px; right: calc(var(--safe-r) + 210px); bottom: calc(var(--safe-b) + 35px); }
+body:not(.touch) .dashbtn span, body:not(.touch) .jumpbtn span { width: 58px; height: 58px; font-size: 11px; }
+body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touch) .jumpbtn::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+.ult, .dashbtn, .jumpbtn { transition: filter 0.12s, scale 0.08s; }
+.ult:hover, .dashbtn:hover, .jumpbtn:hover { filter: brightness(1.25) drop-shadow(0 0 10px var(--c, #6fe7ff)); }
+.ult:active, .dashbtn:active, .jumpbtn:active { scale: 0.93; }
+.nope { animation: nope 0.32s ease-out; }
+@keyframes nope { 20% { translate: -4px 0; } 45% { translate: 4px 0; } 70% { translate: -2px 0; } 100% { translate: 0 0; } }
+
+.ult span small { display: block; font-size: 8px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.7; margin-top: 2px; }

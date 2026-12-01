@@ -12,13 +12,20 @@ const $ = (id) => document.getElementById(id);
 // act on touch-down, not on click: a tap from a second finger (the first one steering)
 // often never becomes a click. Keyboard activation still works through click.
 const press = (el, fn) => {
+  const act = () => {
+    if (fn() === false) {
+      el.classList.remove('nope');
+      void el.offsetWidth;
+      el.classList.add('nope');
+    }
+  };
   el.onpointerdown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    fn();
+    act();
   };
-  el.onclick = (e) => e.detail === 0 && fn();
+  el.onclick = (e) => e.detail === 0 && act();
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // line icons for the world card's buttons (drawn in code, they take the button's colour)
@@ -430,7 +437,7 @@ export class UI {
     for (const id of ['ow', 'owSheet', 'results', 'lvlup', 'pause', 'ark', 'chest', 'guide', 'hCombo']) this.hide(id);
     for (const el of this.floaterEls) el.style.opacity = 0;
     this.show('hud');
-    $('hUltT').innerHTML = m.heroDef.ultName;
+    $('hUltT').innerHTML = m.heroDef.ultName + (this.app.isMobile ? '' : '<small>Space</small>');
     $('hUlt').style.setProperty('--c', m.heroDef.color);
     $('hDash').style.setProperty('--c', m.heroDef.color);
     $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '<small>or 2× tap</small>' : '<small>Shift</small>');

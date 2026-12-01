@@ -359,7 +359,8 @@ class App {
     if (code === 'Escape' || code === 'KeyP') this.pause(!this.paused);
   }
   useUlt() {
-    if (this.mission && !this.paused) this.mission.useUlt();
+    if (this.mission && !this.paused) return this.mission.useUlt();
+    return false;
   }
   flash(k) {
     const f = document.getElementById('flash');
