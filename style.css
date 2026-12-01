@@ -1018,3 +1018,7 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 
 /* the optional frame-rate readout */
 .fpsmeter { position: fixed; left: calc(var(--safe-l) + 8px); bottom: calc(var(--safe-b) + 8px); z-index: 50; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: #9dffcf; font: 700 11px/1.3 ui-monospace, Consolas, monospace; pointer-events: none; }
+
+/* any open panel lifts the letterbox bars (they hid the top of a panel and its buttons) */
+#ui:has(> .modal:not(.hidden)) .cinebars i:first-child { transform: translateY(-100%); }
+#ui:has(> .modal:not(.hidden)) .cinebars i:last-child { transform: translateY(100%); }

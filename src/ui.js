@@ -338,6 +338,8 @@ export class UI {
   show(id) {
     const el = $(id), fresh = el.classList.contains('hidden');
     el.classList.remove('hidden');
+    // a panel never sits under the cinematic letterbox (it hid the top and the buttons)
+    if (el.classList.contains('modal')) this.cine(false);
     if (id === 'owSheet') this.prepSheet(fresh);
   }
   hide(id) {
