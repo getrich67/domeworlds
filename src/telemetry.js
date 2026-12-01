@@ -179,6 +179,23 @@ export async function sendClear(r) {
     return null;
   }
 }
+// a player names themself: their places on every board take the name (token: a signed-in account)
+export async function sendName(r) {
+  if (!API) return null;
+  try {
+    const res = await fetch(API + '/name', { method: 'POST', body: JSON.stringify({ id, ...r }), headers: { 'Content-Type': 'text/plain' }, signal: timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+// the name a player with no name of their own has on the boards: "Lightworker" and their own number
+// (the stats worker works it out the same way, from the same id)
+export function unnamed() {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return `Lightworker ${100 + ((h >>> 0) % 900)}`;
+}
 async function getJSON(path) {
   if (!API) return null;
   try {

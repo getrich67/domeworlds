@@ -129,6 +129,22 @@ export class Account {
     this.app.ui.refreshAccount?.();
   }
 
+  // a new name for the account: on the boards (every place already there too) and on the website
+  async rename(name) {
+    if (this.state !== 'signed') return null;
+    try {
+      const r = await this.api({ op: 'rename', token: this.token, name });
+      if (r && r.name) {
+        this.name = r.name;
+        this.remember();
+        this.refresh();
+      }
+      return r;
+    } catch (e) {
+      return null;
+    }
+  }
+
   // On boot: a sign-in this game kept itself moves into the shared cookie once (adopt); else, if the
   // website says someone is signed in here, load that account; else the player is signed out.
   async init() {

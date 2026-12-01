@@ -894,6 +894,30 @@ class App {
     const res = await Tel.sendClear({ stage: r.id + ':' + (r.diff || 0), time: Math.floor(r.time), hero: r.hero, name: token ? C.name : this.save.nick, token });
     if (!res) return;
     this.ui.rankBadge((Math.floor(r.time) > res.best ? 'YOUR BEST: ' : '') + `#${res.rank} OF ${res.n} FASTEST`);
+    // a player with no name yet is asked for one, right where they see their place
+    if (!this.hasBoardName()) this.ui.nameCall(res.name || Tel.unnamed());
+  }
+
+  // the boards' names: a signed-in player's account name, else the name kept in the save
+  signedIn() {
+    const C = this.cloud;
+    return !!(C && C.kind === 'pk' && C.state === 'signed');
+  }
+  hasBoardName() {
+    return this.signedIn() ? !!this.cloud.name && this.cloud.name !== 'Lightworker' : !!this.save.nick;
+  }
+  boardName() {
+    if (this.signedIn() && this.cloud.name && this.cloud.name !== 'Lightworker') return this.cloud.name;
+    return this.save.nick || Tel.unnamed();
+  }
+  // a new name: kept in the save and sent, so the player's places already on the boards take it
+  async setBoardName(v) {
+    const nm = Save.cleanNick(v);
+    if (!nm) return false;
+    this.save.nick = nm;
+    this.saveNow();
+    const r = this.signedIn() ? await this.cloud.rename(nm) : await Tel.sendName({ name: nm });
+    return !!r && !r.error;
   }
 
   // send the result to today's board, then show the place it earned
@@ -905,6 +929,7 @@ class App {
     r.n = res.n;
     r.best = res.best;
     this.ui.dailyRank(res, r.score);
+    if (!this.hasBoardName()) this.ui.nameCall(res.name || Tel.unnamed());
   }
 
   // the result as a few lines of text, for a message or a post

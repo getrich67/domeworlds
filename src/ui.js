@@ -137,6 +137,7 @@ export class UI {
         <h2 id="rTitle"></h2><div class="stars" id="rStars"></div><p class="muted" id="rSub"></p>
         <div class="rprog" id="rProg"><div class="rbar"><i></i></div><small></small></div>
         <div class="badges" id="rBadges"></div>
+        <div class="namecall hidden" id="rName"></div>
         <div class="rstats" id="rStats"></div>
         <div class="rrecap hidden" id="rRecap"></div>
         <div class="rdmg" id="rDmg"></div>
@@ -1079,6 +1080,7 @@ export class UI {
       pr.querySelector('i').style.transform = `scaleX(${Math.max(0.02, r.progress.v)})`;
     }
     $('rBadges').innerHTML = (opts.badges || r.badges || []).map((b, i) => `<span style="animation-delay:${0.9 + i * 0.15}s">${b}</span>`).join('');
+    $('rName').classList.add('hidden');
     const t = Math.floor(r.time);
     const cell = (v, label, cls = '', fmt = '') => `<div class="${cls}"><b data-to="${v}" data-fmt="${fmt}">0</b><small>${label}</small></div>`;
     $('rStats').innerHTML =
@@ -1719,8 +1721,12 @@ export class UI {
     if (!n) return;
     const v = Save.cleanNick(n.value);
     if (v !== this.app.save.nick) {
-      this.app.save.nick = v;
-      this.app.saveNow();
+      // (a new name reaches the player's places already on the boards too)
+      if (v && !this.app.signedIn()) this.app.setBoardName(v);
+      else {
+        this.app.save.nick = v;
+        this.app.saveNow();
+      }
     }
   }
 
@@ -1735,9 +1741,13 @@ export class UI {
       this.boardStage = (sm && !sm.mode ? app.selMission : 'E1') + ':' + (app.selDiff || 0);
     }
     const body = $('boardBody');
-    const tabs = `<div class="btabs">${[['today', 'Today'], ['week', 'This week'], ['fast', 'Fastest']].map(([k, l]) => `<button class="btab ${k === tab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
-    const wire = () => body.querySelectorAll('.btab').forEach((b) => (b.onclick = () => this.openBoard(day, b.dataset.t)));
-    const myName = app.cloud && app.cloud.kind === 'pk' && app.cloud.state === 'signed' ? app.cloud.name : S.nick || 'Lightworker';
+    // (the name bar sits over every tab: the boards show players by the names they choose)
+    const tabs = (Tel.API ? this.nameBarHTML() : '') + `<div class="btabs">${[['today', 'Today'], ['week', 'This week'], ['fast', 'Fastest']].map(([k, l]) => `<button class="btab ${k === tab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
+    const wire = () => {
+      body.querySelectorAll('.btab').forEach((b) => (b.onclick = () => this.openBoard(day, b.dataset.t)));
+      this.wireNameBar(() => this.openBoard(day, this.boardTab));
+    };
+    const myName = app.boardName();
     const offline = `<p class="muted">${Tel.API ? 'The board could not be reached. Try again in a moment.' : 'The boards are only on the game’s own site.'}</p>`;
     this.show('boardP');
     if (tab === 'week') {
@@ -1798,6 +1808,46 @@ export class UI {
     body.innerHTML = head + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} today · score = foes + 3 a second + 250 a guardian</p>`
       : '<p class="muted">Nobody is on the board yet today. Be the first!</p>');
     wire();
+  }
+
+  // a player with no name of their own, just placed on a board: they are asked for one there
+  nameCall(shownAs) {
+    const el = $('rName');
+    if (!el || $('results').classList.contains('hidden')) return;
+    el.innerHTML = `<small>On the boards you are <b>${esc(shownAs)}</b>. Put your own name there:</small>
+      <div class="nrow"><input id="rNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your name"><button class="btn primary" id="rNameOk">Save</button></div>`;
+    el.classList.remove('hidden');
+    const inp = $('rNameIn'), ok = $('rNameOk');
+    const go = async () => {
+      if (!Save.cleanNick(inp.value)) return inp.focus();
+      ok.disabled = true;
+      const done = await this.app.setBoardName(inp.value);
+      el.innerHTML = done ? `<small>✓ You are <b>${esc(this.app.boardName())}</b> on every board</small>` : '<small>Saved here. The boards could not be reached: it goes up with your next win.</small>';
+    };
+    ok.onclick = go;
+    inp.onkeydown = (e) => e.key === 'Enter' && go();
+  }
+
+  // the name bar over the boards: who you are on them, and where to change it
+  nameBarHTML() {
+    const app = this.app, named = app.hasBoardName();
+    return `<div class="bname"><small>${named ? 'Your name on the boards' : `You show as <b>${esc(app.boardName())}</b>. Your name:`}</small>
+      <div class="nrow"><input id="bNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your name" value="${named ? esc(app.boardName()) : ''}"><button class="btn ghost" id="bNameOk">Save</button></div></div>`;
+  }
+  wireNameBar(reload) {
+    const inp = $('bNameIn'), ok = $('bNameOk');
+    if (!inp || !ok) return;
+    const go = async () => {
+      const v = Save.cleanNick(inp.value);
+      if (!v) return inp.focus();
+      if (this.app.hasBoardName() && v === this.app.boardName()) return;
+      ok.disabled = true;
+      ok.textContent = '…';
+      await this.app.setBoardName(v);
+      reload();
+    };
+    ok.onclick = go;
+    inp.onkeydown = (e) => e.key === 'Enter' && go();
   }
 
   // a place on a board, added to the results as they show

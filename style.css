@@ -1281,6 +1281,16 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .bpick { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-bottom: 6px; }
 .bpick select { font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: #0d1632; color: #fff; max-width: 100%; }
 .bdiff { display: flex; gap: 6px; }
+/* your name on the boards: over the boards, and asked once on the results when you have none
+   (16px text: an iPhone zooms the page into anything smaller when it is tapped) */
+.bname, .namecall { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 9px 10px; border-radius: 12px; background: rgba(111, 231, 255, 0.06); border: 1px solid rgba(111, 231, 255, 0.18); text-align: left; }
+.namecall { margin: 10px 0 0; border-color: rgba(255, 201, 77, 0.45); background: rgba(255, 201, 77, 0.08); }
+.bname small, .namecall small { color: #b8c8e2; font-size: 12px; }
+.bname small b, .namecall small b { color: #fff; }
+.nrow { display: flex; gap: 8px; }
+.nrow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: #0d1632; color: #fff; }
+.nrow .btn { flex: none; padding: 8px 14px; }
+.namecall.hidden { display: none; }
 .brow .hdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
 
 /* the collection */
