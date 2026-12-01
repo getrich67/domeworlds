@@ -195,7 +195,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 /* results */
 .results { position: relative; }
 .remblem { width: 64px; height: 64px; margin: -6px auto 6px; border-radius: 50%; display: grid; place-items: center; }
-.remblem i { font-style: normal; font-size: 30px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; padding-bottom: 1px; color: #050a14; background: radial-gradient(circle at 40% 35%, #fff, var(--c) 55%, #0a1430); box-shadow: 0 0 30px var(--c); animation: emb 0.6s cubic-bezier(.3, 1.6, .5, 1); }
+.remblem i { font-style: normal; font-size: 40px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; padding-bottom: 2px; box-sizing: border-box; color: #050a14; background: radial-gradient(circle at 40% 35%, #fff, var(--c) 55%, #0a1430); box-shadow: 0 0 30px var(--c); animation: emb 0.6s cubic-bezier(.3, 1.6, .5, 1); }
 .remblem.lose i { filter: grayscale(0.7) brightness(0.7); box-shadow: 0 0 20px rgba(255, 84, 112, 0.5); }
 @keyframes emb { from { transform: scale(0.2) rotate(-90deg); } }
 .stars span { display: inline-block; color: rgba(255, 255, 255, 0.15); text-shadow: none; animation: starpop 0.45s cubic-bezier(.3, 1.8, .5, 1) backwards; }
