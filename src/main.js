@@ -298,6 +298,7 @@ class App {
       const m = this.mission;
       if (!this.paused) {
         m.update(dt * (this.save.pace || 1)); // Game pace: Quick and Swift run the whole battle faster
+        this.controlTips(m);
         if (m.chestsPending > 0 && m.phase === 'play') {
           // let the slow-motion pillar play before the reveal (real time)
           m.chestWait = (m.chestWait || 0) + dt;
@@ -358,6 +359,32 @@ class App {
     if (code === 'KeyE' && this.mission && !this.paused) this.mission.jump();
     if (code === 'Escape' || code === 'KeyP') this.pause(!this.paused);
   }
+  // a move the player has not found yet is pointed out once, at the moment it would help
+  controlTips(m) {
+    if (m.phase !== 'play' || m.cine) return;
+    const T = this.save.tipsDone || (this.save.tipsDone = {}), touch = this.isMobile;
+    if (m.ult >= 1) {
+      if (m.ultFullAt == null) m.ultFullAt = m.t;
+    } else m.ultFullAt = null;
+    if (m.tipAt != null && m.t - m.tipAt < 15) return; // one at a time
+    let msg = '', k = '';
+    if (!T.dash && m.t > 25 && !m.dashes) {
+      k = 'dash';
+      msg = touch ? 'Tip: tap <b>DASH</b> (or double-tap the screen) to dart through the swarm' : 'Tip: press <b>Shift</b> to dash through the swarm';
+    } else if (!T.jump && m.t > 40 && !m.jumpMax) {
+      k = 'jump';
+      msg = touch ? 'Tip: tap <b>JUMP</b> to leap over the swarm' : 'Tip: press <b>E</b> to jump over the swarm';
+    } else if (!T.ult && !this.save.autoUlt && m.ultFullAt != null && m.t - m.ultFullAt > 8) {
+      k = 'ult';
+      msg = touch ? 'Tip: your <b>' + (m.heroDef.ultLabel || 'ultimate') + '</b> is ready: tap the big glowing button' : 'Tip: <b>' + (m.heroDef.ultLabel || 'ultimate') + '</b> is ready: press <b>Space</b> (or double right-click)';
+    }
+    if (!k) return;
+    T[k] = 1;
+    m.tipAt = m.t;
+    Save.save();
+    this.ui.tip(msg, 5);
+  }
+
   useUlt() {
     if (this.mission && !this.paused) return this.mission.useUlt();
     return false;
@@ -392,6 +419,11 @@ class App {
     this.mission = new Mission(this, id, hero, opts);
     this.mission.resize(this.w, this.h);
     this.ui.showHUD(this.mission);
+    // the first three stages open with the controls, once the stage's name has been shown
+    if ((this.save.ctlSeen || 0) < 3) {
+      const mm = this.mission;
+      setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), opts.surge ? 9800 : 2800);
+    }
     this.sfx.startPad(THEMES[MISSIONS[id].theme].pad || { giza: 55, ice: 49, atlantis: 41 }[MISSIONS[id].theme] || 55);
     // the ship waits at the world you fight on
     const w = WORLDS.find((x) => x.id === MISSIONS[id].world);

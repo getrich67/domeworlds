@@ -1061,3 +1061,23 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 @keyframes nope { 20% { translate: -4px 0; } 45% { translate: 4px 0; } 70% { translate: -2px 0; } 100% { translate: 0 0; } }
 
 .ult span small { display: block; font-size: 8px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.7; margin-top: 2px; }
+
+/* the controls: a passing card at the start of the first stages, and a panel in the pause menu */
+.ctlcard { position: absolute; left: 50%; top: calc(var(--safe-t) + 132px); transform: translate(-50%, -10px); width: min(380px, 92vw); padding: 12px 14px 10px; border-radius: 16px; background: rgba(8, 18, 44, 0.92); border: 1px solid rgba(111, 231, 255, 0.4); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.35s, transform 0.35s; z-index: 6; text-align: left; }
+.ctlcard.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.ctlcard > b { display: block; text-align: center; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #8ff0ff; margin-bottom: 6px; }
+.ctlcard small { display: block; text-align: center; margin-top: 6px; font-size: 11px; color: #8fa6c8; }
+.ctlrows { display: flex; flex-direction: column; gap: 5px; }
+.ctlrows > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+.ctlrows span { color: #ffd27a; font-weight: 800; white-space: nowrap; }
+.ctlrows em { font-style: normal; color: #d6e4f7; text-align: right; }
+.ctlrows kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin: 0 1px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.3); border-bottom-width: 2px; background: rgba(255, 255, 255, 0.08); font: 700 11px/1.5 inherit; color: #fff; text-align: center; }
+.panel.ctl .ctlrows > div { font-size: 14px; padding: 6px 2px; border-bottom: 1px solid rgba(111, 231, 255, 0.1); }
+#ui:has(> .modal:not(.hidden)) .ctlcard { display: none; }
+
+/* a control tip: low on the screen, above the battle buttons' row */
+.tipbar { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 128px); transform: translate(-50%, 10px); max-width: min(440px, 90vw); padding: 9px 16px; border-radius: 14px; background: rgba(8, 18, 44, 0.92); border: 1px solid rgba(255, 210, 122, 0.55); color: #e6eefc; font-size: 13px; text-align: center; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 6; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.tipbar.on { opacity: 1; transform: translate(-50%, 0); }
+.tipbar b { color: #ffd27a; }
+.touch .tipbar { bottom: calc(var(--safe-b) + 96px); left: calc(50% - 50px); max-width: min(270px, 66vw); }
+#ui:has(> .modal:not(.hidden)) .tipbar { display: none; }

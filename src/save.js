@@ -9,7 +9,7 @@ const BACKUP = KEY + '.backup';
 const fresh = () => ({
   v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
   ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
-  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, showFps: false,
+  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, ctlSeen: 0, tipsDone: {}, showFps: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
   charted: [], landed: [], signals: [],
@@ -88,6 +88,9 @@ export function sanitize(d) {
   const pace = d.pace !== undefined ? +d.pace : +d.heroSpeed;
   f.pace = [1, 1.15, 1.3].includes(pace) ? pace : 1;
   f.showFps = !!d.showFps;
+  f.ctlSeen = int(d.ctlSeen, 0, 99);
+  f.tipsDone = {};
+  for (const k of ['dash', 'jump', 'ult']) if (d.tipsDone && d.tipsDone[k]) f.tipsDone[k] = 1;
   f.quality = QUALITIES.includes(d.quality) ? d.quality : 'auto';
   f.view = VIEWS.includes(d.view) ? d.view : 'normal';
   f.hints = int(d.hints, 0, 99);

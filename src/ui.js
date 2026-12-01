@@ -125,6 +125,7 @@ export class UI {
           <button class="btn" id="pVoice"></button>
           <button class="btn" id="pSpeed"></button>
           <button class="btn" id="pFps"></button>
+          <button class="btn" id="pCtl">Controls</button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
         </div>
@@ -202,6 +203,7 @@ export class UI {
       <div class="cinebars" id="cineBars"><i></i><i></i></div>
       <div class="autogains" id="autoGains"></div>
       <div class="toast" id="toast"></div>
+      <div class="layer modal hidden" id="ctl"><div class="panel ctl"><h2>CONTROLS</h2><div id="ctlBody"></div><div class="btns"><button class="btn primary" id="ctlClose">Done</button></div></div></div>
       <div class="layer modal hidden" id="sanctum"><div class="panel sanctum" id="sanctumP"></div></div>
       <div class="hurt" id="hurt"></div>
     `;
@@ -275,6 +277,8 @@ export class UI {
     $('councilClose').onclick = () => this.hide('council');
     $('guideClose').onclick = () => this.hide('guide');
     $('pGuide').onclick = () => this.openGuide();
+    $('pCtl').onclick = () => this.controlsCard(true);
+    $('ctlClose').onclick = () => this.hide('ctl');
     $('pAuto').onclick = () => {
       app.save.autoPick = !app.save.autoPick;
       app.saveNow();
@@ -1388,6 +1392,59 @@ export class UI {
     }
     el.textContent = '… fps';
     el.style.display = this.app.save.showFps ? 'block' : 'none';
+  }
+
+  // a control tip: its own line low on the screen, so pickup messages never cover it
+  tip(msg, dur = 5) {
+    let el = $('tipBar');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'tipBar';
+      el.className = 'tipbar';
+      $('ui').appendChild(el);
+    }
+    el.innerHTML = msg;
+    el.classList.add('on');
+    clearTimeout(this.tipT);
+    this.tipT = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+
+  // the controls, for this device: a card that passes (first stages), or a panel (pause menu)
+  controlsHTML() {
+    const m = this.app.mission, ult = (m && m.heroDef.ultLabel) || 'Ultimate';
+    const rows = this.app.isMobile
+      ? [['Move', 'Drag anywhere on the screen'], ['Dash', 'Tap <b>DASH</b>, or double-tap the screen'], ['Jump', 'Tap <b>JUMP</b>'], [ult, 'Tap the big round button when it glows'], ['Pause', 'The <b>❚❚</b> button, top right']]
+      : [['Move', 'Hold the <kbd>left mouse</kbd> button, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>'], ['Dash', '<kbd>Shift</kbd>'], ['Jump', '<kbd>E</kbd>'], [ult, '<kbd>Space</kbd>, or double right-click'], ['Pause', '<kbd>Esc</kbd>']];
+    return '<div class="ctlrows">' + rows.map(([a, b]) => `<div><span>${a}</span><em>${b}</em></div>`).join('') + '</div>';
+  }
+  controlsCard(panel) {
+    if (panel) {
+      $('ctlBody').innerHTML = this.controlsHTML();
+      this.show('ctl');
+      return;
+    }
+    const S = this.app.save;
+    S.ctlSeen = (S.ctlSeen || 0) + 1;
+    this.app.saveNow();
+    let el = $('ctlCard');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ctlCard';
+      el.className = 'ctlcard';
+      $('ui').appendChild(el);
+    }
+    el.innerHTML = '<b>Controls</b>' + this.controlsHTML() + '<small>Also in the pause menu · tap or press any key to close</small>';
+    el.classList.add('on');
+    const close = () => {
+      el.classList.remove('on');
+      clearTimeout(this.ctlT);
+      window.removeEventListener('keydown', close);
+      el.onpointerdown = null;
+    };
+    clearTimeout(this.ctlT);
+    this.ctlT = setTimeout(close, 7000);
+    window.addEventListener('keydown', close, { once: true });
+    el.onpointerdown = close;
   }
 
   // the ruby counter on the map's top bar
