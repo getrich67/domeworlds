@@ -59,7 +59,7 @@ const press = (el, fn) => {
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // the heroes' battle clips (media/heroes/<id>.mp4 and .jpg): raise this when they are recorded again
-const CLIP_V = 1;
+const CLIP_V = 2;
 // a text field the player types into: its keys stay in it (the game's own keys, such as P to pause
 // or Q and E to turn the map, do not fire while typing) and Enter sends it. (A key handler must not
 // return false: that tells the browser to drop the key, and nothing could be typed.)
@@ -2003,7 +2003,7 @@ export class UI {
     $('heroPBody').innerHTML = `
       <button class="icon-btn x" id="hpClose" aria-label="Close">✕</button>
       <div class="hphead" style="--c:${H.color}">${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<h3>${esc(H.name)}</h3><small>${esc(H.title)} · ${esc(H.lineage)}</small></div>
-      <div class="hpclip" id="hpClip" style="--c:${H.color}"><video id="hpVideo" src="media/heroes/${id}.mp4?v=${CLIP_V}" poster="media/heroes/${id}.jpg?v=${CLIP_V}" muted autoplay loop playsinline preload="auto"></video><span class="hpcliptag">IN BATTLE</span></div>
+      <div class="hpclip" id="hpClip" style="--c:${H.color}"><video id="hpVideo" src="media/heroes/${id}.mp4?v=${CLIP_V}" poster="media/heroes/${id}.jpg?v=${CLIP_V}" muted autoplay loop playsinline preload="auto"></video></div>
       <p class="hpdesc">${esc(H.desc)}</p>
       <div class="hpstats">${bar('Health', H.hp, maxHp, H.hp)}${bar('Speed', H.speed, maxSp, H.speed.toFixed(1))}</div>
       <div class="hprows">
