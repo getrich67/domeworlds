@@ -9,6 +9,8 @@
 //   The Moon: a pearl of light in a silver crescent, over the Moon's phases, in silver-blue
 //   Venus: a dodecahedron of copper (Venus's own metal), over the Rose of Venus (the five-pointed
 //          star its meetings with the Sun draw in eight years), in rose
+//   Maldek: the broken world, an orb in six pieces drifting apart and back together, over a circle
+//          broken into eight pieces each held to a whole heart, in lavender
 //   any other world: a long crystal over the Seed of Life, in that world's own colour
 // Sealed, a relic sleeps (dim and slow); open, it wakes in its world's aura; won, its light turns
 // gold; chosen, it turns faster.
@@ -21,6 +23,9 @@ const THEMES = {
   moon: { core: 'pearl', sigil: 2, aura: 0xb8d4ff, edge: 0xffffff, base: 0xe4ebf7, metal: 0.5, stone: 0x6e7484, stone2: 0x50566a },
   // (rose, not gold: gold is what a won stage turns)
   venus: { core: 'dodeca', sigil: 4, aura: 0xff8fa0, edge: 0xffeadf, base: 0x9a4626, metal: 0.8, stone: 0xcbb498, stone2: 0x94785e },
+  // the Maldek Belt: the broken world, an orb in pieces that drift apart and come back together
+  // (its shards still remember), over a circle broken into eight, in lavender
+  maldek: { core: 'shards', sigil: 5, aura: 0xb59bff, edge: 0xeee6ff, base: 0x3a3050, metal: 0.55, stone: 0x6a6078, stone2: 0x4a4256 },
 };
 export function relicTheme(id, col) {
   if (THEMES[id]) return THEMES[id];
@@ -172,6 +177,23 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 4.5) {
+      // the broken world: a circle in eight pieces drifting out from a whole heart and back, each
+      // held to the heart by a line of light (its shards still remember)
+      float drift = 0.04 + 0.03 * sin(uTime * 0.6);
+      float ang2 = atan(p.y, p.x);
+      if (ang2 < 0.0) ang2 += 6.2831853;
+      float an8 = ang2 / 6.2831853 * 8.0, fi = floor(an8), ff = fract(an8);
+      float gap = step(0.12, ff) * step(ff, 0.88);
+      float rr8 = 0.66 + drift * (0.5 + 0.5 * sin(fi * 2.3));
+      L += ring(r, rr8, w) * gap + ring(r, rr8 - 0.05, w * 0.6) * gap * 0.7;
+      for (int i = 0; i < 8; i++) {
+        float t = (float(i) + 0.5) * 0.7853982, ri = 0.66 + drift * (0.5 + 0.5 * sin(float(i) * 2.3));
+        vec2 d = vec2(cos(t), sin(t));
+        L += seg(p, d * 0.24, d * (ri - 0.07), w * 0.6) * 0.7;
+        L += ring(length(p - d * ri), 0.05, w * 0.8);
+      }
+      L += ring(r, 0.22, w) + ring(r, 0.12, w * 0.8);
     } else if (uKind > 3.5) {
       // the Rose of Venus: the five-pointed star its meetings with the Sun draw over eight years,
       // and five circles through the middle, the petals of its rose
@@ -288,6 +310,7 @@ export function makeRelic(theme, x, z, floorAt) {
   core.position.y = 12;
   core.scale.setScalar(1.25);
   const spin = [];
+  let shardsOf = null; // (the broken world's pieces, which drift)
   if (T.core === 'benben') {
     const cap = new THREE.Mesh(benbenGeo(3.7, 4.3), relicMat);
     cap.position.y = -1.8;
@@ -309,6 +332,37 @@ export function makeRelic(theme, x, z, floorAt) {
     const d = new THREE.Mesh(dodecaGeo(3.3), relicMat);
     core.add(d);
     spin.push([d, 0.32]);
+  } else if (T.core === 'shards') {
+    // the broken world: an orb cut into six pieces (each face goes with the nearest of six
+    // directions); the pieces drift apart and come back together (see update)
+    const src = new THREE.IcosahedronGeometry(2.7, 1).toNonIndexed(), sp = src.attributes.position;
+    const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((a) => new THREE.Vector3(...a));
+    const bins = dirs.map(() => []), c = new THREE.Vector3();
+    for (let f = 0; f < sp.count; f += 3) {
+      c.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) c.x += sp.getX(f + k) / 3, c.y += sp.getY(f + k) / 3, c.z += sp.getZ(f + k) / 3;
+      let bi = 0, bd = -2;
+      dirs.forEach((d, i) => {
+        const v = c.clone().normalize().dot(d);
+        if (v > bd) {
+          bd = v;
+          bi = i;
+        }
+      });
+      for (let k = 0; k < 3; k++) bins[bi].push(sp.getX(f + k), sp.getY(f + k), sp.getZ(f + k));
+    }
+    src.dispose();
+    const orb = new THREE.Group();
+    bins.forEach((P, i) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      const m = new THREE.Mesh(withEdges(geo), relicMat);
+      m.userData.dir = dirs[i];
+      orb.add(m);
+    });
+    core.add(orb);
+    spin.push([orb, 0.22]);
+    shardsOf = orb.children;
   } else {
     const cr = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(2.4, 0).scale(1, 1.9, 1)), relicMat);
     core.add(cr);
@@ -407,6 +461,11 @@ export function makeRelic(theme, x, z, floorAt) {
       MU.uSpd.value = state === 'sealed' ? 0.3 : state === 'dormant' ? 0.7 : 1;
       spinT += dt * spd;
       for (const [o, k] of spin) o.rotation.y = spinT * k;
+      // the broken world's pieces drift apart, and come back together (wider the more awake it is)
+      if (shardsOf) {
+        const gap = (0.25 + 0.75 * on) * (0.5 + 0.5 * Math.sin(t * 0.7 + ph * 6)) * 0.9;
+        for (const m of shardsOf) m.position.copy(m.userData.dir).multiplyScalar(gap);
+      }
       rings[0].m.rotation.z = spinT * 0.5;
       rings[1].m.rotation.z = -spinT * 0.32;
       rings[0].turn.rotation.y = spinT * 0.22;

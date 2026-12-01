@@ -245,7 +245,9 @@ const PLACES = {
   moon: { sea: 0.5, real: true, mirror: true, regions: [['The Glass Pole', 88, 0], ['Silver Europe', 52, 15], ['Silver Asia', 50, 95], ['Silver Africa', 6, 20], ['Silver Americas', 40, -100], ['The Far Side Bases', -30, 150]],
     sites: { L1: [-20, 138], L2: [-36, 156], L3: [-27, 174] }, stageRegions: { L1: 'The Far Side Bases', L2: 'The Far Side Bases', L3: 'The Far Side Bases' } },
   saturn: { sea: 0.4, regions: [['The Hexagon', 0, 0], ['Ring Citadel', 0.55, -0.35], ['Council Hall', -0.45, 0.3], ['Storm Coast', 0.3, 0.6]] },
-  maldek: { sea: 0.3, regions: [['The Shattered Belt', 0, 0], ['Core Fragment', -0.4, -0.2], ['Remnant Fleets', 0.5, 0.4]] },
+  // (between the shards no water: the dust of the broken world, violet over the dark)
+  maldek: { sea: 0.3, deep: 0x0a0618, shallow: 0x6a4ab8, regions: [['The Shattered Belt', 0, 0], ['Core Fragment', -0.4, -0.2], ['Remnant Fleets', 0.5, 0.4]],
+    stageRegions: { B1: 'The Shattered Belt', B2: 'Remnant Fleets', B3: 'Core Fragment' } },
   venus: { sea: 0.55, regions: [['Cloud Cities', 0.1, -0.2], ['Sentinel Towers', -0.45, 0.3], ['Golden Plains', 0.5, 0.45]],
     stageRegions: { V1: 'Cloud Cities', V2: 'Sentinel Towers', V3: 'Golden Plains' } },
   pleiades: { sea: 0.35, regions: [['Alcyone', 0, 0], ['Maia', 0.5, -0.3], ['Electra', -0.5, -0.3], ['Taygete', 0.45, 0.45], ['Merope', -0.45, 0.45], ['Celaeno', 0, -0.6], ['Sterope', 0, 0.65]] },
@@ -595,7 +597,7 @@ export class WorldMap {
     // the light on them (one read of the picture of the shallows, three of a small noise picture),
     // and the map grid
     this.seaMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uMask: { value: this.shoreTexture() }, uNoise: { value: noiseTexture() }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : 0x1f8fa0) },
+      uniforms: { uTime: { value: 0 }, uMask: { value: this.shoreTexture() }, uNoise: { value: noiseTexture() }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : this.P?.deep ?? 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : this.P?.shallow ?? 0x1f8fa0) },
         uSun: { value: new THREE.Vector2() }, uMoonP: { value: new THREE.Vector2() }, uDN: { value: this.dn ? 1 : 0 }, uLightDir: { value: sun.position.clone().normalize() } },
       vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `uniform float uTime; uniform sampler2D uMask; uniform sampler2D uNoise; uniform float u2D; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec2 uSun; uniform vec2 uMoonP; uniform float uDN; uniform vec3 uLightDir; varying vec3 vP; varying vec2 vUv;

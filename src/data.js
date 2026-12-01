@@ -45,6 +45,16 @@ export const HEROES = {
     unlock: { mission: 'V3', text: 'Free Venus' },
     price: 300,
   },
+  // the hero of World V: laying Maldek to rest frees him
+  tarn: {
+    id: 'tarn', name: 'Tarn', title: 'The Last Navigator', lineage: 'Maldekian navigator', color: '#b59bff',
+    desc: 'The navigator of Maldek\'s lost fleet, who stayed when his world was laid to rest. He calls down the shards of his world, the lights of its dead hunt for him, and its ghost ships still answer him. Every 10 s a shard joins the ring round him (two at most).',
+    hp: 120, speed: 7.0, start: { meteor: 1, wisp: 1 },
+    tier: 'legend', trait: { id: 'wayfinder', name: 'Wayfinder', text: 'Shards of Maldek guard him: each takes half a hit, then strikes' },
+    ult: 'fleet', ultName: 'REMNANT<br>FLEET', ultLabel: 'Remnant Fleet',
+    unlock: { mission: 'B3', text: 'Free the Maldek Belt' },
+    price: 350,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -346,6 +356,11 @@ export const ENEMIES = {
   // foes inside it (they take half damage until it falls)
   corsair: { name: 'Syndicate Corsair', hp: 15, speed: 3.3, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
   warden: { name: 'Syndicate Warden', hp: 46, speed: 2.1, dmg: 9, xp: 5, r: 0.6, scale: 1.1, cry: 0.2 },
+  // the Shattered Remnant of the Maldek Belt: a shade fades now and then and surges forward through the
+  // fade (it takes half damage while faded); two binders hold a chain of ghost-light between them that
+  // burns and slows whoever crosses it
+  shade: { name: 'Remnant Shade', hp: 16, speed: 3.35, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
+  binder: { name: 'Remnant Binder', hp: 50, speed: 2.0, dmg: 8, xp: 5, r: 0.6, scale: 1.1, cry: 0.2 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -362,6 +377,7 @@ export const BOSSES = {
   queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
   overseer: { name: 'THE OVERSEER', hp: 2200, flying: true, y: 3.2, r: 2.4, sub: 'The mind behind every Grey on the far side' },
   broker: { name: 'THE BROKER', hp: 2350, flying: true, y: 3.0, r: 2.4, sub: 'The Orion Syndicate\'s hand on Venus. Everything has a price' },
+  engine: { name: 'THE MOURNING ENGINE', hp: 2450, flying: false, y: 0, r: 2.6, sub: 'The war machine that broke Maldek. It never stopped' },
 };
 
 export const THEMES = {
@@ -439,6 +455,15 @@ export const THEMES = {
     ground: [0x66544e, 0xa48c80], accent: 0xff9a8a,
     hemi: [0xffd2b0, 0x3a160c, 1.0], sun: [0xffe2c0, 1.3], decor: 'cloudcity', pad: 45, clouds: true,
     meteor: ['ACID RAIN', 'Burning drops fall from the clouds: dodge the red circles'],
+  },
+  // the Maldek Belt: a shard of the dead world adrift in the dark, violet dust over the void, its
+  // broken core glowing far below (void: past the wall the rock breaks off and falls away; the stars
+  // show)
+  shardbelt: {
+    sky: 0x05030c, fog: 0x120c22, fogNear: 34, fogFar: 108,
+    ground: [0x4a4256, 0x7c7088], accent: 0xb59bff,
+    hemi: [0xb8a8ff, 0x140c1c, 0.95], sun: [0xe8dcff, 1.25], decor: 'shardbelt', pad: 44, void: true,
+    meteor: ['SHARDFALL', 'Pieces of the dead world are falling: dodge the red circles'],
   },
 };
 
@@ -927,6 +952,75 @@ export const MISSIONS = {
       { t: 70, type: 'gemrain' },
     ],
   },
+  // ---- the Maldek Belt: the shards of a world that died in a war with Mars; its dead fight on,
+  // bound to the war machine that broke it (World V)
+  B1: {
+    id: 'B1', world: 'maldek', num: 1, tier: 8, name: 'The Shattered Belt', theme: 'shardbelt', hpMul: 1.95, requires: 'V3',
+    brief: 'Maldek died in a war with Mars, long ago. Its shards still drift in the dark, and its dead still fight: the Shattered Remnant falls on anything that lands. Land, and hold.',
+    obj: { type: 'survive', time: 150, boss: 'seer', bossName: 'THE CARRION SEER', bossHp: 1.3, bossScale: 1.0,
+      bossSub: 'The Mantids of Mars still pick over the bones of the world they broke. Drive it off' },
+    goal: 'Survive 2:30, then drive off the Carrion Seer',
+    elites: ['shade', 'guard'],
+    waves: [
+      { t: 0, rate: 1.15, mix: { shade: 0.85, swarmer: 0.15 } },
+      { t: 20, rate: 1.65, mix: { shade: 0.62, spitter: 0.12, swarmer: 0.1, drone: 0.1, binder: 0.06 } },
+      { t: 50, rate: 2.1, mix: { shade: 0.54, spitter: 0.12, drone: 0.12, exploder: 0.08, swarmer: 0.08, binder: 0.06 } },
+      { t: 85, rate: 2.5, mix: { shade: 0.48, spitter: 0.12, drone: 0.12, exploder: 0.1, guard: 0.1, binder: 0.06 } },
+      { t: 120, rate: 2.8, mix: { shade: 0.44, spitter: 0.12, drone: 0.14, exploder: 0.1, guard: 0.12, binder: 0.06 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
+    events: [
+      { t: 28, type: 'ring', enemy: 'shade', count: 20 },
+      { t: 40, type: 'runner' },
+      { t: 55, type: 'meteors' },
+      { t: 70, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 92, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'shade', count: 28 },
+      { t: 118, type: 'meteors' },
+      { t: 132, type: 'pack', enemy: 'guard', count: 5 },
+    ],
+  },
+  B2: {
+    id: 'B2', world: 'maldek', num: 2, tier: 9, name: 'The Echo Fields', theme: 'shardbelt', hpMul: 1.9, requires: 'B1',
+    brief: 'Where Maldek\'s last army fell, the echoes of its dead still wander, bound to the Engine that will not let them rest. Stand by each one until it is free: while you stand by it, its light shields you, and every echo you free mends you and throws the Remnant back.',
+    obj: { type: 'echoes', need: 14, boss: 'engine', bossName: 'THE ENGINE\'S HERALD', bossHp: 0.6, bossScale: 0.8 },
+    goal: 'Free fourteen echoes of Maldek\'s dead, then drive off the Engine\'s herald',
+    elites: ['shade', 'guard'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { shade: 0.82, drone: 0.18 } },
+      { t: 25, rate: 1.7, mix: { shade: 0.6, drone: 0.16, spitter: 0.12, binder: 0.06, swarmer: 0.06 } },
+      { t: 60, rate: 2.15, mix: { shade: 0.52, drone: 0.16, spitter: 0.12, exploder: 0.08, binder: 0.06, guard: 0.05 } },
+      { t: 100, rate: 2.55, mix: { shade: 0.46, drone: 0.16, spitter: 0.12, exploder: 0.1, binder: 0.06, guard: 0.08 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'shade', count: 30 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'guard', count: 6 },
+    ],
+  },
+  B3: {
+    id: 'B3', world: 'maldek', num: 3, tier: 9, name: 'The Mourning Engine', theme: 'shardbelt', hpMul: 1.95, requires: 'B1',
+    brief: 'At the heart of the Belt the Mourning Engine still runs: the war machine that broke Maldek, fed on the grief of the dead it keeps bound. Break it, and let Maldek rest.',
+    obj: { type: 'boss', at: 50, boss: 'engine', arrive: 'THE ENGINE WAKES IN', label: 'The Mourning Engine' }, goal: 'Hold the shard, then break the Mourning Engine',
+    mini: { at: 22, kind: 'praetor' }, elites: ['shade', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { shade: 0.72, drone: 0.16, swarmer: 0.12 } },
+      { t: 20, rate: 2.2, mix: { shade: 0.5, drone: 0.16, spitter: 0.12, exploder: 0.08, binder: 0.06, guard: 0.07 } },
+      { t: 50, rate: 1.2, mix: { shade: 0.62, drone: 0.22, swarmer: 0.16 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'shade', count: 22 },
+      { t: 34, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 40, type: 'runner' },
+      { t: 70, type: 'gemrain' },
+    ],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -948,7 +1042,13 @@ export const WORLDS = [
     opensAfter: 'M3', missions: ['L1', 'L2', 'L3'], trials: ['EM'], teaser: 'Grey bases · the Overseer · Earth in a black sky',
   },
   { id: 'saturn', name: 'Saturn', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6, lore: 'Hexagon storms and ringed citadels.' },
-  { id: 'maldek', name: 'Maldek Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6, lore: 'The shattered world. Its shards still remember.' },
+  {
+    id: 'maldek', name: 'Maldek Belt', tag: 'World V · The Shattered Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6,
+    // (the sites stand on the ring of shards: see the Belt in overworld.js)
+    opensAfter: 'V3', missions: ['B1', 'B2', 'B3'], sites: { B1: [2.2, 0], B2: [-1.43, 1.67], B3: [-0.31, -2.18] },
+    lore: 'The shattered world. Its shards still remember.',
+    teaser: 'Ghost fleets · the echoes of the dead · the Mourning Engine',
+  },
   {
     id: 'venus', name: 'Venus', tag: 'World IV · The Cloud Cities', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6,
     opensAfter: 'L3', missions: ['V1', 'V2', 'V3'], sites: { V1: [0.3, -0.85], V2: [-1.05, 0.55], V3: [0.95, 0.75] },
@@ -1327,7 +1427,9 @@ export const FACTIONS = {
   greys: { name: 'Grey Collective', color: '#9fe0d0', stance: 'enemy', note: 'Servants of the Draco. They run the bases on the Moon’s far side.' },
   mantids: { name: 'Mantid Hive', color: '#c8ff6a', stance: 'unknown', note: 'Insect minds under the red dust. They keep the Face of Cydonia.' },
   council: { name: 'Council of Saturn', color: '#ffd27a', stance: 'neutral', note: 'A ring-court where rivals meet in peace. Nobody fights inside the rings.' },
-  remnant: { name: 'The Shattered Remnant', color: '#b0a0c0', stance: 'unknown', note: 'Ghost fleets of a world that died in a war with Mars.' },
+  // (freeing its world does not drive the Remnant out: it lays its dead to rest, and they join the
+  // Alliance; rest: what the world's card says then)
+  remnant: { name: 'The Shattered Remnant', color: '#b0a0c0', stance: 'unknown', joins: 'maldek', rest: { label: 'AT REST', em: 'Laid to rest', note: 'You freed the dead of Maldek from the Engine. The Remnant sits with the Alliance now.' }, note: 'Ghost fleets of a world that died in a war with Mars.' },
   sentinels: { name: 'Sentinels of Venus', color: '#fff0b0', stance: 'ally', note: 'Ancient builders who watch over the younger worlds.' },
   pleiadians: { name: 'Pleiadian Guides', color: '#9fc4ff', stance: 'ally', note: 'Lyra’s people. They sent her to wake Earth.' },
   sirians: { name: 'Sirian Wardens', color: '#bfeaff', stance: 'unknown', note: 'Keepers of the twin star. Their price is never small.' },
@@ -1349,18 +1451,25 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'venus';
+const NEWEST = 'maldek';
 
 // What's new: shown once on the map to a player who played before it (newest first; n only grows).
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 2, day: '2026-12-01', items: [
+    { icon: '☄', go: 'world:maldek', text: '<b>World V: the Maldek Belt.</b> The shards of a world that died in a war with Mars, where its dead still fight. Free Venus to reach it.' },
+    { icon: '✧', go: 'world:maldek', text: '<b>The Echo Fields.</b> Stand by the wandering echoes of Maldek\'s dead to set them free: their light shields you, and each one freed mends you.' },
+    { icon: '⛓', text: '<b>New foes.</b> Remnant Shades fade and surge through the fade; two Binders hold a chain of ghost-light between them: don\'t cross it.' },
+    { icon: '⚙', text: '<b>The Mourning Engine.</b> The war machine that broke Maldek draws you in: run against its pull, or dash.' },
+    { icon: '✦', go: 'hero:tarn', text: '<b>Tarn, the Last Navigator.</b> Shards of his world turn round him and stop the hits; his ghost fleet sweeps the field.' },
+  ] },
   { n: 1, day: '2026-12-01', items: [
     { icon: '♀', go: 'world:venus', text: '<b>World IV: Venus.</b> Three stages in the cloud cities of the Orion Syndicate: Corsairs that dart in for the kill, Wardens that shield them, and the Broker himself.' },
     { icon: '✦', go: 'hero:vesper', text: '<b>Vesper, the Evening Star.</b> A Sentinel of Venus joins when Venus is free. Every 5 s a star falls on the toughest foe near her.' },

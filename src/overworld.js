@@ -1630,6 +1630,16 @@ export class Overworld {
         rock.position.set(Math.cos(a) * r * 0.85, rand(-0.7, 0.7), Math.sin(a) * r * 0.85);
         g.add(rock);
       }
+      // a broad flat shard under each stage's pin (the pins stand on the ring, not in the gap)
+      for (const mid of w.missions || []) {
+        const [sx, sz] = w.sites[mid];
+        const geo = new THREE.DodecahedronGeometry(0.62, 1);
+        this.roughen(geo, 0.18, seed + sx * 7 + sz * 3, 0x55506a, 0x7a7490);
+        geo.scale(1.2, 0.55, 1.2);
+        const rock = new THREE.Mesh(geo, rockMat);
+        rock.position.set(sx, 0.2, sz);
+        g.add(rock);
+      }
     } else {
       const parts = w.id === 'pleiades'
         ? Array.from({ length: 7 }, (_, i) => ({ x: i ? Math.cos((i / 7) * TAU) * r * 0.75 : 0, z: i ? Math.sin((i / 7) * TAU) * r * 0.75 : 0, r: 0.8, y: rand(-0.4, 0.4) }))

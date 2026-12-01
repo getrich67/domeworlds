@@ -7,6 +7,7 @@ import { outline, lathe, flyAway, piece, pbr } from './ships.js';
 import { decorMars, marsGround } from './mars.js';
 import { decorFarside, farsideGround } from './moon.js';
 import { decorCloudcity, cloudcityGround } from './venus.js';
+import { decorShardbelt, shardGround } from './maldek.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -79,6 +80,8 @@ export function groundDetail(decor) {
         v = farsideGround(n, m, x, y, S);
       } else if (decor === 'cloudcity') {
         v = cloudcityGround(n, m, x, y, S);
+      } else if (decor === 'shardbelt') {
+        v = shardGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -1231,8 +1234,150 @@ export function makeVesper(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, spear, anim } };
 }
 
+// Tarn, the Last Navigator: the navigator of Maldek's lost fleet, who stayed when his world was laid
+// to rest. A long greatcoat of dusk violet edged in pewter, its tails parting as he runs, a star
+// compass of eight points over his heart, a high collar, silver hair swept back, the lantern of the
+// dead at his belt, a broken halo of shards turning behind his head (his world, still remembering)
+// and a navigator's staff crowned with an armillary of three turning rings round a lavender star.
+export function makeTarn(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xb59bff;
+  // (lighter than a navigator's coat would be: on the dark rock of the Belt a dark coat is lost)
+  const C = { coat: P.suit ?? 0x6a5a9e, coat2: 0x4a3e78, pewter: P.gold ?? 0xe2dcf2, silver: 0xfaf8ff, plate: P.armor ?? 0xb8b2d0, hair: P.hair ?? 0xf4f0ff, skin: 0xf2eaf4, boot: 0x3e3656, tip: 0xb59bff };
+  const M = legendMats(glowCol, P.gglow ?? 0xd8ccff);
+  // (pewter kept mostly painted, like Vesper's pearl: polished metal reads dark in the arenas)
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12, emissive: 0x2a2446 });
+  // the dead glow a little from within: a lavender light under the coat
+  M.matte.emissive = new THREE.Color(0x3a2e64);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+
+  // the torso: a pewter breastplate over the coat, the coat's high collar round the neck
+  S.matte.push(paint(place(G.cap(0.15, 0.12, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.82]), C.coat2));
+  S.matte.push(paint(place(G.cap(0.18, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1.02, 1, 0.76]), C.coat2, C.coat, 1.0, 1.4));
+  S.metal.push(paint(place(G.cap(0.15, 0.16, 6, 14), [0, 1.27, 0.02], [0, 0, 0], [1, 1, 0.7]), C.plate, C.pewter, 1.1, 1.4));
+  S.matte.push(paint(place(new THREE.CylinderGeometry(0.13, 0.17, 0.2, 16, 1, true, Math.PI * 0.3, Math.PI * 1.4), [0, 1.53, -0.01]), C.coat, C.coat2, 1.45, 1.62));
+  S.metal.push(paint(place(G.torus(0.165, 0.02, 6, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), C.pewter));
+  // the star compass over his heart: a ring of eight points round a lavender star
+  S.metal.push(paint(place(G.torus(0.065, 0.012, 4, 24), [0, 1.3, 0.12]), C.pewter));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU, L = i % 2 ? 0.05 : 0.1;
+    S.metal.push(paint(place(G.cone(0.016, L, 3), [Math.sin(a) * (0.065 + L / 2), 1.3 + Math.cos(a) * (0.065 + L / 2), 0.122], [0, 0, -a], [1, 1, 0.45]), C.pewter, C.silver, 1.2, 1.45));
+  }
+  S.light.push(paint(place(G.oct(0.035), [0, 1.3, 0.13], [0, 0, 0], [1, 1, 0.5]), 0xffffff));
+  // seams of lavender light down the coat's front
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.box(0.01, 0.32, 0.01), [sx * 0.07, 1.12, 0.13], [0, 0, sx * 0.06]), 0xe0d4ff));
+  // one great pauldron on the left, three lames edged in pewter, a chain hanging from it
+  for (let i = 0; i < 3; i++) {
+    S.metal.push(paint(place(new THREE.SphereGeometry(0.14 - i * 0.025, 16, 8, 0, TAU, 0, Math.PI / 2), [-(0.26 + i * 0.03), 1.43 - i * 0.055, 0], [0, 0, 0.5 + i * 0.2], [1.1, 0.7, 1]), i ? C.coat2 : C.plate, C.pewter, 1.3, 1.5));
+  }
+  for (let k = 0; k < 4; k++) S.metal.push(paint(place(G.torus(0.022, 0.007, 4, 8), [-0.3, 1.36 - k * 0.04, 0.09], [k % 2 ? Math.PI / 2 : 0, 0, 0]), C.pewter));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.1, 14, 8, 0, TAU, 0, Math.PI / 2), [0.25, 1.43, 0], [0, 0, -0.5], [1.1, 0.6, 1]), C.coat));
+  // neck, head, the lavender glow of his eyes; silver hair swept back, short at the sides
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.15, 20, 14), [0, 1.69, 0], [0, 0, 0], [0.94, 1.05, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.021, 8, 6), [sx * 0.055, 1.695, 0.142], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffffff));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.162, 20, 12, 0, TAU, 0, Math.PI * 0.46), [0, 1.7, -0.025], [-0.55, 0, 0]), C.hair));
+  S.matte.push(paint(place(G.sphere(0.125, 14, 10), [0, 1.66, -0.08], [0, 0, 0], [1.05, 1.05, 0.95]), C.hair));
+  // a scar of light down one cheek (the dead carry their last wound)
+  S.light.push(paint(place(G.box(0.006, 0.07, 0.006), [0.075, 1.66, 0.132], [0, 0, 0.25]), 0xe0d4ff));
+  kit(body, M, S);
+
+  // the coat's tails: plates behind and at the sides, parted at the front, pewter at the hem
+  const coat = limb(body, 0, 1.02, 0);
+  {
+    const K = { matte: [], metal: [], light: [] };
+    const plate = (w, len, r0, flare, a, c1, c2) => {
+      const g = new THREE.PlaneGeometry(w, len, 1, 6);
+      g.translate(0, -len / 2, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = -p.getY(i) / len;
+        p.setX(i, p.getX(i) * (1 + k * 0.5));
+        p.setZ(i, r0 + flare * k * k + 0.02 * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      return paint(g, c1, c2, -len, 0);
+    };
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * 0.32 + (i / 8) * Math.PI * 1.36; // (round the back and sides: open at the front)
+      K.matte.push(plate(0.17, 0.78 - Math.abs(i - 4) * 0.03, 0.15, 0.2, a, C.coat, C.coat2));
+      K.light.push(paint(place(G.box(0.2, 0.02, 0.02), [Math.sin(a) * 0.44, -0.74 + Math.abs(i - 4) * 0.03, Math.cos(a) * 0.44], [0, a, 0]), 0xe0d4ff));
+    }
+    kit(coat, M, K);
+  }
+  // legs: dark breeches, tall boots with pewter cuffs
+  const legL = limb(body, -0.1, 0.92, 0), legR = limb(body, 0.1, 0.92, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.07, 0.36), [0, -0.24, 0]), C.coat2), paint(place(G.cyl(0.072, 0.058, 0.4, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.1, 0.07, 0.22), [0, -0.875, 0.04]), C.boot)],
+      metal: [paint(place(G.torus(0.074, 0.016, 4, 18), [0, -0.47, 0], [Math.PI / 2, 0, 0]), C.pewter)],
+      light: [paint(place(G.torus(0.06, 0.008, 4, 18), [0, -0.84, 0.02], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // arms: coat sleeves with pewter cuffs; the lantern of the dead hangs from the left hand
+  const armL = limb(body, -0.26, 1.4, 0), armR = limb(body, 0.26, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.056, 0.26), [0, -0.2, 0]), C.coat), paint(place(G.sphere(0.05, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [paint(place(G.cyl(0.066, 0.06, 0.12, 12), [0, -0.44, 0]), C.plate, C.pewter, -0.5, -0.38)],
+      light: [paint(place(G.torus(0.06, 0.008, 4, 16), [0, -0.5, 0], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  const lantern = limb(armL, 0, -0.6, 0.02);
+  kit(lantern, M, {
+    metal: [paint(place(G.box(0.1, 0.13, 0.1), [0, -0.12, 0]), C.pewter), paint(place(G.cone(0.07, 0.06, 4), [0, -0.03, 0], [0, Math.PI / 4, 0]), C.pewter), paint(place(G.torus(0.02, 0.006, 4, 8), [0, 0.01, 0]), C.pewter)],
+    light: [paint(place(G.sphere(0.04, 10, 8), [0, -0.12, 0]), 0xffffff)],
+  });
+  // the navigator's staff: a pewter rod crowned with an armillary of three rings round a star
+  const staff = limb(armR, 0, -0.57, 0.04);
+  kit(staff, M, {
+    metal: [paint(place(G.cyl(0.02, 0.02, 1.8, 8), [0, 0.3, 0]), C.pewter), paint(place(G.cone(0.03, 0.12, 4), [0, -0.66, 0], [Math.PI, 0, 0]), C.pewter), paint(place(G.torus(0.04, 0.012, 4, 14), [0, 1.12, 0], [Math.PI / 2, 0, 0]), C.silver)],
+    light: [paint(place(G.oct(0.05), [0, 1.33, 0], [0, 0, 0], [1, 1.3, 1]), 0xffffff)],
+  });
+  const armillary = [];
+  for (let i = 0; i < 3; i++) {
+    const r = new THREE.Mesh(paint(place(G.torus(0.12 + i * 0.03, 0.008, 4, 36), [0, 0, 0]), 0xffffff), M.halo);
+    r.position.set(0, 1.33, 0);
+    r.rotation.set(i * 1.0, i * 0.7, 0);
+    staff.add(r);
+    armillary.push(r);
+  }
+  staff.rotation.x = -0.2;
+  // the broken halo: shards of his world turning behind his head, a gap where some are gone
+  const hs = [];
+  for (let i = 0; i < 10; i++) {
+    if (i === 3 || i === 4) continue;
+    const a = (i / 10) * TAU;
+    hs.push(place(G.oct(0.034), [Math.sin(a) * 0.25, Math.cos(a) * 0.25, 0], [0, 0, -a], [0.6, 1.6, 0.6]));
+  }
+  hs.push(place(new THREE.TorusGeometry(0.25, 0.005, 4, 48, TAU * 0.78), [0, 0, 0], [0, 0, 0.9]));
+  const halo = new THREE.Mesh(fuse(hs.map((g) => paint(g, 0xffffff))), M.halo);
+  halo.position.set(0, 1.9, -0.2);
+  body.add(halo);
+  // his star: a small lavender shard that follows him
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    // the coat's tails stream back as he runs
+    coat.rotation.x = run * 0.3 + Math.sin(t * 3) * 0.025;
+    halo.rotation.z = -t * 0.4;
+    for (let i = 0; i < armillary.length; i++) armillary[i].rotation.y = t * (0.8 + i * 0.35);
+    lantern.rotation.x = Math.sin(t * 2.2) * 0.15 - run * 0.3;
+    staff.rotation.z = Math.sin(t * 1.4) * 0.04;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, staff, lantern, anim } };
+}
+
 // every hero's model by id
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper };
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the
@@ -1571,7 +1716,8 @@ export function buildArena(scene, th, R, avoid = []) {
     if (r > R) {
       const k = clamp((r - R - 2) / 14, 0, 1);
       // (a city in the clouds: past the wall the paving falls away, down under the cloud)
-      pos.setY(i, th.clouds ? -16 * k : Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9 * k);
+      // (a shard of a broken world: past the wall the rock breaks off and falls away into the dark)
+      pos.setY(i, th.clouds ? -16 * k : th.void ? -42 * k : Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9 * k);
       // beyond the wall: the colour drains toward the dusk and the light falls away
       const o = clamp((r - R) / 5, 0, 1);
       c.lerp(dusk, 0.55 * o).multiplyScalar(1 - 0.45 * o - 0.2 * k);
@@ -1610,7 +1756,8 @@ export function buildArena(scene, th, R, avoid = []) {
   // beyond the wall: a slow mist lies over the land outside (the hilltops rise through it),
   // so the arena reads as a lit place in a darker world
   // (over a cloud sea the mist is the cloud itself: lit gold by the low sun)
-  const mistC = th.clouds ? new THREE.Color(0xc88a58) : new THREE.Color(th.fog).lerp(new THREE.Color(th.accent), 0.18).multiplyScalar(1.6);
+  // (over the void it is the dust of the broken world, lit violet by the core far below)
+  const mistC = th.clouds ? new THREE.Color(0xc88a58) : th.void ? new THREE.Color(0x3a2a62) : new THREE.Color(th.fog).lerp(new THREE.Color(th.accent), 0.18).multiplyScalar(1.6);
   const mistMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
     uniforms: { uTime: { value: 0 }, uC: { value: mistC }, uR: { value: R } },
@@ -1696,6 +1843,7 @@ export function buildArena(scene, th, R, avoid = []) {
   }
   if (th.decor === 'farside') animated.push(decorFarside(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cloudcity') animated.push(decorCloudcity(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'shardbelt') animated.push(decorShardbelt(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

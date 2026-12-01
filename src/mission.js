@@ -4,6 +4,7 @@ import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
 import * as Venus from './venus.js';
+import * as Maldek from './maldek.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -15,10 +16,20 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
-const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6 };
+const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6, engine: 1.5 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const ROSE_R = 7, ROSE_TIME = 4; // Vesper's Rose of Venus: its reach and how long it burns
 const TOWER_FIRST = 18, TOWER_GAP = 6; // the Sentinel towers: when the first wakes, the pause between them
+// the Maldek Belt's echoes: when the first comes, how many are set free, how long each takes to free,
+// and how many wander at once
+const ECHO_FIRST = 10, ECHO_DWELL = 3, ECHO_AT_ONCE = 2, ECHO_GAP = [8, 6]; // (the gap: after each of the first two, then after the rest)
+const ECHO_SHIELD = 0.7; // the damage a hero still takes standing by an echo (the dead shield the living)
+const CHAIN_DMG = 7, CHAIN_SLOW = 0.65; // a binders' chain: what it burns each time, and the hero's pace while slowed
+// Tarn's Wayfinder: a shard every 10 s, two at most, each taking half of one hit (shards that stopped
+// whole hits made him all but untouchable: measured with tools/balance-bot.js against Vesper on the
+// Maldek stages)
+const WAY_EVERY = 10, WAY_MAX = 2;
+const FLEET_N = 5; // Tarn's Remnant Fleet: how many ships answer
 const TOWER_SHIELD = 0.65; // the damage a hero still takes standing in a tower's light
 const EVENING_R = 14, EVENING_EVERY = 5; // Vesper's Evening Star: how far it looks, how often it falls
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
@@ -293,11 +304,12 @@ export class Mission {
       mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
       walker: Moon.walkerGeo(), relay: Moon.relayGeo(),
       corsair: Venus.corsairGeo(), warden: Venus.wardenGeo(),
+      shade: Maldek.shadeGeo(), binder: Maldek.binderGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {
-      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' || k === 'walker' || k === 'corsair' ? this.maxEnemies + 90 : 190;
+      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' || k === 'walker' || k === 'corsair' || k === 'shade' ? this.maxEnemies + 90 : 190;
       const body = new Batch(geos[k].body, new THREE.MeshLambertMaterial({ vertexColors: true }), max, true);
       const gl = new Batch(geos[k].glow, new THREE.MeshBasicMaterial({ vertexColors: true }), max);
       if (th.silver) {
@@ -610,7 +622,14 @@ export class Mission {
       });
       this.towersLit = 0;
     }
-    if (O.type === 'vents' || O.type === 'run' || O.type === 'towers') {
+    if (O.type === 'echoes') {
+      // the echoes of Maldek's dead: they come one or two at a time (see updateEchoes)
+      this.echoes = [];
+      this.echoFx = Maldek.makeEchoes(sc, 3);
+      this.echoesFreed = 0;
+      this.echoNext = ECHO_FIRST;
+    }
+    if (O.type === 'vents' || O.type === 'run' || O.type === 'towers' || O.type === 'echoes') {
       this.guide = Mars.guideArrow(this.theme.accent);
       this.guide.visible = false;
       sc.add(this.guide);
@@ -623,6 +642,16 @@ export class Mission {
     if (this.runGates && !this.runDone) return this.runGates[this.gateIdx] || null;
     // (the tower to relight, or the one about to wake)
     if (this.towers) return this.towers.find((T) => T.awake && !T.lit) || this.towers.find((T) => !T.lit && T.wakeAt != null) || null;
+    // (the nearest echo still waiting)
+    if (this.echoes) {
+      const P = this.player;
+      let best = null, bd = Infinity;
+      for (const E of this.echoes) if (!E.rise && dist2(E.x, E.z, P.x, P.z) < bd) {
+        bd = dist2(E.x, E.z, P.x, P.z);
+        best = E;
+      }
+      return best;
+    }
     return null;
   }
 
@@ -909,6 +938,7 @@ export class Mission {
     this.warn.update(dt);
     this.updateBastion(dt);
     this.updateRose(dt);
+    if (this.fleet) this.updateFleet(dt);
     this.updateTrait(dt);
     if (this.special) this.special.update(dt);
     this.updateShots(dt);
@@ -921,6 +951,8 @@ export class Mission {
     this.twists.update(dt);
     this.updateFireRings(dt);
     if (this.towers) this.updateTowers(dt);
+    if (this.binders) this.updateChain(dt);
+    if (this.echoes) this.updateEchoes(dt);
     this.updateBeam(dt);
     for (const c of this.corpses) c.t += dt;
     this.corpses = this.corpses.filter((c) => c.t < 0.32);
@@ -1022,7 +1054,7 @@ export class Mission {
       return;
     }
     const mv = this.app.input.move(this);
-    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1);
+    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (this.chainSlow > 0 ? CHAIN_SLOW : 1);
     if (this.powers.haste > 0 && Math.random() < 0.5) this.particles.burst(P.x - P.vx * 0.04, 0.9, P.z - P.vz * 0.04, 0x7fe8ff, 1, 0.6, 0.1, 0.35, 0.2);
     // snappy: up to speed almost at once and quick to stop (a hint of weight, no slide)
     const steer = Math.hypot(mv.x, mv.z) > 0.05, tx = mv.x * sp, tz = mv.z * sp;
@@ -1381,8 +1413,23 @@ export class Mission {
       this.particles.burst(P.x, 1, P.z, 0x9fd8ff, 6, 4, 0.1, 0.3, 1);
       return;
     }
+    // Tarn's Wayfinder: a shard of Maldek breaks to take half the hit, and strikes back at the foes
+    // round him
+    if (this.trait === 'wayfinder' && this.wayShards > 0) {
+      this.wayShards--;
+      d *= 0.5;
+      const src = this.src;
+      this.src = 'trait';
+      for (const e of this.query(P.x, P.z, 3.2).slice()) if (!e.dead) this.hit(e, 40, 0, 0);
+      this.src = src;
+      this.particles.burst(P.x, 1.2, P.z, Maldek.VIOLET, 18, 6, 0.14, 0.45, 2);
+      this.rings.spawn(P.x, P.z, 3.2, Maldek.VIOLET, 0.35);
+      this.app.sfx.play('zap');
+    }
     // a Sentinel tower's light shields whoever stands in it (standing still is the price of it)
     if (this.towers && this.towers.some((T) => T.on)) d *= TOWER_SHIELD;
+    // an echo of Maldek's dead shields whoever stands by it
+    if (this.echoes && this.echoes.some((E) => E.on)) d *= ECHO_SHIELD;
     this.hp -= d * this.stats.armor;
     P.invuln = 0.45;
     this.blink = 0.45;
@@ -1538,6 +1585,11 @@ export class Mission {
         this.timers.meteor = s.cd * cdm;
         const near = this.enemies.filter((e) => !e.dead && dist2(e.x, e.z, P.x, P.z) < 15 * 15);
         const n = s.n + echo;
+        // (with no other foe near, as in a duel, the stars fall on the boss)
+        const B = this.boss;
+        if (!near.length && B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 15 * 15) {
+          for (let i = 0; i < n; i++) this.strikes.push({ x: B.x + rand(-1, 1), z: B.z + rand(-1, 1), r: s.r * area, dmg: s.dmg, t: 0, delay: 0.6 + i * 0.12 });
+        }
         for (let i = 0; i < n && near.length; i++) {
           const e = near.splice(Math.floor(Math.random() * near.length), 1)[0];
           this.strikes.push({ x: e.x + e.vx * 0.5, z: e.z + e.vz * 0.5, r: s.r * area, dmg: s.dmg, t: 0, delay: 0.6 + i * 0.12 });
@@ -1937,6 +1989,7 @@ export class Mission {
     } else if (this.heroDef.ult === 'tide') this.tidalSong();
     else if (this.heroDef.ult === 'bastion') this.sunBastion();
     else if (this.heroDef.ult === 'rose') this.roseOfVenus();
+    else if (this.heroDef.ult === 'fleet') this.remnantFleet();
     else this.solarFlash(false);
     return true;
   }
@@ -2018,12 +2071,183 @@ export class Mission {
     this.particles.burst(P.x, 0.5, P.z, 0xff9ab0, 12, 8, 0.14, 0.5, 2);
   }
 
+  // Tarn's Remnant Fleet: the ghost ships of Maldek answer his call. One after another they sweep in
+  // low over the arena, each across the thickest crowd near him (or the boss), raking every foe on
+  // its line once with ghost-fire.
+  remnantFleet() {
+    this.src = 'ult';
+    if (!this.fleetFx) this.fleetFx = Maldek.makeFleetFx(this.scene, FLEET_N);
+    this.fleet = [];
+    for (let i = 0; i < FLEET_N; i++) this.fleet.push({ i, t: -i * 0.45, dur: 1.1, len: 46, hit: new Set(), hitB: false, aimed: false, ang: 0, x0: 0, z0: 0 });
+    this.app.flash(0.25);
+    this.app.ui.banner('REMNANT FLEET', 'The ghost ships of Maldek answer his call', 1.3);
+    this.app.sfx.play('flash');
+  }
+  updateFleet(dt) {
+    const P = this.player, B = this.boss;
+    let live = 0;
+    for (const R of this.fleet) {
+      R.t += dt;
+      if (R.t < 0) {
+        live++;
+        continue;
+      }
+      if (!R.aimed) {
+        // aimed as it sets out: through the boss, or the thickest crowd near him, from a new side
+        R.aimed = true;
+        let tx = P.x, tz = P.z;
+        if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 22 * 22 && R.i % 2 === 0) {
+          tx = B.x;
+          tz = B.z;
+        } else {
+          const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < 16 * 16);
+          let bc = -1;
+          for (let k = 0; k < Math.min(8, near.length); k++) {
+            const e = near[Math.floor(Math.random() * near.length)], c = this.query(e.x, e.z, 3.5).length;
+            if (c > bc) {
+              bc = c;
+              tx = e.x;
+              tz = e.z;
+            }
+          }
+        }
+        R.ang = (R.i / FLEET_N) * Math.PI + rand(-0.3, 0.3);
+        R.x0 = tx - Math.sin(R.ang) * R.len * 0.5;
+        R.z0 = tz - Math.cos(R.ang) * R.len * 0.5;
+        this.app.sfx.play('zap');
+      }
+      if (R.t <= R.dur) {
+        live++;
+        const k = clamp(R.t / R.dur, 0, 1), fx = Math.sin(R.ang), fz = Math.cos(R.ang);
+        const x = R.x0 + fx * R.len * k, z = R.z0 + fz * R.len * k;
+        this.src = 'ult';
+        for (const e of this.query(x, z, 3.2).slice()) {
+          if (e.dead || R.hit.has(e)) continue;
+          R.hit.add(e);
+          this.hit(e, 60, fx * 3, fz * 3);
+        }
+        if (B && B.active && !B.dead && !R.hitB && dist2(B.x, B.z, x, z) < (3 + B.r) * (3 + B.r)) {
+          R.hitB = true;
+          this.hitBoss(45);
+        }
+        if (Math.random() < dt * 30) this.particles.burst(x, 1.4, z, Maldek.VIOLET, 3, 3, 0.14, 0.4, 1);
+      } else if (R.t <= R.dur + 0.6) live++;
+    }
+    if (!live) this.fleet = null;
+  }
+
+  // the binders' chain: closer than its width to the line between the first two binders, it burns
+  // and slows the hero (it only holds while they are near enough to each other, and have arrived)
+  updateChain(dt) {
+    this.chainSlow = (this.chainSlow || 0) - dt;
+    this.chainCd = (this.chainCd || 0) - dt;
+    const a = this.binders[0], b = this.binders[1];
+    this.chainOn = !!(a && b && a.spawnT > 0.6 && b.spawnT > 0.6 && dist2(a.x, a.z, b.x, b.z) < 22 * 22);
+    if (!this.chainOn || this.phase !== 'play') return;
+    const P = this.player;
+    const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1;
+    const k = clamp(((P.x - a.x) * vx + (P.z - a.z) * vz) / L2, 0, 1);
+    const cx = a.x + vx * k, cz = a.z + vz * k, w = Maldek.CHAIN_W + 0.35;
+    if (this.chainCd <= 0 && !P.dead && dist2(P.x, P.z, cx, cz) < w * w) {
+      this.chainCd = 0.9;
+      this.chainSlow = 1;
+      this.damagePlayer(CHAIN_DMG, 'A binders\' chain');
+      this.particles.burst(P.x, 1, P.z, Maldek.GHOST, 10, 4, 0.12, 0.45, 2);
+    }
+  }
+
+  // The echoes of Maldek's dead (the second stage): up to two wander the shard at once. Standing by
+  // one fills its ring (it fades a little while the hero is away); set free, it rises into the dark,
+  // mends the hero a little and its light throws the Remnant back. The shades are drawn to the
+  // living: from the fourth echo on, each brings two.
+  updateEchoes(dt) {
+    const P = this.player, need = this.def.obj.need;
+    const waiting = this.echoes.filter((E) => !E.rise).length;
+    if (this.phase === 'play' && !this.finalSpawned && this.echoesFreed + waiting < need && waiting < ECHO_AT_ONCE && this.t >= this.echoNext) {
+      // somewhere open, a fair walk from the hero
+      let x = 0, z = 0;
+      for (let k = 0; k < 24; k++) {
+        const a = rand(0, TAU), r = rand(9, 15);
+        x = P.x + Math.cos(a) * r;
+        z = P.z + Math.sin(a) * r;
+        const rr = Math.hypot(x, z);
+        if (rr > ARENA_R - 6) {
+          x *= (ARENA_R - 6) / rr;
+          z *= (ARENA_R - 6) / rr;
+        }
+        if (!this.obstacles.some((o) => dist2(o.x, o.z, x, z) < (o.r + 2.5) * (o.r + 2.5))) break;
+      }
+      this.echoes.push({ x, z, k: 0, rise: 0, age: 0, ph: rand(0, TAU) });
+      this.echoNext = this.t + ECHO_GAP[this.echoesFreed < 2 ? 0 : 1];
+      if (!this.echoesFreed && !waiting) this.app.ui.banner('AN ECHO OF MALDEK', 'Stand by it until it is free: its light shields you', 2.2);
+      // (from a fair way off, like the corsairs a Sentinel tower calls: shades that rise beside a hero
+      // standing by an echo killed slow heroes; measured with tools/balance-bot.js against Venus's V2)
+      if (this.echoesFreed >= 3) {
+        const a = rand(0, TAU);
+        for (let i = 0; i < 2; i++) this.spawn('shade', x + Math.cos(a + i * 0.5) * 15, z + Math.sin(a + i * 0.5) * 15);
+      }
+      this.app.sfx.play('portal');
+    }
+    for (const E of this.echoes) {
+      E.age += dt;
+      if (E.rise) {
+        E.rise += dt / 1.6;
+        continue;
+      }
+      // it wanders slowly where it fell
+      E.ph += dt * 0.35;
+      const nx = E.x + Math.cos(E.ph) * 0.45 * dt, nz = E.z + Math.sin(E.ph) * 0.45 * dt;
+      if (Math.hypot(nx, nz) < ARENA_R - 5) {
+        E.x = nx;
+        E.z = nz;
+      }
+      const on = (E.on = !P.dead && this.phase === 'play' && dist2(P.x, P.z, E.x, E.z) < Maldek.ECHO_R * Maldek.ECHO_R);
+      E.k = clamp(E.k + (on ? dt / ECHO_DWELL : -dt * 0.05), 0, 1);
+      if (on && Math.random() < dt * 10) this.particles.burst(E.x + rand(-2, 2), 0.3, E.z + rand(-2, 2), Maldek.GHOST, 1, 0.6, 0.1, 0.8, 5);
+      if (E.k >= 1) this.echoFreed(E);
+    }
+    this.echoes = this.echoes.filter((E) => !E.rise || E.rise < 1);
+  }
+
+  echoFreed(E) {
+    E.rise = 0.001;
+    E.on = false;
+    this.echoesFreed++;
+    const need = this.def.obj.need;
+    this.particles.burst(E.x, 1.2, E.z, Maldek.GHOST, 40, 9, 0.2, 1, 5);
+    this.rings.spawn(E.x, E.z, 6, Maldek.GHOST, 0.6);
+    // its light throws the Remnant back, and mends the hero a little
+    for (const o of this.query(E.x, E.z, 6).slice()) {
+      if (o.dead) continue;
+      const ox = o.x - E.x, oz = o.z - E.z, od = Math.hypot(ox, oz) || 0.1;
+      this.hit(o, 25, (ox / od) * 9, (oz / od) * 9);
+    }
+    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.06);
+    this.app.sfx.play('rare');
+    if (this.echoesFreed >= need) this.app.ui.banner(`ALL ${need} ECHOES ARE FREE`, 'Something vast has noticed…', 2.2);
+    else if (this.echoesFreed % 3 === 0) this.app.ui.banner(`${this.echoesFreed} OF ${need} ARE FREE`, 'They rise, and are gone', 1.6);
+  }
+
   // the legendary heroes' gifts, every frame: Kael's sunfire scorches foes beside him once a
   // second; Sera's Undertow shows as a slow ring of sea-light (its pull is in the foes' movement);
   // Vesper's Evening Star falls on the toughest foe near her every few seconds
   updateTrait(dt) {
     if (!this.trait || this.phase !== 'play' || this.player.dead) return;
     const P = this.player;
+    // Tarn's Wayfinder: every few seconds another shard of Maldek joins the ring round him
+    if (this.trait === 'wayfinder') {
+      if (!this.wayFx) this.wayFx = Maldek.makeWayShards(this.scene, WAY_MAX);
+      this.wayShards = this.wayShards || 0;
+      if (this.wayShards < WAY_MAX) {
+        this.wayT = (this.wayT ?? 3) - dt;
+        if (this.wayT <= 0) {
+          this.wayT = WAY_EVERY;
+          this.wayShards++;
+          this.particles.burst(P.x, 1.2, P.z, Maldek.VIOLET, 8, 3, 0.1, 0.4, 1);
+        }
+      }
+      return;
+    }
     if (this.trait === 'evening') {
       this.starT = (this.starT ?? 2) - dt;
       if (this.starT > 0) return;
@@ -2269,6 +2493,9 @@ export class Mission {
     if (this.duel && this.duel.on) return null; // a duel: nothing else joins the fight
     // no more than two wardens at once (more domes would hide the fight)
     if (type === 'warden' && this.wardens && this.wardens.length >= 2) type = 'corsair';
+    // binders come in pairs (one chain between two), and never more than two
+    const binders = type === 'binder' ? this.enemies.filter((o) => o.type === 'binder' && !o.dead).length : 0;
+    if (type === 'binder' && binders >= 2) type = 'shade';
     const P = this.player;
     let raider = false;
     if (x === undefined) {
@@ -2296,6 +2523,11 @@ export class Mission {
       dead: false, raider, yaw: 0, spawnT: 0,
     };
     this.enemies.push(en);
+    // a binder alone brings its partner, a little way off across the hero's line
+    if (type === 'binder' && binders === 0) {
+      const ax = P.x - x, az = P.z - z, al = Math.hypot(ax, az) || 1;
+      this.spawn('binder', x + (-az / al) * 9, z + (ax / al) * 9);
+    }
     return en;
   }
 
@@ -2328,6 +2560,9 @@ export class Mission {
     const W = this.wardens = [];
     for (const e of this.enemies) if (e.type === 'warden' && !e.dead) W.push(e);
     const WR2 = Venus.WARD_R * Venus.WARD_R;
+    // the Remnant's binders: the first two hold a chain of ghost-light between them (see updateChain)
+    const BN = this.binders = [];
+    for (const e of this.enemies) if (e.type === 'binder' && !e.dead) BN.push(e);
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.warded = false;
@@ -2481,6 +2716,31 @@ export class Mission {
         const s = Math.sin(e.phase * 0.25) > 0 ? 1 : -1;
         ux = dx * want - dz * 0.4 * s;
         uz = dz * want + dx * 0.4 * s;
+      } else if (e.type === 'shade') {
+        // a Remnant shade: now and then it fades, and surges forward through the fade (while faded it
+        // takes half damage: see hit)
+        const S = e.fade;
+        if (!S) {
+          e.shootCd -= dt;
+          if (e.shootCd <= 0 && d > 4 && d < 15 && this.phase === 'play' && !e.raider) {
+            e.fade = { t: 0 };
+            this.particles.burst(e.x, 1, e.z, Maldek.GHOST, 6, 2.5, 0.12, 0.45, 1.5);
+          }
+        } else {
+          S.t += dt;
+          if (S.t > 1.1) {
+            e.fade = null;
+            e.shootCd = rand(4, 6.5);
+            this.particles.burst(e.x, 1, e.z, Maldek.GHOST, 5, 2, 0.1, 0.4, 1.5);
+          }
+        }
+        e.faded = !!e.fade;
+      } else if (e.type === 'binder') {
+        // a binder keeps its distance and circles the hero, its partner beside it: the chain between
+        // them is a fence that turns round the fight
+        const want = d > 10 ? 1 : d < 7 ? -0.7 : 0;
+        ux = dx * want - dz * 0.55;
+        uz = dz * want + dx * 0.55;
       } else if (e.type === 'stalker') {
         // stalks close, rears up (the wind-up), then pounces through where you stand
         const J = e.leap;
@@ -2597,6 +2857,7 @@ export class Mission {
       if (e.leap) sp = e.leap.t >= 0.65 && e.leap.t < 0.95 ? 13 : 0;
       if (e.dive) sp = e.dive.t >= 0.45 && e.dive.t < 1.1 ? 13 : 0;
       if (e.surge) sp = 8.5; // (a dart, but one a hero can still step away from)
+      if (e.fade) sp *= 1.7; // (a shade surges through its fade)
       // chilled by the Frost Field
       if (e.frozen > 0) {
         e.frozen -= dt;
@@ -2725,6 +2986,7 @@ export class Mission {
     const vuln = e.frozen > 0 ? 1 + (e.vuln || 0) : 1;
     let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1);
     if (e.warded) d *= 0.5; // under a Syndicate warden's dome
+    if (e.faded) d *= 0.5; // a Remnant shade in its fade
     if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
@@ -2776,7 +3038,7 @@ export class Mission {
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
-    const col = e.runner || e.elite ? 0xffc94d : e.type === 'corsair' || e.type === 'warden' ? 0xa898ff : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
+    const col = e.runner || e.elite ? 0xffc94d : e.type === 'corsair' || e.type === 'warden' ? 0xa898ff : e.type === 'shade' || e.type === 'binder' ? Maldek.GHOST : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
     this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
     if (this.corpses.length < 90 && !e.fixed) {
@@ -2895,7 +3157,7 @@ export class Mission {
     this.app.sfx.announce('boss', mini ? 5 : 8);
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : Models.makeMothership();
+    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
@@ -2978,6 +3240,7 @@ export class Mission {
     if (B.kind === 'queen') return this.updateQueen(B, dt);
     if (B.kind === 'overseer') return this.updateOverseer(B, dt);
     if (B.kind === 'broker') return this.updateBroker(B, dt);
+    if (B.kind === 'engine') return this.updateEngine(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
     const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
     const want = d > 8.5 ? 1 : d < 5.5 ? -0.6 : 0;
@@ -3419,6 +3682,93 @@ export class Mission {
     B.act = A;
     for (let i = -1; i <= 1; i++) this.warn.lane(B.x + Math.cos(ang) * i * A.gap, B.z - Math.sin(ang) * i * A.gap, ang, A.len, A.w, A.warm);
     this.app.sfx.play('alarm');
+  }
+
+  // The Mourning Engine: it stalks the hero slowly on its three legs. It draws everything toward
+  // itself: the ring round it turns inward (the warning), then for a moment the hero is pulled in
+  // (run against it, or dash) and its heart bursts in a ring of grief-bolts, hardest right beside it.
+  // Shards of the dead world fall where the hero stands; slow fans of ghost-bolts; it calls its shades
+  // and, wounded, a pair of binders.
+  updateEngine(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5, sc = B.model.group.scale.x || 1;
+    B.y = 0;
+    const A = B.act && B.act.type === 'pull' ? B.act : null;
+    if (!A) {
+      const want = d > 9 ? 1 : d < 5.5 ? -0.5 : 0, spd = rage ? 2.0 : 1.5;
+      B.x += (dx / d) * want * spd * dt;
+      B.z += (dz / d) * want * spd * dt;
+      B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-2.5 * dt));
+    }
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 4) {
+      B.x *= (ARENA_R - 4) / rr;
+      B.z *= (ARENA_R - 4) / rr;
+    }
+    if (A) {
+      A.t += dt;
+      if (A.t >= A.warm && A.t < A.warm + A.dur && !P.dead && d < A.r && this.phase === 'play') {
+        // the pull: toward its heart, stronger the nearer
+        const f = A.force * (0.55 + 0.45 * (1 - d / A.r));
+        P.x -= (dx / d) * f * dt;
+        P.z -= (dz / d) * f * dt;
+        if (Math.random() < dt * 25) this.particles.burst(P.x, 1, P.z, Maldek.VIOLET, 2, 2, 0.1, 0.35, 1);
+      }
+      if (!A.burst && A.t >= A.warm + A.dur) {
+        A.burst = true;
+        const n = rage ? 18 : 14, a0 = rand(0, TAU);
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k / n) * TAU;
+          this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 7, vz: Math.cos(a) * 7, dmg: 10, life: 4 });
+        }
+        if (d < 3.4 * sc + 0.5) this.damagePlayer(20, B.name);
+        this.rings.spawn(B.x, B.z, 6 * sc, Maldek.VIOLET, 0.6);
+        this.particles.burst(B.x, 3 * sc, B.z, 0xd88aff, 40, 10, 0.2, 0.8, 4);
+        this.shake = Math.max(this.shake, 0.5);
+        this.app.sfx.play('boom');
+      }
+      if (A.t >= A.warm + A.dur + 0.3) B.act = null;
+      return;
+    }
+    if (this.phase !== 'play' || B.guard > 0) return;
+    // a slow fan of ghost-bolts
+    B.volleyCd -= dt;
+    if (B.volleyCd <= 0) {
+      B.volleyCd = rage ? 1.8 : 2.6;
+      const a0 = Math.atan2(dx, dz), n = rage ? 7 : 5;
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k - (n - 1) / 2) * 0.2;
+        this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 6.5, vz: Math.cos(a) * 6.5, dmg: 9, life: 4.5 });
+      }
+      this.app.sfx.play('bossfire');
+    }
+    // the pull
+    B.chargeCd -= dt;
+    if (B.chargeCd <= 0) {
+      B.chargeCd = rage ? 6 : 8.5;
+      B.act = { type: 'pull', t: 0, warm: 1.1, dur: 1.4, r: Maldek.PULL_R * sc, force: rage ? 5.2 : 4.2, burst: false };
+      B.pulls = (B.pulls || 0) + 1;
+      if (B.pulls <= 2) this.app.ui.banner('IT DRAWS YOU IN', 'Run against the pull, or dash', 1.1);
+      this.app.sfx.play('alarm');
+      return;
+    }
+    // shards of the dead world fall where you stand and round you
+    B.slamCd -= dt;
+    if (B.slamCd <= 0) {
+      B.slamCd = rage ? 5 : 7;
+      for (let i = 0; i < (rage ? 5 : 4); i++) {
+        const a = rand(0, TAU), r = i ? rand(3, 5.5) : 0;
+        this.twists.hazards.push({ x: clamp(P.x + P.vx * 0.5 + Math.cos(a) * r, -34, 34), z: clamp(P.z + P.vz * 0.5 + Math.sin(a) * r, -34, 34), r: 2.2, t: 0, delay: 1.3 + i * 0.12, dmg: 18 });
+      }
+    }
+    // it calls its dead (none come during a duel: spawn refuses them then)
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 8 : 10;
+      for (let i = 0; i < 3; i++) this.spawn('shade', B.x + rand(-3, 3), B.z + rand(-3, 3));
+      if (rage) this.spawn('binder', B.x + rand(-2, 2), B.z + rand(-2, 2));
+    }
   }
 
   // your Shadow's body: your own hero, cast in dark violet glass
@@ -4542,6 +4892,10 @@ export class Mission {
       this.finalSpawned = true;
       this.spawnBoss(o.boss);
     }
+    if (o.type === 'echoes' && !this.finalSpawned && this.echoesFreed >= o.need && !(this.boss && !this.boss.dead)) {
+      this.finalSpawned = true;
+      this.spawnBoss(o.boss);
+    }
     if (o.type === 'run' && !this.finalSpawned) {
       if (!this.runDone) this.updateRun();
       else if (!(this.boss && !this.boss.dead)) {
@@ -4586,6 +4940,12 @@ export class Mission {
       if (W) return `${this.towersLit ? 'NEXT TOWER' : 'A TOWER'} WAKES IN ${fmtTime(Math.max(0, W.wakeAt - this.t))}`;
       return `RELIGHT THE TOWERS  ${this.towersLit}/${this.towers.length}` + (T && T.k > 0 ? `  · ${Math.floor(T.k * 100)}%` : '');
     }
+    if (o.type === 'echoes') {
+      if (this.finalSpawned) return 'FINISH IT';
+      if (this.t < this.echoNext && !this.echoes.some((E) => !E.rise)) return `AN ECHO COMES IN ${fmtTime(Math.max(0, this.echoNext - this.t))}`;
+      const E = this.objTarget();
+      return `FREE THE ECHOES  ${this.echoesFreed}/${o.need}` + (E && E.k > 0 ? `  · ${Math.floor(E.k * 100)}%` : '');
+    }
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ' + this.parText();
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
@@ -4628,6 +4988,10 @@ export class Mission {
         if (!this.towers || !this.towers.length) return null;
         const T = this.towers.find((t) => t.awake && !t.lit);
         return clamp((this.towersLit + (T ? T.k : 0)) / this.towers.length, 0, 1);
+      }
+      case 'echoes': {
+        const E = this.echoes ? this.objTarget() : null;
+        return clamp(((this.echoesFreed || 0) + (E ? E.k : 0)) / o.need, 0, 1);
       }
       case 'run':
         return this.runGates && this.runGates.length ? clamp(this.gateIdx / this.runGates.length, 0, 1) : null;
@@ -4934,6 +5298,8 @@ export class Mission {
       } else if (o.type === 'towers') {
         const n = this.towers.length;
         progress = { label: `Relit ${this.towersLit} of ${n} towers`, v: (this.towersLit + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+      } else if (o.type === 'echoes') {
+        progress = { label: `Freed ${this.echoesFreed || 0} of ${o.need} echoes`, v: ((this.echoesFreed || 0) + (this.boss && this.boss.dead ? 2 : 0)) / (o.need + 2) };
       } else if (o.type === 'rescue') {
         progress = { label: `Freed ${Tw.rescued} of ${Tw.podTotal} explorers`, v: clamp(Tw.rescued / o.need, 0, 1) };
       } else if (o.type === 'run') {
@@ -5008,7 +5374,7 @@ export class Mission {
       // squash & stretch when hit
       e.sq = Math.max(0, (e.sq || 0) - dt * 7);
       const sxz = s * (1 + 0.22 * e.sq), sy = s * (1 - 0.2 * e.sq);
-      const drone = e.type === 'drone' || e.type === 'hivewing' || e.type === 'flare' || e.type === 'corsair'; // (corsairs ride hover-discs)
+      const drone = e.type === 'drone' || e.type === 'hivewing' || e.type === 'flare' || e.type === 'corsair' || e.type === 'shade'; // (corsairs ride hover-discs; shades float)
       const bob = drone ? Math.sin(e.phase * 1.3) * 0.15 : Math.abs(Math.sin(e.phase)) * 0.08;
       const roll = drone ? Math.sin(e.phase * 0.8) * 0.2 : Math.sin(e.phase) * 0.12;
       const sp2 = Math.hypot(e.vx, e.vz);
@@ -5034,6 +5400,8 @@ export class Mission {
         T.body.color(i, 0.7, 1.1, 1.6); // chilled by the Frost Field
       } else if (e.warded && !(e.flash > 0)) {
         T.body.color(i, 1.05, 0.95, 1.75); // shielded by a warden's dome
+      } else if (e.faded && !(e.flash > 0)) {
+        T.body.color(i, 0.75, 0.9, 1.9); // a shade in its fade: thin and pale
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];
@@ -5063,6 +5431,15 @@ export class Mission {
       if (!this.wardDomes) this.wardDomes = Venus.makeWardDomes(this.scene);
       this.wardDomes.update(this.wardens, this.clock);
     }
+    // the binders' chain (made the first time a binder comes)
+    if (this.binders && (this.binders.length || this.chain)) {
+      if (!this.chain) this.chain = Maldek.makeChain(this.scene);
+      this.chain.update(this.chainOn ? this.binders[0] : null, this.chainOn ? this.binders[1] : null, this.clock);
+    }
+    // the echoes of the second stage, and Tarn's shards and fleet
+    if (this.echoes) this.echoFx.update(this.echoes, this.clock);
+    if (this.wayFx) this.wayFx.update(this.wayShards || 0, P.x, P.z, this.clock);
+    if (this.fleetFx) this.fleetFx.update(this.fleet || [], this.clock);
     const B = this.boss;
     if (B && !B.dead) sh.push(B.x, 0.03, B.z, B.yaw, B.r, 1, B.kind === 'mothership' ? B.r * 1.4 : B.r);
     sh.end();

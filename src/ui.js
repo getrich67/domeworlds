@@ -2600,7 +2600,9 @@ export class UI {
     const S = this.app.save;
     const stars = Object.values(S.stars).reduce((a, b) => a + b, 0);
     const freed = (S.stars[LIBERATED_BY.earth] || 0) > 0;
-    const side = (id) => ({ ally: 'left', enemy: 'right' }[FACTIONS[id].stance] || 'centre');
+    // (a power whose world you set free joins the Alliance: the Remnant, once Maldek is at rest)
+    const joined = (id) => FACTIONS[id].joins && (S.stars[LIBERATED_BY[FACTIONS[id].joins]] || 0) > 0;
+    const side = (id) => (joined(id) ? 'left' : { ally: 'left', enemy: 'right' }[FACTIONS[id].stance] || 'centre');
     const groups = { left: [], centre: [], right: [] };
     for (const id in COUNCIL.seats) groups[side(id)].push({ id, n: COUNCIL.seats[id], color: FACTIONS[id].color, name: FACTIONS[id].name, note: FACTIONS[id].note });
     const earth = { id: 'earth', n: COUNCIL.earthSeats, color: '#4fa8ff', name: freed ? 'Earth (free)' : 'Earth (held by the Draco)', note: freed ? 'Your home world speaks for itself again.' : 'While the Draco hold Earth, its seats vote with them.' };
@@ -2671,10 +2673,12 @@ export class UI {
     const by = LIBERATED_BY[w.id];
     const freed = by && (this.app.save.stars[by] || 0) > 0;
     const stance = { enemy: 'Hostile', ally: 'Friendly', neutral: 'Neutral', unknown: 'Unknown' }[F.stance];
+    // (a world's own dead are not driven out: they are laid to rest)
+    const R = freed && F.rest;
     return `<div class="ruler ${freed ? 'freed' : F.stance}" style="--c:${F.color}">
       <i class="rpip"></i>
-      <div><small>${freed ? 'FREED FROM' : 'HELD BY'}</small><b>${F.name}</b><em>${freed ? 'Liberated' : stance}</em>
-      <p>${freed ? 'You drove them out. They will want it back.' : F.note}</p></div></div>`;
+      <div><small>${R ? R.label : freed ? 'FREED FROM' : 'HELD BY'}</small><b>${F.name}</b><em>${R ? R.em : freed ? 'Liberated' : stance}</em>
+      <p>${R ? R.note : freed ? 'You drove them out. They will want it back.' : F.note}</p></div></div>`;
   }
 
   // one of the worlds inside another dome

@@ -23,7 +23,8 @@ export async function record(hero, stage, { name = hero, test = null, fov = 40, 
   a.loop = () => {};
   await sleep(50);
   const m = a.mission, H = D.HEROES[hero], P = m.player, cam = m.camera;
-  const mix = Object.keys(m.def.waves[m.def.waves.length - 1].mix).filter((k) => k !== 'warden');
+  // (no wardens or binders: their domes and chains would hide the hero)
+  const mix = Object.keys(m.def.waves[m.def.waves.length - 1].mix).filter((k) => k !== 'warden' && k !== 'binder');
   const mv = { x: 0, z: 0 };
   a.input.move = () => mv;
   // a steady run round a circle about the middle: the tangent, held to the radius
@@ -121,6 +122,7 @@ export async function record(hero, stage, { name = hero, test = null, fov = 40, 
       m.bastionT = 0;
       delete m.powers.shield;
     }
+    if (S.title) m.fleet = null; // (Tarn's fleet has flown by then)
     for (let i = 0; i < S.n; i++, f++) {
       // (the ultimate waits for its own scene: a full bar would fire it early)
       if (!ultDone) m.ult = 0;

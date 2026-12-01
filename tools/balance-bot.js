@@ -49,6 +49,13 @@ function steer(m, mv) {
         fz += (sz / sd) * 6;
       }
     }
+    // the Mourning Engine's pull: run against it (and Light Step away if close when its heart bursts)
+    const PL = B.act && B.act.type === 'pull' ? B.act : null;
+    if (PL && d < PL.r + 1) {
+      fx += (dx / d) * 6;
+      fz += (dz / d) * 6;
+      if (d < 5.5 && PL.t > PL.warm + PL.dur - 0.4 && !(m.dashCd > 0)) m.dash();
+    }
     // the Broker's Belt: out of its three lanes while they are still red
     const A = B.act && B.act.type === 'belt' ? B.act : null;
     if (A && A.t < A.warm + A.fire) {
@@ -64,6 +71,17 @@ function steer(m, mv) {
           fz += -ax * s * 7;
         }
       }
+    }
+  }
+  // a binders' chain: keep off its line
+  const BN = m.binders || [];
+  if (m.chainOn && BN[0] && BN[1]) {
+    const a = BN[0], b = BN[1], vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1;
+    const k = Math.max(0, Math.min(1, ((P.x - a.x) * vx + (P.z - a.z) * vz) / L2));
+    const ox = P.x - (a.x + vx * k), oz = P.z - (a.z + vz * k), od = Math.hypot(ox, oz) || 0.1;
+    if (od < 2.4) {
+      fx += (ox / od) * 4;
+      fz += (oz / od) * 4;
     }
   }
   // red circles on the ground (meteors, acid, sunspots, burrowers): out of them
@@ -89,7 +107,12 @@ function steer(m, mv) {
   const T = m.objTarget ? m.objTarget() : null;
   if (T) {
     const ox = T.x - P.x, oz = T.z - P.z, od = Math.hypot(ox, oz) || 0.1;
-    if (m.towers && T.awake) {
+    if (m.echoes) {
+      // an echo: well inside its ring (3.4) until it is free
+      const k = od > 1.6 ? Math.min(4, (od - 1.6) * 1.5) : 0;
+      fx = fx * (od < 3.4 ? 0.5 : 0.35) + (ox / od) * k;
+      fz = fz * (od < 3.4 ? 0.5 : 0.35) + (oz / od) * k;
+    } else if (m.towers && T.awake) {
       const want = 2.6; // well inside the circle (4.2)
       const k = od > want ? Math.min(4, (od - want) * 1.5) : 0;
       fx = fx * (od < 4 ? 0.5 : 0.3) + (ox / od) * k;
@@ -172,7 +195,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, maxT = 4
         // the one revive a player gets (and what took the first life: the last hit, the most damage)
         death1 = Math.round(m.t);
         const most = Object.entries(m.takenBy || {}).sort((x, y) => y[1] - x[1])[0];
-        cause = { last: m.lastHit && m.lastHit.by, most: most && most[0] + ' ' + Math.round(most[1]), lvl: m.level, towers: m.towersLit };
+        cause = { last: m.lastHit && m.lastHit.by, most: most && most[0] + ' ' + Math.round(most[1]), lvl: m.level, towers: m.towersLit, echoes: m.echoesFreed };
         m.revive();
         a.resultsShown = false;
         a.paused = false;
