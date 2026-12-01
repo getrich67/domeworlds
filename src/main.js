@@ -691,7 +691,10 @@ class App {
     if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
     for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
     if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);
-    for (const g of goalsDone) if (g.reward.weapon) badges.push('NEW WEAPON: ' + WEAPONS[g.reward.weapon].name.toUpperCase());
+    // new weapons: one badge (several in a row pushed the run report out of sight on a phone)
+    const newW = goalsDone.filter((g) => g.reward.weapon).map((g) => WEAPONS[g.reward.weapon].name.toUpperCase());
+    if (newW.length === 1) badges.push('NEW WEAPON: ' + newW[0]);
+    else if (newW.length) badges.push(`${newW.length} NEW WEAPONS: ${newW[0]} +${newW.length - 1}`);
     for (const g of goalsDone) if (g.reward.costume) badges.push('NEW COSTUME: ' + COSTUMES[g.reward.costume].name.toUpperCase());
     S.best = S.best || {};
     if ((r.combo || 0) > (S.best.combo || 0)) {

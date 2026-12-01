@@ -300,12 +300,13 @@ export function updateEssences(m, dt) {
       if (t >= 1.8 && !es.hit) {
         es.hit = true;
         es.done = true;
-        // the hero takes it in
-        m.particles.burst(P.x, 1.2, P.z, E.c, 46, 9, 0.18, 0.8, 4);
-        m.particles.burst(P.x, 1.2, P.z, E.c2, 20, 5, 0.12, 0.6, 6);
+        // the hero takes it in (gently once the stage is won, so the hero stays in sight)
+        const won = m.phase === 'won';
+        m.particles.burst(P.x, 1.2, P.z, E.c, won ? 18 : 46, 9, 0.16, 0.7, 4);
+        m.particles.burst(P.x, 1.2, P.z, E.c2, won ? 6 : 20, 5, 0.12, 0.6, 6);
         m.rings.spawn(P.x, P.z, 4.5, E.c, 0.6);
         m.rings.spawn(P.x, P.z, 2.2, E.c2, 0.4);
-        m.app.flash(0.35);
+        m.app.flash(won ? 0.12 : 0.35);
         m.app.sfx.play('evolve');
         if (es.label) m.app.ui.autoGain(`<b>✦</b> Essence claimed <em>${es.label}</em>`, '#' + new THREE.Color(E.c).getHexString());
       }

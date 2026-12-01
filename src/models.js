@@ -1048,6 +1048,18 @@ export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
   if (p.orbit) p.orbit.rotation.y = t * 1.7;
   // the legendary heroes move in their own way too (a glide, flowing hair, rising embers)
   if (p.anim) p.anim(t, run, dt, dead);
+  // victory: both arms raised high, a little hop of joy
+  if (H.cheer && !dead) {
+    const c = H.cheer;
+    p.armL.rotation.x *= 1 - c;
+    p.armR.rotation.x *= 1 - c;
+    p.armL.rotation.z = -0.12 - c * 2.45;
+    p.armR.rotation.z = 0.12 + c * 2.45;
+    p.legL.rotation.x *= 1 - c;
+    p.legR.rotation.x *= 1 - c;
+    p.body.rotation.x *= 1 - c;
+    p.body.position.y += Math.abs(Math.sin(t * 5)) * 0.1 * c;
+  }
   if (dead) {
     H.fall = Math.min(1, H.fall + dt * 1.6);
     p.body.rotation.x = -H.fall * 1.45;

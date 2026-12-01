@@ -3594,7 +3594,8 @@ export class Mission {
       this.app.flash(0.8);
       this.app.sfx.play('bossdie');
       this.stopFor(0.4);
-      this.particles.burst(B.x, Math.max(1, B.y), B.z, 0xff9a3a, 80, 14, 0.35, 1.2, 5);
+      // (smaller sparks for the last boss: in a duel the hero stands right beside it)
+      this.particles.burst(B.x, Math.max(1, B.y), B.z, 0xff9a3a, B.mini ? 80 : 50, 14, B.mini ? 0.35 : 0.2, 1.1, 5);
       BFX.resetHeat(B);
       const E = BFX.ESSENCE[B.kind] || BFX.ESSENCE.mothership;
       BFX.spawnEssence(this, { kind: B.kind, x: B.x, y: B.flying ? B.y : 1.6, z: B.z, size: B.mini ? 0.65 : 1.1, label: B.mini ? '' : E.name });
@@ -4087,13 +4088,35 @@ export class Mission {
     this.phase = 'won';
     this.clearRings();
     this.endT = 0;
-    this.vacuum = true;
     this.pendingLevels = 0;
     for (const e of this.enemies) this.kill(e, false);
     this.ebullets.length = 0;
-    this.app.flash(0.5);
+    // the gems on the ground are counted at once: hundreds of them flying into the hero together
+    // made a white blaze that hid the hero (it looked like dying). Chests still fly in.
+    for (const p of this.pickups) {
+      if (p.kind === 'cry') this.crystalsGot += Math.round(p.v * this.cryMul);
+      else if (p.kind === 'ruby') this.rubiesGot += p.v;
+      else continue;
+      p.done = true;
+    }
+    for (const p of this.pickups) if (p.kind === 'xp' || p.kind === 'heal') p.done = true;
+    this.vacuum = true;
+    // a boss that just fell has already lit the screen
+    if (!(this.boss && this.boss.dead)) this.app.flash(0.5);
     this.app.sfx.play('win');
     this.app.ui.banner('MISSION COMPLETE', this.def.name, 2.2);
+    // victory: the hero raises both arms, gold rings break out from their feet, and fireworks of
+    // gold and their own colour burst in the air round them
+    this.hero.cheer = 0.001;
+    const P = this.player, look = new THREE.Color(this.costume ? this.costume.color : this.heroDef.color).getHex();
+    for (let i = 0; i < 3; i++) setTimeout(() => this.phase === 'won' && this.rings.spawn(this.player.x, this.player.z, 3 + i * 2.2, i === 1 ? look : 0xffd27a, 0.7), 250 + i * 220);
+    for (let i = 0; i < 6; i++) {
+      setTimeout(() => {
+        if (this.phase !== 'won') return;
+        const a = (i / 6) * TAU + rand(-0.3, 0.3), r = rand(2.2, 3.6);
+        this.particles.burst(P.x + Math.cos(a) * r, rand(3.2, 4.6), P.z + Math.sin(a) * r, i % 2 ? look : 0xffd27a, 20, 6, 0.085, 0.9, 0.5);
+      }, 500 + i * 260);
+    }
     this.cine = { kind: 'end', t: 0, won: true };
     this.app.ui.cine(true);
   }
@@ -4301,7 +4324,8 @@ export class Mission {
 
   updateEnd(dt) {
     this.endT += dt;
-    if (this.endT > 2.4 && !this.done) {
+    // a win lingers a second longer: the hero cheering under the fireworks
+    if (this.endT > (this.phase === 'won' ? 3.4 : 2.4) && !this.done) {
       const won = this.phase === 'won';
       const hpR = this.hp / this.stats.maxHp;
       const objR = this.beacon ? this.beacon.hp / this.beacon.max : 1;
@@ -4361,6 +4385,7 @@ export class Mission {
     this.pool.position.set(P.x, 0.06, P.z);
     this.pool.material.opacity = P.dead ? 0.2 : 0.85 + Math.sin(this.clock * 3) * 0.15;
     this.updateSigil(dt);
+    if (H.cheer) H.cheer = Math.min(1, H.cheer + dt * 3);
     Models.animateHero(H, this.clock, P.moving, dt, P.dead, this.blink > 0, P.lean || 0);
     if (this.godAura) {
       // the God Mode aura follows the hero: a turning floor ring, a floating halo, a pillar of light
