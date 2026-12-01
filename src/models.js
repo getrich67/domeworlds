@@ -75,6 +75,9 @@ export function groundDetail(decor) {
         v = marsGround(decor, n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
+      } else if (decor === 'plasma' || decor === 'blacksun') {
+        // the plasma floor: the granules of a sun's surface; Sol's floor: fine dark dust
+        v = lumGround(decor === 'plasma' ? 'sun' : 'moon', n, m, x, y, S);
       } else {
         // old stone tiles with moss
         const tx = (x % 128) < 3 || (y % 128) < 3 ? -0.28 : 0;
@@ -1370,6 +1373,8 @@ export function buildArena(scene, th, R, avoid = []) {
     animated.push(nightLamps(scene, R, obstacles, avoid));
     animated.push(searchlights(scene, R));
   }
+  if (th.decor === 'plasma') animated.push(decorPlasma(scene, R));
+  if (th.decor === 'blacksun') animated.push(decorBlackSun(scene, R));
   if (th.decor === 'ice') animated.push(decorIce(scene, R, obstacles, avoid));
   if (th.decor === 'atlantis') animated.push(decorAtlantis(scene, R, obstacles, avoid));
   if (th.decor === 'sun' || th.decor === 'moon') {
@@ -1480,6 +1485,109 @@ function decorGiza(scene, R, obs, avoid) {
   const moon = new THREE.Mesh(G.sphere(7, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe9eeff, fog: false }));
   moon.position.set(-50, 55, -150);
   scene.add(moon);
+}
+
+// ---- inside the dome's sun: a living floor of plasma ------------------------------------------
+// The floor boils: bright granules with dark lanes between them, slowly churning (one shader
+// over the ground). Loops of plasma arch out of the floor round the edge and pour light along
+// themselves, and photons rise from the surface everywhere.
+function decorPlasma(scene, R) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uR: { value: R } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; uniform float uR; varying vec2 vP;
+      vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+      // cells: the distance to the nearest and second-nearest moving seed
+      vec2 cells(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(float(x), float(y)), o = h2(i + g); o = 0.5 + 0.38 * sin(uTime * 0.35 + 6.2831 * o);
+          float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+        return vec2(d1, d2); }
+      void main(){
+        float r = length(vP);
+        vec2 c = cells(vP * 0.42);
+        float lane = smoothstep(0.0, 0.18, c.y - c.x);            // dark lanes between the granules
+        float gran = (1.0 - c.x * 0.9) * lane;
+        vec2 c2 = cells(vP * 1.3 + 7.0);
+        float fine = (1.0 - c2.x) * smoothstep(0.0, 0.12, c2.y - c2.x);
+        float k = gran * 0.75 + fine * 0.25;
+        vec3 col = mix(vec3(0.55, 0.12, 0.02), vec3(1.0, 0.62, 0.22), k) + vec3(1.0, 0.9, 0.6) * pow(k, 6.0) * 0.6;
+        float edge = 1.0 - smoothstep(uR - 2.0, uR + 1.0, r);
+        gl_FragColor = vec4(col * 0.42, edge * (0.35 + k * 0.4));
+      }`,
+  });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1, 96).rotateX(-Math.PI / 2), mat);
+  floor.position.y = 0.025;
+  floor.renderOrder = 0;
+  scene.add(floor);
+  // loops of plasma: arches of light rising out of the floor round the edge, light running along them
+  const loopMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; varying vec2 vUv;
+      void main(){ float flow = 0.55 + 0.45 * sin(vUv.x * 40.0 - uTime * 5.0);
+        float ends = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+        vec3 c = mix(vec3(1.0, 0.4, 0.08), vec3(1.0, 0.92, 0.7), flow);
+        gl_FragColor = vec4(c * 1.4, (0.35 + flow * 0.45) * ends); }`,
+  });
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + 0.4, r = R + rand(2, 8), span = rand(5, 9), h = rand(4, 9);
+    const c = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), t = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    const pts = [];
+    for (let k = 0; k <= 16; k++) {
+      const u = k / 16, ang = u * Math.PI;
+      pts.push(c.clone().addScaledVector(t, -Math.cos(ang) * span).setY(Math.sin(ang) * h));
+    }
+    const loop = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.32, 8, false), loopMat);
+    scene.add(loop);
+  }
+  // photons rising from the surface
+  const N = 220, pos = new Float32Array(N * 3), sp = [];
+  for (let i = 0; i < N; i++) {
+    const a = rand(0, TAU), r = Math.sqrt(Math.random()) * (R + 4);
+    pos[i * 3] = Math.cos(a) * r;
+    pos[i * 3 + 1] = rand(0, 9);
+    pos[i * 3 + 2] = Math.sin(a) * r;
+    sp.push(rand(0.8, 2.2));
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const motes = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.16, map: softDot(), color: glow(0xfff0c8, 1.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  motes.frustumCulled = false;
+  scene.add(motes);
+  return (dt, t) => {
+    mat.uniforms.uTime.value = t;
+    loopMat.uniforms.uTime.value = t;
+    for (let i = 0; i < N; i++) {
+      let y = pos[i * 3 + 1] + dt * sp[i];
+      if (y > 9) y = 0;
+      pos[i * 3 + 1] = y;
+    }
+    pg.attributes.position.needsUpdate = true;
+  };
+}
+
+// ---- inside Sol: a dark plain under a starless sky, a slow violet nebula turning far off ------
+function decorBlackSun(scene, R) {
+  const neb = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, fog: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; varying vec3 vD;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main(){
+        float a = atan(vD.z, vD.x), e = vD.y;
+        float n = n2(vec2(a * 3.0 + uTime * 0.02, e * 4.0)) * 0.6 + n2(vec2(a * 7.0 - uTime * 0.03, e * 9.0)) * 0.4;
+        float band = exp(-pow((e - 0.12) * 4.0, 2.0));
+        gl_FragColor = vec4(mix(vec3(0.25, 0.1, 0.5), vec3(0.8, 0.3, 0.6), n) * n * band * 0.45, 1.0);
+      }`,
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(160, 32, 16), neb));
+  return (dt, t) => (neb.uniforms.uTime.value = t);
 }
 
 // ---- the night: braziers and searchlights -------------------------------------------------

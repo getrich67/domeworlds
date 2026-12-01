@@ -339,6 +339,18 @@ export const THEMES = {
     ground: [0x0f3640, 0x22686a], accent: 0x5fffd8,
     hemi: [0x9ff6ff, 0x0a2228, 0.8], sun: [0xd8fff8, 1.1], decor: 'atlantis',
   },
+  // the special places: inside the dome's own sun (living plasma, rivers of photons), and Sol,
+  // the black sun (a well of night that drinks the light)
+  plasma: {
+    sky: 0x140402, fog: 0x2a0a03, fogNear: 30, fogFar: 92,
+    ground: [0x5a1c06, 0x9a4410], accent: 0xffe08a,
+    hemi: [0xffd8a0, 0x3a1004, 0.95], sun: [0xfff0d0, 1.15], decor: 'plasma',
+  },
+  blacksun: {
+    sky: 0x030108, fog: 0x0a0514, fogNear: 30, fogFar: 92,
+    ground: [0x1e1630, 0x3c2e52], accent: 0xb48cff,
+    hemi: [0x9a80ff, 0x0a0614, 0.9], sun: [0xd8c8ff, 1.05], decor: 'blacksun',
+  },
   // the luminaries: inside a world's Sun, inside its Moon
   sun: {
     sky: 0x1c0804, fog: 0x3c1606, fogNear: 30, fogFar: 92,
@@ -578,6 +590,35 @@ export const MISSIONS = {
       { t: 35, type: 'runner' },
       { t: 48, type: 'gemrain' },
     ],
+  },
+  // ---- the special stages: inside the dome's own sun and inside Sol. Each plays by a rule found
+  // nowhere else, the hero takes an ascended form there, and each pays a lasting gift on its first
+  // win (they do not count toward the Source)
+  CS: {
+    id: 'CS', world: 'core', num: 1, tier: 2, special: 'sun', name: 'The Photon Storm', theme: 'plasma', hpMul: 1.25, requires: 'E1',
+    brief: 'Inside the sun at the top of the dome, light is born. Gather it while plasma flares rake the floor.',
+    obj: { type: 'photons', need: 40, par: [150, 200] }, goal: 'Gather 40 photons while plasma flares sweep the floor · ★★★ under 2:30',
+    shard: '+8% move speed in every battle', form: 'solar', elites: ['flamer', 'flare'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { flare: 0.45, swarmer: 0.35, flamer: 0.2 } },
+      { t: 40, rate: 1.8, mix: { flare: 0.4, swarmer: 0.25, flamer: 0.2, exploder: 0.15 } },
+      { t: 90, rate: 2.3, mix: { flare: 0.4, swarmer: 0.2, flamer: 0.25, exploder: 0.15 } },
+    ],
+    portals: [],
+    events: [{ t: 55, type: 'gemrain' }, { t: 100, type: 'runner' }],
+  },
+  SH: {
+    id: 'SH', world: 'sol', num: 1, tier: 2, special: 'sol', name: 'The Event Horizon', theme: 'blacksun', hpMul: 1.25, requires: 'E2',
+    brief: 'Sol pulls at everything. Lure the swarm into the black sun, and do not follow it in.',
+    obj: { type: 'horizon', need: 120, wake: 30 }, goal: 'Lure 120 foes into the black sun, then outlast its waking', start: [0, 16],
+    shard: '+20 health in every battle', form: 'eclipse', elites: ['brute', 'scaleling'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { scaleling: 0.6, swarmer: 0.25, drone: 0.15 } },
+      { t: 35, rate: 2.1, mix: { scaleling: 0.45, swarmer: 0.25, brute: 0.1, drone: 0.2 } },
+      { t: 80, rate: 2.6, mix: { scaleling: 0.4, swarmer: 0.25, brute: 0.12, spitter: 0.08, drone: 0.15 } },
+    ],
+    portals: [],
+    events: [{ t: 40, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 75, type: 'gemrain' }],
   },
   // ---- hidden stages: found under the fog of Earth's map (they do not count toward the Source)
   ER: {

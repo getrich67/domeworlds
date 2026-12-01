@@ -7,6 +7,7 @@ import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
 import * as BFX from './bossfx.js';
+import { makeSpecial } from './special.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
@@ -123,6 +124,9 @@ export class Mission {
     // the luminary shards you have earned stay with you
     if ((app.save.stars.ES || 0) > 0) this.base.dmg *= 1.1;
     if ((app.save.stars.EM || 0) > 0) this.base.maxHp += 15;
+    // and the shards of the special places
+    if ((app.save.stars.CS || 0) > 0) this.base.speed *= 1.08;
+    if ((app.save.stars.SH || 0) > 0) this.base.maxHp += 20;
     // and so do the gifts of the sanctums you have solved
     const solved = app.save.solved || [];
     if (solved.includes('earth:seed')) this.base.pickR *= 1.15;
@@ -458,6 +462,8 @@ export class Mission {
     for (const o of this.arena.casters) o.castShadow = true;
     this.applyShadows(this.app.quality === 'high');
     this.buildObjective();
+    // a special stage's own rule (special.js): the black sun's pull, the photon storm
+    this.special = makeSpecial(this);
   }
 
   // Mars: the vents to seal up Olympus, the light gates down Valles Marineris, and an arrow
@@ -742,6 +748,7 @@ export class Mission {
     this.warn.update(dt);
     this.updateBastion(dt);
     this.updateTrait(dt);
+    if (this.special) this.special.update(dt);
     this.updateShots(dt);
     this.endShots();
     this.updateEBullets(dt);
@@ -904,6 +911,7 @@ export class Mission {
     }
     P.x += P.vx * dt;
     P.z += P.vz * dt;
+    if (this.special && this.special.pullPlayer) this.special.pullPlayer(P, dt);
     const r = Math.hypot(P.x, P.z);
     if (r > ARENA_R - 1) {
       P.x *= (ARENA_R - 1) / r;
@@ -2023,6 +2031,7 @@ export class Mission {
   }
 
   spawnRate(dt, rate, mix) {
+    if (this.noSpawn) return; // (the black sun awake: nothing more comes)
     // pressure keeps building through the mission, and harder modes spawn more
     if (this.phase === 'play') rate *= this.diff.spawn * this.tier.spawn * (1 + this.t / 240);
     this.spawnAcc += rate * dt;
@@ -2076,6 +2085,7 @@ export class Mission {
   }
 
   runEvent(ev) {
+    if (this.noSpawn) return;
     const P = this.player;
     if (['runner', 'gemrain', 'meteors', 'pod'].includes(ev.type)) {
       this.twists.start(ev.type);
@@ -2391,6 +2401,7 @@ export class Mission {
       }
       e.x += (e.vx + e.kx) * dt;
       e.z += (e.vz + e.kz) * dt;
+      if (this.special && this.special.pullFoe) this.special.pullFoe(e, dt);
       const kd = Math.exp(-dt * 7);
       e.kx *= kd;
       e.kz *= kd;
@@ -4021,6 +4032,10 @@ export class Mission {
 
   checkObjective() {
     const o = this.def.obj;
+    if (this.special) {
+      this.special.check();
+      return;
+    }
     if (o.type === 'endless') {
       // no end but the hero's: a guardian every so often, each a little tougher
       if (this.boss && !this.boss.dead) return;
@@ -4079,6 +4094,7 @@ export class Mission {
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
     if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + B.name;
+    if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
@@ -4181,6 +4197,7 @@ export class Mission {
     this.hero.fall = 0;
     this.hero.parts.ring.material.opacity = 0.5;
     for (const es of this.essences) if (es.mode === 'ascend') es.done = true; // the light comes back
+    if (this.special && this.special.onRevive) this.special.onRevive();
     this.hp = Math.round(this.stats.maxHp * 0.6);
     if (this.beacon && this.beacon.hp <= 0) this.beacon.hp = this.beacon.max * 0.4;
     this.solarFlash(true);
@@ -4388,6 +4405,7 @@ export class Mission {
       } else if (o.type === 'endless') {
         progress = { label: `Held out ${fmtTime(this.t)} · ${this.bossKills} ${this.bossKills === 1 ? "guardian" : "guardians"} down`, v: 1 };
       } else progress = { label: `Held out ${Math.floor(this.t / 60)}:${String(Math.floor(this.t % 60)).padStart(2, '0')} of ${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}`, v: clamp(this.t / o.time, 0, 1) };
+      if (this.special) progress = this.special.progress();
       const tips = [
         'Max a weapon and own its partner passive to EVOLVE it.',
         'Golden elites drop treasure chests — hunt them down.',

@@ -659,8 +659,8 @@ class App {
     const unlocked = S.heroes.filter((id) => !heroesBefore.includes(id)).map((id) => HEROES[id]);
     S.lastSeen = Date.now();
     Save.save();
-    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode);
-    const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden || M.mode ? undefined : order[order.indexOf(r.id) + 1];
+    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode && !MISSIONS[k].special);
+    const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden || MISSIONS[r.id].special || M.mode ? undefined : order[order.indexOf(r.id) + 1];
     let actions = [];
     if (daily) actions = [
       { label: 'Play again', primary: true, fn: () => this.startMission('DAILY') },
@@ -796,6 +796,7 @@ class App {
     if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free — the Mantid hive falls silent', 4.5), 600);
+    else if (firstClear && MISSIONS[r.id].special) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].hidden) setTimeout(() => this.ui.toast(`✦ <b>${MISSIONS[r.id].name}</b> is cleared. The grid grows brighter.`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].num === 1 && !MISSIONS[r.id].trial) setTimeout(() => this.ui.toast('The grid lights up: <b>two roads</b> open from here. Choose your way.', 4.5), 600);
