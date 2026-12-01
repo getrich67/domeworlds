@@ -423,7 +423,28 @@ export class Mission {
     this.fireWarnB = add(new Batch(secGeo, warnMat, 24));
     this.firePudB = add(new Batch(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), addMat(0xff6a1a, 1.6, 0.5), 80));
     this.powB = add(new Batch(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 8, true));
-    this.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.15, 24, 16), addMat(0x9fd8ff, 1.3, 0.22));
+    // the shield round the hero (the Light Shield, and Kael's Sun Bastion in gold): an energy shell,
+    // clear in the middle and bright at its rim, a faint lattice over it and a band of light
+    // sweeping up it (a plain glowing ball read as a bubble over the hero)
+    this.shieldMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(0x9fd8ff) }, uA: { value: 1 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){
+          vec3 p = normalize(vP);
+          float fr = pow(1.0 - abs(dot(normalize(vN), vV)), 2.8);
+          float lon = atan(p.z, p.x) * 1.9099 + uTime * 0.25, lat = asin(clamp(p.y, -1.0, 1.0)) * 3.8197;
+          vec2 g = abs(fract(vec2(lon * 2.0, lat * 1.5)) - 0.5);
+          float lat_ = 1.0 - smoothstep(0.0, 0.05, min(g.x, g.y));
+          float sweep = exp(-pow((p.y - (fract(uTime * 0.55) * 2.6 - 1.3)) * 5.0, 2.0));
+          float a = (fr * 0.8 + lat_ * 0.1 * (0.35 + fr) + sweep * (0.08 + fr * 0.25)) * uA;
+          gl_FragColor = vec4(uC * (1.1 + fr * 0.8 + sweep * 0.6), a);
+        }`,
+    });
+    this.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.25, 40, 24), this.shieldMat);
     this.shieldMesh.visible = false;
     sc.add(this.shieldMesh);
     this.beams = [];
@@ -5082,9 +5103,15 @@ export class Mission {
     this.powB.end();
     this.shieldMesh.visible = this.powers.shield > 0;
     if (this.shieldMesh.visible) {
-      this.shieldMesh.position.set(P.x, 1.0, P.z);
-      this.shieldMesh.scale.setScalar(1 + Math.sin(this.clock * 6) * 0.04);
-    }
+      const left = this.powers.shield, U = this.shieldMat.uniforms;
+      // gold while the Sun Bastion holds, else the Light Shield's blue; it opens and fades softly
+      this.shieldOn = Math.min(1, (this.shieldOn || 0) + dt * 6);
+      U.uTime.value = this.clock;
+      U.uC.value.set(this.bastionT > 0 ? 0xffc061 : 0x9fd8ff);
+      U.uA.value = Math.min(1, left / 0.4) * this.shieldOn;
+      this.shieldMesh.position.set(P.x, 0.95, P.z);
+      this.shieldMesh.scale.setScalar((0.7 + 0.3 * easeOut(this.shieldOn)) * (1 + Math.sin(this.clock * 4) * 0.02));
+    } else this.shieldOn = 0;
 
     this.xpB.begin();
     this.cryB.begin();
