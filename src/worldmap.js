@@ -10,6 +10,7 @@ import { outerInfo } from './outer.js';
 import { crystalCluster, crystalMaterial } from './crystal.js';
 import { heartbeat } from './solheart.js';
 import { makeLightPath } from './lightpath.js';
+import { makeRelic, relicTheme } from './relic.js';
 
 const W = 800; // the map is W × W world units
 const HALF = W / 2;
@@ -715,20 +716,30 @@ export class WorldMap {
 
     if (this.O) this.themeLandmarks(this.O.T);
 
-    // mission sites: a ring of light on the ground and a gem floating over it, joined by roads
+    // mission sites: each world's relic on its dais (see relic.js), joined by roads
     const w = this.w;
+    const siteXZ = (mid) => {
+      if (this.P.sites && this.P.sites[mid]) return geo(...this.P.sites[mid]);
+      // in the region the stage belongs to, a little off its name
+      const SR = this.P.stageRegions || {};
+      const R = this.P.regions.find((g) => g[0] === SR[mid]) || this.P.regions[0];
+      return posOf(R[1] + 0.07, R[2] + 0.07);
+    };
+    // a sealed world's relics are already there, asleep: something waits at each of its stages
+    this.sleepers = [];
+    if (w.missions && !w.open && !this.O) {
+      for (const mid of w.missions) {
+        const [x, z] = siteXZ(mid);
+        const r = makeRelic(this.relicTheme(), x, z, (a, b) => this.heightAt(a, b));
+        this.scene.add(r.group);
+        this.sleepers.push(r);
+      }
+    }
     if (w.missions && w.open) {
       for (const mid of w.missions) {
-        let x, z;
-        if (this.P.sites && this.P.sites[mid]) [x, z] = geo(...this.P.sites[mid]);
-        else {
-          // in the region the stage belongs to, a little off its name
-          const SR = this.P.stageRegions || {};
-          const R = this.P.regions.find((g) => g[0] === SR[mid]) || this.P.regions[0];
-          [x, z] = posOf(R[1] + 0.07, R[2] + 0.07);
-        }
+        const [x, z] = siteXZ(mid);
         const pin = this.makePin(mid, x, z);
-        this.label(MISSIONS[mid].name, x, z, 'site', pin.p.y + 44, { mid });
+        this.label(MISSIONS[mid].name, x, z, 'site', pin.p.y + 27, { mid });
       }
       // ley lines of the grid: each stage joined to the one that opens it; a pulse of light runs
       // along a line once its first stage is cleared (gold once both ends are)
@@ -757,29 +768,18 @@ export class WorldMap {
     }
   }
 
-  // a stage's marker: a ring of light on the ground (with a pulse running out of it), a slim
-  // thread of light that fades upward, and a gem floating over it
-  makePin(mid, x, z, col = 0x6fe7ff) {
-    const y = Math.max(0, this.heightAt(x, z));
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    const flat = (r0, r1) => new THREE.RingGeometry(r0, r1, 56).rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: glow(col, 1.6), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(flat(4.4, 5.3), ringMat);
-    ring.position.y = 1.2;
-    const pulseMat = ringMat.clone();
-    const pulse = new THREE.Mesh(flat(4.7, 5.1), pulseMat);
-    pulse.position.y = 1.3;
-    const beamMat = new THREE.MeshBasicMaterial({ color: glow(col, 1.4), transparent: true, opacity: 0.55, alphaMap: threadFade(), blending: THREE.AdditiveBlending, depthWrite: false });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 30, 10, 1, true), beamMat);
-    beam.position.y = 15;
-    const gemMat = new THREE.MeshBasicMaterial({ color: glow(col, 2.6) });
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(2.3, 0), gemMat);
-    gem.scale.y = 1.6;
-    gem.position.y = 32;
-    g.add(ring, pulse, beam, gem);
-    this.scene.add(g);
-    const pin = { mid, p: new THREE.Vector3(x, y, z), g, gem, gemMat, beamMat, ringMat, pulse, pulseMat, ph: Math.random() };
+  // this world's relic (Earth, Mars and the Moon have their own; any other world a crystal in its
+  // own colour)
+  relicTheme() {
+    const col = this.w.color ?? (this.O ? this.O.T.pal[4] : this.id === 'sol' ? SOL_PAL[4] : this.pal()[4]);
+    return relicTheme(this.O ? 'outer' : this.id, col);
+  }
+
+  // a stage's marker: the world's relic on its dais (col: a hidden stage's own colour)
+  makePin(mid, x, z, col) {
+    const relic = makeRelic(this.relicTheme(), x, z, (a, b) => this.heightAt(a, b));
+    this.scene.add(relic.group);
+    const pin = { mid, p: new THREE.Vector3(x, relic.top, z), g: relic.group, relic, accent: col, ph: Math.random() };
     this.pins.push(pin);
     return pin;
   }
@@ -988,7 +988,7 @@ export class WorldMap {
     if (M) {
       const pin = this.makePin(H.id, site.x, site.z, site.col);
       pin.col = site.col;
-      this.label('✦ ' + M.name, site.x, site.z, 'site secret', y + 44, { mid: H.id });
+      this.label('✦ ' + M.name, site.x, site.z, 'site secret', pin.p.y + 27, { mid: H.id });
     } else {
       const g = new THREE.Group();
       g.position.set(site.x, y, site.z);
@@ -1510,23 +1510,15 @@ export class WorldMap {
         }
       }
     }
+    // the relics: asleep until their stage opens, awake in the world's aura, gold once won
+    const dbh = this.app.renderer.getDrawingBufferSize(this._dbs || (this._dbs = new THREE.Vector2())).y;
     for (const p of this.pins) {
       const M = MISSIONS[p.mid];
       const open = !M.requires || (this.app.save.stars[M.requires] || 0) > 0;
       const cleared = (this.app.save.stars[p.mid] || 0) > 0;
-      const col = cleared ? 0xffd27a : p.col || (open ? 0x6fe7ff : 0x6a7088);
-      const chosen = this.app.selMission === p.mid;
-      p.gemMat.color.set(col).multiplyScalar(open ? 2.6 : 0.9);
-      p.beamMat.color.set(col).multiplyScalar(open ? 1.4 : 0.6);
-      p.ringMat.color.set(col).multiplyScalar(open ? 1.7 : 0.7);
-      p.gem.rotation.y += dt * (chosen ? 3 : 1);
-      p.gem.position.y = 32 + Math.sin(t * 1.6 + p.ph * 6) * 1.2;
-      // a ring of light runs out over the ground, faster round the chosen stage
-      const k = (t * (chosen ? 0.9 : 0.45) + p.ph) % 1;
-      p.pulse.scale.setScalar(1 + k * (chosen ? 2.2 : 1.4));
-      p.pulseMat.color.set(col).multiplyScalar(open ? 1.5 : 0.5);
-      p.pulseMat.opacity = (1 - k) * 0.85;
+      p.relic.update(t, dt, cleared ? 'won' : open ? 'open' : 'locked', this.app.selMission === p.mid, dbh, p.accent);
     }
+    for (const r of this.sleepers || []) r.update(t, dt, 'sealed', false, dbh);
     // the light-ship drifts over the land
     const a = t * 0.12;
     this.ship.position.set(Math.cos(a) * HALF * 0.35, 45, Math.sin(a) * HALF * 0.35);
