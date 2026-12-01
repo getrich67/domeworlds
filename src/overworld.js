@@ -2692,19 +2692,39 @@ export class Overworld {
   // the Source like the petals of a flower, each on its own thread.
   buildCosmos() {
     const top = this.srcView.top, C = this.uniCentre, g = new THREE.Group();
-    const K = { g, mats: [], points: [], u: 0, others: [] };
+    const K = { g, mats: [], points: [], u: 0, others: [], auras: [], spin: [] };
     this.cosmos = K;
-    const bubble = (pos, R, col) => {
+    // each universe: a bubble of light with a grid of light on it (meridians and parallels, like
+    // the domes' glass, drawn thin and even at any distance), turning slowly, a brighter band
+    // sweeping round it; and a soft aura of its own colour round it
+    const bubble = (pos, R, col, grid = 1) => {
       const m = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
-        uniforms: { uC: { value: new THREE.Color(col) }, uA: { value: 0 } },
-        vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
-        fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0); gl_FragColor = vec4(uC * (0.025 + f * 0.85) * uA, 1.0); }',
+        uniforms: { uC: { value: new THREE.Color(col) }, uA: { value: 0 }, uTime: { value: 0 }, uG: { value: grid }, uPh: { value: Math.random() * 6.28 } },
+        vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader: `uniform vec3 uC; uniform float uA; uniform float uTime; uniform float uG; uniform float uPh; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+          void main(){
+            float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+            float lon = atan(vP.z, vP.x), lat = asin(clamp(vP.y, -1.0, 1.0));
+            vec2 q = vec2(lon / 6.2832 * 18.0, lat / 3.1416 * 10.0);
+            vec2 d = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-4));
+            float line = (1.0 - min(min(d.x, d.y), 1.0)) * smoothstep(1.0, 0.86, abs(vP.y)); // (thin at the poles)
+            float sweep = pow(max(0.0, sin(lon - uTime * 0.35 + uPh)), 10.0);
+            float grid = line * (0.12 + f * 0.5 + sweep * 0.55) * uG;
+            gl_FragColor = vec4(uC * (0.025 + f * 0.85 + grid * 1.6) * uA, 1.0);
+          }`,
       });
       K.mats.push(m);
       const b = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), m);
       b.position.copy(pos);
+      b.rotation.set(rand(-0.3, 0.3), rand(0, 6.28), rand(-0.3, 0.3));
       g.add(b);
+      K.spin.push({ b, sp: rand(0.03, 0.06) * (Math.random() < 0.5 ? -1 : 1) });
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(col, 1.1), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      aura.scale.setScalar(R * 3.4);
+      aura.position.copy(pos);
+      g.add(aura);
+      K.auras.push({ s: aura, R, ph: Math.random() * 6.28 });
       return b;
     };
     const glints = (pos, R, cols, n) => {
@@ -2742,7 +2762,7 @@ export class Overworld {
     };
     // our own universe: every dome in one bubble
     const ourR = 330;
-    K.ours = bubble(C.clone(), ourR, 0x8fd8ff);
+    K.ours = bubble(C.clone(), ourR, 0x8fd8ff, 0.55); // (a fainter grid: the domes inside show through)
     // the others, round the Source like petals
     const others = [
       [0xff7ab0, 190], [0xffd27a, 220], [0x7affc8, 170], [0xb08aff, 230], [0xff9a5a, 160], [0x7fb8ff, 210], [0xe0a0ff, 180],
@@ -2795,6 +2815,12 @@ export class Overworld {
       if (m.uniforms.uTime) m.uniforms.uTime.value = t;
     }
     for (const p of K.points) p.opacity = u;
+    // the auras breathe slowly, each in its own time; the grids turn
+    for (const A of K.auras) {
+      A.s.material.opacity = u * (0.3 + Math.sin(t * 0.5 + A.ph) * 0.06);
+      A.s.scale.setScalar(A.R * (3.4 + Math.sin(t * 0.5 + A.ph) * 0.12));
+    }
+    for (const S of K.spin) S.b.rotation.y += dt * S.sp;
     K.halo.material.opacity = u * 0.32;
     K.g.rotation.set(0, 0, 0);
     this.nameCosmos();
