@@ -859,10 +859,10 @@ export const MISSIONS = {
     elites: ['corsair', 'guard'],
     waves: [
       { t: 0, rate: 1.15, mix: { corsair: 0.85, swarmer: 0.15 } },
-      { t: 20, rate: 1.65, mix: { corsair: 0.62, spitter: 0.12, swarmer: 0.1, drone: 0.1, warden: 0.06 } },
-      { t: 50, rate: 2.1, mix: { corsair: 0.54, spitter: 0.12, drone: 0.12, exploder: 0.08, swarmer: 0.08, warden: 0.06 } },
-      { t: 85, rate: 2.5, mix: { corsair: 0.48, spitter: 0.12, drone: 0.12, exploder: 0.1, guard: 0.1, warden: 0.08 } },
-      { t: 120, rate: 2.8, mix: { corsair: 0.44, spitter: 0.12, drone: 0.14, exploder: 0.1, guard: 0.12, warden: 0.08 } },
+      { t: 20, rate: 1.65, mix: { corsair: 0.62, spitter: 0.12, swarmer: 0.1, drone: 0.1, warden: 0.04 } },
+      { t: 50, rate: 2.1, mix: { corsair: 0.54, spitter: 0.12, drone: 0.12, exploder: 0.08, swarmer: 0.08, warden: 0.04 } },
+      { t: 85, rate: 2.5, mix: { corsair: 0.48, spitter: 0.12, drone: 0.12, exploder: 0.1, guard: 0.1, warden: 0.04 } },
+      { t: 120, rate: 2.8, mix: { corsair: 0.44, spitter: 0.12, drone: 0.14, exploder: 0.1, guard: 0.12, warden: 0.04 } },
     ],
     portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
     events: [
@@ -884,9 +884,9 @@ export const MISSIONS = {
     start: [0, 26], elites: ['corsair', 'guard'],
     waves: [
       { t: 0, rate: 1.2, mix: { corsair: 0.82, drone: 0.18 } },
-      { t: 25, rate: 1.7, mix: { corsair: 0.6, drone: 0.16, spitter: 0.12, warden: 0.06, swarmer: 0.06 } },
-      { t: 60, rate: 2.15, mix: { corsair: 0.52, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.07, guard: 0.05 } },
-      { t: 100, rate: 2.55, mix: { corsair: 0.46, drone: 0.16, spitter: 0.12, exploder: 0.1, warden: 0.08, guard: 0.08 } },
+      { t: 25, rate: 1.7, mix: { corsair: 0.6, drone: 0.16, spitter: 0.12, warden: 0.04, swarmer: 0.06 } },
+      { t: 60, rate: 2.15, mix: { corsair: 0.52, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.04, guard: 0.05 } },
+      { t: 100, rate: 2.55, mix: { corsair: 0.46, drone: 0.16, spitter: 0.12, exploder: 0.1, warden: 0.04, guard: 0.08 } },
     ],
     portals: [[[-26, 12], [25, 2]]],
     events: [
@@ -906,7 +906,7 @@ export const MISSIONS = {
     mini: { at: 22, kind: 'warlord' }, elites: ['corsair', 'guard'],
     waves: [
       { t: 0, rate: 1.5, mix: { corsair: 0.72, drone: 0.16, swarmer: 0.12 } },
-      { t: 20, rate: 2.2, mix: { corsair: 0.5, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.07, guard: 0.07 } },
+      { t: 20, rate: 2.2, mix: { corsair: 0.5, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.04, guard: 0.07 } },
       { t: 50, rate: 1.2, mix: { corsair: 0.62, drone: 0.22, swarmer: 0.16 } },
     ],
     portals: [[[-24, -10], [22, 14]]],

@@ -2168,6 +2168,8 @@ export class Mission {
 
   spawn(type, x, z) {
     if (this.duel && this.duel.on) return null; // a duel: nothing else joins the fight
+    // no more than two wardens at once (more domes would hide the fight)
+    if (type === 'warden' && this.wardens && this.wardens.length >= 2) type = 'corsair';
     const P = this.player;
     let raider = false;
     if (x === undefined) {
@@ -2376,7 +2378,7 @@ export class Mission {
         }
       } else if (e.type === 'warden') {
         // a warden hangs back behind the swarm its dome shields
-        const want = d > 7.5 ? 1 : d < 5 ? -0.6 : 0;
+        const want = d > 6.5 ? 1 : d < 4.5 ? -0.6 : 0;
         const s = Math.sin(e.phase * 0.25) > 0 ? 1 : -1;
         ux = dx * want - dz * 0.4 * s;
         uz = dz * want + dx * 0.4 * s;

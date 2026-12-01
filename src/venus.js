@@ -90,7 +90,7 @@ export function makeWardDomes(scene, n = 10) {
       void main(){
         float fr = pow(1.0 - abs(dot(normalize(vN), vV)), 2.2);
         float band = smoothstep(0.9, 1.0, sin(vY * 9.0 - uTime * 4.0));
-        gl_FragColor = vec4(uC * 1.3, fr * 0.38 + band * 0.1 + 0.02);
+        gl_FragColor = vec4(uC * 1.2, fr * 0.24 + band * 0.07 + 0.012);
       }`,
   });
   const ringMat = new THREE.MeshBasicMaterial({ color: glow(OR.light, 1.6), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
