@@ -2,7 +2,7 @@ import { RUBY, RUBY_PACKS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay } from 
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -172,7 +172,7 @@ export class UI {
         <div class="btns"><button class="btn primary" id="guideClose">Got it</button></div>
       </div></div>
       <div class="layer modal hidden" id="goalsP"><div class="panel goalsp">
-        <h2>GOALS</h2>
+        <h2 id="goalsTitle">GOALS</h2>
         <div id="goalsBody"></div>
         <div class="btns"><button class="btn" id="goalsGuide">How power works</button><button class="btn primary" id="goalsClose">Done</button></div>
       </div></div>
@@ -1682,7 +1682,9 @@ export class UI {
   }
 
   // Goals: the nearest ones first, each with its progress and what it pays
-  openGoals() {
+  openGoals(tab = 'goals') {
+    if (tab === 'coll') return this.openCollection();
+    $('goalsTitle').textContent = 'GOALS';
     const S = this.app.save;
     const rows = GOALS.map((g) => {
       const v = Goals.value(g, S), n = g.n || 1, done = S.goals.includes(g.id);
@@ -1695,10 +1697,44 @@ export class UI {
         <small>${r.g.desc}</small>
         ${r.done ? '' : `<div class="gbar"><i style="width:${Math.round((r.v / r.n) * 100)}%"></i></div><small class="gnum">${fmtNum(Math.floor(r.v))} / ${fmtNum(r.n)}</small>`}
       </div>`;
-    $('goalsBody').innerHTML = `<p class="muted">${done.length} of ${GOALS.length} done · goals pay crystals and rubies, and open new weapons</p>
+    $('goalsBody').innerHTML = `${this.goalTabs('goals')}<p class="muted">${done.length} of ${GOALS.length} done · goals pay crystals and rubies, and open new weapons</p>
       <div class="glist">${open.map(row).join('')}</div>
       ${done.length ? `<div class="label">Done</div><div class="glist">${done.map(row).join('')}</div>` : ''}`;
+    this.wireGoalTabs();
     this.show('goalsP');
+  }
+
+  goalTabs(on) {
+    return `<div class="btabs">${[['goals', 'Goals'], ['coll', 'Collection']].map(([k, l]) => `<button class="btab ${k === on ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>`;
+  }
+
+  // the collection: every weapon, evolution, foe, boss and hero, and which of them this player
+  // has met (the rest show as ???)
+  openCollection() {
+    const S = this.app.save, C = S.seen;
+    const card = (have, color, icon, name, small) => `<div class="ccard ${have ? '' : 'unseen'}" style="--c:${have ? color : '#55607a'}"><i>${have ? icon : '?'}</i><b>${have ? esc(name) : '???'}</b><small>${have ? small : 'Not met yet'}</small></div>`;
+    const W = Object.entries(WEAPONS);
+    const weapons = W.map(([id, w]) => card(C.w.includes(id), w.color, w.icon, w.name, C.x.includes(id) && w.evo ? 'Evolved: ' + esc(w.evo.name) : esc(w.desc || ''))).join('');
+    const evos = W.filter(([, w]) => w.evo).map(([id, w]) => card(C.x.includes(id), '#ffc94d', '✦', w.evo.name, 'From ' + esc(w.name))).join('');
+    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
+    const bosses = Object.entries(BOSSES).map(([id, b]) => card(C.b.includes(id), '#ff9a5a', '☠', b.name.charAt(0) + b.name.slice(1).toLowerCase(), esc(b.sub))).join('');
+    const heroes = Object.values(HEROES).map((h) => card(S.heroes.includes(h.id), h.color, '★', h.name, esc(h.title))).join('');
+    const n = (a, t) => `${a.filter((x) => t[x]).length}/${Object.keys(t).length}`;
+    const evoTotal = W.filter(([, w]) => w.evo).length;
+    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent'));
+    $('goalsBody').innerHTML = `${this.goalTabs('coll')}
+      <p class="muted">Everything you have met on your journey. The rest waits out there.</p>
+      <div class="label">Heroes · ${S.heroes.length}/${Object.keys(HEROES).length}</div><div class="cgrid">${heroes}</div>
+      <div class="label">Weapons · ${n(C.w, WEAPONS)}</div><div class="cgrid">${weapons}</div>
+      <div class="label">Evolutions · ${C.x.filter((x) => WEAPONS[x] && WEAPONS[x].evo).length}/${evoTotal}</div><div class="cgrid">${evos}</div>
+      <div class="label">Foes · ${n(C.e, foeTable)}</div><div class="cgrid">${foes}</div>
+      <div class="label">Bosses · ${n(C.b, BOSSES)}</div><div class="cgrid">${bosses}</div>`;
+    $('goalsTitle').textContent = 'COLLECTION';
+    this.wireGoalTabs();
+    this.show('goalsP');
+  }
+  wireGoalTabs() {
+    $('goalsBody').querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => this.openGoals(b.dataset.g)));
   }
 
   // the Store: heroes and costumes for rubies; ruby packs (closed until payments are set up)

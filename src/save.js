@@ -1,6 +1,6 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK, GOALS, WEAPONS, COSTUMES } from './data.js';
+import { MISSIONS, HEROES, ARK, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES } from './data.js';
 import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
@@ -18,6 +18,8 @@ const fresh = () => ({
   rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '',
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
+  // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
+  seen: { w: [], x: [], e: [], b: [] },
   life: {}, goals: [], weaponsOpen: [], goalsInit: 0, // lifetime tallies, goals met, weapons opened by goals // the rare currency, what it bought, which firsts paid out
   codeAt: 0, nudgeAt: 0, // this device: last backup code copied, last "keep it safe" reminder
   updated: 0,
@@ -136,6 +138,9 @@ export function sanitize(d) {
   if (d.dailyBest && isDay(d.dailyBest.day)) f.dailyBest = { day: d.dailyBest.day, score: int(d.dailyBest.score, 0, 5e6) };
   f.dailyStreak = int(d.dailyStreak, 0, 1e5);
   f.dailyLast = isDay(d.dailyLast) ? d.dailyLast : '';
+  const known = (a, table) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && table[x]))] : []);
+  const sn = d.seen && typeof d.seen === 'object' ? d.seen : {};
+  f.seen = { w: known(sn.w, WEAPONS), x: known(sn.x, WEAPONS), e: known(sn.e, ENEMIES), b: known(sn.b, BOSSES) };
   f.nudgeAt = int(d.nudgeAt, 0, Date.now());
   f.updated = int(d.updated, 0, Date.now());
   f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
@@ -203,6 +208,8 @@ export function merge(a, b) {
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
   out.nick = a.nick || b.nick;
+  out.seen = {};
+  for (const k of ['w', 'x', 'e', 'b']) out.seen[k] = [...new Set([...a.seen[k], ...b.seen[k]])];
   const ab = a.dailyBest, bb = b.dailyBest;
   out.dailyBest = ab.day === bb.day ? { day: ab.day, score: Math.max(ab.score, bb.score) } : { ...(ab.day > bb.day ? ab : bb) };
   // the streak belongs to the copy that played the Daily most recently
@@ -235,7 +242,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

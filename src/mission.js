@@ -170,6 +170,9 @@ export class Mission {
     this.floaters = [];
     this.weapons = { ...this.heroDef.start };
     if (mods.includes('armory') && this.def.armory) this.weapons[this.def.armory] = (this.weapons[this.def.armory] || 0) + 1;
+    const seen = app.save.seen;
+    this.seenSets = { w: new Set(seen.w), x: new Set(seen.x), e: new Set(seen.e), b: new Set(seen.b) };
+    for (const w in this.weapons) this.note('w', w);
     this.passives = {};
     this.recalc();
     this.hp = this.stats.maxHp;
@@ -2421,9 +2424,18 @@ export class Mission {
     else this.app.sfx.play('hit');
   }
 
+  // the collection: the first time this player meets something, it is written into their save
+  note(kind, id) {
+    const set = this.seenSets && this.seenSets[kind];
+    if (!set || set.has(id)) return;
+    set.add(id);
+    this.app.save.seen[kind].push(id);
+  }
+
   kill(e, drops) {
     if (e.dead) return;
     e.dead = true;
+    this.note('e', e.type);
     if (e.type === 'vent' && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
@@ -3518,6 +3530,7 @@ export class Mission {
       B.hp = 0;
       B.dead = true;
       this.bossKills++;
+      if (!B.mini) this.note('b', B.kind);
       B.active = false;
       B.beam = null;
       this.shake = 1.2;
@@ -3826,6 +3839,7 @@ export class Mission {
   applyUpgrade(c) {
     if (c.kind === 'evo') {
       this.weapons[c.id] = 6;
+      this.note('x', c.id);
       this.evolutions++;
       this.kick(0.14);
       this.shake = Math.max(this.shake, 0.55);
@@ -3836,7 +3850,10 @@ export class Mission {
       this.app.sfx.play('evolve');
       this.app.ui.banner('EVOLUTION!', WEAPONS[c.id].evo.name, 2.2);
       this.app.sfx.announce('evolve', 7);
-    } else if (c.kind === 'w') this.weapons[c.id] = c.level;
+    } else if (c.kind === 'w') {
+      this.weapons[c.id] = c.level;
+      this.note('w', c.id);
+    }
     if (c.kind === 'w' || c.kind === 'evo') this.checkSynergies();
     setTimeout(() => this.checkGodMode(), 0);
     if (c.kind === 'p') {

@@ -1195,3 +1195,12 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .bpick select { font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: #0d1632; color: #fff; max-width: 100%; }
 .bdiff { display: flex; gap: 6px; }
 .brow .hdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+
+/* the collection */
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0 12px; }
+.ccard { display: grid; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 7px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); text-align: left; }
+.ccard i { grid-row: span 2; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-style: normal; font-weight: 900; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.ccard b { font-size: 12.5px; line-height: 1.2; }
+.ccard small { font-size: 10.5px; color: #9fb3d4; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ccard.unseen { opacity: 0.55; }
+@media (max-width: 420px) { .cgrid { grid-template-columns: 1fr 1fr; } }

@@ -41,6 +41,7 @@ class App {
     this.preGoals = Goals.init(this.save);
     // goals added since the last visit that are already met (a new hero, say) are paid now
     this.preGoals.push(...Goals.check(this.save));
+    this.seedCollection();
     if (this.preGoals.length) Save.save();
     // anonymous play statistics (see telemetry.js): before the first run, so a new player counts as new
     Tel.start(this.save);
@@ -687,6 +688,23 @@ class App {
       if (daily) this.submitDaily(r);
       else if (r.won && !M.mode) this.submitClear(r);
     });
+  }
+
+  // the collection, for players from before it: their heroes' weapons, and the bosses of every
+  // stage they have won
+  seedCollection() {
+    const S = this.save, C = S.seen;
+    if (C.w.length || C.b.length || !S.runs) return;
+    for (const h of S.heroes) for (const w in HEROES[h].start) if (!C.w.includes(w)) C.w.push(w);
+    for (const w of S.weaponsOpen) if (!C.w.includes(w)) C.w.push(w);
+    for (const [id, st] of Object.entries(S.stars)) {
+      const M = MISSIONS[id], o = M && M.obj;
+      if (!st || !o) continue;
+      const kinds = o.type === 'rush' ? o.bosses : [o.boss || (o.type === 'boss' ? 'mothership' : null)];
+      for (const k of kinds) if (k && !C.b.includes(k)) C.b.push(k);
+      for (const k of Object.keys((M.waves || []).reduce((a, w) => ({ ...a, ...w.mix }), {}))) if (!C.e.includes(k)) C.e.push(k);
+    }
+    Save.save();
   }
 
   // a finished Daily: today's best (UTC day) and the run of days in a row
