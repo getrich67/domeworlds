@@ -96,7 +96,7 @@ export function sanitize(d) {
   f.showFps = !!d.showFps;
   f.ctlSeen = int(d.ctlSeen, 0, 99);
   f.tipsDone = {};
-  for (const k of ['dash', 'jump', 'ult']) if (d.tipsDone && d.tipsDone[k]) f.tipsDone[k] = 1;
+  for (const k of ['dash', 'jump', 'step', 'gather', 'ult']) if (d.tipsDone && d.tipsDone[k]) f.tipsDone[k] = 1;
   f.quality = QUALITIES.includes(d.quality) ? d.quality : 'auto';
   f.view = VIEWS.includes(d.view) ? d.view : 'normal';
   f.hints = int(d.hints, 0, 99);

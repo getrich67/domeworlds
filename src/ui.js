@@ -97,7 +97,7 @@ export class UI {
         </div>
         <button class="ult" id="hUlt"><span id="hUltT"></span></button>
         <button class="dashbtn" id="hDash"><span id="hDashT">DASH</span></button>
-        <button class="jumpbtn" id="hJump"><span id="hJumpT">JUMP</span></button>
+        <button class="jumpbtn" id="hJump"><span id="hJumpT">GATHER</span></button>
         <div class="lowhp" id="hLow"></div>
         <div class="ultglow" id="hUltGlow"></div>
         <div class="ultcue" id="hUltCue"></div>
@@ -254,7 +254,7 @@ export class UI {
     document.body.classList.toggle('touch', !!app.isMobile);
     press($('hUlt'), () => app.useUlt());
     press($('hDash'), () => app.mission && !app.paused && app.mission.dash());
-    press($('hJump'), () => app.mission && !app.paused && app.mission.jump());
+    press($('hJump'), () => app.mission && !app.paused && app.mission.gather());
     $('pResume').onclick = () => app.pause(false);
     $('pQuit').onclick = () => app.quitMission();
     $('owSet').onclick = () => this.openSettings();
@@ -504,8 +504,8 @@ export class UI {
     $('hUltT').innerHTML = m.heroDef.ultName + (this.app.isMobile ? '' : '<small>Space</small>');
     $('hUlt').style.setProperty('--c', m.heroDef.color);
     $('hDash').style.setProperty('--c', m.heroDef.color);
-    $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '<small>or 2× tap</small>' : '<small>Shift</small>');
-    $('hJumpT').innerHTML = 'JUMP' + (this.app.isMobile ? '' : '<small>E</small>');
+    $('hDashT').innerHTML = 'STEP' + (this.app.isMobile ? '<small>or 2× tap</small>' : '<small>Shift</small>');
+    $('hJumpT').innerHTML = 'GATHER' + (this.app.isMobile ? '' : '<small>E</small>');
     $('hJump').style.setProperty('--c', m.heroDef.color);
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);
@@ -538,7 +538,7 @@ export class UI {
       el.classList.toggle('ready', v >= 100);
     });
     this.set('hUlt', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
-    const jumpP = m.jumpMax ? Math.round((1 - (m.jumpCd || 0) / m.jumpMax) * 100) : 100;
+    const jumpP = m.gatherMax ? Math.round((1 - (m.gatherCd || 0) / m.gatherMax) * 100) : 100;
     this.set('hJump', 'p', jumpP, (el, v) => {
       el.style.setProperty('--p', v + '%');
       el.classList.toggle('ready', v >= 100);
@@ -1099,7 +1099,7 @@ export class UI {
     }
     // the run report: damage by weapon
     const H2 = HEROES[r.hero] || HEROES.lyra;
-    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], trait: [H2.trait ? H2.trait.name : 'Gift', '✦', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], jump: ['Jump shockwave', '⤒', '#ffd27a'], other: ['Other', '·', '#9fb3d4'] };
+    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], trait: [H2.trait ? H2.trait.name : 'Gift', '✦', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], step: ['Light Step', '⟿', '#bff3ff'], other: ['Other', '·', '#9fb3d4'] };
     const list = (r.dmgBy || []).map(([id, v]) => {
       const AR = id.startsWith('arms_') ? ARMS[id.slice(5)] : null;
       const W = WEAPONS[id] || AR, n = names[id] || [id, '·', '#9fb3d4'];
@@ -1600,8 +1600,8 @@ export class UI {
   controlsHTML() {
     const m = this.app.mission, ult = (m && m.heroDef.ultLabel) || 'Ultimate';
     const rows = this.app.isMobile
-      ? [['Move', 'Drag anywhere on the screen'], ['Dash', 'Tap <b>DASH</b>, or double-tap the screen'], ['Jump', 'Tap <b>JUMP</b>'], [ult, 'Tap the big round button when it glows'], ['Pause', 'The <b>❚❚</b> button, top right']]
-      : [['Move', 'Hold the <kbd>left mouse</kbd> button, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>'], ['Dash', '<kbd>Shift</kbd>'], ['Jump', '<kbd>E</kbd>'], [ult, '<kbd>Space</kbd>, or double right-click'], ['Pause', '<kbd>Esc</kbd>']];
+      ? [['Move', 'Drag anywhere on the screen'], ['Light Step', 'Tap <b>STEP</b>, or double-tap the screen: streak through the swarm, burning and slowing it'], ['Gather', 'Tap <b>GATHER</b>: every gem on screen flies to you'], [ult, 'Tap the big round button when it glows'], ['Pause', 'The <b>❚❚</b> button, top right']]
+      : [['Move', 'Hold the <kbd>left mouse</kbd> button, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>'], ['Light Step', '<kbd>Shift</kbd>'], ['Gather', '<kbd>E</kbd>'], [ult, '<kbd>Space</kbd>, or double right-click'], ['Pause', '<kbd>Esc</kbd>']];
     return '<div class="ctlrows">' + rows.map(([a, b]) => `<div><span>${a}</span><em>${b}</em></div>`).join('') + '</div>';
   }
   controlsCard(panel) {

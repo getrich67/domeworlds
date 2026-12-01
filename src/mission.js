@@ -23,11 +23,11 @@ const SIGIL = [
   { name: 'Ascendant', c: 0xd08cff },
   { name: 'Godlike', c: 0xfff2c0 },
 ];
-// the dash: how long it lasts, how fast it goes, how long until the next one
+// Light Step: the hero streaks through the swarm as light (untouchable for the moment it lasts),
+// burning and slowing every foe it passes through. How long, how fast, how long until the next.
 const DASH_TIME = 0.17, DASH_SPEED = 27, DASH_COOLDOWN = 1.6;
-// the jump: a leap over the swarm (untouchable in the air, still steerable); the landing
-// sends out a shockwave
-const JUMP_TIME = 0.55, JUMP_HEIGHT = 1.7, JUMP_COOLDOWN = 3.5;
+// Gather: every gem on screen flies to the hero (choose the moment: a level just before a boss)
+const GATHER_COOLDOWN = 25, GATHER_R = 34;
 const CS = 2.5; // spatial grid cell size
 const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
 const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
@@ -931,6 +931,18 @@ export class Mission {
       P.vz = D.z * DASH_SPEED;
       // a streak of light behind, and afterimages of the hero
       this.particles.burst(P.x, 0.9, P.z, this.heroCol, 3, 1.2, 0.15, 0.35, 0.5);
+      // every foe the light passes through burns, and is slowed for a moment
+      this.src = 'step';
+      for (const e of this.query(P.x, P.z, 1.6).slice()) {
+        if (e.dead || e.under || e.stepHit === this.stepId) continue;
+        if (dist2(e.x, e.z, P.x, P.z) > (1.1 + e.r) ** 2) continue;
+        e.stepHit = this.stepId;
+        e.frozen = Math.max(e.frozen || 0, 1.6);
+        e.slow = Math.max(e.slow || 0, 0.55);
+        this.hit(e, 18 * this.stats.dmg, 0, 0);
+        this.particles.burst(e.x, 0.8, e.z, 0xffffff, 4, 2.5, 0.1, 0.35, 1);
+      }
+      this.src = null;
       this.ghostT -= dt;
       if (this.ghostT <= 0) {
         this.ghostT = 0.05;
@@ -942,20 +954,7 @@ export class Mission {
         P.vz = D.z * sp;
       }
     }
-    // in the air: up and over, then down with a shockwave
-    this.jumpCd = Math.max(0, (this.jumpCd || 0) - dt);
-    if (this.jumpQueued && this.jumpCd <= 0) {
-      this.jumpQueued = false;
-      this.jump();
-    }
-    if (this.jumpT > 0) {
-      this.jumpT -= dt;
-      P.y = Math.sin(Math.PI * (1 - Math.max(0, this.jumpT) / JUMP_TIME)) * JUMP_HEIGHT;
-      if (this.jumpT <= 0) {
-        P.y = 0;
-        this.jumpLand();
-      }
-    }
+    this.gatherCd = Math.max(0, (this.gatherCd || 0) - dt);
     P.x += P.vx * dt;
     P.z += P.vz * dt;
     if (this.special && this.special.pullPlayer) this.special.pullPlayer(P, dt);
@@ -971,7 +970,7 @@ export class Mission {
         P.z = (P.z / d) * 2.4;
       }
     }
-    if (!(this.dashT > 0) && !(this.jumpT > 0)) this.collide(P, 0.45); // a dash (or a jump) passes through the crowd
+    if (!(this.dashT > 0)) this.collide(P, 0.45); // a Light Step passes through the crowd
     const spd = Math.hypot(P.vx, P.vz);
     P.moving = spd / sp;
     // a costume leaves a glowing trail where the hero runs
@@ -1169,38 +1168,28 @@ export class Mission {
     if (bossNear || this.query(P.x, P.z, 7).length >= 12 || this.hp < this.stats.maxHp * 0.3) this.useUlt();
   }
 
-  // the dash: a quick burst the way you steer (or face), untouchable for a moment, then a short wait
-  jump() {
+  // Gather: every gem, crystal and ruby on screen flies to the hero, and a ring of light calls them
+  gather() {
     const P = this.player;
-    if ((this.jumpCd || 0) > 0 && this.jumpCd < 0.25) this.jumpQueued = true; // pressed a touch early: it goes when ready
-    if (this.phase !== 'play' || P.dead || (this.jumpCd || 0) > 0 || (this.jumpT || 0) > 0 || this.app.paused || this.cine) return false;
-    this.jumpT = JUMP_TIME;
-    this.jumpCd = JUMP_COOLDOWN;
-    this.jumpMax = JUMP_COOLDOWN;
-    P.invuln = Math.max(P.invuln, JUMP_TIME + 0.12);
-    this.rings.spawn(P.x, P.z, 1.8, this.heroCol, 0.25);
-    this.particles.burst(P.x, 0.3, P.z, this.heroCol, 14, 4, 0.12, 0.4, 1.5);
-    this.app.sfx.play('whoosh');
+    if (this.phase !== 'play' || P.dead || (this.gatherCd || 0) > 0 || this.app.paused || this.cine) return false;
+    this.gatherCd = GATHER_COOLDOWN;
+    this.gatherMax = GATHER_COOLDOWN;
+    let n = 0;
+    for (const p of this.pickups) {
+      if (p.done || p.kind === 'power' || p.kind === 'arms' || dist2(p.x, p.z, P.x, P.z) > GATHER_R * GATHER_R) continue;
+      p.mag = true;
+      p.sp = Math.max(p.sp || 0, 10);
+      n++;
+    }
+    this.rings.spawn(P.x, P.z, 14, this.heroCol, 0.7);
+    this.rings.spawn(P.x, P.z, 7, 0xffffff, 0.45);
+    this.particles.burst(P.x, 1.2, P.z, this.heroCol, 26, 3, 0.12, 0.6, 3);
+    this.app.sfx.play(n ? 'rare' : 'pickup');
     return true;
   }
 
-  // landing: a shockwave throws back and hurts what is close
-  jumpLand() {
-    const P = this.player, r = 3.2 * this.stats.area, dmg = 22 * this.stats.dmg;
-    this.src = 'jump';
-    for (const e of this.query(P.x, P.z, r + 1).slice()) {
-      if (e.dead || e.under) continue;
-      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 0.1;
-      if (d < r + e.r) this.hit(e, dmg, (dx / d) * 9, (dz / d) * 9);
-    }
-    this.src = null;
-    this.rings.spawn(P.x, P.z, r * 1.3, this.heroCol, 0.4);
-    this.particles.burst(P.x, 0.2, P.z, this.heroCol, 26, 7, 0.14, 0.5, 2);
-    this.shake = Math.max(this.shake, 0.3);
-    this.kick(0.04);
-    this.app.sfx.play('pulse');
-  }
-
+  // Light Step: a quick streak the way you steer (or face), untouchable for a moment; every foe it
+  // passes through burns and is slowed
   dash() {
     const P = this.player;
     if ((this.dashCd || 0) > 0 && this.dashCd < 0.25) this.dashQueued = true; // pressed a touch early: it goes when ready
@@ -1216,6 +1205,7 @@ export class Mission {
     this.dashT = DASH_TIME;
     this.dashMax = DASH_COOLDOWN;
     this.dashCd = DASH_COOLDOWN;
+    this.stepId = (this.stepId || 0) + 1;
     this.ghostT = 0;
     P.invuln = Math.max(P.invuln, DASH_TIME + 0.15);
     P.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);

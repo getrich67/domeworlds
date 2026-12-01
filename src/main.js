@@ -380,9 +380,9 @@ class App {
       }
       return;
     }
-    if (code === 'Space' || code === 'KeyE') this.useUlt();
+    if (code === 'Space') this.useUlt();
     if ((code === 'ShiftLeft' || code === 'ShiftRight') && this.mission && !this.paused) this.mission.dash();
-    if (code === 'KeyE' && this.mission && !this.paused) this.mission.jump();
+    if (code === 'KeyE' && this.mission && !this.paused) this.mission.gather();
     if (code === 'Escape' || code === 'KeyP') this.pause(!this.paused);
   }
   // a move the player has not found yet is pointed out once, at the moment it would help
@@ -394,12 +394,13 @@ class App {
     } else m.ultFullAt = null;
     if (m.tipAt != null && m.t - m.tipAt < 15) return; // one at a time
     let msg = '', k = '';
-    if (!T.dash && m.t > 25 && !m.dashes) {
-      k = 'dash';
-      msg = touch ? 'Tip: tap <b>DASH</b> (or double-tap the screen) to dart through the swarm' : 'Tip: press <b>Shift</b> to dash through the swarm';
-    } else if (!T.jump && m.t > 40 && !m.jumpMax) {
-      k = 'jump';
-      msg = touch ? 'Tip: tap <b>JUMP</b> to leap over the swarm' : 'Tip: press <b>E</b> to jump over the swarm';
+    if (!T.step && m.t > 20) {
+      // (its own key: players who knew the old Dash hear once what the Light Step does now)
+      k = 'step';
+      msg = touch ? 'Tip: tap <b>STEP</b> (or double-tap the screen) to streak through the swarm as light: it burns and slows them' : 'Tip: press <b>Shift</b> to Light Step through the swarm: it burns and slows them';
+    } else if (!T.gather && m.t > 40 && !m.gatherMax && m.pickups.length > 25) {
+      k = 'gather';
+      msg = touch ? 'Tip: tap <b>GATHER</b> to call every gem on screen to you' : 'Tip: press <b>E</b> to Gather every gem on screen to you';
     } else if (!T.ult && !this.save.autoUlt && m.ultFullAt != null && m.t - m.ultFullAt > 8) {
       k = 'ult';
       msg = touch ? 'Tip: your <b>' + (m.heroDef.ultLabel || 'ultimate') + '</b> is ready: tap the big glowing button' : 'Tip: <b>' + (m.heroDef.ultLabel || 'ultimate') + '</b> is ready: press <b>Space</b> (or double right-click)';

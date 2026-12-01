@@ -1,7 +1,7 @@
 // The special stages play by rules found nowhere else (data.js: CS, SH).
 //  - The black sun (inside Sol): a black sun at the heart of the arena pulls at everything. Feed
 //    it the swarm (lure foes in, or bring them down on its glowing disk), never follow them in,
-//    and when it wakes it sends out rings of night that you must jump.
+//    and when it wakes it sends out rings of night that you must Light Step through.
 //  - The Photon Storm (inside the dome's sun): photons are born on the plasma floor. Gather them
 //    while flares of plasma rake the floor in long lines (they burn foes as well as you).
 //  - The Event Horizon (SH) is a journey between the two: feed the black sun until a black hole
@@ -220,11 +220,11 @@ class Horizon {
       for (const w of this.waves) w.mesh.visible = false;
       return;
     }
-    // awake: a ring of night every few seconds; jump it (or dash through it)
+    // awake: a ring of night every few seconds; Light Step through it as it passes
     this.wakeT += dt;
     this.waveT -= dt;
     if (this.waveT <= 0) {
-      // never closer together than Jump can recharge (3.5 s), with a little room to spare
+      // a few seconds apart, so each one can be seen coming
       this.waveT = Math.max(4.0, 4.8 - this.wakeT * 0.03);
       const mesh = this.wavePool.find((w) => !w.visible) || this.wavePool[0];
       mesh.visible = true;
@@ -263,14 +263,14 @@ class Horizon {
     this.waking = true;
     this.waveT = 2.5;
     m.noSpawn = true;
-    m.app.ui.banner('THE BLACK SUN WAKES', 'Jump its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6, true);
+    m.app.ui.banner('THE BLACK SUN WAKES', 'Light Step through its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6, true);
     m.app.sfx.play('boss');
     m.app.flash(0.4);
     m.rings.spawn(0, 0, 9, 0xb48cff, 0.8);
   }
 
   text() {
-    if (this.waking) return `THE BLACK SUN WAKES · HOLD ON ${fmtTime(Math.max(0, this.o.wake - this.wakeT))} · JUMP THE RINGS`;
+    if (this.waking) return `THE BLACK SUN WAKES · HOLD ON ${fmtTime(Math.max(0, this.o.wake - this.wakeT))} · STEP THROUGH THE RINGS`;
     return `FEED THE BLACK SUN  ${this.fed}/${this.o.need}`;
   }
 
