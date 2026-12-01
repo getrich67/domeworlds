@@ -2845,12 +2845,16 @@ export class Overworld {
       return;
     }
     const u = V.u;
-    V.orb.update(dt, t, u, beat);
-    V.corona.scale.setScalar(230 + beat * 30);
+    // Sol's heartbeat reaches out here as a slow swell, not its sharp double beat: the Source's
+    // glow fills most of the screen, and a quick pulse on it read as the whole screen flickering
+    V.beat = damp(V.beat || 0, beat, 3, dt);
+    const b = V.beat;
+    V.orb.update(dt, t, u, b * 0.6);
+    V.corona.scale.setScalar(230 + b * 12);
     for (const sp of V.sprites) sp.material.opacity = u * 0.8;
     for (const m of V.mats) {
       m.uniforms.uTime.value = t;
-      m.uniforms.uA.value = u * (0.75 + beat * 0.5);
+      m.uniforms.uA.value = u * (0.85 + b * 0.25);
     }
     // the first time it appears: its name, and its music
     if (u > 0.6 && !V.titled) {

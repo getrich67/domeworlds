@@ -206,6 +206,9 @@ class App {
       if (this.isMobile) {
         if (fps < 50) {
           this.goodWins = 0;
+          // slow again soon after climbing: that step was too far, so wait longer before the next
+          // climb (each bounce doubles the wait), so the sharpness does not keep stepping up and down
+          if (performance.now() - (this.climbedAt || -1e9) < 6000) this.bounces = Math.min(4, (this.bounces || 0) + 1);
           if (this.dprScale > 0.62) {
             this.dprScale = Math.max(0.6, this.dprScale - 0.12);
             this.resize();
@@ -217,8 +220,9 @@ class App {
         } else if (fps > 57 && this.dprScale < 1) {
           // climb back only after a steady stretch, so it does not see-saw
           this.goodWins = (this.goodWins || 0) + 1;
-          if (this.goodWins >= 3) {
+          if (this.goodWins >= 3 * 2 ** (this.bounces || 0)) {
             this.goodWins = 0;
+            this.climbedAt = performance.now();
             this.dprScale = Math.min(1, this.dprScale + 0.08);
             this.resize();
           }
@@ -252,8 +256,10 @@ class App {
     const dt = Math.min((now - this.clockLast) / 1000, 0.1);
     this.clockLast = now;
     if (dt <= 0) return;
-    this.frame(dt);
+    // (the automatic quality first: a resize clears the canvas, so it must come before this
+    // frame is drawn, never after it, or the screen shows one blank frame: a flicker)
     this.perf(Math.min(dt, 1 / 20));
+    this.frame(dt);
     // the optional frame-rate readout (Settings: Show FPS)
     if (this.save.showFps) {
       this.fpsN = (this.fpsN || 0) + 1;
@@ -344,18 +350,27 @@ class App {
     const ow = this.overworld;
     const view = this.mode === 'mission' ? this.mission : ow && ow.inSource ? ow.source : ow && ow.inHeart ? ow.heart : ow && ow.inWorld ? ow.worldMap : ow && ow.inside ? ow.inner : ow;
     if (!view) return;
-    // the low setting skips the glow, but a stargate ripple still plays
-    if (QUALITY[this.quality].bloom || this.rip) {
-      this.bloom.enabled = QUALITY[this.quality].bloom;
-      if (this.mode !== 'mission') {
-        this.bloom.strength = 0.6;
-        this.bloom.threshold = 1.05;
-        this.renderer.toneMappingExposure = 1;
-      }
-      this.renderPass.scene = view.scene;
-      this.renderPass.camera = view.camera;
-      this.composer.render();
-    } else this.renderer.render(view.scene, view.camera);
+    // The low setting skips the glow. Every setting draws the same way (into the composer, then
+    // its output pass): drawing straight to the screen came out less than half as bright on the
+    // map (its many glowing layers add up differently there), so every switch to or from Low made
+    // the whole screen jump in brightness. And when the automatic quality turns the glow off or
+    // on, it fades over a moment rather than switching at once.
+    const want = QUALITY[this.quality].bloom ? 1 : 0, now = performance.now();
+    const fdt = Math.min(0.1, (now - (this.bloomAt || now)) / 1000);
+    this.bloomAt = now;
+    this.bloomK = this.bloomK === undefined ? want : want > this.bloomK ? Math.min(want, this.bloomK + fdt * 1.4) : Math.max(want, this.bloomK - fdt * 1.4);
+    this.bloom.enabled = this.bloomK > 0.001;
+    if (this.mode !== 'mission') {
+      this.bloom.strength = 0.6;
+      this.bloom.threshold = 1.05;
+      this.renderer.toneMappingExposure = 1;
+    }
+    this.renderPass.scene = view.scene;
+    this.renderPass.camera = view.camera;
+    const s0 = this.bloom.strength;
+    this.bloom.strength = s0 * this.bloomK;
+    this.composer.render();
+    this.bloom.strength = s0;
   }
 
   // ------------------------------------------------------------ input hooks
