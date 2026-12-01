@@ -1084,3 +1084,19 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 
 /* the gyroscope button, when on: a dark icon on its bright face (#ui button's colour rule outranked it) */
 #ui .gyrobtn.on { color: #04121f; }
+
+/* phones: a compact top bar on the map: a smaller logo, slim chips, smaller icon buttons, tighter gaps */
+@media (max-width: 500px) {
+  .ow-top { padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 8px) 0 calc(var(--safe-l) + 10px); }
+  .ow-top .logo.small { font-size: clamp(12px, 3.7vw, 16px); letter-spacing: 0.08em; }
+  .ow-right { gap: 4px; }
+  .ow-right .icon-btn { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+  .ow-right .icon-btn svg { width: 16px; height: 16px; }
+  .ow-right .cry, .ow-right .cry.ruby { padding: 2px 7px; gap: 3px; font-size: 12px; font-weight: 800; }
+  .ow-right .cry b { font-size: 10px; }
+}
+
+/* both currency chips: the same height and the same bold number */
+#ui .ow-right .cry { height: 26px; line-height: 1; }
+#ui .ow-right .cry span { font-weight: 800; }
+@media (max-width: 500px) { #ui .ow-right .cry { height: 24px; } }
