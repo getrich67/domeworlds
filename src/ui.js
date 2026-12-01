@@ -44,7 +44,7 @@ export class UI {
     this.app = app;
     this.root = $('ui');
     this.root.innerHTML = `
-      <div class="scanfx" id="scanFx"><i class="sweep"></i><i class="sf-c tl"></i><i class="sf-c tr"></i><i class="sf-c bl"></i><i class="sf-c br"></i>
+      <div class="scanfx" id="scanFx"><i class="sweep"></i>
         <div class="sf-tag"><small>LONG-RANGE SCAN</small><b id="sfName"></b><span>signal weak · travel there to land</span></div></div>
       <div class="layer hud hidden" id="hud">
         <div class="hud-top">
