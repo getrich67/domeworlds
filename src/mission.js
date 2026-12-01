@@ -228,7 +228,7 @@ export class Mission {
     this.heroCol = new THREE.Color(look);
     this.pool.material.color.copy(glow(this.heroDef.color, 0.32));
     {
-      const shade = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }));
+      const shade = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
       shade.position.y = -0.02;
       shade.renderOrder = -1;
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(this.heroDef.color, 1.25), transparent: true, opacity: 0.85, depthWrite: false }));
@@ -4131,7 +4131,7 @@ export class Mission {
     this.lanceC.copy(w.copy(c).lerp(WHITE, 0.35)).multiplyScalar(3.4);
     this.spireC.copy(c).multiplyScalar(3);
     if (LG) LG.mat.color.copy(w.copy(c).lerp(WHITE, 0.4)).multiplyScalar(3);
-    for (const b of S.body) b.m.color.copy(c).multiplyScalar(b.k);
+    for (const b of S.body) b.m.color.copy(c).multiplyScalar(Math.min(b.k, 1.7));
   }
 
   updateSigil(dt) {
@@ -4143,15 +4143,16 @@ export class Mission {
     S.glowT = Math.max(0, S.glowT - dt * 0.8);
     // its colour (God Mode cycles through the spectrum), brighter for a moment after it grows
     const c = S.stage >= 5 ? this._sigC.setHSL((t * 0.08) % 1, 0.75, 0.72) : this._sigC.copy(S.col);
-    const k = 1.25 + S.glowT * 1.6 + (S.stage >= 5 ? Math.sin(t * 4) * 0.25 : 0);
+    // kept just under the glow threshold, so the bloom never washes over the hero (a short flare when it grows)
+    const k = 0.95 + S.glowT * 0.9 + (S.stage >= 5 ? Math.sin(t * 4) * 0.15 : 0);
     S.matA.color.copy(c).multiplyScalar(k);
-    S.matB.color.copy(c).multiplyScalar(k * 0.9);
+    S.matB.color.copy(c).multiplyScalar(k * 0.8);
     S.matA.opacity = dead ? 0.2 : 0.85;
     S.matB.opacity = dead ? 0.12 : 0.55 + Math.sin(t * 3) * 0.1;
-    S.baseRing.material.color.copy(c).multiplyScalar(1.25 + S.glowT);
+    S.baseRing.material.color.copy(c).multiplyScalar(1.05 + S.glowT * 0.6);
     if (S.stage >= 5) this.tintPowers(c); // God Mode: the fire cycles through the spectrum with the sigil
     if (this.hero.parts.ring) this.hero.parts.ring.material.color.copy(c).multiplyScalar(1.4);
-    this.pool.material.color.copy(c).multiplyScalar(0.32 + S.glowT * 0.3);
+    this.pool.material.color.copy(c).multiplyScalar(0.24 + S.glowT * 0.12);
     S.compass.rotation.y = t * 0.35;
     S.hexa.rotation.y = -t * 0.22;
     S.star.rotation.y = t * 0.12;
