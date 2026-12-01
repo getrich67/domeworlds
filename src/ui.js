@@ -2,7 +2,7 @@ import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES,
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -1487,7 +1487,7 @@ export class UI {
       if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere && !modeHere) app.selMission = this.firstOpenMission(w);
       const rows = w.missions.map((mid) => {
         const M = MISSIONS[mid];
-        const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+        const open = stageOpen(M, S.stars);
         const st = S.stars[mid] || 0;
         return `<button class="mrow ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
           <span class="mnum">${M.num}</span>
@@ -1850,12 +1850,12 @@ export class UI {
     const W = Object.entries(WEAPONS);
     const weapons = W.map(([id, w]) => card(C.w.includes(id), w.color, w.icon, w.name, C.x.includes(id) && w.evo ? 'Evolved: ' + esc(w.evo.name) : esc(w.desc || ''))).join('');
     const evos = W.filter(([, w]) => w.evo).map(([id, w]) => card(C.x.includes(id), '#ffc94d', '✦', w.evo.name, 'From ' + esc(w.name))).join('');
-    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
+    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
     const bosses = Object.entries(BOSSES).map(([id, b]) => card(C.b.includes(id), '#ff9a5a', '☠', b.name.charAt(0) + b.name.slice(1).toLowerCase(), esc(b.sub))).join('');
     const heroes = Object.values(HEROES).map((h) => card(S.heroes.includes(h.id), h.color, '★', h.name, esc(h.title))).join('');
     const n = (a, t) => `${a.filter((x) => t[x]).length}/${Object.keys(t).length}`;
     const evoTotal = W.filter(([, w]) => w.evo).length;
-    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent'));
+    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay'));
     $('goalsBody').innerHTML = `${this.goalTabs('coll')}
       <p class="muted">Everything you have met on your journey. The rest waits out there.</p>
       <div class="label">Heroes · ${S.heroes.length}/${Object.keys(HEROES).length}</div><div class="cgrid">${heroes}</div>
@@ -2689,7 +2689,7 @@ export class UI {
     let pick = w.missions[0];
     for (const mid of w.missions) {
       const M = MISSIONS[mid];
-      const open = !M.requires || (S.stars[M.requires] || 0) > 0;
+      const open = stageOpen(M, S.stars);
       if (open) pick = mid;
       if (open && !(S.stars[mid] > 0)) return mid;
     }
