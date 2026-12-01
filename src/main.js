@@ -90,6 +90,7 @@ class App {
     this.perfT = 0;
     this.perfN = 0;
     this.perfSum = 0;
+    this.dprScale = 1; // the adaptive resolution (phones)
 
     this.mode = 'boot';
     this.mission = null;
@@ -145,7 +146,7 @@ class App {
   resize() {
     const w = this.root.clientWidth || window.innerWidth;
     const h = this.root.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].dpr) * (this.dprScale || 1);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
@@ -177,14 +178,37 @@ class App {
   qualityLabel() {
     return this.autoQuality ? 'Auto (' + QUALITY[this.quality].label + ')' : QUALITY[this.quality].label;
   }
+  // Automatic quality. On phones the internal resolution adapts first (every 1.5 s: below
+  // 50 fps it steps down, down to 60%; with room to spare it climbs back), and only when the
+  // lowest resolution is still slow does the glow switch off. Computers step the level down.
   perf(dt) {
     if (!this.autoQuality || (this.mode === 'mission' && this.paused) || document.hidden) return;
     this.perfSum += dt;
     this.perfN++;
     this.perfT += dt;
-    if (this.perfT >= 3) {
-      const avg = this.perfSum / this.perfN;
-      if (avg > (this.isMobile ? 1 / 50 : 1 / 38)) {
+    if (this.perfT >= (this.isMobile ? 1.5 : 3)) {
+      const fps = this.perfN / this.perfSum;
+      if (this.isMobile) {
+        if (fps < 50) {
+          this.goodWins = 0;
+          if (this.dprScale > 0.62) {
+            this.dprScale = Math.max(0.6, this.dprScale - 0.12);
+            this.resize();
+          } else if (this.quality !== 'low') {
+            this.setQuality(this.quality === 'high' ? 'medium' : 'low');
+            this.dprScale = 0.85;
+            this.resize();
+          }
+        } else if (fps > 57 && this.dprScale < 1) {
+          // climb back only after a steady stretch, so it does not see-saw
+          this.goodWins = (this.goodWins || 0) + 1;
+          if (this.goodWins >= 3) {
+            this.goodWins = 0;
+            this.dprScale = Math.min(1, this.dprScale + 0.08);
+            this.resize();
+          }
+        } else this.goodWins = 0;
+      } else if (fps < 38) {
         if (this.quality === 'high') this.setQuality('medium');
         else if (this.quality === 'medium') this.setQuality('low');
       }
@@ -208,7 +232,7 @@ class App {
       this.fpsT = (this.fpsT || 0) + dt;
       if (this.fpsT >= 0.5) {
         const el = document.getElementById('fpsMeter');
-        if (el) el.textContent = Math.round(this.fpsN / this.fpsT) + ' fps · ' + QUALITY[this.quality].label;
+        if (el) el.textContent = Math.round(this.fpsN / this.fpsT) + ' fps · ' + QUALITY[this.quality].label + (this.dprScale < 1 ? ' · res ' + Math.round(this.dprScale * 100) + '%' : '');
         this.fpsN = this.fpsT = 0;
       }
     }
