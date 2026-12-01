@@ -742,6 +742,7 @@ export function buildArena(scene, th, R, avoid = []) {
   const pos = geo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
   const c1 = new THREE.Color(th.ground[0]), c2 = new THREE.Color(th.ground[1]), c = new THREE.Color();
+  const dusk = new THREE.Color(th.fog);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const n = fbm(x * 0.05 + 100, z * 0.05 + 100, 4);
@@ -753,7 +754,9 @@ export function buildArena(scene, th, R, avoid = []) {
     if (r > R) {
       const k = clamp((r - R - 2) / 14, 0, 1);
       pos.setY(i, Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9 * k);
-      c.multiplyScalar(1 - 0.35 * k);
+      // beyond the wall: the colour drains toward the dusk and the light falls away
+      const o = clamp((r - R) / 5, 0, 1);
+      c.lerp(dusk, 0.55 * o).multiplyScalar(1 - 0.45 * o - 0.2 * k);
     }
     cols[i * 3] = c.r;
     cols[i * 3 + 1] = c.g;
@@ -785,6 +788,33 @@ export function buildArena(scene, th, R, avoid = []) {
   base.position.y = 0.06;
   scene.add(base);
   animated.push((dt, t) => (wallMat.uniforms.uTime.value = t));
+
+  // beyond the wall: a slow mist lies over the land outside (the hilltops rise through it),
+  // so the arena reads as a lit place in a darker world
+  const mistC = new THREE.Color(th.fog).lerp(new THREE.Color(th.accent), 0.18).multiplyScalar(1.6);
+  const mistMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uTime: { value: 0 }, uC: { value: mistC }, uR: { value: R } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uR; varying vec3 vW;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * n2(p); p *= 2.03; a *= 0.5; } return v; }
+      void main(){
+        float r = length(vW.xz);
+        float edge = smoothstep(uR + 0.4, uR + 7.0, r);
+        vec2 q = vW.xz * 0.055;
+        float m = fbm(q + vec2(uTime * 0.035, -uTime * 0.025) + fbm(q * 1.7 - uTime * 0.02));
+        float a = edge * (0.6 + 0.35 * smoothstep(0.25, 0.8, m));
+        gl_FragColor = vec4(uC * (0.75 + 0.55 * m), a);
+      }`,
+  });
+  const mist = new THREE.Mesh(new THREE.RingGeometry(R + 0.2, R + 120, 160, 8).rotateX(-Math.PI / 2), mistMat);
+  mist.position.y = 2.4;
+  mist.renderOrder = 1;
+  scene.add(mist);
+  animated.push((dt, t) => (mistMat.uniforms.uTime.value = t));
 
   // sacred-geometry sigil: a soft glowing decal painted once
   const sigMat = new THREE.MeshBasicMaterial({
