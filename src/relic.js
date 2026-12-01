@@ -330,6 +330,9 @@ export function makeRelic(theme, x, z, floorAt) {
   return {
     group: g,
     top, // the height of the dais (where the relic stands)
+    beam, // its own thread of light (hidden when the world's relics are joined in a star)
+    aura: U.uAura.value, // its colour now (kept up to date by update)
+    get level() { return on; }, // how awake it is, 0 to 1
     // state: 'sealed' (its world not yet open) | 'dormant' (a sacred place with no stage) |
     // 'locked' | 'open' | 'won'; chosen: this stage is the one picked; h: the drawing buffer's
     // height in pixels (for the motes' size)

@@ -4,7 +4,7 @@
 // their own palette and named regions. Drag to pan, wheel or pinch to zoom; zoom out to leave.
 import * as THREE from 'three';
 import { WORLDS, MISSIONS, FACTIONS, HIDDEN } from './data.js';
-import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor } from './util.js';
+import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor, softDot } from './util.js';
 import { makeLightShip } from './ships.js';
 import { outerInfo } from './outer.js';
 import { crystalCluster, crystalMaterial } from './crystal.js';
@@ -648,6 +648,7 @@ export class WorldMap {
     this.places();
     if (this.O) this.buildSignal();
     this.buildFog();
+    this.linkRelics();
     // your light-ship, over the land
     const L = makeLightShip();
     L.ship.scale.setScalar(10);
@@ -868,6 +869,84 @@ export class WorldMap {
         this.leyLines.push({ mat, from: M.requires, to: p.mid, sparks });
       }
     }
+  }
+
+  // The beams of a world's relics rise and meet in one star of light high over it: every sacred
+  // place of the world joined to the others (and not threads rising to nothing). Energy climbs
+  // each beam to the star; the star burns as bright as its relics are awake. Built again when a
+  // hidden stage is found.
+  linkRelics() {
+    if (this.link) {
+      this.scene.remove(this.link.g);
+      this.link.g.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      this.link = null;
+    }
+    const relics = [...this.pins.map((p) => p.relic), ...(this.sleepers || []), ...(this.shrines || [])].filter(Boolean);
+    if (!relics.length) return;
+    const star = new THREE.Vector3();
+    for (const r of relics) star.add(r.group.position);
+    star.divideScalar(relics.length).setY(175);
+    const g = new THREE.Group(), uTime = { value: 0 }, up = new THREE.Vector3(0, 1, 0);
+    const beams = relics.map((r) => {
+      r.beam.visible = false;
+      const a = r.group.position.clone().setY(r.top + 12), len = a.distanceTo(star);
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+        uniforms: { uTime, uOn: { value: 0 }, uC: { value: new THREE.Color() } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        // (pulses of light climb from the relic to the star)
+        fragmentShader: `uniform float uTime; uniform float uOn; uniform vec3 uC; varying vec2 vUv;
+          void main(){
+            float a = (0.06 + 0.26 * uOn) * (0.55 + 0.45 * (1.0 - vUv.y));
+            float pulse = smoothstep(0.9, 1.0, sin(vUv.y * 16.0 - uTime * 2.0)) * (0.25 + 0.75 * uOn);
+            gl_FragColor = vec4(uC * (1.0 + pulse), a + pulse * 0.25);
+          }`,
+      });
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.75, len, 8, 1, true).translate(0, len / 2, 0), mat);
+      m.position.copy(a);
+      m.quaternion.setFromUnitVectors(up, star.clone().sub(a).normalize());
+      m.renderOrder = 3;
+      g.add(m);
+      return { r, mat };
+    });
+    // the star: a turning crystal of light in two rings, in a soft glow
+    const col = new THREE.Color(this.relicTheme().aura);
+    const s = new THREE.Group();
+    s.position.copy(star);
+    const coreMat = new THREE.MeshBasicMaterial({ color: col.clone(), fog: false });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(2.8, 0).scale(1, 1.5, 1), coreMat);
+    const ringMat = new THREE.MeshBasicMaterial({ color: col.clone(), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.2, 6, 96), ringMat), r2 = new THREE.Mesh(new THREE.TorusGeometry(9.5, 0.14, 6, 96), ringMat);
+    r1.rotation.x = Math.PI / 2 + 0.35;
+    r2.rotation.x = Math.PI / 2 - 0.5;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: col.clone(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    halo.scale.setScalar(34);
+    s.add(core, r1, r2, halo);
+    g.add(s);
+    this.scene.add(g);
+    this.link = { g, beams, uTime, core, coreMat, ringMat, halo, rings: [r1, r2], col };
+  }
+
+  updateLink(t) {
+    const L = this.link;
+    if (!L) return;
+    L.uTime.value = t;
+    let sum = 0;
+    for (const b of L.beams) {
+      b.mat.uniforms.uOn.value = b.r.level;
+      b.mat.uniforms.uC.value.copy(b.r.aura);
+      sum += b.r.level;
+    }
+    const on = sum / L.beams.length, beat = 0.85 + 0.15 * Math.sin(t * 2.2);
+    L.coreMat.color.copy(L.col).multiplyScalar(0.8 + 2.2 * on * beat);
+    L.ringMat.opacity = (0.2 + 0.5 * on) * beat;
+    L.halo.material.opacity = (0.15 + 0.4 * on) * beat;
+    L.core.rotation.y = t * 0.6;
+    L.rings[0].rotation.z = t * 0.4;
+    L.rings[1].rotation.z = -t * 0.3;
   }
 
   // this world's relic (Earth, Mars and the Moon have their own; any other world a crystal in its
@@ -1102,6 +1181,7 @@ export class WorldMap {
       const pin = this.makePin(H.id, site.x, site.z, site.col);
       pin.col = site.col;
       this.label('✦ ' + M.name, site.x, site.z, 'site secret', pin.p.y + 27, { mid: H.id });
+      if (fresh) this.linkRelics(); // its beam joins the world's star
     } else {
       const g = new THREE.Group();
       g.position.set(site.x, y, site.z);
@@ -1632,6 +1712,7 @@ export class WorldMap {
     }
     for (const r of this.sleepers || []) r.update(t, dt, 'sealed', false, dbh);
     for (const r of this.shrines || []) r.update(t, dt, 'dormant', false, dbh);
+    this.updateLink(t);
     // the light-ship drifts over the land
     const a = t * 0.12;
     this.ship.position.set(Math.cos(a) * HALF * 0.35, 45, Math.sin(a) * HALF * 0.35);
