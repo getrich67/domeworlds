@@ -2027,7 +2027,19 @@ export class UI {
     };
     if ($('pkIn')) $('pkIn').onclick = () => C.signIn();
     if ($('pkAdd')) $('pkAdd').onclick = () => C.addPasskey();
-    if ($('pkSync')) $('pkSync').onclick = () => C.sync().then(() => this.renderAccount());
+    if ($('pkSync')) {
+      // a sync that changes nothing looks the same, so it says what it did
+      $('pkSync').onclick = () => {
+        const btn = $('pkSync');
+        btn.textContent = 'Syncing…';
+        btn.disabled = true;
+        C.sync().then((ok) => {
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          C.msg = ok ? `Synced ✓ ${t}: this device and your account match.` : 'Your account could not be reached. Your progress is safe on this device; try again in a moment.';
+          this.renderAccount();
+        });
+      };
+    }
     if ($('pkOut')) $('pkOut').onclick = () => C.signOut();
     if ($('pkCombine')) $('pkCombine').onclick = () => C.resolve(true);
     if ($('pkTheirs')) $('pkTheirs').onclick = () => C.resolve(false);
