@@ -194,15 +194,22 @@ class App {
   // ------------------------------------------------------------ loop
   loop(now) {
     requestAnimationFrame(this.loop);
-    const dt = Math.min((now - this.clockLast) / 1000, 1 / 20);
+    // a slow frame (a busy phone) is caught up in steps of at most 1/30 s, so the game never
+    // drops into slow motion; only a long stall (a tab in the background) is cut short
+    const dt = Math.min((now - this.clockLast) / 1000, 0.1);
     this.clockLast = now;
     if (dt <= 0) return;
     this.frame(dt);
-    this.perf(dt);
+    this.perf(Math.min(dt, 1 / 20));
   }
   frame(dt) {
     try {
-      this.update(dt);
+      let left = dt;
+      while (left > 1e-4) {
+        const s = Math.min(left, 1 / 30);
+        this.update(s);
+        left -= s;
+      }
     } catch (e) {
       this.reportError(e);
     }

@@ -601,6 +601,14 @@ export class Mission {
     setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back — ' + this.def.goal.toLowerCase(), 3.2), 700);
   }
 
+  // a hit-stop beat: small ones (a brute down, a hit taken) at most every 0.4 s, so a busy
+  // fight never stutters; big moments (a boss, a chest) always get theirs
+  stopFor(t) {
+    if (t < 0.12 && this.stopCool > 0) return;
+    this.hitstop = Math.max(this.hitstop, t);
+    if (t < 0.12) this.stopCool = 0.4;
+  }
+
   // ---------------------------------------------------------------- main update
   update(dt) {
     // camera moves run on real time, even while the game is slowed
@@ -609,8 +617,9 @@ export class Mission {
     // hit-stop: a tiny slow-motion beat on big kills
     if (this.hitstop > 0) {
       this.hitstop -= dt;
-      scale = 0.18;
+      scale = 0.3;
     }
+    this.stopCool = Math.max(0, (this.stopCool || 0) - dt);
     // cinematic slow motion (boss reveal, death)
     if (this.slow > 0) {
       this.slow -= dt;
@@ -1081,7 +1090,7 @@ export class Mission {
     const taken = d * this.stats.armor;
     this.takenBy[by] = (this.takenBy[by] || 0) + taken;
     this.lastHit = { by, dmg: Math.round(taken) };
-    this.hitstop = Math.max(this.hitstop, taken >= 15 ? 0.05 : 0.025);
+    this.stopFor(taken >= 15 ? 0.05 : 0.025);
     this.rings.spawn(P.x, P.z, 2.4, 0xff3050, 0.3);
     this.particles.burst(P.x, 1.2, P.z, 0xff4060, 8, 4.5, 0.12, 0.4, 2);
     this.floater(P.x, 2.7, P.z, taken, 'hurt');
@@ -2250,7 +2259,7 @@ export class Mission {
       this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, vx: kx * 0.4, vz: kz * 0.4, spin: rand(-8, 8), gold: e.elite || e.runner });
     }
     if (e.type === 'brute' || e.elite || e.runner) {
-      this.hitstop = Math.max(this.hitstop, 0.07);
+      this.stopFor(0.07);
       this.kick(e.elite || e.runner ? 0.07 : 0.03);
     }
     // a killed exploder still goes off — but only hurts its own kind (chain reactions)
@@ -3122,7 +3131,7 @@ export class Mission {
       B.broken = true;
       this.shake = Math.max(this.shake, 0.9);
       this.kick(0.1);
-      this.hitstop = Math.max(this.hitstop, 0.12);
+      this.stopFor(0.12);
       this.app.sfx.play('boom');
       this.particles.burst(B.x, Math.max(1, B.y + 0.5), B.z, 0xffc070, 50, 12, 0.25, 0.9, 4);
       this.rings.spawn(B.x, B.z, 6, 0xffc070, 0.5);
@@ -3137,7 +3146,7 @@ export class Mission {
       this.shake = 1.2;
       this.app.flash(0.8);
       this.app.sfx.play('bossdie');
-      this.hitstop = Math.max(this.hitstop, 0.4);
+      this.stopFor(0.4);
       this.particles.burst(B.x, Math.max(1, B.y), B.z, 0xff9a3a, 80, 14, 0.35, 1.2, 5);
       if (B.mini) {
         // mini-boss: a chest and a shower of gems, then the stage continues
@@ -3281,7 +3290,7 @@ export class Mission {
       this.chestsPending++;
       this.chestWait = 0;
       // a beat of slow motion while a pillar of light hits the chest
-      this.hitstop = Math.max(this.hitstop, 0.55);
+      this.stopFor(0.55);
       this.chestBeam(p.x, p.z);
       this.app.sfx.play('drum');
     } else if (p.kind === 'arms') {
