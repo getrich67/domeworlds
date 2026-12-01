@@ -47,19 +47,20 @@ export class UI {
       <div class="scanfx" id="scanFx"><i class="sweep"></i>
         <div class="sf-tag"><small>LONG-RANGE SCAN</small><b id="sfName"></b><span>signal weak · travel there to land</span></div></div>
       <div class="layer hud hidden" id="hud">
-        <div class="hud-top">
-          <div class="hud-row">
-            <div class="lvl" id="hLvl">1</div>
-            <div class="bar xp"><i id="hXp"></i></div>
-            <button class="icon-btn" id="hPause" aria-label="Pause">❚❚</button>
-          </div>
-          <div class="hud-row">
-            <div class="bar hp"><i id="hHp"></i><span id="hHpT"></span></div>
-            <div class="cry"><b>◆</b><span id="hCry">0</span></div>
+        <div class="hud-top rails">
+          <!-- the thin-rail HUD: level and health as two hairlines along the top edge, one row of
+               small text, the goal with a little ring that fills as the stage goes -->
+          <div class="rail xp"><i id="hXp"></i></div>
+          <div class="rail hp"><i id="hHp"></i></div>
+          <div class="hud-row tiny">
+            <span class="t-lv">LV <b id="hLvl">1</b></span>
+            <span class="t-hp">♥ <b id="hHpT"></b></span>
+            <span class="t-cr">◆ <b id="hCry">0</b></span>
+            <span class="t-sp"></span>
+            <button class="icon-btn mini" id="hPause" aria-label="Pause">❚❚</button>
           </div>
           <div class="combo hidden" id="hCombo"><b id="hComboN">0</b><small>COMBO</small></div>
-          <div class="obj" id="hObj"></div>
-          <div class="stagebar hidden" id="hStage"><i></i></div>
+          <div class="objline"><i class="ringtimer hidden" id="hStage"></i><span class="obj" id="hObj"></span></div>
           <div class="bar wide boss hidden" id="hBoss"><i></i><em class="ph p1"></em><em class="ph p2"></em><span id="hBossName">BOSS</span></div>
           <div class="bar wide beacon hidden" id="hBeacon"><i></i><span>BEACON</span></div>
           <div class="kit" id="hKit"></div>
@@ -493,14 +494,14 @@ export class UI {
     this.set('hLvl', 'pend', m.pendingLevels > 0, (el, v) => el.classList.toggle('pending', v));
     this.set('hXp', 'w', Math.round((m.xp / m.need) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
     this.set('hHp', 'w', Math.round((m.hp / m.stats.maxHp) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
-    this.set('hHpT', 't', Math.ceil(m.hp) + ' / ' + m.stats.maxHp, (el, v) => (el.textContent = v));
+    this.set('hHpT', 't', Math.ceil(m.hp) + '/' + m.stats.maxHp, (el, v) => (el.textContent = v));
     this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = fmtNum(v)));
     this.set('hObj', 't', m.objectiveText(), (el, v) => (el.textContent = v));
     // the stage's own progress, under the objective (the hero's level is the bar at the top)
     const sp = m.stageProgress();
-    this.set('hStage', 'w', sp === null ? -1 : Math.round(sp * 200) / 200, (el, v) => {
+    this.set('hStage', 'w', sp === null ? -1 : Math.round(sp * 100) / 100, (el, v) => {
       el.classList.toggle('hidden', v < 0);
-      if (v >= 0) el.firstElementChild.style.transform = `scaleX(${v})`;
+      if (v >= 0) el.style.setProperty('--p', v * 360 + 'deg');
     });
     const ultP = Math.round(m.ult * 100);
     this.set('hUlt', 'p', ultP, (el, v) => {
@@ -576,10 +577,13 @@ export class UI {
     });
   }
 
-  banner(title, sub = '', dur = 2) {
+  // an announcement: a small line near the top, out of the fight's way; big moments (a stage
+  // opening, a boss arriving, the end) keep the large title across the screen
+  banner(title, sub = '', dur = 2, big = false) {
     $('bTitle').textContent = title;
     $('bSub').textContent = sub;
     const b = $('banner');
+    b.classList.toggle('big', !!big);
     b.classList.remove('on');
     void b.offsetWidth;
     b.classList.add('on');

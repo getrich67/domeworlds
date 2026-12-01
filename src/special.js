@@ -263,7 +263,7 @@ class Horizon {
     this.waking = true;
     this.waveT = 2.5;
     m.noSpawn = true;
-    m.app.ui.banner('THE BLACK SUN WAKES', 'Jump its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6);
+    m.app.ui.banner('THE BLACK SUN WAKES', 'Jump its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6, true);
     m.app.sfx.play('boss');
     m.app.flash(0.4);
     m.rings.spawn(0, 0, 9, 0xb48cff, 0.8);
@@ -590,7 +590,7 @@ class LightCycle {
     this.portal = new Portal(m, kind, x, z);
     const black = kind === 'black';
     this.arrow.material.color.copy(black ? glow(0xd8c0ff, 2) : glow(0xfff0c8, 2));
-    m.app.ui.banner(black ? 'A BLACK HOLE OPENS' : 'A WHITE HOLE OPENS', black ? 'Step into it: it falls into the central sun' : 'Step into it: it carries you home to Sol', 2.6);
+    m.app.ui.banner(black ? 'A BLACK HOLE OPENS' : 'A WHITE HOLE OPENS', black ? 'Step into it: it falls into the central sun' : 'Step into it: it carries you home to Sol', 2.6, true);
     m.app.sfx.play('portal');
     m.rings.spawn(x, z, 6, black ? 0xb48cff : 0xfff0c8, 0.6);
   }
@@ -614,7 +614,7 @@ class LightCycle {
       m.setForm('solar');
       this.step = 2;
       this.act = new PhotonStorm(m, { need: this.o.photons, onDone: () => this.openPortal('white') });
-      m.app.ui.banner('INSIDE THE CENTRAL SUN', `Gather ${this.o.photons} photons · a white hole will carry you home`, 2.8);
+      m.app.ui.banner('INSIDE THE CENTRAL SUN', `Gather ${this.o.photons} photons · a white hole will carry you home`, 2.8, true);
     } else {
       // home in Sol: it wakes at once
       P.x = 0;

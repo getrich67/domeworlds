@@ -207,7 +207,7 @@ export class Mission {
     this.build();
     if (opts.surge) this.startSurge();
     else {
-      this.app.ui.banner(this.def.name.toUpperCase(), this.def.goal + (this.diffIdx ? ' · ' + this.diff.name.toUpperCase() + ' MODE' : ''), 2.4);
+      this.app.ui.banner(this.def.name.toUpperCase(), this.def.goal + (this.diffIdx ? ' · ' + this.diff.name.toUpperCase() + ' MODE' : ''), 2.4, true);
       if ((app.save.hints || 0) < 5) {
         app.save.hints = (app.save.hints || 0) + 1;
         const how = app.isMobile ? 'Drag anywhere to move · DASH to dodge · the round button for your ultimate'
@@ -2703,7 +2703,7 @@ export class Mission {
     this.boss.heat = BFX.collectHeat(m.group);
     if (!mini && this.def.obj.type !== 'endless' && this.def.obj.duel !== false) this.startDuel(this.boss);
     const sub = mini ? 'A champion blocks your way' : D.sub;
-    this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : D.name, sub, 3);
+    this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : D.name, sub, 3, !mini);
     this.app.sfx.play('boss');
     this.shake = 0.8;
     this.ebullets.length = 0;
@@ -3503,7 +3503,7 @@ export class Mission {
     }
     if (D.t > 2.7 && !D.told && this.phase === 'play') {
       D.told = true;
-      this.app.ui.banner('FINAL DUEL', 'Just you and the guardian · nothing else comes', 1.8);
+      this.app.ui.banner('FINAL DUEL', 'Just you and the guardian · nothing else comes', 1.8, true);
     }
     // the hero stays inside (eased in during the first moments if the fight began outside it)
     const P = this.player, lim = D.r - 0.7;
@@ -4218,7 +4218,7 @@ export class Mission {
     // a boss that just fell has already lit the screen
     if (!(this.boss && this.boss.dead)) this.app.flash(0.5);
     this.app.sfx.play('win');
-    this.app.ui.banner('MISSION COMPLETE', this.lastBreathWin ? 'With your last breath!' : this.def.name, 2.2);
+    this.app.ui.banner('MISSION COMPLETE', this.lastBreathWin ? 'With your last breath!' : this.def.name, 2.2, true);
     // victory: the hero raises both arms, gold rings break out from their feet, and fireworks of
     // gold and their own colour burst in the air round them
     this.hero.cheer = 0.001;
@@ -4243,7 +4243,7 @@ export class Mission {
     this.player.dead = true;
     this.pendingLevels = 0;
     this.app.sfx.play('lose');
-    this.app.ui.banner('YOUR LIGHT FADES', reason, 3.6);
+    this.app.ui.banner('YOUR LIGHT FADES', reason, 3.6, true);
     // death, in beats slow enough to follow (real seconds): the world slows and the hero falls
     // (0-2), their light leaves the body (1) and climbs a column of light into the sky (1-4.5)
     // while the camera, come down beside them, tilts up after it; then the defeat panel (5.2)
