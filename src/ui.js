@@ -124,7 +124,7 @@ export class UI {
             <button class="icon-btn" id="owSet" aria-label="Settings" title="Settings">⚙</button>
           </div>
         </div>
-        <div class="ow-hint" id="owHint">Tap a world · drag down to see Sol beneath · tap a far dome to travel</div>
+        <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world · pinch to zoom out</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.3v4.1M8 4.8v.05"/></svg>Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
         <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
@@ -278,6 +278,14 @@ export class UI {
       else ow.enterDome();
     };
     $('owOut').onclick = () => app.overworld && app.overworld.flyOut();
+    // the hint's Tips: a tap opens every tip for this view (a mouse pointing at it too); a tap elsewhere closes them
+    $('owHintMore').onclick = (e) => {
+      e.stopPropagation();
+      this.hintPop();
+    };
+    $('owHintMore').onmouseenter = () => matchMedia('(hover: hover)').matches && this.hintPop(true);
+    $('owHint').onmouseleave = () => matchMedia('(hover: hover)').matches && this.hintPop(false);
+    document.addEventListener('pointerdown', (e) => !$('owHint').contains(e.target) && this.hintPop(false));
     $('owMap2d').onclick = () => {
       const ow = app.overworld;
       if (!ow || !ow.inWorld) return;
@@ -1129,6 +1137,7 @@ export class UI {
 
   closeSheet() {
     this.hide('owSheet');
+    $('owHint').classList.remove('hidden'); // the hint comes back however the card was closed
   }
 
   // a luminary's card (Earth's Sun or the Moon): what it is, and the way into its trial
@@ -1259,15 +1268,26 @@ export class UI {
     else this.hint('Tap a world · drag down to see Sol · tap a far dome to travel · zoom out for the whole universe', 'Tap a world · pinch to zoom out');
   }
 
-  // the hint under the view: on a phone held upright a short one, and it fades once read
+  // the hint under the view: one short line, and Tips for every tip of this view. On a phone held
+  // upright the line folds away once read, leaving the Tips button
   hint(long, short) {
     const el = $('owHint'), phone = matchMedia('(max-aspect-ratio: 1/1)').matches;
-    const text = phone ? short : long;
-    if (el.textContent === text) return;
-    el.textContent = text;
+    if (el.dataset.key === long) return;
+    el.dataset.key = long;
+    $('owHintText').textContent = short;
+    $('owHintPop').innerHTML = long.split(' · ').map((t) => `<li>${t.charAt(0).toUpperCase() + t.slice(1)}</li>`).join('');
+    this.hintPop(false);
     el.classList.remove('read');
     clearTimeout(this.hintT);
     if (phone) this.hintT = setTimeout(() => el.classList.add('read'), 7000);
+  }
+  hintPop(on) {
+    const pop = $('owHintPop');
+    on = on === undefined ? pop.classList.contains('hidden') : on;
+    pop.classList.toggle('hidden', !on);
+    $('owHintMore').setAttribute('aria-expanded', String(on));
+    clearTimeout(this.hintPopT);
+    if (on) this.hintPopT = setTimeout(() => this.hintPop(false), 9000);
   }
 
   cine(on) {
