@@ -115,6 +115,7 @@ class App {
     this.cloud = new Cloud(this);
     // keeping the save safe: storage that lasts, installing, a reminder to back up
     this.keep = new Keep(this);
+    if (this.save.showFps) this.ui.fpsMeter();
 
     // first visit: straight into the action, no menus
     const skip = params.has('map');
@@ -183,7 +184,7 @@ class App {
     this.perfT += dt;
     if (this.perfT >= 3) {
       const avg = this.perfSum / this.perfN;
-      if (avg > 1 / 38) {
+      if (avg > (this.isMobile ? 1 / 50 : 1 / 38)) {
         if (this.quality === 'high') this.setQuality('medium');
         else if (this.quality === 'medium') this.setQuality('low');
       }
@@ -201,6 +202,16 @@ class App {
     if (dt <= 0) return;
     this.frame(dt);
     this.perf(Math.min(dt, 1 / 20));
+    // the optional frame-rate readout (Settings: Show FPS)
+    if (this.save.showFps) {
+      this.fpsN = (this.fpsN || 0) + 1;
+      this.fpsT = (this.fpsT || 0) + dt;
+      if (this.fpsT >= 0.5) {
+        const el = document.getElementById('fpsMeter');
+        if (el) el.textContent = Math.round(this.fpsN / this.fpsT) + ' fps · ' + QUALITY[this.quality].label;
+        this.fpsN = this.fpsT = 0;
+      }
+    }
   }
   frame(dt) {
     try {

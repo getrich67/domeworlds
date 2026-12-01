@@ -4088,7 +4088,7 @@ export class Mission {
     const cam = this.camera, P = this.player, B = this.boss;
     const rdt = this.realDt || 1 / 60;
     // look a little ahead of where the hero is running
-    let tgtx = P.x + P.vx * 0.18, tgtz = P.z + P.vz * 0.15;
+    let tgtx = P.x + P.vx * 0.12, tgtz = P.z + P.vz * 0.1;
     // during the boss fight, frame both the hero and the boss
     if (B && B.active) {
       tgtx += (B.x - P.x) * 0.35;
@@ -4100,7 +4100,7 @@ export class Mission {
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
-    let pitch = this.camPitch, yawOff = 0, follow = 8.5;
+    let pitch = this.camPitch, yawOff = 0, follow = 13;
     const C = this.cine;
     if (C) {
       C.t += rdt;

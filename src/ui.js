@@ -116,6 +116,7 @@ export class UI {
           <button class="btn" id="pMouse"></button>
           <button class="btn" id="pVoice"></button>
           <button class="btn" id="pSpeed"></button>
+          <button class="btn" id="pFps"></button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
         </div>
@@ -276,6 +277,12 @@ export class UI {
       app.save.view = order[(order.indexOf(app.save.view || 'normal') + 1) % order.length];
       if (app.mission) app.mission.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view];
       app.saveNow();
+      this.refreshPause();
+    };
+    $('pFps').onclick = () => {
+      app.save.showFps = !app.save.showFps;
+      app.saveNow();
+      this.fpsMeter();
       this.refreshPause();
     };
     $('pSpeed').onclick = () => {
@@ -1034,6 +1041,7 @@ export class UI {
     $('pAutoUlt').textContent = 'Ultimate: ' + (this.app.save.autoUlt ? 'Auto (when it counts)' : 'Manual');
     $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
     $('pVoice').textContent = 'Announcer: ' + (this.app.save.announcer === false ? 'Off' : 'On');
+    $('pFps').textContent = 'Show FPS: ' + (this.app.save.showFps ? 'On' : 'Off');
     $('pSpeed').textContent = 'Hero speed: ' + ({ 1: 'Normal', 1.15: 'Quick (+15%)', 1.3: 'Swift (+30%)' }[this.app.save.heroSpeed || 1]);
     $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
   }
@@ -1349,6 +1357,19 @@ export class UI {
       app.overworld?.select(null);
     };
     this.show('owSheet');
+  }
+
+  // the frame-rate readout, top left (Settings: Show FPS)
+  fpsMeter() {
+    let el = $('fpsMeter');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'fpsMeter';
+      el.className = 'fpsmeter';
+      document.body.appendChild(el);
+    }
+    el.textContent = '… fps';
+    el.style.display = this.app.save.showFps ? 'block' : 'none';
   }
 
   // the ruby counter on the map's top bar
