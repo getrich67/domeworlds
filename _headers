@@ -4,3 +4,9 @@ https://domeworlds.pages.dev/*
 
 https://:version.domeworlds.pages.dev/*
   X-Robots-Tag: noindex
+
+# what is live in the game, read by the roadmap on thelightworkers.co.uk (kept fresh: a release
+# changes it)
+/facts.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300

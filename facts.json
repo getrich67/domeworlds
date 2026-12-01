@@ -1,0 +1,215 @@
+{
+  "game": "Domeworlds",
+  "url": "https://play.thelightworkers.co.uk/",
+  "worlds": [
+    {
+      "id": "earth",
+      "name": "Earth",
+      "open": true
+    },
+    {
+      "id": "mars",
+      "name": "Mars",
+      "open": false
+    },
+    {
+      "id": "moon",
+      "name": "Moon",
+      "open": false
+    },
+    {
+      "id": "saturn",
+      "name": "Saturn",
+      "open": false
+    },
+    {
+      "id": "maldek",
+      "name": "the Maldek Belt",
+      "open": false
+    },
+    {
+      "id": "venus",
+      "name": "Venus",
+      "open": false
+    },
+    {
+      "id": "pleiades",
+      "name": "the Pleiades",
+      "open": false
+    },
+    {
+      "id": "sirius",
+      "name": "Sirius",
+      "open": false
+    },
+    {
+      "id": "orion",
+      "name": "Orion",
+      "open": false
+    },
+    {
+      "id": "draco",
+      "name": "Draco",
+      "open": false
+    },
+    {
+      "id": "lyra",
+      "name": "Lyra",
+      "open": false
+    },
+    {
+      "id": "inner",
+      "name": "Inner Earth",
+      "open": false
+    },
+    {
+      "id": "nibiru",
+      "name": "Nibiru",
+      "open": false
+    }
+  ],
+  "stages": [
+    {
+      "id": "E1",
+      "name": "Giza at Night",
+      "world": "earth",
+      "kind": "stage"
+    },
+    {
+      "id": "E2",
+      "name": "The Antarctic Gate",
+      "world": "earth",
+      "kind": "stage"
+    },
+    {
+      "id": "E3",
+      "name": "Atlantis Rising",
+      "world": "earth",
+      "kind": "stage"
+    },
+    {
+      "id": "VAULT",
+      "name": "Crystal Vault",
+      "world": "earth",
+      "kind": "bonus"
+    },
+    {
+      "id": "RUSH",
+      "name": "Boss Rush",
+      "world": "earth",
+      "kind": "challenge"
+    },
+    {
+      "id": "DAILY",
+      "name": "Daily Challenge",
+      "world": "earth",
+      "kind": "daily"
+    },
+    {
+      "id": "ENDLESS",
+      "name": "Endless",
+      "world": "earth",
+      "kind": "endless"
+    },
+    {
+      "id": "ES",
+      "name": "Trial of the Sun",
+      "world": "earth",
+      "kind": "trial"
+    },
+    {
+      "id": "EM",
+      "name": "Mirror of the Moon",
+      "world": "earth",
+      "kind": "trial"
+    },
+    {
+      "id": "CS",
+      "name": "The Photon Storm",
+      "world": "core",
+      "kind": "special"
+    },
+    {
+      "id": "SH",
+      "name": "The Event Horizon",
+      "world": "sol",
+      "kind": "special"
+    },
+    {
+      "id": "ER",
+      "name": "The Lost Expedition",
+      "world": "earth",
+      "kind": "secret"
+    },
+    {
+      "id": "EL",
+      "name": "The Warlord's Lair",
+      "world": "earth",
+      "kind": "secret"
+    },
+    {
+      "id": "M1",
+      "name": "The Face of Cydonia",
+      "world": "mars",
+      "kind": "stage"
+    },
+    {
+      "id": "M2",
+      "name": "Fire on Olympus",
+      "world": "mars",
+      "kind": "stage"
+    },
+    {
+      "id": "M3",
+      "name": "Valles Marineris",
+      "world": "mars",
+      "kind": "stage"
+    }
+  ],
+  "heroes": [
+    {
+      "id": "lyra",
+      "name": "Lyra",
+      "title": "Star Guardian",
+      "lineage": "Pleiadian starseed",
+      "legendary": false
+    },
+    {
+      "id": "oru",
+      "name": "Oru",
+      "title": "Ancient Builder",
+      "lineage": "Venusian starseed",
+      "legendary": false
+    },
+    {
+      "id": "sera",
+      "name": "Sera",
+      "title": "Tide Singer",
+      "lineage": "Sirian starseed",
+      "legendary": true
+    },
+    {
+      "id": "kael",
+      "name": "Kael",
+      "title": "Sun Warden",
+      "lineage": "Lyran starseed",
+      "legendary": true
+    }
+  ],
+  "weapons": 12,
+  "domes": [
+    "the Crimson Reach",
+    "the Violet Deep",
+    "the Golden Hive",
+    "the Verdant Halo",
+    "the Azure Expanse"
+  ],
+  "items": [
+    {
+      "text": "Accounts with passkeys: no password, no email",
+      "status": "test"
+    }
+  ],
+  "updated": "2026-12-01T14:10:09.346Z",
+  "version": "2d1d23c00d"
+}

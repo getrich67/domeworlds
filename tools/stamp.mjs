@@ -31,3 +31,7 @@ html = html.replace(/href="\.\/style\.css[^"]*"/, `href="./style.css?v=${v}"`);
 html = html.replace(/src="\.\/src\/main\.js[^"]*"/, `src="./src/main.js?v=${v}"`);
 if (html !== before) writeFileSync(path, html);
 console.log(`stamped ${files.length} files with v=${v}${html === before ? ' (unchanged)' : ''}`);
+
+// and the list of what is live, for the website's roadmap
+const { writeFacts } = await import('./facts.mjs');
+await writeFacts(root, v);
