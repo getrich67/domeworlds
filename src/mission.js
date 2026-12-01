@@ -88,7 +88,7 @@ export class Mission {
     const ark = app.save.ark;
     this.base = {
       maxHp: (this.heroDef.hp + ark.hp * 10) * (1 + (this.cpow.hp || 0)),
-      speed: this.heroDef.speed * (1 + (this.cpow.speed || 0)) * (app.save.heroSpeed || 1),
+      speed: this.heroDef.speed * (1 + (this.cpow.speed || 0)),
       dmg: (1 + ark.power * 0.06) * (1 + (this.cpow.dmg || 0)),
       pickR: 3.0 * (1 + ark.magnet * 0.12),
     };
@@ -584,12 +584,6 @@ export class Mission {
       armor: 1 - 0.08 * (p.aegis || 0),
       xp: 1 + 0.12 * (p.wisdom || 0),
     };
-  }
-
-  // the Hero speed setting changed mid-battle: run at the new pace at once
-  setHeroSpeed(k) {
-    this.base.speed = this.heroDef.speed * (1 + (this.cpow.speed || 0)) * k;
-    this.recalc();
   }
 
   // ---------------------------------------------------------------- intro surge

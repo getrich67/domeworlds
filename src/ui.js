@@ -287,9 +287,8 @@ export class UI {
     };
     $('pSpeed').onclick = () => {
       const steps = [1, 1.15, 1.3];
-      app.save.heroSpeed = steps[(steps.indexOf(app.save.heroSpeed || 1) + 1) % steps.length];
+      app.save.pace = steps[(steps.indexOf(app.save.pace || 1) + 1) % steps.length];
       app.saveNow();
-      if (app.mission) app.mission.setHeroSpeed(app.save.heroSpeed);
       this.refreshPause();
     };
     $('pVoice').onclick = () => {
@@ -1044,7 +1043,7 @@ export class UI {
     $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
     $('pVoice').textContent = 'Announcer: ' + (this.app.save.announcer === false ? 'Off' : 'On');
     $('pFps').textContent = 'Show FPS: ' + (this.app.save.showFps ? 'On' : 'Off');
-    $('pSpeed').textContent = 'Hero speed: ' + ({ 1: 'Normal', 1.15: 'Quick (+15%)', 1.3: 'Swift (+30%)' }[this.app.save.heroSpeed || 1]);
+    $('pSpeed').textContent = 'Game pace: ' + ({ 1: 'Normal', 1.15: 'Quick (×1.15)', 1.3: 'Swift (×1.3)' }[this.app.save.pace || 1]);
     $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
   }
   refreshSound() {

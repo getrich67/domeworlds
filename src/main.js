@@ -297,7 +297,7 @@ class App {
     if (this.mode === 'mission' && this.mission) {
       const m = this.mission;
       if (!this.paused) {
-        m.update(dt);
+        m.update(dt * (this.save.pace || 1)); // Game pace: Quick and Swift run the whole battle faster
         if (m.chestsPending > 0 && m.phase === 'play') {
           // let the slow-motion pillar play before the reveal (real time)
           m.chestWait = (m.chestWait || 0) + dt;

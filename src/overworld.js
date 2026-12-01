@@ -3720,7 +3720,8 @@ export class Overworld {
     this.focus.x = damp(this.focus.x, this.focusTarget.x, k, dt);
     this.focus.y = damp(this.focus.y, this.focusTarget.y, k, dt);
     this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
-    this.dist = damp(this.dist, distGoal * this.zoom * (this.portrait ? 1.25 : 1), chase ? 3 : 2.2, dt);
+    // your own pinch or wheel follows the hand closely; a tap's zoom glide stays slow and cinematic
+    this.dist = damp(this.dist, distGoal * this.zoom * (this.portrait ? 1.25 : 1), chase ? 3 : this.zoomGoal != null ? 2.2 : 9, dt);
     this.pitch = damp(this.pitch, this.pitchTarget, 6, dt);
 
     const cam = this.camera;
