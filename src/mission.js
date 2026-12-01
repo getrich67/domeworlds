@@ -2511,6 +2511,7 @@ export class Mission {
   kill(e, drops) {
     if (e.dead) return;
     e.dead = true;
+    if (this.special && this.special.onKill) this.special.onKill(e);
     this.note('e', e.type);
     if (e.type === 'vent' && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
@@ -4818,6 +4819,9 @@ export class Mission {
         d *= lerp(1, C.won ? 0.5 : 0.62, e);
         pitch = lerp(pitch, C.won ? 0.6 : 0.3, C.won ? e : easeOut(Math.min(1, C.t / 1.4)));
         yawOff = C.won ? e * C.t * 0.3 : e * C.t * 0.1;
+        // at the black sun the camera comes round to the open side, so the sphere is never
+        // between it and the fallen hero
+        if (!C.won && this.special && this.special.R) yawOff += lerp(0, Math.atan2(P.x, P.z), easeOut(Math.min(1, C.t / 1.4)));
         if (!C.won) lookY = 0.8 + easeOut(Math.min(1, Math.max(0, C.t - 1.3) / 3.2)) * 5.5;
         follow = 3;
       }

@@ -3343,7 +3343,7 @@ export class Overworld {
       return;
     }
     // the central sun, high over the worlds
-    if (this.atDome === null && this.raycaster.intersectObject(this.corePick, false).length) {
+    if (this.atDome === null && this.domeView === null && this.zoom <= 4.5 && this.camera.position.y > 0 && this.raycaster.intersectObject(this.corePick, false).length) {
       this.inspectCore();
       return;
     }

@@ -131,6 +131,13 @@ class Horizon {
     const s = this.strength(r) * 0.8;
     P.x -= (P.x / r) * s * dt;
     P.z -= (P.z / r) * s * dt;
+    // the black sphere itself is solid: the hero stands at its edge, where the night burns
+    const r2 = Math.hypot(P.x, P.z), rMin = this.R * 0.9;
+    if (r2 < rMin) {
+      const k = r2 > 0.01 ? rMin / r2 : 1;
+      P.x = r2 > 0.01 ? P.x * k : 0;
+      P.z = r2 > 0.01 ? P.z * k : rMin;
+    }
     // inside the horizon the night burns
     this.burnT -= dt;
     if (r < this.R + 0.3 && this.burnT <= 0) {
@@ -150,9 +157,20 @@ class Horizon {
     if (r < this.R && m.phase === 'play') this.swallow(e);
   }
 
+  // a foe brought down on the glowing disk falls in too (so a strong hero, whose fire kills
+  // foes before the pull can, still feeds it): every death within the disk counts
+  onKill(e) {
+    if (e.swallowed || this.waking || this.m.phase !== 'play') return;
+    if (Math.hypot(e.x, e.z) < this.R * 4.4) {
+      this.fed++;
+      this.m.particles.burst(e.x, 0.5, e.z, 0xb48cff, 4, 1, 0.08, 0.5, -1);
+    }
+  }
+
   // a foe crosses the horizon: gone, and its light comes back to the hero
   swallow(e) {
     const m = this.m;
+    e.swallowed = true;
     m.kill(e, false);
     if (!this.waking) this.fed++;
     m.gainXp(ENEMIES[e.type].xp * 0.8);
@@ -185,7 +203,8 @@ class Horizon {
     this.wakeT += dt;
     this.waveT -= dt;
     if (this.waveT <= 0) {
-      this.waveT = Math.max(2.6, 3.8 - this.wakeT * 0.04);
+      // never closer together than Jump can recharge (3.5 s), with a little room to spare
+      this.waveT = Math.max(4.0, 4.8 - this.wakeT * 0.03);
       const mesh = this.wavePool.find((w) => !w.visible) || this.wavePool[0];
       mesh.visible = true;
       this.waves = this.waves.filter((w) => w.mesh !== mesh);
@@ -223,7 +242,7 @@ class Horizon {
 
   text() {
     if (this.waking) return `THE BLACK SUN WAKES · HOLD ON ${fmtTime(Math.max(0, this.o.wake - this.wakeT))} · JUMP THE RINGS`;
-    return `LURE FOES INTO THE BLACK SUN  ${this.fed}/${this.o.need}`;
+    return `FEED THE BLACK SUN  ${this.fed}/${this.o.need}`;
   }
 
   progress() {

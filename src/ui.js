@@ -1165,8 +1165,15 @@ export class UI {
   // else, the ascended form the hero takes there, the gift its first win leaves, and its own board
   openSpecial(mid) {
     const app = this.app, S = app.save, M = MISSIONS[mid], sun = M.special === 'sun';
-    const open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
+    // (a branch preview, <branch>.domeworlds.pages.dev, starts with an empty save: it opens them
+    // straight away so they can be tried there; the live site keeps the real way to open them)
+    const preview = location.hostname.endsWith('.domeworlds.pages.dev');
+    const open = !M.requires || (S.stars[M.requires] || 0) > 0 || preview, st = S.stars[mid] || 0;
     if (open) app.selMission = mid;
+    // its own difficulty, as on any stage (Hard opens on a win, Nightmare on a Hard win)
+    const md = app.maxDiff(mid);
+    if ((app.selDiff || 0) > md) app.selDiff = md;
+    const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
     const place = sun
@@ -1187,13 +1194,17 @@ export class UI {
         </div>
         <div class="specstars">${open ? stars(st) : `🔒 Win <b>${req.name}</b> to open it`}</div>
       </div>
-      ${open ? `<div class="label">Hero</div><div class="heroes">${this.heroCardsHTML()}</div>` : ''}
+      ${open ? `<div class="label">Difficulty</div><div class="dpills">${diffs}</div><div class="label">Hero</div><div class="heroes">${this.heroCardsHTML()}</div>` : ''}
       <div class="sheet-btns stack">${open ? `<button class="btn primary big" id="owSpec">${place.go}</button>` : ''}${open && st ? '<button class="btn ghost" id="owSpecBoard">🏆 Fastest</button>' : ''}${sun && app.overworld && !app.overworld.inHeart ? '<button class="btn ghost" id="owCore">⤵ Inside the sun</button>' : ''}</div>`;
     if ($('owSpec')) $('owSpec').onclick = () => {
       this.keepNick && this.keepNick();
       app.launchMission(mid);
     };
-    if ($('owSpecBoard')) $('owSpecBoard').onclick = () => this.openBoard(undefined, 'fast', mid + ':0');
+    if ($('owSpecBoard')) $('owSpecBoard').onclick = () => this.openBoard(undefined, 'fast', mid + ':' + (app.selDiff || 0));
+    sheet.querySelectorAll('.dpill').forEach((b) => (b.onclick = () => {
+      app.selDiff = +b.dataset.d;
+      this.openSpecial(mid);
+    }));
     if ($('owCore')) $('owCore').onclick = () => app.overworld?.enterCore();
     sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
       app.selectHero(b.dataset.h);
