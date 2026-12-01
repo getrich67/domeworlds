@@ -16,7 +16,7 @@ const fresh = () => ({
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
-  rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '',
+  rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', rubyDay: '', // rubyDay: the day the day's-first-win rubies were last paid
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -135,6 +135,7 @@ export function sanitize(d) {
     for (const [h, c] of Object.entries(d.costume)) if (HEROES[h] && typeof c === 'string' && f.costumes.includes(c)) f.costume[h] = c;
   }
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
+  f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
   const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   f.nick = cleanNick(d.nick);
   if (d.dailyBest && isDay(d.dailyBest.day)) f.dailyBest = { day: d.dailyBest.day, score: int(d.dailyBest.score, 0, 5e6) };
@@ -210,6 +211,7 @@ export function merge(a, b) {
   out.goalsInit = a.goalsInit || b.goalsInit;
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
+  out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
   out.nick = a.nick || b.nick;
   out.seen = {};
   for (const k of ['w', 'x', 'e', 'b']) out.seen[k] = [...new Set([...a.seen[k], ...b.seen[k]])];
@@ -245,7 +247,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

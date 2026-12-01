@@ -38,20 +38,32 @@ export const HEROES = {
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
+// Rubies: earned only by playing (never sold). The pace is tied to time played: about 29 an hour
+// for a steady player, so a 200 ruby hero is about 7 hours of play (some ten days at half an
+// hour a day, three or four at two hours), a 120 ruby costume about 4. Every run pays a little,
+// won or lost; firsts pay more; the day's first win brings you back; luck adds a spark.
 export const RUBY = {
+  playEvery: 180, // a ruby for every three full minutes of battle...
+  playCap: 3, // ...at most three a run (a long Endless run pays no more than a full stage)
+  win: 1, // winning a stage again
+  firstClear: 5, // winning a stage for the first time
+  daily: 10, // the day's first win (a stage, or a Daily run of two minutes or more)
   perfect: 5, // first ★★★ on a stage
   hard: 10, // first clear on Hard
   nightmare: 20, // first clear on Nightmare
   rushFirst: 15, // first Boss Rush won
+  streak7: 15, // every seventh day of a Daily streak
   eliteDrop: 0.04, // chance a golden elite drops one
   bossDrop: 0.2, // chance a boss drops one
 };
-// Ruby packs for real money. Shown in the Store, but not on sale until a payment provider is
-// set up (see store.js): purchases must be confirmed by a server, never by the page alone.
-export const RUBY_PACKS = [
-  { id: 'rubies_80', rubies: 80, price: '£0.99' },
-  { id: 'rubies_500', rubies: 500, price: '£4.99', tag: 'Most popular' },
-  { id: 'rubies_1200', rubies: 1200, price: '£9.99', tag: 'Best value' },
+// how rubies are earned, as the game and the site tell it (the Store, the run report)
+export const RUBY_WAYS = [
+  ['♦ 1', 'every 3 minutes of battle, won or lost (up to 3 a run)'],
+  ['♦ 10', 'your first win of the day'],
+  ['♦ 5', 'the first win of each stage · +1 each win after'],
+  ['♦ 5 · 10 · 20', 'the first ★★★, the first Hard and the first Nightmare win of each stage'],
+  ['♦ 15', 'the first Boss Rush won · every 7th day of a Daily streak'],
+  ['♦ ?', 'golden elites and bosses sometimes drop one · some goals pay them'],
 ];
 // Costumes: a new look (palette and a cinematic piece: wings, a crown of light, aurora
 // ribbons, orbiting embers), a glowing trail, and a small power. Bought with rubies, or won

@@ -967,6 +967,10 @@ body.scan .scanfx { display: block; }
 button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff; cursor: pointer; border-color: rgba(255, 84, 112, 0.5); }
 .cry.ruby b { color: #ff5470; text-shadow: 0 0 8px #ff3a5c; }
 .t-ruby { color: #ff7a90; }
+/* the Store's "How to earn rubies": the amount on the left, the way on the right */
+.rubyways { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 6px; }
+.rubyways li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: baseline; font-size: 13px; line-height: 1.35; color: #d7e4f8; }
+.rubyways li b { font-weight: 800; white-space: nowrap; }
 .panel.store { text-align: left; }
 .panel.store h2 { text-align: center; }
 .srow { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid rgba(111, 231, 255, 0.1); }

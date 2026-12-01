@@ -1,4 +1,4 @@
-import { RUBY, RUBY_PACKS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus } from './data.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
@@ -1871,7 +1871,7 @@ export class UI {
     $('goalsBody').querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => this.openGoals(b.dataset.g)));
   }
 
-  // the Store: heroes and costumes for rubies; ruby packs (closed until payments are set up)
+  // the Store: heroes and costumes for rubies, and how rubies are earned (only by playing)
   openStore() {
     this.renderStore();
     this.show('store');
@@ -1892,15 +1892,13 @@ export class UI {
       const how = !have && c.goal ? ' · won by the goal "' + (GOALS.find((g) => g.id === c.goal) || {}).name + '"' : '';
       return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div>${btn}</div>`;
     }).join('');
-    const open = Store.moneyOpen();
-    const packs = RUBY_PACKS.map((p) => `<div class="srow pack"><i class="sdot ruby"></i><div><b>♦ ${p.rubies} rubies</b><small>${p.tag || '&nbsp;'}</small></div>
-      <button class="btn ${open ? 'primary' : 'ghost'}" data-pack="${p.id}">${open ? p.price : 'Soon'}</button></div>`).join('');
+    const ways = RUBY_WAYS.map(([v, how]) => `<li><b class="t-ruby">${v}</b><span>${how}</span></li>`).join('');
     $('storeBody').innerHTML = `
-      <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies. They are rare: earned by ★★★ stages, first Hard and Nightmare clears, the Boss Rush, and the odd golden elite or boss.</p>
+      <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies. Rubies are earned only by playing, never bought: every battle brings some.</p>
       ${msg ? `<p class="small ${msg.ok ? '' : 'bad'}">${msg.text}</p>` : ''}
       <div class="asec"><h4>Heroes</h4>${heroes || '<p class="muted small">More heroes are coming.</p>'}</div>
       <div class="asec"><h4>Costumes</h4>${costumes}</div>
-      <div class="asec"><h4>Ruby packs</h4>${packs}<p class="muted small">${open ? 'Payments are handled by our payment partner.' : 'Ruby packs are not on sale yet. Everything in the Store can be earned by playing.'}</p></div>`;
+      <div class="asec"><h4>How to earn rubies</h4><ul class="rubyways">${ways}</ul><p class="muted small">About 30 rubies for an hour of play: a legendary hero in a week or so of evenings. Nothing in Domeworlds is sold for money.</p></div>`;
     $('storeBody').querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => {
       const [kind, id] = b.dataset.buy.split(':');
       const r = Store.buyWithRubies(app, kind, id);
@@ -1915,10 +1913,6 @@ export class UI {
       app.saveNow();
       app.sfx.play('click');
       this.renderStore({ ok: true, text: S.costume[c.hero] ? HEROES[c.hero].name + ' wears ' + c.name + ' ✓' : HEROES[c.hero].name + ' is back in the first look' });
-    }));
-    $('storeBody').querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => {
-      const r = Store.buyPack(app, b.dataset.pack);
-      if (!r.ok) this.renderStore({ ok: false, text: r.why });
     }));
   }
 

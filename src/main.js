@@ -652,7 +652,8 @@ class App {
     const firstClear = r.won && !M.mode && !(S.stars[r.id] > 0);
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
     if (M.mode === 'vault') S.vaultDay = today();
-    // rubies: rare, earned by firsts (and the odd drop in battle)
+    // rubies: earned only by playing (see RUBY in data.js): a little for every run, won or lost,
+    // more for firsts, the day's first win, and the odd drop in battle
     let rub = r.rubies || 0;
     const claim = (key, n) => {
       if (!S.rubyClaims.includes(key)) {
@@ -660,12 +661,21 @@ class App {
         rub += n;
       }
     };
+    const playRub = Math.min(RUBY.playCap, Math.floor((r.time || 0) / RUBY.playEvery));
+    rub += playRub;
+    if (r.won && !M.mode) rub += firstClear ? RUBY.firstClear : RUBY.win;
+    const dayWin = (r.won && !M.mode) || (daily && (r.time || 0) >= 120);
+    const firstToday = dayWin && S.rubyDay !== utcDay();
+    if (firstToday) {
+      S.rubyDay = utcDay();
+      rub += RUBY.daily;
+    }
     if (r.won && !M.mode && r.stars === 3) claim('perfect:' + r.id, RUBY.perfect);
     if (r.won && !M.mode && r.diff === 1) claim('hard:' + r.id, RUBY.hard);
     if (r.won && !M.mode && r.diff === 2) claim('night:' + r.id, RUBY.nightmare);
     if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
-    // seven days in a row on the Daily pays a ruby (every seventh day of the streak)
-    if (daily && daily.streak % 7 === 0) claim('streak:' + daily.day.slice(2).replace(/-/g, ''), 1);
+    // seven days in a row on the Daily pays rubies (every seventh day of the streak)
+    if (daily && daily.streak % 7 === 0) claim('streak:' + daily.day.slice(2).replace(/-/g, ''), RUBY.streak7);
     S.rubies += rub;
     // goals: add the run to the lifetime tallies, then pay every goal now met
     Goals.addRun(S, r, M, rub);
@@ -714,6 +724,7 @@ class App {
     if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
     if (r.godMode) badges.push('GOD MODE');
     if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
+    if (firstToday) badges.push("♦ TODAY'S FIRST WIN");
     for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
     if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);
     // new weapons: one badge (several in a row pushed the run report out of sight on a phone)
