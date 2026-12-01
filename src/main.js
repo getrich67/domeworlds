@@ -17,7 +17,8 @@ import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen } from './data.js';
+import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -536,7 +537,8 @@ class App {
     if (this.mission) this.mission.dispose();
     this.ui.hideOverworld();
     this.selMission = id;
-    const hero = this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra';
+    // (a trial: one free run with a hero not yet unlocked)
+    const hero = opts.trialHero && HEROES[opts.trialHero] ? opts.trialHero : this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra';
     this.mode = 'mission';
     this.paused = false;
     this.resultsShown = false;
@@ -580,12 +582,65 @@ class App {
     const w = WORLDS.find((x) => x.id === MISSIONS[id].world);
     // (the Moon rides with Earth and has no gate of its own: after a Moon stage the ship waits at Earth)
     if (w && w.open) this.shipAt = w.onEarth ? 'earth' : w.id;
+    if (opts.trialHero) {
+      const H = HEROES[opts.trialHero];
+      setTimeout(() => this.mission === run && this.ui.banner(`TRIAL · ${H.name.toUpperCase()}`, 'One free run: it counts for crystals only', 3), opts.surge ? 9000 : 1800);
+    }
   }
 
   // from the world map: cinematic dive, then start
   launchMission(id) {
     if (this.overworld && !this.overworld.launching) this.overworld.launch(id, () => this.startMission(id));
     else if (!this.overworld) this.startMission(id);
+  }
+
+  // A hero not yet unlocked can be tried: one free run a day for each, on any stage that is open.
+  // The run counts for crystals only (no stars, no rubies, no board, no goals).
+  trialReady(heroId) {
+    return !this.save.heroes.includes(heroId) && this.save.trials[heroId] !== utcDay();
+  }
+  trialStage() {
+    const M = MISSIONS[this.selMission];
+    return M && !M.mode && stageOpen(M, this.save.stars) ? this.selMission : null;
+  }
+  launchTrial(heroId) {
+    const id = this.trialStage();
+    if (!id || !this.trialReady(heroId)) return false;
+    this.save.trials[heroId] = utcDay();
+    Save.save();
+    const go = () => this.startMission(id, { trialHero: heroId });
+    if (this.overworld && !this.overworld.launching) this.overworld.launch(id, go);
+    else if (!this.overworld) go();
+    return true;
+  }
+  // a trial's end: its crystals, and the way to keep the hero
+  finishTrial(r) {
+    this.resultsShown = true;
+    this.paused = true;
+    const S = this.save, H = HEROES[this.mission.opts.trialHero];
+    S.runs++;
+    S.crystals += r.crystals;
+    if (r.won) Tel.ev('win');
+    S.lastSeen = Date.now();
+    Save.save();
+    const left = this.ui.unlockLeft(H);
+    const actions = [], can = !!H.price && S.rubies >= H.price;
+    if (can) {
+      actions.push({ label: `Unlock ${H.name} · ♦${H.price}`, primary: true, fn: () => {
+        const res = Store.buyWithRubies(this, 'hero', H.id);
+        if (res.ok) {
+          this.selectHero(H.id);
+          this.sfx.play('rare');
+          setTimeout(() => this.ui.toast(`<b>${H.name}</b> joins you ✓`, 3.5), 400);
+        } else this.ui.toast(res.why, 3);
+        this.goOverworld();
+      } });
+    }
+    actions.push({ label: 'World map', primary: !can, fn: () => this.goOverworld() });
+    const opts = { title: 'TRIAL RUN', cls: r.won ? 'win' : 'lose', sub: `${H.name} · ${MISSIONS[r.id].name}`, noStars: true,
+      tip: `Unlock ${H.name}: ${left}${H.price ? `, or ♦${H.price} (you have ♦${S.rubies})` : ''}` };
+    r.badges = ['TRIAL · CRYSTALS ONLY'];
+    this.showHaul(() => this.ui.showResults(r, actions, opts));
   }
 
   saveNow() {
@@ -728,6 +783,7 @@ class App {
   }
 
   finishMission(r) {
+    if (this.mission && this.mission.opts.trialHero) return this.finishTrial(r);
     this.resultsShown = true;
     this.paused = true;
     const S = this.save;

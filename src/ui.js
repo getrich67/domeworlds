@@ -58,6 +58,8 @@ const press = (el, fn) => {
   el.onclick = (e) => e.detail === 0 && act();
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+// the heroes' battle clips (media/heroes/<id>.mp4 and .jpg): raise this when they are recorded again
+const CLIP_V = 1;
 // a text field the player types into: its keys stay in it (the game's own keys, such as P to pause
 // or Q and E to turn the map, do not fire while typing) and Enter sends it. (A key handler must not
 // return false: that tells the browser to drop the key, and nothing could be typed.)
@@ -250,6 +252,7 @@ export class UI {
       <div class="toast" id="toast"></div>
       <div class="layer modal hidden" id="ctl"><div class="panel ctl"><h2>CONTROLS</h2><div id="ctlBody"></div><div class="btns"><button class="btn primary" id="ctlClose">Done</button></div></div></div>
       <div class="layer modal hidden" id="sanctum"><div class="panel sanctum" id="sanctumP"></div></div>
+      <div class="layer modal hidden" id="heroP"><div class="panel heropv" id="heroPBody"></div></div>
       <div class="layer modal hidden" id="boardP"><div class="panel goalsp boardp">
         <h2>BOARDS</h2>
         <div id="boardBody"></div>
@@ -1080,8 +1083,9 @@ export class UI {
     $('rTitle').className = opts.cls || (r.won ? 'win' : 'lose');
     // stars pop in one by one
     const st = $('rStars');
-    st.innerHTML = r.won ? [0, 1, 2].map((i) => `<span class="${i < r.stars ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.28}s">★</span>`).join('') : '';
-    if (r.won) for (let i = 0; i < r.stars; i++) setTimeout(() => this.app.sfx.play('rare'), 350 + i * 280);
+    const showStars = r.won && !opts.noStars; // (a trial run earns no stars)
+    st.innerHTML = showStars ? [0, 1, 2].map((i) => `<span class="${i < r.stars ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.28}s">★</span>`).join('') : '';
+    if (showStars) for (let i = 0; i < r.stars; i++) setTimeout(() => this.app.sfx.play('rare'), 350 + i * 280);
     $('rSub').textContent = opts.sub || (r.won ? MISSIONS[r.id].name : r.reason);
     const pr = $('rProg');
     pr.classList.toggle('hidden', !r.progress || r.won);
@@ -1218,8 +1222,9 @@ export class UI {
     return Object.values(HEROES).map((h) => {
       const have = S.heroes.includes(h.id);
       const leg = h.tier === 'legend';
-      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" title="${h.name}, ${h.title}: a ${h.lineage}${h.trait ? `. ${h.trait.name}: ${h.trait.text}` : ''}">
-        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span></button>`;
+      // (a locked hero opens its preview: its gameplay, and a free trial run a day)
+      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" title="${h.name}, ${h.title}: a ${h.lineage}${h.trait ? `. ${h.trait.name}: ${h.trait.text}` : ''}">
+        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span>${have ? '' : `<span class="hctry">${this.app.trialReady(h.id) ? '▶ Try free' : '▶ Preview'}</span>`}</button>`;
     }).join('');
   }
 
@@ -1269,6 +1274,7 @@ export class UI {
     }));
     if ($('owCore')) $('owCore').onclick = () => app.overworld?.enterCore();
     sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
+      if (!S.heroes.includes(b.dataset.h)) return this.openHeroPreview(b.dataset.h, () => this.openSpecial(mid));
       app.selectHero(b.dataset.h);
       this.openSpecial(mid);
     }));
@@ -1554,6 +1560,7 @@ export class UI {
         this.openWorld(id);
       }));
       sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
+        if (!app.save.heroes.includes(b.dataset.h)) return this.openHeroPreview(b.dataset.h, () => this.openWorld(id));
         app.selectHero(b.dataset.h);
         this.openWorld(id);
       }));
@@ -1954,6 +1961,87 @@ export class UI {
   }
   wireGoalTabs() {
     $('goalsBody').querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => this.openGoals(b.dataset.g)));
+  }
+
+  // what a locked hero still asks: its own goal as it stands (or the stage to win)
+  unlockLeft(H) {
+    const S = this.app.save, u = H.unlock;
+    if (!u) return '';
+    if (u.mission) return `win "${MISSIONS[u.mission].name}"`;
+    const g = GOALS.find((x) => x.id === u.goal);
+    if (!g) return u.text.toLowerCase();
+    return `${u.text.toLowerCase()} (${Math.min(g.n || 1, Goals.value(g, S))}/${g.n || 1})`;
+  }
+
+  // A locked hero's preview: a clip of them in battle, what they bring, how far the player is from
+  // unlocking them, and a free trial run (one a day for each hero, on the stage picked on the card).
+  // then: redraws the card it was opened from, once the hero has been unlocked
+  openHeroPreview(id, then) {
+    const app = this.app, S = app.save, H = HEROES[id];
+    if (!H) return;
+    const have = S.heroes.includes(id), leg = H.tier === 'legend', u = H.unlock || {};
+    const g = u.goal ? GOALS.find((x) => x.id === u.goal) : null;
+    let prog = 0, progText = esc(u.text || '');
+    if (u.mission) {
+      prog = (S.stars[u.mission] || 0) > 0 ? 1 : 0;
+      progText = `Win <b>${esc(MISSIONS[u.mission].name)}</b>`;
+    } else if (g) {
+      const v = Math.min(g.n || 1, Goals.value(g, S));
+      prog = v / (g.n || 1);
+      progText = `${esc(u.text)} · <b>${v}/${g.n || 1}</b>`;
+    }
+    const can = !!H.price && S.rubies >= H.price;
+    const stage = app.trialStage(), ready = app.trialReady(id);
+    const all = Object.values(HEROES), maxHp = Math.max(...all.map((h) => h.hp)), maxSp = Math.max(...all.map((h) => h.speed));
+    const bar = (label, v, max, txt) => `<div class="hpstat"><small>${label}</small><em><b style="width:${Math.round((v / max) * 100)}%"></b></em><span>${txt}</span></div>`;
+    const W = Object.keys(H.start).map((w) => WEAPONS[w]).filter(Boolean);
+    const tryBtn = have ? ''
+      : !ready ? '<button class="btn ghost" disabled>Tried today · again tomorrow</button>'
+      : stage ? `<button class="btn primary" id="hpTry">▶ Try ${esc(H.name)} · ${esc(MISSIONS[stage].name)}</button>`
+      : `<button class="btn ghost" disabled>Pick a stage on a world to try ${esc(H.name)}</button>`;
+    const buyBtn = have || !H.price ? '' : `<button class="btn ${can ? 'primary' : 'ghost'}" id="hpBuy" ${can ? '' : 'disabled'}>${can ? `Unlock now · ♦${H.price}` : `♦${H.price} to unlock · you have ♦${fmtNum(S.rubies)}`}</button>`;
+    $('heroPBody').innerHTML = `
+      <button class="icon-btn x" id="hpClose" aria-label="Close">✕</button>
+      <div class="hphead" style="--c:${H.color}">${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<h3>${esc(H.name)}</h3><small>${esc(H.title)} · ${esc(H.lineage)}</small></div>
+      <div class="hpclip" id="hpClip" style="--c:${H.color}"><video id="hpVideo" src="media/heroes/${id}.mp4?v=${CLIP_V}" poster="media/heroes/${id}.jpg?v=${CLIP_V}" muted autoplay loop playsinline preload="auto"></video><span class="hpcliptag">IN BATTLE</span></div>
+      <p class="hpdesc">${esc(H.desc)}</p>
+      <div class="hpstats">${bar('Health', H.hp, maxHp, H.hp)}${bar('Speed', H.speed, maxSp, H.speed.toFixed(1))}</div>
+      <div class="hprows">
+        <div><em>Starts with</em><i>${W.map((w) => `<span style="color:${w.color}">${w.icon}</span> ${esc(w.name)}`).join(' · ')}</i></div>
+        <div><em>Ultimate</em><i>${esc(H.ultLabel || '')}</i></div>
+        ${H.trait ? `<div><em>✦ ${esc(H.trait.name)}</em><i>${esc(H.trait.text)}</i></div>` : ''}
+      </div>
+      ${have ? '<p class="hpok">✓ Yours: pick them on any world card</p>'
+        : `<div class="hpunlock"><small>🔒 TO UNLOCK</small><span>${progText}${H.price ? ` · or ♦${H.price}` : ''}</span><em><b style="width:${Math.round(prog * 100)}%"></b></em></div>`}
+      <div class="btns stack">${tryBtn}${buyBtn}</div>
+      ${have ? '' : '<p class="muted small hpnote">A trial is one free run a day with each hero, on any open stage of any world. It counts for crystals only: no stars, rubies or board time.</p>'}`;
+    const v = $('hpVideo');
+    v.onerror = () => $('hpClip').classList.add('noclip');
+    const close = () => {
+      // (the clip lets go of its memory)
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      this.hide('heroP');
+    };
+    $('hpClose').onclick = close;
+    if ($('hpTry')) $('hpTry').onclick = () => {
+      this.keepNick && this.keepNick();
+      close();
+      this.hide('owSheet');
+      if (!app.launchTrial(id)) this.toast('That trial cannot start just now', 2.5);
+    };
+    if ($('hpBuy')) $('hpBuy').onclick = () => {
+      const r = Store.buyWithRubies(app, 'hero', id);
+      if (!r.ok) return this.toast(r.why, 3);
+      app.selectHero(id);
+      app.sfx.play('rare');
+      this.rubyCount();
+      this.toast(`<b>${esc(H.name)}</b> joins you ✓`, 3);
+      close();
+      if (then) then();
+    };
+    this.show('heroP');
   }
 
   // the Store: heroes and costumes for rubies, and how rubies are earned (only by playing)

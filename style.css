@@ -1330,6 +1330,42 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .hcard.legend b { background: linear-gradient(90deg, #fff3c4, var(--c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .legtag { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 8.5px; font-weight: 800; letter-spacing: 0.12em; color: #ffd27a; text-shadow: 0 0 6px rgba(255, 210, 122, 0.6); }
 .srow .legtag { position: static; margin-left: 6px; vertical-align: 2px; }
+
+/* a locked hero opens its preview: the card says so (the tag stays bright on the dimmed card) */
+.hcard.locked { opacity: 1; cursor: pointer; }
+.hcard.locked > :not(.hctry):not(.legtag) { opacity: 0.6; }
+.hctry { position: absolute; right: 8px; bottom: 7px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; color: #fff; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--c) 40%, rgba(10, 16, 36, 0.9)); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
+
+/* the hero preview: a clip of the hero in battle, what they bring, how to unlock them */
+.panel.heropv { position: relative; text-align: left; width: min(440px, 100%); padding: 18px 16px 16px; }
+.heropv .x { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.hphead { margin: 0 36px 10px 0; }
+.hphead h3 { margin: 0; font-size: 24px; color: var(--c); letter-spacing: 0.02em; }
+.hphead small { color: #9fb3d4; font-size: 12px; }
+.hphead .legtag { position: static; display: inline-block; margin-bottom: 2px; }
+.hpclip { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--c) 35%, #0a1024), #060a18 70%); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); box-shadow: 0 0 24px color-mix(in srgb, var(--c) 22%, transparent); }
+.hpclip video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hpclip.noclip video { display: none; }
+.hpcliptag { position: absolute; left: 8px; top: 8px; font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: #fff; background: rgba(6, 10, 24, 0.6); padding: 3px 7px; border-radius: 6px; }
+.hpdesc { margin: 10px 0 8px; font-size: 13px; color: #d6e4fa; line-height: 1.4; }
+.hpstats { display: grid; gap: 5px; margin-bottom: 8px; }
+.hpstat { display: grid; grid-template-columns: 52px 1fr 34px; gap: 8px; align-items: center; font-size: 12px; }
+.hpstat small { color: #9fb3d4; }
+.hpstat em, .hpunlock em { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; display: block; }
+.hpstat em b, .hpunlock em b { display: block; height: 100%; background: var(--c, #6fe7ff); border-radius: 3px; }
+.heropv .hpstat em b { background: linear-gradient(90deg, #6fe7ff, #b48cff); }
+.hpstat span { text-align: right; font-weight: 700; }
+.hprows { display: grid; gap: 4px; margin-bottom: 10px; }
+.hprows div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; font-size: 12.5px; }
+.hprows em { font-style: normal; color: #9fb3d4; }
+.hprows i { font-style: normal; color: #eaf6ff; }
+.hpunlock { display: grid; gap: 5px; padding: 9px 10px; border-radius: 12px; background: rgba(255, 201, 77, 0.07); border: 1px solid rgba(255, 201, 77, 0.3); margin-bottom: 10px; font-size: 13px; }
+.hpunlock small { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: #ffd27a; }
+.hpunlock em b { background: linear-gradient(90deg, #ffc94d, #ffe7a8); }
+.hpok { color: #8affc1; font-size: 13px; }
+.heropv .btns.stack { display: flex; flex-direction: column; gap: 8px; }
+.heropv .btns.stack .btn { width: 100%; }
+.hpnote { margin: 8px 0 0; font-size: 11.5px; line-height: 1.4; }
 .srow.legend { border-color: color-mix(in srgb, #ffd27a 45%, transparent); }
 @property --la { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes legRun { to { --la: 360deg; } }

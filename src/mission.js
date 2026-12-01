@@ -4001,7 +4001,7 @@ export class Mission {
         this.app.ui.banner('MINI-BOSS DEFEATED', 'It dropped a treasure chest', 2);
       } else {
         this.app.sfx.announce('hero', 8);
-        if (this.def.mode !== 'daily' && this.def.mode !== 'endless' && Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
+        if (this.def.mode !== 'daily' && this.def.mode !== 'endless' && !this.opts.trialHero && Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
         const o = this.def.obj;
         if (o.type === 'endless') {
           // the Daily Challenge: a chest, a shower of crystals, and the next guardian later on

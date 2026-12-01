@@ -18,6 +18,7 @@ const fresh = () => ({
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
   blue: 0, astral: { keys: 0, armor: 0, head: 0, seen: 0 }, // blue rubies (from the Astral Vault) and what they bought at the Ark
   rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', rubyDay: '', // rubyDay: the day the day's-first-win rubies were last paid
+  trials: {}, // a locked hero's free trial run: the day each hero was last tried (one a day)
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -138,6 +139,10 @@ export function sanitize(d) {
   }
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
+  f.trials = {};
+  if (d.trials && typeof d.trials === 'object' && !Array.isArray(d.trials)) {
+    for (const [h, day] of Object.entries(d.trials)) if (HEROES[h] && typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) f.trials[h] = day;
+  }
   f.blue = int(d.blue, 0, 1e6);
   const da = d.astral && typeof d.astral === 'object' ? d.astral : {};
   f.astral = { keys: int(da.keys, 0, 2), armor: int(da.armor, 0, 2), head: int(da.head, 0, 1), seen: int(da.seen, 0, 1e7) };
@@ -223,6 +228,8 @@ export function merge(a, b) {
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
   out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
+  out.trials = { ...a.trials };
+  for (const [h, day] of Object.entries(b.trials || {})) if (!out.trials[h] || day > out.trials[h]) out.trials[h] = day;
   // blue rubies: like rubies, the larger earned total minus what this save has spent
   const blueSpent = (s) => astralSpent(s.astral);
   out.astral = { keys: Math.max(a.astral.keys, b.astral.keys), armor: Math.max(a.astral.armor, b.astral.armor), head: Math.max(a.astral.head, b.astral.head), seen: Math.max(a.astral.seen, b.astral.seen) };
@@ -262,7 +269,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;
