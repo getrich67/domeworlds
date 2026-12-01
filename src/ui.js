@@ -2551,7 +2551,7 @@ export class UI {
   }
 
   // a place on a world's map: what it is, a real fact, and the stages there
-  openPlace({ world, name, hid, stages, ruler, status }) {
+  openPlace({ world, name, hid, stages, ruler, status, note }) {
     const S = this.app.save, info = PLACE_INFO[name];
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
@@ -2571,16 +2571,58 @@ export class UI {
           <div><small>STATUS</small><b>${status || ''}</b></div>
         </div>
         <p>${desc}</p>
+        ${note ? `<div class="fact relicnote"><small>✧ THE RELIC</small><span></span></div>` : ''}
         ${!hid && info && info[1] ? `<div class="fact"><small>REAL FACT</small><span>${info[1]}</span></div>` : ''}
         <div class="pc-sec"><small>STAGES HERE</small>${rows || `<span class="none">${hid ? 'Unknown' : 'No stages here yet. They come in a later chapter.'}</span>`}</div>
       </div>`;
     sheet.querySelector('h3').textContent = hid ? 'Unknown place' : name;
+    if (note) sheet.querySelector('.relicnote span').textContent = note;
     sheet.querySelectorAll('.pstage:not(.locked)').forEach((b) => {
       b.onclick = () => {
         this.app.selMission = b.dataset.m;
         this.openWorld(world.id);
       };
     });
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
+  // A world's star: every relic of the world and its state, how many of its stages are won, and
+  // the star's gift (once a world, when every stage is won). A relic in the list flies you to it.
+  openStar({ world, rows, won, total, complete, claimed, gift, onPick, onClaim }) {
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    const STATE = { asleep: 'Asleep', waiting: 'Waiting', awake: 'Awake', won: 'Won' };
+    const giftTxt = `♦ ${gift.rubies} and ${gift.blue} blue rub${gift.blue === 1 ? 'y' : 'ies'}`;
+    const giftHTML = !total
+      ? `<div class="fact"><small>✧ ITS RELICS</small><span>No stages here yet. Its relics wake when ${world.name}'s chapter opens.</span></div>`
+      : claimed
+        ? `<div class="fact gold"><small>✦ THE STAR'S GIFT</small><span>Received: ${giftTxt}.</span></div>`
+        : complete
+          ? `<button class="btn primary big stargift" id="starGift">✦ Receive the star's gift · ${giftTxt}</button>`
+          : `<div class="fact"><small>✦ THE STAR'S GIFT</small><span>Win every stage of ${world.name} and its star turns gold and gives ${giftTxt}, once.</span></div>`;
+    sheet.innerHTML = `
+      <div class="placecard starcard ${complete ? 'gold' : ''}">
+        <div class="pc-top"><small>THE STAR OVER ${world.name.toUpperCase()}</small><button class="icon-btn x" id="owClose">✕</button></div>
+        <h3></h3>
+        <p>Every sacred place of ${world.name} sends its light up to this star. It shines as bright as its relics are awake.</p>
+        <div class="pc-stats">
+          <div><small>RELICS</small><b>${rows.length}</b></div>
+          <div><small>STAGES WON</small><b>${total ? `${won} of ${total}` : 'None yet'}</b></div>
+        </div>
+        ${total ? `<div class="starbar"><i style="width:${Math.round((won / total) * 100)}%"></i></div>` : ''}
+        <div class="pc-sec"><small>ITS RELICS</small>${rows.map((r, i) => `<button class="pstage star-${r.state}" data-i="${i}"><i>${r.icon}</i><div><b></b><small>${STATE[r.state]}${r.sub ? ' · ' + r.sub : ''}</small></div><em>›</em></button>`).join('')}</div>
+        ${giftHTML}
+      </div>`;
+    sheet.querySelector('h3').textContent = 'The Star of ' + world.name;
+    sheet.querySelectorAll('.pstage').forEach((b) => {
+      b.querySelector('b').textContent = rows[+b.dataset.i].name;
+      b.onclick = () => onPick(+b.dataset.i);
+    });
+    if ($('starGift')) $('starGift').onclick = onClaim;
     $('owClose').onclick = () => {
       this.hide('owSheet');
       $('owHint').classList.remove('hidden');

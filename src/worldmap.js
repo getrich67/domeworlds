@@ -3,7 +3,7 @@
 // pole in the middle, Antarctica as the ice wall round the rim. Other places are generated from
 // their own palette and named regions. Drag to pan, wheel or pinch to zoom; zoom out to leave.
 import * as THREE from 'three';
-import { WORLDS, MISSIONS, FACTIONS, HIDDEN } from './data.js';
+import { WORLDS, MISSIONS, FACTIONS, HIDDEN, RUBY } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor, softDot } from './util.js';
 import { makeLightShip } from './ships.js';
 import { outerInfo } from './outer.js';
@@ -263,6 +263,8 @@ const PLACES = {
 };
 // Sol: dark obsidian isles over a sea of light
 const SOL_PAL = [0xff9a3a, 0x3a2a3a, 0x241a28, 0x3c2c44, 0xffb070, 0.66];
+
+const _starGold = new THREE.Color(0xffd27a);
 
 export class WorldMap {
   constructor(ow, id, deps) {
@@ -823,6 +825,7 @@ export class WorldMap {
       for (const mid of w.missions) {
         const [x, z] = siteXZ(mid);
         const r = makeRelic(this.relicTheme(), x, z, (a, b) => this.heightAt(a, b));
+        r.mid = mid;
         this.scene.add(r.group);
         this.sleepers.push(r);
       }
@@ -831,10 +834,12 @@ export class WorldMap {
     // first three named places, softly awake
     this.shrines = [];
     if (!(w.missions && w.missions.length) && !this.O) {
-      for (const [, a, b] of this.P.regions.slice(0, 3)) {
+      for (const [name, a, b] of this.P.regions.slice(0, 3)) {
         const [x, z] = posOf(a + 0.07, b + 0.07);
         if (this.heightAt(x, z) < 0.5) continue;
         const r = makeRelic(this.relicTheme(), x, z, (u, v) => this.heightAt(u, v));
+        const [px, pz] = posOf(a, b);
+        r.place = { name, x: px, z: pz };
         this.scene.add(r.group);
         this.shrines.push(r);
       }
@@ -884,7 +889,15 @@ export class WorldMap {
       });
       this.link = null;
     }
-    const relics = [...this.pins.map((p) => p.relic), ...(this.sleepers || []), ...(this.shrines || [])].filter(Boolean);
+    // every relic of the world, with what it is (a stage, a sealed world's stage, a sacred place)
+    const num = (mid) => MISSIONS[mid].num ?? '✦';
+    const entries = [
+      ...this.pins.map((p) => ({ kind: 'stage', mid: p.mid, r: p.relic, name: MISSIONS[p.mid].name, icon: num(p.mid) })),
+      ...(this.sleepers || []).map((r) => ({ kind: 'sleep', mid: r.mid, r, name: MISSIONS[r.mid].name, icon: num(r.mid) })),
+      ...(this.shrines || []).map((r) => ({ kind: 'place', r, place: r.place, name: r.place.name, icon: '✧' })),
+    ];
+    for (const e of entries) e.c = new THREE.Vector3(e.r.group.position.x, e.r.top + 12, e.r.group.position.z);
+    const relics = entries.map((e) => e.r);
     if (!relics.length) return;
     const star = new THREE.Vector3();
     for (const r of relics) star.add(r.group.position);
@@ -927,7 +940,86 @@ export class WorldMap {
     s.add(core, r1, r2, halo);
     g.add(s);
     this.scene.add(g);
-    this.link = { g, beams, uTime, core, coreMat, ringMat, halo, rings: [r1, r2], col };
+    this.link = { g, beams, uTime, core, coreMat, ringMat, halo, rings: [r1, r2], col, pos: star, entries };
+  }
+
+  // every stage of this world won (its star then turns gold and has a gift)
+  worldWon() {
+    const ms = this.w.missions, S = this.app.save.stars;
+    return !!(ms && ms.length && ms.every((m) => (S[m] || 0) > 0));
+  }
+  starKey() {
+    return 'star:' + String(this.id).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 8);
+  }
+  relicState(e) {
+    if (e.kind !== 'stage') return 'asleep';
+    const S = this.app.save.stars, M = MISSIONS[e.mid];
+    if ((S[e.mid] || 0) > 0) return 'won';
+    return !M.requires || (S[M.requires] || 0) > 0 ? 'awake' : 'waiting';
+  }
+
+  // Tap the star: the view rises until the star hangs in the middle of it, over the whole world,
+  // and its card lists the world's relics, how many are won, and its gift
+  openStar() {
+    const L = this.link;
+    if (!L || this.launching || this.heartDive) return;
+    // (on an upright phone the card covers the lower part of the screen: the star hangs higher)
+    const back = (L.pos.y / Math.tan(clamp(this.tilt, 0.35, 1.5))) * (this.vh > this.vw ? 0.45 : 1);
+    this.focusTarget.set(L.pos.x - Math.sin(this.yaw) * back, 0, L.pos.z - Math.cos(this.yaw) * back);
+    this.hTarget = 440;
+    this.glide.set(0, 0);
+    this.showStarCard();
+    this.app.sfx.play('rare');
+  }
+  showStarCard() {
+    const L = this.link, S = this.app.save;
+    // (the world's own stages count toward its star; a found secret stage is listed too)
+    const main = (e) => (this.w.missions || []).includes(e.mid);
+    const stages = L.entries.filter((e) => (e.kind === 'stage' || e.kind === 'sleep') && main(e));
+    const rows = L.entries.map((e) => ({ name: e.name, icon: e.icon, state: this.relicState(e), sub: e.kind === 'place' ? 'a sacred place' : e.kind === 'sleep' ? 'its world is sealed' : main(e) ? '' : 'a secret stage' }));
+    this.app.ui.openStar({
+      world: this.w, rows,
+      won: stages.filter((e) => this.relicState(e) === 'won').length, total: stages.length,
+      complete: this.worldWon(), claimed: S.rubyClaims.includes(this.starKey()),
+      gift: { rubies: RUBY.worldStar, blue: RUBY.worldStarBlue },
+      onPick: (i) => this.relicTap(L.entries[i]),
+      onClaim: () => this.claimStar(),
+    });
+  }
+  // the star's gift: once a world, when every stage of it is won
+  claimStar() {
+    const S = this.app.save, key = this.starKey();
+    if (!this.worldWon() || S.rubyClaims.includes(key)) return;
+    S.rubyClaims.push(key);
+    S.rubies += RUBY.worldStar;
+    S.blue = (S.blue || 0) + RUBY.worldStarBlue;
+    this.app.saveNow();
+    this.app.ui.banner('STAR OF ' + this.w.name.toUpperCase(), `+${RUBY.worldStar} ♦ · +${RUBY.worldStarBlue} blue ruby`, 2.8);
+    this.app.sfx.play('rare');
+    this.app.ui.rubyCount();
+    this.showStarCard();
+  }
+  // Tap a relic (or pick it on the star's card): a stage's relic opens its stage; a sacred place's
+  // relic (or a sealed world's) opens the card of the place it stands by
+  relicTap(e) {
+    if (this.launching || this.heartDive) return;
+    if (e.kind === 'stage') {
+      this.app.selMission = e.mid;
+      this.focusTarget.set(e.c.x, 0, e.c.z);
+      this.hTarget = 140;
+      this.app.ui.openWorld(this.id);
+      this.app.sfx.play('rare');
+      return;
+    }
+    let place = e.place;
+    if (!place) {
+      const SR = this.P.stageRegions || {}, R = (this.regionPts || []).find((q) => q.name === SR[e.mid]);
+      place = R || { name: e.name, x: e.c.x, z: e.c.z };
+    }
+    const note = e.kind === 'sleep'
+      ? `${e.name}: its relic stands here asleep. It wakes when ${this.w.name} opens.`
+      : `Its relic wakes when ${this.w.name}'s chapter opens.`;
+    this.openPlace({ ...place, x: e.c.x, z: e.c.z }, note);
   }
 
   updateLink(t) {
@@ -941,7 +1033,11 @@ export class WorldMap {
       sum += b.r.level;
     }
     const on = sum / L.beams.length, beat = 0.85 + 0.15 * Math.sin(t * 2.2);
-    L.coreMat.color.copy(L.col).multiplyScalar(0.8 + 2.2 * on * beat);
+    // (every stage of the world won: the star turns gold)
+    const col = this.worldWon() ? _starGold : L.col;
+    L.coreMat.color.copy(col).multiplyScalar(0.8 + 2.2 * on * beat);
+    L.ringMat.color.copy(col);
+    L.halo.material.color.copy(col);
     L.ringMat.opacity = (0.2 + 0.5 * on) * beat;
     L.halo.material.opacity = (0.15 + 0.4 * on) * beat;
     L.core.rotation.y = t * 0.6;
@@ -1354,7 +1450,7 @@ export class WorldMap {
   }
 
   // a place on the map: glide over it and show its card
-  openPlace(info) {
+  openPlace(info, note) {
     if (this.launching || this.heartDive) return;
     this.focusTarget.set(info.x, 0, info.z);
     this.hTarget = Math.min(this.hTarget, 210);
@@ -1374,7 +1470,7 @@ export class WorldMap {
     const stages = this.pins.filter((p) => (SR[p.mid] || near(p.p)) === info.name).map((p) => p.mid);
     const ruler = this.O ? (this.known ? this.O.T.ruler.name : 'Unknown') : (FACTIONS[this.w.ruler] || {}).name || 'Unknown';
     const status = this.scan ? 'Seen from afar' : this.O ? 'Landed' : this.w.open ? 'Open' : 'Sealed';
-    this.app.ui.openPlace({ world: this.w, name: info.name, hid: info.hid, stages, ruler, status });
+    this.app.ui.openPlace({ world: this.w, name: info.name, hid: info.hid, stages, ruler, status, note });
     this.app.sfx.play('click');
   }
 
@@ -1641,6 +1737,17 @@ export class WorldMap {
     this.raycaster.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
     if (this.solCore && this.raycaster.intersectObject(this.solCore, false)[0]) {
       this.diveHeart();
+      return;
+    }
+    // the world's star, then a relic itself (what the finger is on, however the view is tilted)
+    const ray = this.raycaster.ray;
+    if (this.link && ray.distanceToPoint(this.link.pos) < 16) {
+      this.openStar();
+      return;
+    }
+    const rel = this.link && this.link.entries.find((e) => ray.distanceToPoint(e.c) < 10);
+    if (rel) {
+      this.relicTap(rel);
       return;
     }
     const hit = new THREE.Vector3();

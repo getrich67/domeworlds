@@ -640,6 +640,19 @@ body.scan .scanfx { display: block; }
 .pstage small { font-size: 12px; color: #ffd27a; }
 .pstage em { font-style: normal; font-size: 12px; color: #9ff0ff; }
 .pstage.locked { opacity: 0.6; cursor: default; }
+/* a world's star card: its relics by state, how far its stages are won, and its gift */
+.starcard { background: linear-gradient(160deg, rgba(140, 255, 210, 0.12), rgba(10, 16, 40, 0.6) 45%); }
+.starcard.gold { background: linear-gradient(160deg, rgba(255, 210, 122, 0.2), rgba(20, 14, 30, 0.62) 45%); border-color: rgba(255, 210, 122, 0.55); }
+.starcard.gold h3 { background: linear-gradient(180deg, #fff 30%, #ffd27a); -webkit-background-clip: text; background-clip: text; }
+.starbar { height: 6px; margin: 10px 0 2px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.starbar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #6fe7ff, #ffd27a); box-shadow: 0 0 8px rgba(255, 210, 122, 0.7); }
+.pstage.star-asleep { opacity: 0.72; }
+.pstage.star-asleep small, .pstage.star-waiting small { color: #a9b6d0; }
+.pstage.star-awake small { color: #9ff0ff; }
+.pstage.star-won i { background: rgba(255, 210, 122, 0.25); color: #ffd27a; }
+.starcard .fact.gold { border-color: rgba(255, 210, 122, 0.5); }
+.starcard .stargift { width: 100%; margin-top: 12px; }
+.relicnote small { color: #9ff0ff; }
 .pstage.locked small { color: #9fb3d4; }
 
 /* key facts on a place card */

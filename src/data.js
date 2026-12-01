@@ -53,6 +53,8 @@ export const RUBY = {
   nightmare: 20, // first clear on Nightmare
   rushFirst: 15, // first Boss Rush won
   streak7: 15, // every seventh day of a Daily streak
+  worldStar: 10, // every stage of a world won: its star's gift, once (with worldStarBlue blue rubies)
+  worldStarBlue: 1,
   eliteDrop: 0.04, // chance a golden elite drops one
   bossDrop: 0.2, // chance a boss drops one
 };
@@ -70,6 +72,7 @@ export const RUBY_WAYS = [
   ['♦ 5', 'the first win of each stage · +1 each win after'],
   ['♦ 5 · 10 · 20', 'the first ★★★, the first Hard and the first Nightmare win of each stage'],
   ['♦ 15', 'the first Boss Rush won · every 7th day of a Daily streak'],
+  ['♦ 10 + 1 blue', 'every stage of a world won: tap its star over the world map for its gift (once a world)'],
   ['♦ ?', 'golden elites and bosses sometimes drop one · some goals pay them'],
   ['♦ 1–3', 'the Astral Vault, when a falling star finds you (rare) · it also hides blue rubies'],
 ];
