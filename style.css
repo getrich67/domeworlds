@@ -1172,3 +1172,5 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 }
 /* the card's minimise and close icons: half a pixel higher in their boxes */
 #ui .headbtns .icon-btn { padding-bottom: 2px; }
+/* the pause icon: half a pixel higher in its box */
+#ui #hPause { padding-bottom: 2px; }
