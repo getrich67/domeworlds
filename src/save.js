@@ -1,6 +1,6 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK, GOALS, WEAPONS } from './data.js';
+import { MISSIONS, HEROES, ARK, GOALS, WEAPONS, COSTUMES } from './data.js';
 import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
@@ -150,6 +150,17 @@ function wealth(s) {
   return w;
 }
 
+// rubies spent: costumes bought, and heroes bought rather than earned by a clear
+function rubySpent(s) {
+  let w = 0;
+  for (const c of s.costumes) if (COSTUMES[c] && COSTUMES[c].price) w += COSTUMES[c].price;
+  for (const h of s.heroes) {
+    const H = HEROES[h];
+    if (H && H.price && !(H.unlock && (s.stars[H.unlock.mission] || 0) > 0)) w += H.price;
+  }
+  return w;
+}
+
 // merge two saves without losing anything either one has earned
 export function merge(a, b) {
   a = sanitize(a);
@@ -178,9 +189,11 @@ export function merge(a, b) {
   out.crystals = rich.crystals;
   out.ark = { ...rich.ark };
   out.runs = Math.max(a.runs, b.runs);
-  // rubies: from the copy that has earned more (spent ones included), like crystals; what was bought stays
-  out.rubies = Math.max(a.rubies, b.rubies);
   out.costumes = [...new Set([...a.costumes, ...b.costumes])];
+  // rubies: every purchase from both copies stays, and what is left is the richer copy's
+  // lifetime rubies (in hand + spent) minus the price of everything owned now. (Keeping the larger
+  // balance gave back rubies already spent, for example by loading an older save code.)
+  out.rubies = Math.max(0, Math.max(a.rubies + rubySpent(a), b.rubies + rubySpent(b)) - rubySpent(out));
   out.life = {};
   for (const k of LIFE) out.life[k] = Math.max(a.life[k] || 0, b.life[k] || 0);
   out.goals = [...new Set([...a.goals, ...b.goals])];
