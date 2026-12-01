@@ -124,7 +124,7 @@ export class UI {
             <button class="icon-btn" id="owSet" aria-label="Settings" title="Settings">⚙</button>
           </div>
         </div>
-        <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world · pinch to zoom out</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop">ⓘ Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
+        <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world · pinch to zoom out</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.3v4.1M8 4.8v.05"/></svg>Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
         <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
