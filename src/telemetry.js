@@ -41,9 +41,14 @@ const ON = !!API && !DNT && stored;
 
 function post(path, x, beacon) {
   const body = JSON.stringify({ id, ...x });
+  // the live beat carries the shared sign-in (on the game's own site), so the website's live panel
+  // can show a signed-in player's account name (the name comes from the account, never from the
+  // beat; players can turn it off on their dashboard). A beacon sends the cookie by itself.
+  // (only from play.thelightworkers.co.uk: the other copies are not among the sign-in origins)
+  const cred = path === '/beat' && host === 'play.thelightworkers.co.uk' ? 'include' : 'same-origin';
   try {
     if (beacon && navigator.sendBeacon) navigator.sendBeacon(API + path, new Blob([body], { type: 'text/plain' }));
-    else fetch(API + path, { method: 'POST', body, headers: { 'Content-Type': 'text/plain' }, keepalive: true }).catch(() => {});
+    else fetch(API + path, { method: 'POST', body, headers: { 'Content-Type': 'text/plain' }, keepalive: true, credentials: cred }).catch(() => {});
   } catch (e) { /* offline */ }
 }
 
