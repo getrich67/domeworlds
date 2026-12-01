@@ -335,6 +335,12 @@ class App {
       // (in the Astral Vault the battle, its level-ups and its chests all wait)
       if (!this.paused && !(m.vault && m.vault.frozen)) {
         m.update(dt * (this.save.pace || 1)); // Game pace: Quick and Swift run the whole battle faster
+        // the first minute, step by step (where new players stop is the question): 30 seconds in,
+        // then a full minute
+        if (!m.s30 && m.t >= 30) {
+          m.s30 = true;
+          Tel.ev('s30');
+        }
         if (!m.min1 && m.t >= 60) {
           m.min1 = true;
           Tel.ev('min1');
@@ -485,7 +491,8 @@ class App {
     this.mission.resize(this.w, this.h);
     this.mission.warmUp();
     const run = this.mission;
-    Tel.runInfo(() => (this.mission === run && this.mode === 'mission' ? { lv: run.level, k: run.kills } : null));
+    // (t and done stay in the game: they only tell a page closing mid-run whether it was the first minute)
+    Tel.runInfo(() => (this.mission === run && this.mode === 'mission' ? { lv: run.level, k: run.kills, t: run.t, done: !!run.done } : null));
     this.ui.showHUD(this.mission);
     // the first three stages open with the controls, once the stage's name has been shown
     if ((this.save.ctlSeen || 0) < 3) {
@@ -538,6 +545,7 @@ class App {
       const info = this.ui.cardInfo(c, m);
       this.ui.autoGain(`<b>${info.icon}</b> ${info.name} <em>${c.kind === 'evo' ? 'EVOLVED!' : info.tag}</em>`, info.color);
       this.sfx.play(c.kind === 'evo' ? 'evolve' : 'level');
+      Tel.ev('lvl1');
       return;
     }
     // one visit can hold several picks in a row ("1 of 2"), then the fight goes on
@@ -560,6 +568,7 @@ class App {
         m.applyChoice(c);
         done();
         this.paused = false;
+        Tel.ev('lvl1'); // a level-up chosen (counted once a day: the first one is what matters)
       },
       reroll: () => m.reroll(),
       banish: (c) => m.banish(c),
@@ -616,6 +625,9 @@ class App {
   }
 
   quitMission() {
+    // left a run before its first minute (the funnel's "quit early")
+    const m = this.mission;
+    if (m && !m.done && m.t < 60) Tel.ev('quit1');
     this.ui.showPause(false);
     this.goOverworld();
   }
@@ -647,6 +659,7 @@ class App {
     S.runs++;
     const M = MISSIONS[r.id];
     if (r.won) Tel.ev('win');
+    else if ((r.time || 0) < 60) Tel.ev('die1'); // lost inside the first minute
     // the Daily Challenge: today's best, the streak, and about one crystal per 40 points
     const daily = M.mode === 'daily' ? this.dailyResult(r) : null;
     if (daily) r.crystals += Math.floor(r.score / 40);

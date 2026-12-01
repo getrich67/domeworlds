@@ -52,14 +52,20 @@ function post(path, x, beacon) {
   } catch (e) { /* offline */ }
 }
 
-// one step of the funnel (the worker also counts each one only once per player per day)
+// one step of the funnel (the worker also counts each one only once per player per day), with the
+// kind of device: a phone or tablet (a coarse pointer, a finger) or a computer. beacon: the page is
+// closing (sent so it still arrives).
 const sent = new Set();
-export function ev(e) {
+let KIND = 'c';
+try {
+  KIND = matchMedia('(pointer: coarse)').matches ? 'm' : 'c';
+} catch (e) { /* old browser */ }
+export function ev(e, beacon = false) {
   if (!ON) return;
   const k = e + ':' + utcDay();
   if (sent.has(k)) return;
   sent.add(k);
-  post('/event', { e });
+  post('/event', { e, d: KIND }, beacon);
 }
 
 // where this player is right now, for the website's live "In the dome right now": the stage (a
@@ -101,7 +107,12 @@ export function start(save) {
     post('/beat', { w: 'game', leave: true }, true);
   };
   document.addEventListener('visibilitychange', () => (document.hidden ? off() : on()));
-  addEventListener('pagehide', () => post('/beat', { w: 'game', leave: true }, true));
+  addEventListener('pagehide', () => {
+    post('/beat', { w: 'game', leave: true }, true);
+    // the game closed inside a run's first minute: a player who quit early
+    const r = run && run();
+    if (r && !r.done && r.t < 60) ev('quit1', true);
+  });
   if (!document.hidden) on();
 
   ev('open');
