@@ -126,6 +126,8 @@ class App {
     window.addEventListener('keydown', unlock);
     // iPhone Safari wakes sound only from some kinds of tap: try on these too
     window.addEventListener('touchend', unlock);
+    // (and it shows a button's pressed look, :active, only when the page listens for touchstart)
+    document.addEventListener('touchstart', () => {}, { passive: true });
     window.addEventListener('click', unlock);
     // back on the page (another app, the home page, or the Back button's cached page): wake the sound
     document.addEventListener('visibilitychange', () => !document.hidden && this.sfx.ctx && unlock());

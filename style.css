@@ -40,6 +40,14 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .btn.ghost { background: transparent; }
 .btn.big { font-size: 18px; padding: 14px 30px; letter-spacing: 0.12em; }
 .btn:disabled { opacity: 0.45; cursor: default; }
+/* a light under the pointer (a mouse), and under the finger while it presses (a phone): kept at
+   low weight (:where) so buttons with a colour of their own keep it */
+@media (hover: hover) {
+  .btn:where(:not(.primary):not(.on):not(:disabled)):hover { background: rgba(111, 231, 255, 0.17); border-color: rgba(111, 231, 255, 0.6); }
+  .btn.primary:where(:not(:disabled)):hover { filter: brightness(1.08); box-shadow: 0 6px 28px rgba(111, 231, 255, 0.5); }
+}
+.btn:where(:not(.primary):not(.on):not(:disabled)):active { background: rgba(111, 231, 255, 0.24); border-color: rgba(111, 231, 255, 0.7); }
+.btn.primary:where(:not(:disabled)):active { filter: brightness(1.12); }
 .icon-btn { pointer-events: auto; width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(5, 10, 26, 0.55); color: var(--ink); font-size: 13px; display: grid; place-items: center; flex: none; }
 
 /* HUD */
