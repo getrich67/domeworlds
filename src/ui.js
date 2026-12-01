@@ -115,6 +115,7 @@ export class UI {
           <button class="btn" id="pAutoUlt"></button>
           <button class="btn" id="pMouse"></button>
           <button class="btn" id="pVoice"></button>
+          <button class="btn" id="pSpeed"></button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
         </div>
@@ -275,6 +276,13 @@ export class UI {
       app.save.view = order[(order.indexOf(app.save.view || 'normal') + 1) % order.length];
       if (app.mission) app.mission.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view];
       app.saveNow();
+      this.refreshPause();
+    };
+    $('pSpeed').onclick = () => {
+      const steps = [1, 1.15, 1.3];
+      app.save.heroSpeed = steps[(steps.indexOf(app.save.heroSpeed || 1) + 1) % steps.length];
+      app.saveNow();
+      if (app.mission) app.mission.setHeroSpeed(app.save.heroSpeed);
       this.refreshPause();
     };
     $('pVoice').onclick = () => {
@@ -1026,6 +1034,7 @@ export class UI {
     $('pAutoUlt').textContent = 'Ultimate: ' + (this.app.save.autoUlt ? 'Auto (when it counts)' : 'Manual');
     $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
     $('pVoice').textContent = 'Announcer: ' + (this.app.save.announcer === false ? 'Off' : 'On');
+    $('pSpeed').textContent = 'Hero speed: ' + ({ 1: 'Normal', 1.15: 'Quick (+15%)', 1.3: 'Swift (+30%)' }[this.app.save.heroSpeed || 1]);
     $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
   }
   refreshSound() {
