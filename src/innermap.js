@@ -7,6 +7,7 @@ import { WORLDS, MISSIONS } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor } from './util.js';
 import { part, mergeParts } from './util.js';
 import { makeLightShip } from './ships.js';
+import { makeLightPath } from './lightpath.js';
 
 const S = 12; // world positions spread 12× wider than on the globe
 const LAND = 9; // and every world is 9× bigger
@@ -200,6 +201,8 @@ export class InnerMap {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
       const pal = this.landColors(w.id);
       const seed = w.pos[0] * 1.7 + w.pos[2] * 0.9;
+      land.seed = seed;
+      land.shape = w.id === 'maldek' || w.id === 'pleiades' ? 'isles' : 'land';
       if (w.id === 'maldek' || w.id === 'pleiades') {
         // a shattered belt / seven sister isles
         const n = 7, parts = [];
@@ -327,19 +330,59 @@ export class InnerMap {
     this.scene.add(veil);
   }
 
-  // glowing sea-lanes along the routes between worlds
+  // the height of a land at a point (the same sums its terrain was built with): below 0 is sea
+  landHeight(L, x, z) {
+    const R = L.R, seed = L.seed, lx = x - L.c.x, lz = z - L.c.z;
+    const d = Math.hypot(lx, lz) / R;
+    const n = fbm(x * (2.6 / R) + seed, z * (2.6 / R) - seed, 4);
+    const coast = d + (fbm(lx * (4 / R) + seed * 2, lz * (4 / R), 2) - 0.45) * 0.35;
+    const hgt = (1 - smooth(0.62, 0.95, coast)) * (0.35 + n);
+    return hgt < 0.32 ? -1 : hgt < 0.4 ? 0.3 + (hgt - 0.32) * 8 : 1 + clamp((hgt - 0.4) / 0.9, 0, 1) * R * 0.14;
+  }
+
+  // where a route leaving land L in direction dir meets its shore (searched from the sea inward)
+  shore(L, dir) {
+    if (L.w.vortex) return { p: L.c.clone().addScaledVector(dir, L.R * 0.92).setY(0.6), r: L.R * 0.92 };
+    if (L.shape !== 'land') return { p: L.c.clone().addScaledVector(dir, L.R * 0.82).setY(1.2), r: L.R * 0.82 };
+    for (let r = L.R * 1.1; r > L.R * 0.2; r -= L.R / 80) {
+      const x = L.c.x + dir.x * r, z = L.c.z + dir.z * r;
+      const h = this.landHeight(L, x, z);
+      if (h >= 0.3) {
+        const rr = r - L.R * 0.02; // a step inside the beach
+        const p = L.c.clone().addScaledVector(dir, rr);
+        p.y = Math.max(0.3, this.landHeight(L, p.x, p.z)) + 0.9;
+        return { p, r: rr };
+      }
+    }
+    return { p: L.c.clone().addScaledVector(dir, L.R * 0.8).setY(1.5), r: L.R * 0.8 };
+  }
+
+  // bridges of light between the worlds: from shore to shore they arch over the sea, pulses and
+  // sparks running along them, a ring of light where they touch the land
   buildRoutes() {
-    this.routeMat = this.deps.flowMaterial(0x6fe7ff, 0.55);
+    this.routes = [];
     const byId = (id) => this.lands.find((L) => L.w.id === id);
     for (const [a, b] of this.deps.ROUTES) {
       const A = byId(a), B = byId(b);
       if (!A || !B) continue;
       const dir = B.c.clone().sub(A.c).normalize();
-      const p0 = A.c.clone().addScaledVector(dir, A.R * 1.05), p2 = B.c.clone().addScaledVector(dir, -B.R * 1.05);
-      const mid = p0.clone().add(p2).multiplyScalar(0.5).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(18));
-      p0.y = p2.y = mid.y = 0.8;
-      const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
-      this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.7, 5, false), this.routeMat));
+      const SA = this.shore(A, dir), SB = this.shore(B, dir.clone().negate());
+      const p0 = SA.p, p2 = SB.p;
+      const span = p0.distanceTo(p2);
+      // it leaves each shore low over the water, rises over the open sea, and bends a little sideways
+      const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(span * 0.08);
+      const lift = Math.min(16, 3 + span * 0.07);
+      const q0 = p0.clone().lerp(p2, 0.12).add(side.clone().multiplyScalar(0.4)).setY(2.2);
+      const q1 = p0.clone().lerp(p2, 0.5).add(side).setY(lift);
+      const q2 = p0.clone().lerp(p2, 0.88).add(side.clone().multiplyScalar(0.4)).setY(2.2);
+      const curve = new THREE.CatmullRomCurve3([p0, q0, q1, q2, p2], false, 'centripetal');
+      const open = A.w.open && B.w.open;
+      const path = makeLightPath(curve, {
+        color: open ? 0x6fe7ff : 0x9a7bff, alpha: open ? 1 : 0.55, width: 0.55, halo: 3.4,
+        comets: open ? 3 : 1, spark: 4.2, speed: 22, anchorR: 3.4, segments: 120, pulse: 26,
+      });
+      this.scene.add(path.group);
+      this.routes.push(path);
     }
   }
 
@@ -491,7 +534,7 @@ export class InnerMap {
     const t = this.t;
     this.skyMat.uniforms.uTime.value = t;
     this.seaMat.uniforms.uTime.value = t;
-    this.routeMat.uniforms.uTime.value = t;
+    for (const r of this.routes) r.update(t);
     if (this.swirl) this.swirl.uniforms.uTime.value = t * 0.6;
     for (const L of this.lands) {
       if (L.shield) L.shield.uniforms.uTime.value = t;

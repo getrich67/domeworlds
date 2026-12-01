@@ -7,6 +7,7 @@ import { GateRun, GATE } from './gate.js';
 const LAND_REWARD = 120; // crystals for the first landing in each dome
 import { makeLightShip, makeTrafficHull } from './ships.js';
 import { InnerMap } from './innermap.js';
+import { makeLightPath } from './lightpath.js';
 import { WorldMap, earthMapCanvas, earthSky, lemXZ, earthSiteXZ, MAP_HALF } from './worldmap.js';
 import { makeSourceOrb } from './sourceorb.js';
 import { crystalPoint, crystalCluster, crystalMaterial } from './crystal.js';
@@ -1117,6 +1118,7 @@ export class Overworld {
     // energy bridges between the domes (the network beyond ours)
     const bridgeMat = flowMaterial;
     this.bridgeMats = [];
+    this.bridgePaths = [];
     const link = (from, to, col, rad, a, jag) => {
       const mid = from.clone().add(to).multiplyScalar(0.5);
       mid.y += from.distanceTo(to) * 0.18;
@@ -1133,6 +1135,12 @@ export class Overworld {
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, rad, 6, false), m);
       sc.add(tube);
       this.universeObjs.push(tube);
+      if (!jag) {
+        const lp = makeLightPath(curve, { core: false, color: col, alpha: Math.min(1, a * 1.6), width: rad, halo: 2.2, comets: 2, spark: rad * 8, speed: 34, anchors: false, segments: 80 });
+        sc.add(lp.group);
+        this.universeObjs.push(lp.group);
+        this.bridgePaths.push(lp);
+      }
       return curve;
     };
     for (let i = 1; i < domes.length; i++) link(domes[i].pos.clone().setY(domes[i].pos.y + 8), domes[(i % (domes.length - 1)) + 1].pos.clone().setY(domes[(i % (domes.length - 1)) + 1].pos.y + 8), domes[i].col, 0.5, 0.5, 0);
@@ -1183,6 +1191,7 @@ export class Overworld {
       this.roadMat.uniforms.uTime.value = t;
     }
     for (const m of this.bridgeMats) m.uniforms.uTime.value = t;
+    for (const p of this.bridgePaths) p.update(t);
     const v = new THREE.Vector3();
     for (const L of this.riftLights) {
       L.k -= dt * L.sp; // flowing in toward Nibiru
@@ -2025,23 +2034,16 @@ export class Overworld {
   }
 
   buildRoutes() {
-    this.routeMats = [];
+    this.routePaths = [];
     for (const [a, b] of ROUTES) {
       const open = this.island(a).w.open && (this.island(b).w.open || this.island(b).w.next);
       const curve = this.routeCurve(a, b);
-      const mat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(open ? 0x6fe7ff : 0x6a5aa8) }, uA: { value: open ? 1 : 0.35 } },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
-          void main(){
-            float dash = smoothstep(0.35, 0.5, fract(vUv.x * 18.0 - uTime * 0.7)) * (1.0 - smoothstep(0.65, 0.85, fract(vUv.x * 18.0 - uTime * 0.7)));
-            float ends = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
-            gl_FragColor = vec4(uC * 1.8, (0.18 + dash * 0.8) * ends * uA);
-          }`,
+      const path = makeLightPath(curve, {
+        color: open ? 0x6fe7ff : 0x8a7ad8, alpha: open ? 1 : 0.4, width: 0.055, halo: 3.6,
+        comets: open ? 2 : 0, spark: 0.55, speed: 3.2, anchorR: 0.5, segments: 72, pulse: 2.6,
       });
-      this.routeMats.push(mat);
-      this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.05, 5, false), mat));
+      this.scene.add(path.group);
+      this.routePaths.push(path);
     }
   }
 
@@ -3502,7 +3504,7 @@ export class Overworld {
     this.seaMat.uniforms.uTime.value = t;
     this.domeMat.uniforms.uTime.value = t;
     this.skyMat.uniforms.uTime.value = t;
-    for (const m of this.routeMats) m.uniforms.uTime.value = t;
+    for (const p of this.routePaths) p.update(t);
 
     for (const isl of this.islands) {
       if (isl.w.vortex) {

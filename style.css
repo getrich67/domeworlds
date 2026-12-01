@@ -1151,3 +1151,8 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .hintpop li::before { content: '·'; position: absolute; left: 2px; color: #6fe7ff; font-weight: 900; }
 @media (max-aspect-ratio: 1/1) { #ui .ow-hint { font-size: 11.5px; } }
 #ui .ow-hint .hintmore svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; flex: none; }
+/* wide screens: the hint sits bottom-right under the dome buttons, clear of the world's title */
+@media (min-aspect-ratio: 1/1) {
+  #ui .ow-hint { left: auto; right: calc(var(--safe-r) + 16px); justify-content: flex-end; }
+  #ui .ow-hint .hintpop { left: auto; right: 0; transform: none; }
+}

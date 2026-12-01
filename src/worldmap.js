@@ -9,6 +9,7 @@ import { makeLightShip } from './ships.js';
 import { outerInfo } from './outer.js';
 import { crystalCluster, crystalMaterial } from './crystal.js';
 import { heartbeat } from './solheart.js';
+import { makeLightPath } from './lightpath.js';
 
 const W = 800; // the map is W × W world units
 const HALF = W / 2;
@@ -745,7 +746,12 @@ export class WorldMap {
         const road = new THREE.Mesh(geo, mat);
         road.renderOrder = 2;
         sc.add(road);
-        this.leyLines.push({ mat, from: M.requires, to: p.mid });
+        // sparks of light travel a road once it is open
+        const sparks = makeLightPath(new THREE.CatmullRomCurve3(geo.userData.mid), { core: false, halo: 0, comets: 3, spark: 4.5, speed: 28, anchors: false, color: 0x9ff6ff });
+        sparks.group.visible = false;
+        sparks.group.renderOrder = 3;
+        sc.add(sparks.group);
+        this.leyLines.push({ mat, from: M.requires, to: p.mid, sparks });
       }
     }
   }
@@ -788,7 +794,7 @@ export class WorldMap {
       const t = i / N, sb = 4 * t * (1 - t);
       pts.push([a.x + dx * t + nx * bend * sb, a.z + dz * t + nz * bend * sb]);
     }
-    const pos = [], uv = [], idx = [];
+    const pos = [], uv = [], idx = [], mid = [];
     let along = 0;
     for (let i = 0; i <= N; i++) {
       const [x, z] = pts[i], [x0, z0] = pts[Math.max(0, i - 1)], [x1, z1] = pts[Math.min(N, i + 1)];
@@ -796,6 +802,7 @@ export class WorldMap {
       if (i) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
       const y = Math.max(0, this.heightAt(x, z), this.heightAt(x + ox, z + oz), this.heightAt(x - ox, z - oz)) + 1.4;
       pos.push(x + ox, y, z + oz, x - ox, y, z - oz);
+      mid.push(new THREE.Vector3(x, y + 0.6, z));
       uv.push(along, 0, along, 1);
       if (i) {
         const k = (i - 1) * 2;
@@ -807,6 +814,7 @@ export class WorldMap {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.userData.len = along;
+    geo.userData.mid = mid;
     return geo;
   }
 
@@ -1493,6 +1501,13 @@ export class WorldMap {
       L.mat.uniforms.uLit.value = damp(L.mat.uniforms.uLit.value, lit ? 1 : 0, 3, dt);
       L.mat.uniforms.uDone.value = damp(L.mat.uniforms.uDone.value, done ? 1 : 0, 3, dt);
       L.mat.uniforms.uC.value.set(done ? 0xffd27a : lit ? 0x8ff0ff : 0x8a96b8);
+      if (L.sparks) {
+        L.sparks.group.visible = lit;
+        if (lit) {
+          L.sparks.color.set(done ? 0xffe0a0 : 0x9ff6ff);
+          L.sparks.update(t);
+        }
+      }
     }
     for (const p of this.pins) {
       const M = MISSIONS[p.mid];
