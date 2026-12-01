@@ -83,6 +83,9 @@ export function makeOverseer() {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
+  // it leans back in its throne, so its face looks up at the battle camera (which looks down
+  // from behind the hero) instead of showing only the top of its head
+  inner.rotation.x = -0.55;
   const hullMat = pbr({ color: OV.hull, roughness: 0.45, metalness: 0.25 });
   const steelMat = pbr({ color: OV.steel, roughness: 0.5, metalness: 0.3 });
   const skinMat = pbr({ color: OV.skin, roughness: 0.6, metalness: 0.05 });
@@ -128,20 +131,20 @@ export function makeOverseer() {
   const shards = [];
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU;
-    const s = add(new THREE.OctahedronGeometry(0.42, 0), shardMat, Math.cos(a) * 2.9, 1.2 + (i % 2) * 0.5, Math.sin(a) * 2.9, 0.03);
+    const s = add(new THREE.OctahedronGeometry(0.42, 0), shardMat, Math.cos(a) * 2.9, 1.2 + (i % 2) * 0.5, Math.sin(a) * 2.9);
     s.scale.set(0.55, 1.6, 0.55);
     s.rotation.z = Math.cos(a) * 0.3;
     shards.push(piece(s, [Math.cos(a) * 7, 3, Math.sin(a) * 7], [2, 3, 1]));
   }
-  // the ring of mind-lights round it
+  // the ring of mind-lights round it (one mesh: they turn together; their colour is the eyes')
   const lights = new THREE.Group();
   group.add(lights);
-  for (let i = 0; i < 8; i++) {
+  const lightsMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  lightsMat.color = eyeGlow.color;
+  lights.add(new THREE.Mesh(mergeParts(Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * TAU;
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), eyeGlow);
-    m.position.set(Math.cos(a) * 3.6, 1.6, Math.sin(a) * 3.6);
-    lights.add(m);
-  }
+    return part(new THREE.SphereGeometry(0.16, 10, 8), 0xffffff, [Math.cos(a) * 3.6, 1.6, Math.sin(a) * 3.6]);
+  })), lightsMat));
   // its mind-lock: a cone of light from the brow to the ground
   const beamMat = new THREE.MeshBasicMaterial({ color: glow(OV.accent, 1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5, 32, 1, true), beamMat);

@@ -323,7 +323,7 @@ export const BOSSES = {
   sentinel: { name: 'SOLAR SENTINEL', hp: 3400, flying: true, y: 3.4, r: 2.6, sub: "The keeper of the sun's heart" },
   shadow: { name: 'SHADOW', hp: 2600, flying: false, y: 0, r: 1.0, sub: 'Your own reflection. It knows every move you make' },
   queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
-  overseer: { name: 'THE OVERSEER', hp: 2200, flying: true, y: 4.2, r: 2.4, sub: 'The mind behind every Grey on the far side' },
+  overseer: { name: 'THE OVERSEER', hp: 2200, flying: true, y: 3.2, r: 2.4, sub: 'The mind behind every Grey on the far side' },
 };
 
 export const THEMES = {

@@ -2563,7 +2563,7 @@ export class Mission {
     e.dead = true;
     if (this.special && this.special.onKill) this.special.onKill(e);
     this.note('e', e.type);
-    if (e.type === 'vent' && this.phase === 'play') this.ventSealed(e);
+    if ((e.type === 'vent' || e.type === 'relay') && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
@@ -2710,7 +2710,7 @@ export class Mission {
     this.boss.heat = BFX.collectHeat(m.group);
     if (!mini && this.def.obj.type !== 'endless' && this.def.obj.duel !== false) this.startDuel(this.boss);
     const sub = mini ? 'A champion blocks your way' : D.sub;
-    this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : D.name, sub, 3, !mini);
+    this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : this.boss.name, sub, 3, !mini); // (a stage's own name for its boss, when it gives one)
     this.app.sfx.play('boss');
     this.shake = 0.8;
     this.ebullets.length = 0;
@@ -4265,7 +4265,7 @@ export class Mission {
     const o = this.def.obj;
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
-    if (B && !B.dead) return (B.mini ? 'MINI-BOSS · ' : 'DEFEAT THE ') + B.name;
+    if (B && !B.dead) return B.mini ? 'MINI-BOSS · ' + B.name : 'DEFEAT ' + (/^THE /.test(B.name) ? '' : 'THE ') + B.name;
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `${o.kind === 'relay' ? 'CUT THE RELAYS' : 'SEAL THE VENTS'}  ${this.ventsSealed}/${this.vents.length}`;
