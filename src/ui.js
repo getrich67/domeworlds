@@ -58,6 +58,16 @@ const press = (el, fn) => {
   el.onclick = (e) => e.detail === 0 && act();
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+// a text field the player types into: its keys stay in it (the game's own keys, such as P to pause
+// or Q and E to turn the map, do not fire while typing) and Enter sends it. (A key handler must not
+// return false: that tells the browser to drop the key, and nothing could be typed.)
+const typeOnly = (inp, send) => {
+  inp.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') send();
+  };
+  inp.onkeyup = (e) => e.stopPropagation();
+};
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // line icons for the world card's buttons (drawn in code, they take the button's colour)
 const ICON = {
@@ -1825,7 +1835,7 @@ export class UI {
       el.innerHTML = done ? `<small>✓ You are <b>${esc(this.app.boardName())}</b> on every board</small>` : '<small>Saved here. The boards could not be reached: it goes up with your next win.</small>';
     };
     ok.onclick = go;
-    inp.onkeydown = (e) => e.key === 'Enter' && go();
+    typeOnly(inp, go);
   }
 
   // the name bar over the boards: who you are on them, and where to change it
@@ -1847,7 +1857,7 @@ export class UI {
       reload();
     };
     ok.onclick = go;
-    inp.onkeydown = (e) => e.key === 'Enter' && go();
+    typeOnly(inp, go);
   }
 
   // a place on a board, added to the results as they show
