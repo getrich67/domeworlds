@@ -2,7 +2,6 @@
 // no email. The stats worker keeps a chosen name, each passkey's public key and the save.
 // The local save stays the source of truth: the account copy is merged into it (nothing earned on
 // either side is lost), and it is never written over it without asking.
-// For the first tests the accounts show only after a visit with ?acct=1 (remembered on that device).
 import * as Save from './save.js';
 import { API } from './telemetry.js';
 
@@ -28,13 +27,11 @@ const b64u = (buf) => {
 };
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 
-// on the game's own site (or a local test), in a browser with passkeys, once switched on
+// on the game's own site (or a local test), in a browser with passkeys
 export function accountsAvailable() {
   const host = location.hostname;
   if (!API || !window.PublicKeyCredential || !navigator.credentials) return false;
-  if (host !== 'play.thelightworkers.co.uk' && host !== 'localhost') return false;
-  if (new URLSearchParams(location.search).has('acct')) put('dw.acctOn', '1');
-  return get('dw.acctOn') === '1' || !!get(KEY);
+  return host === 'play.thelightworkers.co.uk' || host === 'localhost';
 }
 
 // what went wrong, in words a player can use
