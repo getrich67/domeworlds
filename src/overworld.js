@@ -666,7 +666,7 @@ export class Overworld {
     this.pickables = [];
     this.raycaster = new THREE.Raycaster();
     // the ship waits where you left it (an open world), else at home
-    this.shipAt = WORLDS.some((w) => w.id === app.shipAt && w.open) ? app.shipAt : 'earth';
+    this.shipAt = WORLDS.some((w) => w.id === app.shipAt && w.open && !w.onEarth) ? app.shipAt : 'earth';
     this.flight = null;
     this.trip = null; // a journey to another dome
     // atDome (the outer dome the ship is visiting) lives on the app: see the getter below
@@ -2291,8 +2291,9 @@ export class Overworld {
     }
     this.domeView = null;
     const isl = this.island(id);
-    // sealed worlds are inspected from afar; the ship only travels between open worlds
-    if (!isl.w.open || id === this.shipAt) {
+    // sealed worlds are inspected from afar; the ship only travels between open worlds, and never
+    // to the Moon (it rides with Earth and has no gate of its own: it is looked at, its card opened)
+    if (!isl.w.open || id === this.shipAt || isl.w.onEarth) {
       if (!this.flight) this.inspect(id);
       return;
     }

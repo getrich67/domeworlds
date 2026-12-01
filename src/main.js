@@ -491,7 +491,8 @@ class App {
     this.sfx.startPad(THEMES[th].pad || { giza: 55, ice: 49, atlantis: 41 }[th] || 55);
     // the ship waits at the world you fight on
     const w = WORLDS.find((x) => x.id === MISSIONS[id].world);
-    if (w && w.open) this.shipAt = w.id;
+    // (the Moon rides with Earth and has no gate of its own: after a Moon stage the ship waits at Earth)
+    if (w && w.open) this.shipAt = w.onEarth ? 'earth' : w.id;
   }
 
   // from the world map: cinematic dive, then start
