@@ -16,7 +16,7 @@ import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Tel from './telemetry.js';
-import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay } from './data.js';
+import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef } from './data.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -426,6 +426,10 @@ class App {
     this.mode = 'mission';
     this.paused = false;
     this.resultsShown = false;
+    if (MISSIONS[id].mode === 'endless') {
+      opts.def = endlessDef(this.curses || []);
+      opts.diff = 0;
+    }
     if (MISSIONS[id].mode === 'daily') {
       opts.def = dailyDef(utcDay());
       opts.diff = 0; // the same for everyone
@@ -574,7 +578,7 @@ class App {
     this.resultsShown = true;
     this.paused = true;
     const m = this.mission;
-    if (MISSIONS[r.id].mode !== 'daily') this.sfx.announce(r.won ? (m.hurtCount ? 'win' : 'flawless') : 'lose', 9);
+    if (MISSIONS[r.id].mode !== 'daily' && MISSIONS[r.id].mode !== 'endless') this.sfx.announce(r.won ? (m.hurtCount ? 'win' : 'flawless') : 'lose', 9);
     // one second chance per mission (the natural slot for a rewarded ad later)
     if (!r.won && !m.revived) {
       this.ui.showResults(r, [
@@ -600,6 +604,12 @@ class App {
     // the Daily Challenge: today's best, the streak, and about one crystal per 40 points
     const daily = M.mode === 'daily' ? this.dailyResult(r) : null;
     if (daily) r.crystals += Math.floor(r.score / 40);
+    // Endless: the curses pay more, and the longest hold-out is kept
+    const endless = M.mode === 'endless' ? { bonus: curseBonus(r.curses), prev: (S.best && S.best.endless) || 0 } : null;
+    if (endless) {
+      r.crystals = Math.round((r.crystals + Math.floor(r.time / 10)) * (1 + endless.bonus));
+      S.best.endless = Math.max(endless.prev, Math.floor(r.time));
+    }
     S.crystals += r.crystals;
     const firstClear = r.won && !M.mode && !(S.stars[r.id] > 0);
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
@@ -645,8 +655,12 @@ class App {
       { label: 'Share', keep: true, fn: () => this.shareDaily(r) },
       { label: 'World map', fn: () => this.goOverworld() },
     ];
+    else if (endless) actions = [
+      { label: 'Again', primary: true, fn: () => this.startMission('ENDLESS') },
+      { label: 'World map', fn: () => this.goOverworld() },
+    ];
     else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
-    if (!daily) {
+    if (!daily && !endless) {
       if (r.won && !M.mode) actions.push({ label: '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
       if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
       actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
@@ -654,6 +668,8 @@ class App {
     }
     const badges = [];
     if (daily && daily.better) badges.push('NEW BEST TODAY');
+    if (endless && Math.floor(r.time) > endless.prev && endless.prev > 0) badges.push('NEW LONGEST HOLD-OUT');
+    if (endless && (r.curses || []).length) badges.push(`${r.curses.length} ${r.curses.length === 1 ? 'CURSE' : 'CURSES'} · +${Math.round(endless.bonus * 100)}% ◆`);
     if (daily && daily.streak > 1) badges.push(`🔥 ${daily.streak}-DAY STREAK`);
     if (firstClear) badges.push('FIRST CLEAR');
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
@@ -677,7 +693,12 @@ class App {
     r.badges = badges;
     Save.save();
     if (r.won) this.keep.persist(); // progress worth keeping: ask the browser to keep it
-    const opts = daily ? {
+    const opts = endless ? {
+      title: 'ENDLESS',
+      cls: 'win',
+      sub: `Held out ${fmtTime(r.time)}` + (endless.prev ? ` · your best ${fmtTime(Math.max(endless.prev, Math.floor(r.time)))}` : ''),
+      tip: (r.curses || []).length ? r.curses.map((k) => CURSES[k].icon + ' ' + CURSES[k].name).join('   ') : 'No curses: choose some for a bigger reward',
+    } : daily ? {
       title: 'DAILY CHALLENGE',
       cls: 'win', // a Daily always ends with a fall: it is a score, not a defeat
       sub: `Score ${fmtInt(r.score)}`,

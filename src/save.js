@@ -143,7 +143,7 @@ export function sanitize(d) {
   f.seen = { w: known(sn.w, WEAPONS), x: known(sn.x, WEAPONS), e: known(sn.e, ENEMIES), b: known(sn.b, BOSSES) };
   f.nudgeAt = int(d.nudgeAt, 0, Date.now());
   f.updated = int(d.updated, 0, Date.now());
-  f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
+  f.best = { combo: int(d.best && d.best.combo, 0, 1e6), endless: int(d.best && d.best.endless, 0, 1e6) };
   return f;
 }
 
@@ -215,7 +215,7 @@ export function merge(a, b) {
   // the streak belongs to the copy that played the Daily most recently
   out.dailyStreak = a.dailyLast === b.dailyLast ? Math.max(a.dailyStreak, b.dailyStreak) : a.dailyLast > b.dailyLast ? a.dailyStreak : b.dailyStreak;
   out.dailyLast = a.dailyLast > b.dailyLast ? a.dailyLast : b.dailyLast;
-  out.best = { combo: Math.max(a.best.combo || 0, b.best.combo || 0) };
+  out.best = { combo: Math.max(a.best.combo || 0, b.best.combo || 0), endless: Math.max(a.best.endless || 0, b.best.endless || 0) };
   out.seenIntro = a.seenIntro || b.seenIntro;
   out.hints = Math.max(a.hints, b.hints);
   out.lastSeen = Math.max(a.lastSeen, b.lastSeen);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
@@ -129,6 +129,18 @@ export class Mission {
     this.powerMul = 1;
     this.endlessN = 0;
     const mods = this.def.mods || [];
+    // Endless: the curses chosen before the run
+    this.foeSpeed = 1;
+    const curses = this.def.curses || [];
+    if (curses.length) {
+      const D = (this.diff = { ...this.diff });
+      if (curses.includes('frail')) this.base.maxHp *= 0.7;
+      if (curses.includes('swarm')) D.spawn *= 1.5;
+      if (curses.includes('haste')) this.foeSpeed = 1.25;
+      if (curses.includes('glass')) D.dmg *= 1.4;
+      if (curses.includes('giants')) D.hp *= 1.6;
+      if (curses.includes('gilded')) D.elite = 15;
+    }
     if (mods.length) {
       const D = (this.diff = { ...this.diff });
       if (mods.includes('glass')) {
@@ -2010,7 +2022,7 @@ export class Mission {
     const hpMul = this.def.hpMul * this.diff.hp * this.tier.hp * (1 + this.t / 95 + tt * tt);
     const en = {
       type, x, z, vx: 0, vz: 0, kx: 0, kz: 0, hp: E.hp * hpMul, maxHp: E.hp * hpMul, r: E.r,
-      speed: E.speed * rand(0.9, 1.12) * (1 + this.t / 350), dmg: E.dmg * this.diff.dmg * this.tier.dmg * (1 + this.t / 300), xp: E.xp,
+      speed: E.speed * rand(0.9, 1.12) * (1 + this.t / 350) * this.foeSpeed, dmg: E.dmg * this.diff.dmg * this.tier.dmg * (1 + this.t / 300), xp: E.xp,
       chargeCd: rand(3, 6),
       phase: Math.random() * 10, flash: 0, cd: 0, haloCd: 0, shootCd: rand(1.5, 3),
       dead: false, raider, yaw: 0, spawnT: 0,
@@ -2539,7 +2551,7 @@ export class Mission {
       this.eliteKills++;
       pk('chest', 1, 0.1);
       // (the Daily Challenge drops none: its ruby comes from a seven-day streak)
-      if (this.def.mode !== 'daily' && Math.random() < RUBY.eliteDrop) pk('ruby', 1, 0.6);
+      if (this.def.mode !== 'daily' && this.def.mode !== 'endless' && Math.random() < RUBY.eliteDrop) pk('ruby', 1, 0.6);
       for (let i = 0; i < 6; i++) pk('xp', 3, 1.2);
       for (let i = 0; i < 3; i++) pk('cry', 1, 1);
       this.particles.burst(e.x, 1.2, e.z, 0xffc94d, 30, 8, 0.2, 0.8, 4);
@@ -3548,7 +3560,7 @@ export class Mission {
         this.app.ui.banner('MINI-BOSS DEFEATED', 'It dropped a treasure chest', 2);
       } else {
         this.app.sfx.announce('hero', 8);
-        if (this.def.mode !== 'daily' && Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
+        if (this.def.mode !== 'daily' && this.def.mode !== 'endless' && Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
         const o = this.def.obj;
         if (o.type === 'endless') {
           // the Daily Challenge: a chest, a shower of crystals, and the next guardian later on
@@ -4291,7 +4303,7 @@ export class Mission {
         syn: [...this.syn],
         hpRatio: hpR, progress, tip: tips[Math.floor(Math.random() * tips.length)],
         bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id,
-        score: this.score(), day: this.def.day || '', mods: this.def.mods || [],
+        score: this.score(), day: this.def.day || '', mods: this.def.mods || [], curses: this.def.curses || [],
       };
     }
   }

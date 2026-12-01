@@ -1204,3 +1204,18 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .ccard small { font-size: 10.5px; color: #9fb3d4; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ccard.unseen { opacity: 0.55; }
 @media (max-width: 420px) { .cgrid { grid-template-columns: 1fr 1fr; } }
+
+/* Endless: its row and the curses */
+.mrow.mode.endless .mnum { color: #ffd9f0; background: radial-gradient(circle, rgba(200, 120, 255, 0.36), rgba(200, 120, 255, 0.06)); text-shadow: 0 0 8px #c878ff; }
+.mrow.mode.endless.sel { border-color: #c878ff; background: rgba(200, 120, 255, 0.08); }
+.mrow.mode.endless .mstars { color: #e0b8ff; font-weight: 800; font-size: 11px; }
+.cursecard { margin-top: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(200, 120, 255, 0.3); background: linear-gradient(180deg, rgba(200, 120, 255, 0.08), rgba(200, 120, 255, 0.02)); text-align: left; }
+.cursecard .dinfo { color: #e0b8ff; }
+.curses { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.curse { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: center; text-align: left; padding: 7px 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.2); color: #cfe2ff; font: inherit; cursor: pointer; }
+.curse i { font-style: normal; font-weight: 900; color: #c878ff; text-align: center; }
+.curse b { font-size: 12px; display: block; }
+.curse small { font-size: 10px; color: #9fb3d4; display: block; line-height: 1.25; }
+.curse em { font-style: normal; font-size: 11px; font-weight: 800; color: #ffd27a; }
+.curse.on { border-color: #c878ff; background: rgba(200, 120, 255, 0.18); color: #fff; }
+@media (max-width: 420px) { .curses { grid-template-columns: 1fr; } }

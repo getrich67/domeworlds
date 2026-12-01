@@ -531,6 +531,16 @@ export const MISSIONS = {
     portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
     events: [],
   },
+  // Endless: no end but the hero's. Curses chosen before the run make it harder and pay more
+  ENDLESS: {
+    id: 'ENDLESS', world: 'earth', num: 0, tier: 3, mode: 'endless', name: 'Endless', theme: 'giza', hpMul: 1.2, requires: 'E3',
+    brief: 'No end but yours. Choose your curses, then hold out as long as you can.',
+    obj: { type: 'endless', first: 120, every: 90, bosses: ['warlord', 'abductor', 'mothership'] },
+    goal: 'Hold out as long as you can · a guardian every minute and a half',
+    waves: [{ t: 0, rate: 1.2, mix: { scaleling: 1 } }],
+    portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
+    events: [],
+  },
   // ---- the luminaries: optional trials, open once their world is free (they do not count toward the Source)
   ES: {
     id: 'ES', world: 'earth', num: 1, tier: 3, trial: 'sun', name: 'Trial of the Sun', theme: 'sun', hpMul: 1.35, requires: 'E3',
@@ -1211,6 +1221,35 @@ export function dailyDef(day = utcDay()) {
     elites: mars ? ['mantling', 'stalker'] : ['scaleling', 'brute'],
     obj: { ...D.obj, bosses }, day, mods: [m1, m2], armory: pick(DAILY_ARMS),
     goal: `${place.label} · ${DAILY_MODS[m1].name} + ${DAILY_MODS[m2].name} · hold out as long as you can`,
+  };
+}
+
+// Endless: curses chosen before the run; each makes it harder and adds to the crystals it pays
+export const CURSES = {
+  frail: { name: 'Frail', icon: '♥', desc: '30% less health', bonus: 0.3 },
+  swarm: { name: 'The Swarm', icon: '⁂', desc: '50% more foes', bonus: 0.3 },
+  haste: { name: 'Quickened', icon: '»', desc: 'Foes move 25% faster', bonus: 0.25 },
+  glass: { name: 'Glass', icon: '✧', desc: 'You take 40% more damage', bonus: 0.35 },
+  giants: { name: 'Giants', icon: '▲', desc: 'Foes are 60% tougher', bonus: 0.3 },
+  gilded: { name: 'Gilded Hunt', icon: '✦', desc: 'A golden elite every 15 seconds', bonus: 0.2 },
+};
+export const curseBonus = (list) => (list || []).reduce((a, k) => a + ((CURSES[k] && CURSES[k].bonus) || 0), 0);
+
+// an Endless run: Earth's foes on a stage picked at random, its events shuffled, with the curses
+export function endlessDef(curses = []) {
+  const rnd = seeded('endless:' + Math.random());
+  const place = DAILY_PLACES[Math.floor(rnd() * 3)]; // Earth's three stages
+  const events = [];
+  for (let t = 22; t < 3600; t += 24 + Math.floor(rnd() * 16)) {
+    const r = rnd();
+    events.push(r < 0.3 ? { t, type: 'runner' } : r < 0.45 ? { t, type: 'gemrain' } : r < 0.6 ? { t, type: 'meteors' }
+      : r < 0.8 ? { t, type: 'ring', enemy: 'scaleling', count: Math.min(40, 18 + Math.floor(t / 15)) }
+        : { t, type: 'pack', enemy: 'brute', count: Math.min(10, 4 + Math.floor(t / 60)) });
+  }
+  const E = MISSIONS.ENDLESS, list = curses.filter((k) => CURSES[k]);
+  return {
+    ...E, theme: place.theme, place: place.label, waves: DAILY_WAVES.earth, events, elites: ['scaleling', 'brute'],
+    curses: list, goal: list.length ? place.label + ' · ' + list.map((k) => CURSES[k].name).join(' + ') : place.label + ' · no curses',
   };
 }
 

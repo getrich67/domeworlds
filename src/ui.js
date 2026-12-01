@@ -1,4 +1,4 @@
-import { RUBY, RUBY_PACKS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay } from './data.js';
+import { RUBY, RUBY_PACKS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus } from './data.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
@@ -1441,6 +1441,12 @@ export class UI {
         n.onkeydown = n.onkeyup = (e) => e.stopPropagation();
         n.onchange = n.onblur = () => this.keepNick();
       }
+      sheet.querySelectorAll('[data-curse]').forEach((b) => (b.onclick = () => {
+        const k = b.dataset.curse, cs = (app.curses = app.curses || []);
+        if (cs.includes(k)) cs.splice(cs.indexOf(k), 1);
+        else cs.push(k);
+        this.openWorld(id);
+      }));
       if ($('owBoard')) $('owBoard').onclick = () => {
         this.keepNick();
         this.openBoard();
@@ -1548,6 +1554,16 @@ export class UI {
           <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
           <span class="mstars">${!open ? '🔒' : dBest ? '✓' : 'NEW'}</span></button>`;
       }
+      if (M.mode === 'endless') {
+        const best = (S.best && S.best.endless) || 0, cs = app.curses || [];
+        const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
+          : (cs.length ? `${cs.length} ${cs.length === 1 ? 'curse' : 'curses'} · +${Math.round(curseBonus(cs) * 100)}% crystals` : 'Choose your curses for a bigger reward') + (best ? ` · best ${fmtTime(best)}` : '');
+        if (open && mid === app.selMission) card = this.curseCardHTML();
+        return `<button class="mrow mode endless ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+          <span class="mnum">∞</span>
+          <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
+          <span class="mstars">${!open ? '🔒' : best ? fmtTime(best) : '∞'}</span></button>`;
+      }
       const vault = M.mode === 'vault', won = S.rubyClaims.includes('rush:RUSH');
       const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
         : vault ? (S.vaultDay === day ? 'Today’s ×3 is used · it still pays ×2' : 'Your first run today pays ×3 crystals')
@@ -1559,6 +1575,14 @@ export class UI {
         <span class="mstars">${tag}</span></button>`;
     }).join('');
     return `<div class="label">Challenges</div><div class="missions modes">${rows}</div>${card}`;
+  }
+
+  // Endless: the curses to choose (each makes it harder and pays more)
+  curseCardHTML() {
+    const cs = this.app.curses || [];
+    return `<div class="cursecard"><p class="dinfo">Curses: each makes the run harder and adds to the crystals it pays</p>
+      <div class="curses">${Object.entries(CURSES).map(([k, c]) => `<button class="curse ${cs.includes(k) ? 'on' : ''}" data-curse="${k}"><i>${c.icon}</i><span><b>${c.name}</b><small>${c.desc}</small></span><em>+${Math.round(c.bonus * 100)}%</em></button>`).join('')}</div>
+      <p class="dinfo">${cs.length ? `Reward: +${Math.round(curseBonus(cs) * 100)}% crystals` : 'No curses: the plain reward'}</p></div>`;
   }
 
   // today's Daily Challenge: its two twists, the reset, the streak, the name on the board
