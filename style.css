@@ -1164,3 +1164,9 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
   #ui .ow-hint { left: auto; right: calc(var(--safe-r) + 16px); justify-content: flex-end; }
   #ui .ow-hint .hintpop { left: auto; right: 0; transform: none; }
 }
+/* phones held upright: Tips sits at the left, in line with the dome buttons (it stays put when the line folds away) */
+@media (max-aspect-ratio: 1/1) {
+  #ui .ow-hint { justify-content: flex-start; left: 0; right: auto; padding: 0 12px 0 calc(var(--safe-l) + 12px); }
+  #ui .ow-hint .hintmore { order: -1; }
+  #ui .ow-hint .hintpop { left: calc(var(--safe-l) + 12px); transform: none; }
+}
