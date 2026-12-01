@@ -110,6 +110,12 @@ class App {
     const unlock = () => this.sfx.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+    // iPhone Safari wakes sound only from some kinds of tap: try on these too
+    window.addEventListener('touchend', unlock);
+    window.addEventListener('click', unlock);
+    // back on the page (another app, the home page, or the Back button's cached page): wake the sound
+    document.addEventListener('visibilitychange', () => !document.hidden && this.sfx.ctx && unlock());
+    window.addEventListener('pageshow', () => this.sfx.ctx && unlock());
     this.resize();
 
     // account saves through the WordPress site, when the game is embedded there (off otherwise)

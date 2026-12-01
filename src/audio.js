@@ -97,6 +97,12 @@ export class Sfx {
     this.voiceVol = 0.45; // the announcer's own volume (recorded lines are far louder than the synth)
   }
   unlock() {
+    // a context the browser closed is gone for good: build a fresh one (its old music is dead too)
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.pad = null;
+      this.vNow = null;
+    }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -118,7 +124,14 @@ export class Sfx {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       if (this.wantPad) this.startPad(this.wantPad, this.wantTheme);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    // wake it from any stop: 'suspended', and Safari's 'interrupted' (after the page was left for
+    // another app, the home page or Back), which used to leave the game silent for good
+    if (this.ctx.state !== 'running') {
+      try {
+        const p = this.ctx.resume();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* needs a tap first: the next one tries again */ }
+    }
     if (this.wantVoices) {
       this.wantVoices = false;
       this.preloadVoices();
