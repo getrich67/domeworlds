@@ -59,6 +59,7 @@ export class UI {
           </div>
           <div class="combo hidden" id="hCombo"><b id="hComboN">0</b><small>COMBO</small></div>
           <div class="obj" id="hObj"></div>
+          <div class="stagebar hidden" id="hStage"><i></i></div>
           <div class="bar wide boss hidden" id="hBoss"><i></i><em class="ph p1"></em><em class="ph p2"></em><span id="hBossName">BOSS</span></div>
           <div class="bar wide beacon hidden" id="hBeacon"><i></i><span>BEACON</span></div>
           <div class="kit" id="hKit"></div>
@@ -482,6 +483,7 @@ export class UI {
     press($('hUltCue'), () => this.app.useUlt());
     $('hBoss').classList.add('hidden');
     $('hBeacon').classList.toggle('hidden', !m.beacon);
+    $('hStage').style.setProperty('--c', '#' + m.theme.accent.toString(16).padStart(6, '0'));
   }
   hideHUD() {
     this.hide('hud');
@@ -494,6 +496,12 @@ export class UI {
     this.set('hHpT', 't', Math.ceil(m.hp) + ' / ' + m.stats.maxHp, (el, v) => (el.textContent = v));
     this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = fmtNum(v)));
     this.set('hObj', 't', m.objectiveText(), (el, v) => (el.textContent = v));
+    // the stage's own progress, under the objective (the hero's level is the bar at the top)
+    const sp = m.stageProgress();
+    this.set('hStage', 'w', sp === null ? -1 : Math.round(sp * 200) / 200, (el, v) => {
+      el.classList.toggle('hidden', v < 0);
+      if (v >= 0) el.firstElementChild.style.transform = `scaleX(${v})`;
+    });
     const ultP = Math.round(m.ult * 100);
     this.set('hUlt', 'p', ultP, (el, v) => {
       el.style.setProperty('--p', v + '%');

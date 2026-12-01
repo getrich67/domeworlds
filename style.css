@@ -1261,3 +1261,6 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .wlabel.coretag b { color: #ffe08a; }
 .wlabel.coretag small { color: #ffb347; letter-spacing: 0.12em; text-transform: uppercase; font-size: 9px; }
 @media (prefers-reduced-motion: reduce) { .spec { animation: none; } }
+/* the stage's own progress: a slim bar under the objective (the bar at the top is the hero's level) */
+.stagebar { width: min(46vw, 260px); height: 5px; margin: 5px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.stagebar i { display: block; height: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, color-mix(in srgb, var(--c, #6fe7ff) 70%, #fff), var(--c, #6fe7ff)); box-shadow: 0 0 8px var(--c, #6fe7ff); transition: transform 0.25s linear; }

@@ -4146,7 +4146,7 @@ export class Mission {
     if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `SEAL THE VENTS  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
-    if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ⏱ ' + fmtTime(this.t);
+    if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ' + this.parText();
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
     if (o.type === 'endless') {
@@ -4155,6 +4155,46 @@ export class Mission {
     }
     if (o.type === 'rush') return 'BOSS RUSH  ' + Math.max(0, (this.rushNext || 0)) + '/' + o.bosses.length + '  · NEXT IN ' + Math.max(0, Math.ceil((this.rushAt ?? 4) - this.t)) + 's';
     return (o.arrive || 'MOTHERSHIP ARRIVES') + '  ' + fmtTime(o.at - this.t);
+  }
+
+  // a stage won against the clock: the time left for the next star (★★★ under the first par time,
+  // ★★ under the second), instead of a clock counting up
+  parText() {
+    const par = this.def.obj.par;
+    if (!par) return '';
+    if (this.t < par[0]) return `★★★ in ${fmtTime(par[0] - this.t)}`;
+    if (this.t < par[1]) return `★★ in ${fmtTime(par[1] - this.t)}`;
+    return '★';
+  }
+
+  // how far through the stage the hero is (0 to 1), whatever the stage asks: shown as a thin bar
+  // under the objective. null while a boss's own health bar is up (or the stage has no measure).
+  stageProgress() {
+    const o = this.def.obj, B = this.boss;
+    if (this.phase === 'intro' || (B && B.active && !B.dead)) return null;
+    if (this.special) return clamp(this.special.progress().v, 0, 1);
+    switch (o.type) {
+      case 'survive':
+      case 'defend':
+        return this.finalSpawned ? 1 : clamp(this.t / o.time, 0, 1);
+      case 'boss':
+        return clamp(this.t / o.at, 0, 1);
+      case 'rescue':
+        return clamp(this.twists.rescued / o.need, 0, 1);
+      case 'vents':
+        return this.vents && this.vents.length ? clamp(this.ventsSealed / this.vents.length, 0, 1) : null;
+      case 'run':
+        return this.runGates && this.runGates.length ? clamp(this.gateIdx / this.runGates.length, 0, 1) : null;
+      case 'rush':
+        return clamp((this.rushNext || 0) / o.bosses.length, 0, 1);
+      case 'endless': {
+        // the time to the next guardian
+        const at = this.endlessAt ?? o.first, span = this.endlessAt ? o.every : o.first;
+        return at === Infinity ? null : clamp(1 - (at - this.t) / span, 0, 1);
+      }
+      default:
+        return null;
+    }
   }
 
   win() {

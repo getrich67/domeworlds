@@ -489,7 +489,7 @@ class PhotonStorm {
   }
 
   text() {
-    return `GATHER PHOTONS  ${this.got}/${this.o.need}` + (this.o.onDone ? '' : `   ⏱ ${fmtTime(this.m.t)}`);
+    return `GATHER PHOTONS  ${this.got}/${this.o.need}` + (this.o.onDone ? '' : '   ' + this.m.parText());
   }
 
   progress() {
