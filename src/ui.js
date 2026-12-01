@@ -135,7 +135,7 @@ export class UI {
           <button class="icon-btn gyrobtn hidden" id="camGyro" title="Look around by tilting your phone" aria-label="Gyroscope"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5a8 8 0 0 0 0 5M19.5 9.5a8 8 0 0 1 0 5"/><path d="M11 17h2"/></svg></button>
         </div>
         <div class="sheet hidden" id="owSheet"></div>
-        <button class="btn dome-btn" id="owDome">⤵ Enter the dome</button>
+        <div class="dome-row"><button class="btn dome-btn" id="owDome">⤵ Enter the dome</button><button class="btn dome-btn flyout hidden" id="owOut" title="Out of the universe, to the Source and every universe beyond">✧ Fly out</button></div>
         <button class="btn dome-btn map2d hidden" id="owMap2d">2D map</button>
       </div>
       <div class="layer modal hidden" id="pause"><div class="panel">
@@ -277,6 +277,7 @@ export class UI {
       else if (ow.inside) ow.exitDome();
       else ow.enterDome();
     };
+    $('owOut').onclick = () => app.overworld && app.overworld.flyOut();
     $('owMap2d').onclick = () => {
       const ow = app.overworld;
       if (!ow || !ow.inWorld) return;
@@ -1232,6 +1233,8 @@ export class UI {
 
   // the Enter / Leave the dome button and the hint under it
   domeButton(inside, world, heart) {
+    const awayNow = this.app.overworld && this.app.overworld.atDome !== null && this.app.overworld.atDome !== undefined;
+    $('owOut').classList.toggle('hidden', !(inside || world || heart) || awayNow);
     if (heart) {
       $('owMap2d').classList.add('hidden');
       $('camCtl').classList.add('hidden');

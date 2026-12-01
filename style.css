@@ -231,7 +231,10 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .ow-right { display: flex; gap: 8px; align-items: center; }
 /* enter / leave the dome: hidden while a world panel is open */
 .dome-btn { position: absolute; left: 16px; bottom: calc(var(--safe-b) + 56px); pointer-events: auto; padding: 10px 16px; font-size: 13px; letter-spacing: 0.08em; }
-#owSheet:not(.hidden) ~ .dome-btn { display: none; }
+#owSheet:not(.hidden) ~ .dome-btn, #owSheet:not(.hidden) ~ .dome-row { display: none; }
+/* Enter / Leave and Fly out side by side (on a narrow phone the row wraps upward, clear of the camera pad) */
+.dome-row { position: absolute; left: 16px; bottom: calc(var(--safe-b) + 56px); display: flex; flex-wrap: wrap-reverse; gap: 8px; align-items: flex-end; max-width: calc(100% - var(--safe-l) - var(--safe-r) - 100px); pointer-events: none; }
+.dome-row .dome-btn { position: static; }
 .wlabel.inner { font-size: 13px; padding: 4px 12px; }
 .wlabel.inner b { font-size: 15px; }
 .wlabel.inner.small b { font-size: 11px; }
@@ -570,6 +573,7 @@ body.scan .scanfx { display: block; }
 /* on wide screens the world title fills the bottom-left corner: the dome buttons go bottom-right */
 @media (min-aspect-ratio: 1/1) {
   .dome-btn { left: auto; right: calc(var(--safe-r) + 16px); }
+  .dome-row { left: auto; right: calc(var(--safe-r) + 16px); justify-content: flex-end; max-width: 70%; }
 }
 
 /* the world title stays readable over bright land: a soft dark backdrop behind it */
@@ -854,7 +858,9 @@ body.scan .scanfx { display: block; }
 /* phones held upright: the hint, the dome button and the camera pad never overlap */
 @media (max-aspect-ratio: 1/1) {
   .ow-hint { bottom: calc(var(--safe-b) + 8px); font-size: 9.5px; letter-spacing: 0.1em; line-height: 1.4; padding: 0 14px; }
-  .dome-btn { bottom: calc(var(--safe-b) + 60px); }
+  .dome-btn, .dome-row { bottom: calc(var(--safe-b) + 60px); }
+  .dome-row { left: calc(var(--safe-l) + 12px); gap: 6px; }
+  .dome-row .dome-btn { padding: 10px 12px; }
   .dome-btn.map2d { bottom: calc(var(--safe-b) + 108px); }
   .camctl { left: auto; right: calc(var(--safe-r) + 12px); top: auto; bottom: calc(var(--safe-b) + 60px); transform: none; grid-template-columns: 34px 34px; gap: 5px; }
   .camctl .icon-btn { width: 34px; height: 34px; }

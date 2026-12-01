@@ -3389,6 +3389,22 @@ export class Overworld {
     this.app.ui.domeButton(this.inside);
   }
 
+  // from anywhere inside, all the way out in one glide: past our dome and the far domes,
+  // out of the universe to the Source and every universe beyond it
+  flyOut() {
+    if (this.trip || this.flight || this.launching || this.atDome !== null) return;
+    if (this.inHeart) this.exitHeart();
+    if (this.inWorld) this.exitWorld(true);
+    if (this.inside) this.exitDome();
+    this.sel = null;
+    this.domeView = null;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.zoomGoal = 22;
+    this.zoomPan = new THREE.Vector3();
+    this.app.ui.domeButton(false);
+  }
+
   // ------------------------------------------------------------ inside the dome
   // Inside, the world is a vast map (innermap.js); outside, it is a small globe in space.
   enterDome(instant = false) {
