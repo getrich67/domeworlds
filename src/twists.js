@@ -276,6 +276,7 @@ export class Twists {
   fireLaser(B) {
     const P = this.m.player;
     this.laserShot = { x: B.x, z: B.z, ang: Math.atan2(P.x - B.x, P.z - B.z), len: 34, t: 0, hit: false };
+    if (this.m.warn) this.m.warn.lane(B.x, B.z, this.laserShot.ang, 34, 1.8, 1.1);
     this.m.app.sfx.play('alarm');
   }
 

@@ -366,3 +366,83 @@ export function updateEssences(m, dt) {
   }
   m.essences = m.essences.filter((es) => !es.done);
 }
+
+// ------------------------------------------------------------------ attack warnings
+// Red marks on the ground before a big hit: a lane for a charge or a beam, a cone for a breath.
+// Each fills from the attacker toward its end as the hit comes, so you can read when to move.
+const WARN_C = new THREE.Color(0xff3a2a).multiplyScalar(1.25);
+function laneGeo(w, len) {
+  const g = new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2);
+  g.translate(0, 0, len / 2); // it starts at the attacker and runs along +z
+  return g;
+}
+function coneGeo(r, half, segs = 20) {
+  const pos = [];
+  for (let i = 0; i < segs; i++) {
+    const a0 = -half + (2 * half * i) / segs, a1 = -half + (2 * half * (i + 1)) / segs;
+    pos.push(0, 0, 0, Math.sin(a1) * r, 0, Math.cos(a1) * r, Math.sin(a0) * r, 0, Math.cos(a0) * r);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+export function makeWarnings(scene) {
+  const list = [];
+  const mat = (o) => new THREE.MeshBasicMaterial({ color: WARN_C, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const add = (geo, x, z, ang, dur, o) => {
+    const g = new THREE.Group();
+    const back = new THREE.Mesh(geo, mat(0.22));
+    const fill = new THREE.Mesh(geo, mat(0.5));
+    fill.scale.set(1, 1, 0.001);
+    g.add(back, fill);
+    g.position.set(x, 0.09, z);
+    g.rotation.y = ang;
+    scene.add(g);
+    const w = { g, back, fill, geo, t: 0, dur, fillT: o.fillT || dur, follow: o.follow || null, kind: o.kind };
+    list.push(w);
+    return w;
+  };
+  return {
+    // a straight path: a charge, a beam (ang: direction as atan2(dx, dz))
+    lane(x, z, ang, len, w, dur, o = {}) {
+      return add(laneGeo(w, len), x, z, ang, dur, { ...o, kind: 'lane' });
+    },
+    // a wedge: a breath of fire (half: half its width, in radians)
+    cone(x, z, ang, r, half, dur, o = {}) {
+      return add(coneGeo(r, half), x, z, ang, dur, { ...o, kind: 'cone' });
+    },
+    update(dt) {
+      for (const w of list) {
+        w.t += dt;
+        if (w.follow) {
+          const f = w.follow();
+          if (!f) w.t = w.dur;
+          else {
+            w.g.position.x = f.x;
+            w.g.position.z = f.z;
+            w.g.rotation.y = f.ang;
+          }
+        }
+        const k = Math.min(1, w.t / w.fillT);
+        if (w.kind === 'cone') w.fill.scale.set(k, 1, k);
+        else w.fill.scale.set(1, 1, Math.max(0.001, k));
+        // it pulses faster as the hit comes, and burns bright once it is live
+        const pulse = 0.5 + 0.5 * Math.sin(w.t * (8 + k * 14));
+        w.back.material.opacity = (0.16 + 0.12 * pulse) * (k >= 1 ? 1.6 : 1);
+        w.fill.material.opacity = k >= 1 ? 0.62 : 0.32 + 0.2 * pulse;
+        if (w.t >= w.dur) w.done = true;
+      }
+      for (const w of list) {
+        if (!w.done) continue;
+        scene.remove(w.g);
+        w.geo.dispose();
+        w.back.material.dispose();
+        w.fill.material.dispose();
+      }
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].done) list.splice(i, 1);
+    },
+    clear() {
+      for (const w of list) w.t = w.dur;
+    },
+  };
+}

@@ -104,6 +104,7 @@ export class Mission {
     this.duel = null; // the final duel: just the hero and the boss, inside a ring of light
     this.debris = []; // pieces broken off a boss
     this.essences = []; // a fallen boss's essence, or the hero's light
+    this.warn = BFX.makeWarnings(this.scene); // red marks on the ground before a big hit
     this._sigC = new THREE.Color();
     this.boltC = BOLT_C.clone();
     this.lanceC = LANCE_C.clone();
@@ -714,6 +715,7 @@ export class Mission {
     this.updateDuel(dt);
     BFX.updateDebris(this, dt);
     BFX.updateEssences(this, dt);
+    this.warn.update(dt);
     this.updateShots(dt);
     this.endShots();
     this.updateEBullets(dt);
@@ -1455,6 +1457,10 @@ export class Mission {
     this.src = 'meteor';
     const P = this.player;
     for (const L of this.lobs) {
+      if (!L.marked) {
+        L.marked = true;
+        this.twists.hazards.push({ x: L.x1, z: L.z1, r: 1.5, t: 0, delay: L.dur, dmg: 0, ring: true });
+      }
       L.t += dt;
       if (L.t >= L.dur) {
         L.done = true;
@@ -2691,6 +2697,8 @@ export class Mission {
         if (B.breathCd <= 0 && d < 9 && d > 3) {
           B.breathCd = rage ? 5 : 7.5;
           B.act = { type: 'breath', t: 0, a: Math.atan2(dx, dz) };
+          const A = B.act;
+          this.warn.cone(B.x, B.z, A.a, 10, 0.45, 2.6, { fillT: 0.8, follow: () => (B.act === A && !B.dead ? { x: B.x, z: B.z, ang: A.a } : null) });
           this.app.sfx.play('alarm');
         } else if (B.slamCd <= 0 && d < 9) {
           B.slamCd = rage ? 3.2 : 4.5;
@@ -2700,6 +2708,7 @@ export class Mission {
         } else if (B.chargeCd <= 0 && d > 5) {
           B.chargeCd = rage ? 4.5 : 6.5;
           B.act = { type: 'charge', t: 0, dx: dx / d, dz: dz / d };
+          this.warn.lane(B.x, B.z, Math.atan2(dx, dz), 19 * 0.75 + B.r, B.r * 1.9, 0.8);
           this.rings.spawn(B.x, B.z, 3, 0xff3d3d, 0.6);
           this.app.sfx.play('alarm');
         }
@@ -3231,6 +3240,7 @@ export class Mission {
         if (B.chargeCd <= 0 && d > 4 && d < 22) {
           B.chargeCd = rage ? 5.5 : 7.5;
           B.act = { type: 'charge', t: 0, dx: dx / d, dz: dz / d };
+          this.warn.lane(B.x, B.z, Math.atan2(dx, dz), 16 * 0.7 + B.r, B.r * 1.9, 0.9);
           this.rings.spawn(B.x, B.z, 4, 0xff3d3d, 0.6);
           this.app.sfx.play('alarm');
         } else if (B.spawnCd <= 0) {
@@ -3338,6 +3348,7 @@ export class Mission {
     B.guard = 1.3;
     B.act = null;
     B.beam = null;
+    this.warn.clear();
     const last = B.phaseN >= 3, col = last ? 0xff3a2a : 0xffa040;
     const P = this.player;
     this.ebullets.length = 0;
