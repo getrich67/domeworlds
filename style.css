@@ -1162,3 +1162,5 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
   #ui .ow-hint .hintmore { order: -1; }
   #ui .ow-hint .hintpop { left: calc(var(--safe-l) + 12px); transform: none; }
 }
+/* the card's minimise and close icons: half a pixel higher in their boxes */
+#ui .headbtns .icon-btn { padding-bottom: 2px; }
