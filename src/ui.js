@@ -2122,7 +2122,7 @@ export class UI {
     };
     let acct = '';
     if (C && C.kind === 'pk') acct = this.passkeyHTML(C);
-    else if (!C || C.state === 'off') acct = '<p>Play on the Domeworlds website while signed in, and your progress follows you to every device.</p>';
+    else if (!C || C.state === 'off') acct = '<p>Accounts work on <b>play.thelightworkers.co.uk</b>: sign in there and your progress follows you to every device.</p>';
     else if (C.state === 'checking') acct = '<p>Checking your account…</p>';
     else if (C.state === 'error') acct = '<p>Your account could not be reached. Your progress is safe on this device.</p>';
     else if (C.state === 'guest') {
@@ -2136,15 +2136,20 @@ export class UI {
     const K = app.keep;
     const days = S.codeAt ? Math.floor((Date.now() - S.codeAt) / 864e5) : -1;
     let keep = '';
-    if (K.standalone) keep = '<p>✓ Installed as an app: it keeps your save.</p>';
+    // signed in: the save lives in the account too, so clearing this browser loses nothing
+    const inAcct = C && C.state === 'signed';
+    if (inAcct) keep = '<p>✓ Your progress is saved to your account as you play: clearing this browser loses nothing. Sign in on any device to carry on where you left off.</p>';
+    else if (K.standalone) keep = '<p>✓ Installed as an app: it keeps your save.</p>';
     else if (K.canInstall) keep = '<p>Install Domeworlds as an app: it opens full screen, and your save is kept.</p><div class="btns"><button class="btn primary" id="keepInstall">Install the game</button></div>';
     else if (K.ios) keep = '<p>Safari clears the save of a site you have not opened for 7 days. Tap <b>Share</b>, then <b>Add to Home Screen</b>: the app keeps it.</p>';
     else if (K.safari) keep = '<p>Safari clears the save of a site you have not opened for 7 days. Copy your save code below now and then.</p>';
     else keep = '<p>Your save lives in this browser. Clearing its data would clear the save too: keep a save code.</p>';
+    // not signed in, where accounts work: the account is the safest keeper
+    if (!inAcct && C && (C.kind === 'pk' || C.state === 'guest')) keep += '<p class="small"><b>Safest:</b> sign in (Account) and your progress is kept in your account, on every device.</p>';
     if (K.persisted && !K.standalone) keep += '<p class="muted small">✓ This browser has agreed to keep the save.</p>';
     keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
     $('acctBody').innerHTML = `
-      <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · <span class="t-ruby">♦ ${fmtNum(S.rubies || 0)}</span> rubies${S.blue ? ` · <span class="t-blue">♦ ${S.blue}</span> blue` : ''} · ${S.runs} runs · saved on this device</p>
+      <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · <span class="t-ruby">♦ ${fmtNum(S.rubies || 0)}</span> rubies${S.blue ? ` · <span class="t-blue">♦ ${S.blue}</span> blue` : ''} · ${S.runs} runs · ${inAcct ? 'saved to your account' : 'saved on this device'}</p>
       <p class="small dashrow"><a class="dashlink" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener">Your dashboard ↗</a> <span class="muted">your saves, Daily results, weekly place and fastest clears, on thelightworkers.co.uk</span></p>
       ${C && C.kind === 'pk' ? `<div class="asec"><h4>Account</h4>${acct}</div><div class="asec"><h4>Keep this save safe</h4>${keep}</div>` : `<div class="asec"><h4>Keep this save safe</h4>${keep}</div>
       <div class="asec"><h4>Account</h4>${acct}</div>`}
