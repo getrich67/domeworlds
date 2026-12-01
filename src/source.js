@@ -175,22 +175,43 @@ export class SourceRealm {
     // Source lit, a thin blue air at the rim (its glow kept small)
     const E = this.earth;
     this.earthMat = new THREE.ShaderMaterial({
-      uniforms: { uK: { value: 1 }, uSun: { value: E.p.clone().negate().normalize() } },
+      uniforms: { uK: { value: 1 }, uTime: { value: 0 }, uSun: { value: E.p.clone().negate().normalize() } },
       vertexShader: 'varying vec3 vN; varying vec3 vL; varying vec3 vV; void main(){ vL = normalize(position); vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `uniform float uK; uniform vec3 uSun; varying vec3 vN; varying vec3 vL; varying vec3 vV; ${this.noise}
+      fragmentShader: `uniform float uK; uniform float uTime; uniform vec3 uSun; varying vec3 vN; varying vec3 vL; varying vec3 vV; ${this.noise}
         void main(){
-          float n = fb(vL * 2.4);
-          vec3 sea = vec3(0.06, 0.24, 0.62), land = mix(vec3(0.2, 0.5, 0.22), vec3(0.55, 0.48, 0.3), smoothstep(0.62, 0.8, n));
-          vec3 c = mix(sea, land, smoothstep(0.54, 0.57, n));
-          c = mix(c, vec3(0.95), smoothstep(0.8, 0.95, abs(vL.y))); // ice at the poles
-          float day = 0.25 + 0.75 * smoothstep(-0.2, 0.6, dot(vL, uSun));
-          float rim = pow(1.0 - max(0.0, dot(vN, vV)), 2.5);
-          gl_FragColor = vec4((c * day * 1.5 + vec3(0.35, 0.65, 1.0) * rim * 1.2) * uK, 1.0);
+          // the lands turn slowly under the light (the light stays where the Source is)
+          float a = uTime * 0.12;
+          vec3 q = vec3(cos(a) * vL.x - sin(a) * vL.z, vL.y, sin(a) * vL.x + cos(a) * vL.z);
+          float n = fb(q * 1.6) * 0.78 + fb(q * 5.5) * 0.22;
+          vec3 sea = mix(vec3(0.03, 0.16, 0.46), vec3(0.07, 0.32, 0.66), smoothstep(0.3, 0.5, n));
+          vec3 land = mix(vec3(0.16, 0.42, 0.2), vec3(0.5, 0.44, 0.28), smoothstep(0.6, 0.72, n));
+          vec3 c = mix(sea, land, smoothstep(0.5, 0.53, n));
+          c = mix(c, vec3(0.8, 0.86, 0.92), smoothstep(0.92, 0.985, abs(vL.y))); // small ice caps
+          float cl = smoothstep(0.55, 0.78, fb(q * 3.2 + vec3(7.0, 3.0, uTime * 0.03)));
+          c = mix(c, vec3(1.0), cl * 0.6); // clouds
+          float nv = max(0.0, dot(vN, vV));
+          float day = 0.22 + 0.78 * smoothstep(-0.25, 0.55, dot(vL, uSun));
+          float rim = pow(1.0 - nv, 3.0);
+          // (the very edge melts into the air around it, so the outline is soft, not stepped)
+          gl_FragColor = vec4((c * day * 1.45 + vec3(0.3, 0.6, 1.0) * rim * 0.9) * uK, 1.0);
         }`,
     });
+    E.mesh.geometry = new THREE.SphereGeometry(0.9, 64, 40);
     E.mesh.material = this.earthMat;
-    E.spr.color.multiplyScalar(0.5);
-    E.scol.multiplyScalar(0.5);
+    // the air: a soft blue glow just round the edge, fading out to nothing
+    this.airMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+      uniforms: { uK: { value: 1 } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `uniform float uK; varying vec3 vN; varying vec3 vV;
+        void main(){
+          float k = pow(smoothstep(0.0, 0.85, -dot(vN, vV)), 3.2);
+          gl_FragColor = vec4(vec3(0.32, 0.64, 1.0) * k * 0.9 * uK, 1.0);
+        }`,
+    });
+    E.mesh.add(new THREE.Mesh(new THREE.SphereGeometry(1.1, 48, 32), this.airMat));
+    E.spr.color.multiplyScalar(0.4);
+    E.scol.multiplyScalar(0.4);
     const dim = this.wm.filter((W) => W.forgot && W !== this.earth);
     this.seeds = [];
     for (let j = 0; j < 16; j++) {
@@ -214,11 +235,12 @@ export class SourceRealm {
     // the forgetting: some worlds grow dim, their threads almost dark; they wake a little when
     // the starseeds reach them
     const kf = ease(clamp((t - 10.4) / 2.6, 0, 1));
+    this.earthMat.uniforms.uTime.value = t;
     for (const W of this.wm) {
       if (!W.forgot) continue;
       const kw = ease(clamp((t - W.wakeAt) / 1.4, 0, 1)), k = 1 - 0.85 * kf * (1 - kw * 0.8);
       W.thread.uniforms.uK.value = k;
-      if (W === this.earth) this.earthMat.uniforms.uK.value = 0.35 + k * 0.65;
+      if (W === this.earth) this.earthMat.uniforms.uK.value = this.airMat.uniforms.uK.value = 0.35 + k * 0.65;
       else W.orb.color.copy(W.col).multiplyScalar(k);
       W.spr.color.copy(W.scol).multiplyScalar(k * (1 + kw * 0.6));
     }
