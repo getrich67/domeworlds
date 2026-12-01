@@ -16,7 +16,7 @@ import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Tel from './telemetry.js';
-import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef } from './data.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -332,7 +332,8 @@ class App {
     if (this.mode === 'overworld' && this.overworld) this.overworld.update(dt);
     if (this.mode === 'mission' && this.mission) {
       const m = this.mission;
-      if (!this.paused) {
+      // (in the Astral Vault the battle, its level-ups and its chests all wait)
+      if (!this.paused && !(m.vault && m.vault.frozen)) {
         m.update(dt * (this.save.pace || 1)); // Game pace: Quick and Swift run the whole battle faster
         if (!m.min1 && m.t >= 60) {
           m.min1 = true;
@@ -929,6 +930,16 @@ class App {
     S.ark[k] = lvl + 1;
     Save.save();
     this.sfx.play('level');
+  }
+
+  // the Ark's astral upgrades, bought with blue rubies
+  buyAstral(k) {
+    const S = this.save, a = ASTRAL[k], lvl = (S.astral && S.astral[k]) || 0;
+    if (!a || lvl >= a.costs.length || (S.blue || 0) < a.costs[lvl]) return;
+    S.blue -= a.costs[lvl];
+    S.astral[k] = lvl + 1;
+    Save.save();
+    this.sfx.play('rare');
   }
 
   toggleSound() {

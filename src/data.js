@@ -56,6 +56,13 @@ export const RUBY = {
   eliteDrop: 0.04, // chance a golden elite drops one
   bossDrop: 0.2, // chance a boss drops one
 };
+// Blue rubies: the rarest thing in the game, found only in the Astral Vault (vault.js), spent only
+// at the Ark on these astral upgrades
+export const ASTRAL = {
+  keys: { name: 'Star Key', desc: '+1 key in every Astral Vault', costs: [3, 6] },
+  armor: { name: 'Star Armour', desc: 'Take 4% less damage in every battle', costs: [4, 8] },
+  head: { name: 'Head Start', desc: "Every battle starts with your hero's first weapon a level up", costs: [6] },
+};
 // how rubies are earned, as the game and the site tell it (the Store, the run report)
 export const RUBY_WAYS = [
   ['♦ 1', 'every 3 minutes of battle, won or lost (up to 3 a run)'],
@@ -64,6 +71,7 @@ export const RUBY_WAYS = [
   ['♦ 5 · 10 · 20', 'the first ★★★, the first Hard and the first Nightmare win of each stage'],
   ['♦ 15', 'the first Boss Rush won · every 7th day of a Daily streak'],
   ['♦ ?', 'golden elites and bosses sometimes drop one · some goals pay them'],
+  ['♦ 1–3', 'the Astral Vault, when a falling star finds you (rare) · it also hides blue rubies'],
 ];
 // Costumes: a new look (palette and a cinematic piece: wings, a crown of light, aurora
 // ribbons, orbiting embers), a glowing trail, and a small power. Bought with rubies, or won

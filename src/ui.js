@@ -2,7 +2,7 @@ import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES,
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -1894,7 +1894,7 @@ export class UI {
     }).join('');
     const ways = RUBY_WAYS.map(([v, how]) => `<li><b class="t-ruby">${v}</b><span>${how}</span></li>`).join('');
     $('storeBody').innerHTML = `
-      <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies. Rubies are earned only by playing, never bought: every battle brings some.</p>
+      <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies${S.blue ? ` and <b class="t-blue">♦ ${S.blue}</b> blue ${S.blue === 1 ? 'ruby' : 'rubies'} (for the Ark's astral upgrades)` : ''}. Rubies are earned only by playing, never bought: every battle brings some.</p>
       ${msg ? `<p class="small ${msg.ok ? '' : 'bad'}">${msg.text}</p>` : ''}
       <div class="asec"><h4>Heroes</h4>${heroes || '<p class="muted small">More heroes are coming.</p>'}</div>
       <div class="asec"><h4>Costumes</h4>${costumes}</div>
@@ -2701,12 +2701,25 @@ export class UI {
       return `<div class="arow"><div><b>${a.name}</b><small>${a.desc}</small><div class="pips">${pips}</div></div>
         <button class="btn ${!max && S.crystals >= cost ? 'primary' : 'ghost'}" data-k="${k}" ${max || S.crystals < cost ? 'disabled' : ''}>${max ? 'MAX' : cost + ' ◆'}</button></div>`;
     }).join('');
-    $('arkRows').innerHTML = `<div class="arkcry">◆ ${fmtNum(S.crystals)}</div>` + rows;
+    // the astral upgrades, for blue rubies (shown once the Astral Vault has been found)
+    const A = S.astral || {};
+    const astral = A.seen || S.blue ? Object.entries(ASTRAL).map(([k, a]) => {
+      const lvl = A[k] || 0, max = lvl >= a.costs.length, cost = max ? 0 : a.costs[lvl];
+      const pips = a.costs.map((_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      return `<div class="arow astral"><div><b>${a.name}</b><small>${a.desc}</small><div class="pips">${pips}</div></div>
+        <button class="btn ${!max && S.blue >= cost ? 'primary' : 'ghost'}" data-a="${k}" ${max || S.blue < cost ? 'disabled' : ''}>${max ? 'MAX' : cost + ' <b class="t-blue">♦</b>'}</button></div>`;
+    }).join('') : '';
+    $('arkRows').innerHTML = `<div class="arkcry">◆ ${fmtNum(S.crystals)}</div>` + rows
+      + (astral ? `<div class="arkastral"><h4>Astral upgrades</h4><p class="muted small">For blue rubies, found only in the Astral Vault. You have <b class="t-blue">♦ ${S.blue || 0}</b>.</p>${astral}</div>` : '');
     $('arkRows').querySelectorAll('button[data-k]').forEach((b) => (b.onclick = () => {
       this.app.buyArk(b.dataset.k);
       this.openArk();
       $('owCry').textContent = fmtNum(S.crystals);
       this.rubyCount();
+    }));
+    $('arkRows').querySelectorAll('button[data-a]').forEach((b) => (b.onclick = () => {
+      this.app.buyAstral(b.dataset.a);
+      this.openArk();
     }));
     this.show('ark');
   }

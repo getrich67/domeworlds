@@ -1,6 +1,6 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES } from './data.js';
 import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
@@ -16,6 +16,7 @@ const fresh = () => ({
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
+  blue: 0, astral: { keys: 0, armor: 0, head: 0, seen: 0 }, // blue rubies (from the Astral Vault) and what they bought at the Ark
   rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', rubyDay: '', // rubyDay: the day the day's-first-win rubies were last paid
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
@@ -137,6 +138,9 @@ export function sanitize(d) {
   }
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
+  f.blue = int(d.blue, 0, 1e6);
+  const da = d.astral && typeof d.astral === 'object' ? d.astral : {};
+  f.astral = { keys: int(da.keys, 0, 2), armor: int(da.armor, 0, 2), head: int(da.head, 0, 1), seen: int(da.seen, 0, 1e7) };
   const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   f.nick = cleanNick(d.nick);
   if (d.dailyBest && isDay(d.dailyBest.day)) f.dailyBest = { day: d.dailyBest.day, score: int(d.dailyBest.score, 0, 5e6) };
@@ -160,6 +164,12 @@ function wealth(s) {
 }
 
 // rubies spent: costumes bought, and heroes bought rather than earned by a clear
+// blue rubies spent on the Ark's astral upgrades
+function astralSpent(A) {
+  let w = 0;
+  for (const k in ASTRAL) for (let i = 0; i < ((A && A[k]) || 0); i++) w += ASTRAL[k].costs[i] || 0;
+  return w;
+}
 function rubySpent(s) {
   let w = 0;
   for (const c of s.costumes) if (COSTUMES[c] && COSTUMES[c].price) w += COSTUMES[c].price;
@@ -213,6 +223,10 @@ export function merge(a, b) {
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
   out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
+  // blue rubies: like rubies, the larger earned total minus what this save has spent
+  const blueSpent = (s) => astralSpent(s.astral);
+  out.astral = { keys: Math.max(a.astral.keys, b.astral.keys), armor: Math.max(a.astral.armor, b.astral.armor), head: Math.max(a.astral.head, b.astral.head), seen: Math.max(a.astral.seen, b.astral.seen) };
+  out.blue = Math.max(0, Math.max(a.blue + blueSpent(a), b.blue + blueSpent(b)) - blueSpent(out));
   out.nick = a.nick || b.nick;
   out.seen = {};
   for (const k of ['w', 'x', 'e', 'b']) out.seen[k] = [...new Set([...a.seen[k], ...b.seen[k]])];
@@ -248,7 +262,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;
