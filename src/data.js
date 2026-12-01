@@ -343,7 +343,7 @@ export const THEMES = {
   // the black sun (a well of night that drinks the light)
   plasma: {
     sky: 0x140402, fog: 0x2a0a03, fogNear: 30, fogFar: 92,
-    ground: [0x5a1c06, 0x9a4410], accent: 0xffe08a,
+    ground: [0x2a0804, 0x4a1406], accent: 0xffe08a,
     hemi: [0xffd8a0, 0x3a1004, 0.95], sun: [0xfff0d0, 1.15], decor: 'plasma',
   },
   blacksun: {

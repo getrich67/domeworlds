@@ -276,6 +276,12 @@ class PhotonStorm {
       sc.add(g);
       this.pool.push({ g, core, halo, ring });
     }
+    // a golden arrow at the hero's feet, pointing to the nearest photon
+    const ag = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.55), new THREE.Vector2(0.32, 0), new THREE.Vector2(0.12, 0.06), new THREE.Vector2(0, -0.05), new THREE.Vector2(-0.12, 0.06), new THREE.Vector2(-0.32, 0)]));
+    ag.rotateX(Math.PI / 2); // (its tip, +y in the shape, now points along +z)
+    this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: glow(0xffe8a0, 2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.arrow.visible = false;
+    sc.add(this.arrow);
     // the burn a flare leaves: a strip of white-gold plasma that fades
     this.flareMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -292,9 +298,10 @@ class PhotonStorm {
   spawnPhoton() {
     const m = this.m, P = m.player, slot = this.pool.find((s) => !s.g.visible);
     if (!slot) return;
+    // born within reach: near enough to be seen, never right under the hero
     for (let tries = 0; tries < 30; tries++) {
-      const a = rand(0, TAU), r = rand(6, 30), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.hypot(x - P.x, z - P.z) < 7) continue;
+      const a = rand(0, TAU), d = rand(7, 15), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) > 32) continue;
       slot.g.visible = true;
       slot.g.position.set(x, 0, z);
       this.photons.push({ s: slot, x, z, t: 0, life: 15, vx: rand(-0.6, 0.6), vz: rand(-0.6, 0.6) });
@@ -398,6 +405,23 @@ class PhotonStorm {
       if (p.done) s.g.visible = false;
     }
     this.photons = this.photons.filter((p) => !p.done);
+    // the arrow: round the hero, toward the nearest photon (hidden once it is in easy reach)
+    let best = null, bd = Infinity;
+    for (const p of this.photons) {
+      const d = Math.hypot(p.x - P.x, p.z - P.z);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    this.arrow.visible = !!best && bd > 4 && m.phase === 'play' && !P.dead;
+    if (this.arrow.visible) {
+      const ang = Math.atan2(best.x - P.x, best.z - P.z);
+      this.arrow.position.set(P.x + Math.sin(ang) * 2.4, 0.12, P.z + Math.cos(ang) * 2.4);
+      // the shape points along +z after its turn; face it the photon's way, a gentle pulse
+      this.arrow.rotation.y = ang;
+      this.arrow.scale.setScalar(1 + Math.sin(m.clock * 6) * 0.1);
+    }
   }
 
   check() {

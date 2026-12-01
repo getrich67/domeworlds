@@ -1512,9 +1512,12 @@ function decorPlasma(scene, R) {
         vec2 c2 = cells(vP * 1.3 + 7.0);
         float fine = (1.0 - c2.x) * smoothstep(0.0, 0.12, c2.y - c2.x);
         float k = gran * 0.75 + fine * 0.25;
-        vec3 col = mix(vec3(0.55, 0.12, 0.02), vec3(1.0, 0.62, 0.22), k) + vec3(1.0, 0.9, 0.6) * pow(k, 6.0) * 0.6;
+        // hot granules rising (gold to white at their hearts), cooler plasma sinking in the red lanes,
+        // and a slow shimmer of heat over it all
+        float shimmer = 0.85 + 0.15 * sin(vP.x * 0.7 + uTime * 1.3) * sin(vP.y * 0.6 - uTime * 1.1);
+        vec3 col = mix(vec3(0.45, 0.06, 0.01), vec3(1.0, 0.5, 0.1), k) + vec3(1.0, 0.92, 0.7) * pow(k, 5.0) * 0.9;
         float edge = 1.0 - smoothstep(uR - 2.0, uR + 1.0, r);
-        gl_FragColor = vec4(col * 0.42, edge * (0.35 + k * 0.4));
+        gl_FragColor = vec4(col * shimmer * 0.62, edge * (0.5 + k * 0.32));
       }`,
   });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1, 96).rotateX(-Math.PI / 2), mat);
