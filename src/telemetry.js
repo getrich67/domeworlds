@@ -9,12 +9,13 @@
 // Local testing: add ?stats=1 to send to a worker running on 127.0.0.1:8787.
 // The Daily Challenge board is a game feature, not tracking: it works whenever the worker is reachable.
 import { utcDay } from './data.js';
+import { PORTAL } from './portal.js';
 
 const host = location.hostname;
 const params = new URLSearchParams(location.search);
 // the game's own two addresses only: preview copies (branch.domeworlds.pages.dev) and other
-// pages of the site never count as players or post to the boards
-const LIVE = host === 'play.thelightworkers.co.uk' || host === 'domeworlds.pages.dev';
+// pages of the site never count as players or post to the boards (nor does a portal's copy)
+const LIVE = !PORTAL && (host === 'play.thelightworkers.co.uk' || host === 'domeworlds.pages.dev');
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(host) && params.has('stats');
 export const API = LIVE ? 'https://stats.thelightworkers.co.uk' : LOCAL ? 'http://127.0.0.1:8787' : '';
 const DNT = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;

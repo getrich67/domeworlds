@@ -1,4 +1,6 @@
 # kept out of the public repo
 README.md
+# portal packages (tools/portal.mjs)
+dist/
 .DS_Store
 Thumbs.db

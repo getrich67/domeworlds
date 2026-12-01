@@ -16,10 +16,13 @@ import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Tel from './telemetry.js';
+import { PORTAL } from './portal.js';
 import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef } from './data.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
+// on a game portal (see portal.js) the page hides what leads out of the game (style.css: body.portal)
+if (PORTAL) document.body.classList.add('portal', 'portal-' + PORTAL);
 // the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
 const today = () => new Date().toLocaleDateString('en-CA');
 const QUALITY = {
@@ -910,9 +913,10 @@ class App {
     const lines = [`Domeworlds Daily · ${r.day}`, mods, `Score ${fmtInt(r.score)} · ⏱ ${fmtTime(r.time)} · ${fmtInt(r.kills)} foes · ${r.bossKills} ${r.bossKills === 1 ? 'guardian' : 'guardians'}`];
     if (r.rank) lines.push((r.best > r.score ? "Today's best: " : "") + `#${r.rank} of ${r.n} today`);
     if (this.save.dailyStreak > 1) lines.push(`🔥 ${this.save.dailyStreak}-day streak`);
-    const text = lines.join('\n'), url = 'https://play.thelightworkers.co.uk/';
+    // (on a portal, no address of ours in it: a portal's games link nowhere else)
+    const url = PORTAL ? '' : 'https://play.thelightworkers.co.uk/', text = lines.join('\n');
     if (navigator.share && this.isMobile) {
-      navigator.share({ text, url }).catch(() => {});
+      navigator.share(url ? { text, url } : { text }).catch(() => {});
       return;
     }
     const done = () => this.ui.toast('Copied: paste it anywhere', 2.5);
