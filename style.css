@@ -1081,3 +1081,6 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .tipbar b { color: #ffd27a; }
 .touch .tipbar { bottom: calc(var(--safe-b) + 96px); left: calc(50% - 50px); max-width: min(270px, 66vw); }
 #ui:has(> .modal:not(.hidden)) .tipbar { display: none; }
+
+/* the gyroscope button, when on: a dark icon on its bright face (#ui button's colour rule outranked it) */
+#ui .gyrobtn.on { color: #04121f; }
