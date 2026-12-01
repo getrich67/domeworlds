@@ -3619,7 +3619,12 @@ export class Mission {
           this.rushAt = this.t + 3.5;
           for (let i = 0; i < 14; i++) this.pickups.push({ kind: 'cry', v: 1, x: B.x + rand(-3, 3), z: B.z + rand(-3, 3), t: 0, mag: false, sp: 0 });
           this.app.ui.banner('GUARDIAN DOWN', `${this.rushNext} of ${o.bosses.length} · the next one is coming`, 2);
-        } else this.win();
+        } else {
+          // the hero fell in the same breath as the boss (their last shots still flying): the
+          // victory stands, and the hero gets back up for it
+          if (this.phase === 'lost' && this.endT < 1.5 && !this.done) this.lastBreath();
+          this.win();
+        }
       }
     }
   }
@@ -4104,7 +4109,7 @@ export class Mission {
     // a boss that just fell has already lit the screen
     if (!(this.boss && this.boss.dead)) this.app.flash(0.5);
     this.app.sfx.play('win');
-    this.app.ui.banner('MISSION COMPLETE', this.def.name, 2.2);
+    this.app.ui.banner('MISSION COMPLETE', this.lastBreathWin ? 'With your last breath!' : this.def.name, 2.2);
     // victory: the hero raises both arms, gold rings break out from their feet, and fireworks of
     // gold and their own colour burst in the air round them
     this.hero.cheer = 0.001;
@@ -4137,6 +4142,21 @@ export class Mission {
     this.slow = 1.2;
     this.slowScale = 0.3;
     this.app.ui.cine(true);
+  }
+
+  // the fall undone without spending the revive: the boss went down with the hero
+  lastBreath() {
+    this.phase = 'play';
+    this.reason = '';
+    this.lastBreathWin = true;
+    const P = this.player;
+    P.dead = false;
+    P.invuln = 3;
+    this.hero.fall = 0;
+    this.hero.parts.ring.material.opacity = 0.5;
+    for (const es of this.essences) if (es.mode === 'ascend') es.done = true;
+    this.hp = Math.max(this.hp, Math.round(this.stats.maxHp * 0.15));
+    this.clearCine();
   }
 
   revive() {
