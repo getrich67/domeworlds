@@ -35,8 +35,31 @@ export const RUBY_PACKS = [
   { id: 'rubies_500', rubies: 500, price: '£4.99', tag: 'Most popular' },
   { id: 'rubies_1200', rubies: 1200, price: '£9.99', tag: 'Best value' },
 ];
-// Costumes (filled in with the costumes update): { id: { hero, name, price, power, ... } }
-export const COSTUMES = {};
+// Costumes: a new look (palette and a cinematic piece: wings, a crown of light, aurora
+// ribbons, orbiting embers), a glowing trail, and a small power. Bought with rubies, or won
+// through a goal (goal: its id).
+export const COSTUMES = {
+  lyra_solar: {
+    hero: 'lyra', name: 'Solar Regalia', color: '#ffd27a', price: 120, power: '+15% ultimate charge', pow: { ult: 0.15 },
+    pal: { armor: 0xf3e2b0, gold: 0xffc94d, cape: 0xff8a2a, suit: 0x3a2410, hair: 0xfff0c0, glow: 0xffd27a, gglow: 0xffffff }, extra: 'wings',
+  },
+  lyra_void: {
+    hero: 'lyra', name: 'Void Starwalker', color: '#b48cff', price: 220, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { armor: 0x2a2040, gold: 0xb9a2ff, cape: 0x6a2dff, suit: 0x0d0a1a, hair: 0xe8d8ff, glow: 0xb48cff, gglow: 0xff7af5 }, extra: 'crown',
+  },
+  lyra_aurora: {
+    hero: 'lyra', name: 'Aurora Guardian', color: '#7dffb0', price: 0, goal: 'combo400', power: '+10% move speed', pow: { speed: 0.1 },
+    pal: { armor: 0xd8fff0, gold: 0x9fffd2, cape: 0x16c98a, suit: 0x0a2a24, hair: 0xe8fff4, glow: 0x7dffb0, gglow: 0x8ff3ff }, extra: 'aurora',
+  },
+  oru_magma: {
+    hero: 'oru', name: 'Magma Colossus', color: '#ff6a3a', price: 160, power: '+20% max health', pow: { hp: 0.2 },
+    pal: { obs: 0x2a1410, stone: 0x5a2a1a, gold: 0xffb347, glow: 0xff6a3a, gglow: 0xffd27a }, extra: 'embers',
+  },
+  oru_prism: {
+    hero: 'oru', name: 'Prism Architect', color: '#8ff3ff', price: 0, goal: 'rush5', power: '+15% weapon area', pow: { area: 0.15 },
+    pal: { obs: 0x16304a, stone: 0x5f7f9c, gold: 0x9fdcff, glow: 0x4fc8ff, gglow: 0x8ff3ff }, extra: 'crown',
+  },
+};
 
 // Weapons a new player earns through goals (players who had already played keep them all)
 export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity'];
@@ -76,12 +99,12 @@ export const GOALS = [
   // challenges
   G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),
   G('rush1', 'Gauntlet', 'Win the Boss Rush', 'rushWins', 1, { crystals: 300 }),
-  G('rush5', 'Titan Hunter', 'Win the Boss Rush 5 times', 'rushWins', 5, { rubies: 15 }),
+  G('rush5', 'Titan Hunter', 'Win the Boss Rush 5 times', 'rushWins', 5, { costume: 'oru_prism', rubies: 15 }),
   // the long haul
   G('kills2000', 'Purifier', 'Defeat 2,000 foes', 'kills', 2000, { rubies: 5 }),
   G('kills10000', 'Lightbringer', 'Defeat 10,000 foes', 'kills', 10000, { rubies: 15 }),
   G('kills50000', 'Dawn of Worlds', 'Defeat 50,000 foes', 'kills', 50000, { rubies: 40 }),
-  G('combo400', 'Supernova', 'Make a 400-kill combo', 'maxCombo', 400, { rubies: 10 }),
+  G('combo400', 'Supernova', 'Make a 400-kill combo', 'maxCombo', 400, { costume: 'lyra_aurora', rubies: 10 }),
   G('combo600', 'Beyond the Light', 'Make a 600-kill combo', 'maxCombo', 600, { rubies: 20 }),
   G('lvl25', 'Radiant', 'Reach level 25 in one run', 'maxLevel', 25, { rubies: 5 }),
   G('kills1run', 'One-Hero Army', 'Defeat 1,000 foes in one run', 'maxKills', 1000, { rubies: 8 }),

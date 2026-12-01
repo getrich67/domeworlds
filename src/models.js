@@ -371,19 +371,69 @@ function footRing(color) {
   return m;
 }
 
-export function makeLyra() {
+// a costume's cinematic piece, built on the hero's body
+function costumeExtra(cos, body, glowCol) {
+  if (!cos || !cos.extra) return {};
+  const add = (geo, mat, x, y, z, parent) => mesh(geo, mat, x, y, z, parent);
+  const light = (o = 0.8) => new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.4), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  if (cos.extra === 'wings') {
+    // two fans of light feathers, folded back over the shoulders
+    const wings = [];
+    for (const sx of [-1, 1]) {
+      const w = limb(body, sx * 0.14, 1.42, -0.16);
+      for (let j = 0; j < 6; j++) {
+        const len = 0.86 - j * 0.08;
+        const g = new THREE.PlaneGeometry(0.15, len);
+        g.translate(0, len / 2, 0);
+        const f = add(g, light(0.8 - j * 0.09), 0, 0, 0, w);
+        f.rotation.z = -sx * (0.45 + j * 0.24);
+      }
+      w.rotation.x = -1.05;
+      wings.push(w);
+    }
+    return { wings };
+  }
+  if (cos.extra === 'crown') {
+    // a crown of light points over the head
+    const crown = limb(body, 0, 1.9, -0.02);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      const c = add(G.cone(0.03, 0.16 + (i % 2) * 0.08, 4), light(0.95), Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15, crown);
+      c.rotation.z = -Math.cos(a) * 0.3;
+      c.rotation.x = Math.sin(a) * 0.3;
+    }
+    return { crown };
+  }
+  if (cos.extra === 'aurora' || cos.extra === 'embers') {
+    // ribbons of aurora (or a ring of embers) circling the hero
+    const orbit = limb(body, 0, 1.05, 0);
+    if (cos.extra === 'aurora') {
+      for (const [r, tilt] of [[0.55, 0.5], [0.62, -0.4]]) add(G.torus(r, 0.02, 5, 48), light(0.55), 0, 0, 0, orbit).rotation.set(Math.PI / 2 + tilt, tilt, 0);
+    } else {
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU;
+        add(G.oct(0.06 + (i % 3) * 0.02), light(0.95), Math.cos(a) * 0.62, Math.sin(i * 2.1) * 0.35, Math.sin(a) * 0.62, orbit);
+      }
+    }
+    return { orbit };
+  }
+  return {};
+}
+
+export function makeLyra(cos = null) {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
+  const P = (cos && cos.pal) || {};
   const M = {
-    armor: new THREE.MeshStandardMaterial({ color: 0x8fb8f0, roughness: 0.4, metalness: 0.2 }),
-    gold: new THREE.MeshStandardMaterial({ color: 0xe0b85c, roughness: 0.3, metalness: 0.55 }),
+    armor: new THREE.MeshStandardMaterial({ color: P.armor ?? 0x8fb8f0, roughness: 0.4, metalness: 0.2 }),
+    gold: new THREE.MeshStandardMaterial({ color: P.gold ?? 0xe0b85c, roughness: 0.3, metalness: 0.55 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xc9dcf0, roughness: 0.6 }),
-    hair: new THREE.MeshStandardMaterial({ color: 0xffe2a0, roughness: 0.7 }),
-    suit: new THREE.MeshStandardMaterial({ color: 0x1b2450, roughness: 0.6 }),
-    cape: new THREE.MeshStandardMaterial({ color: 0x12b3d6, roughness: 0.55, side: THREE.DoubleSide }),
-    glow: new THREE.MeshBasicMaterial({ color: glow(0x6fe7ff, 2.6) }),
-    gglow: new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 2.4) }),
+    hair: new THREE.MeshStandardMaterial({ color: P.hair ?? 0xffe2a0, roughness: 0.7 }),
+    suit: new THREE.MeshStandardMaterial({ color: P.suit ?? 0x1b2450, roughness: 0.6 }),
+    cape: new THREE.MeshStandardMaterial({ color: P.cape ?? 0x12b3d6, roughness: 0.55, side: THREE.DoubleSide, emissive: P.cape ?? 0x000000, emissiveIntensity: cos ? 0.25 : 0 }),
+    glow: new THREE.MeshBasicMaterial({ color: glow(P.glow ?? 0x6fe7ff, 2.6) }),
+    gglow: new THREE.MeshBasicMaterial({ color: glow(P.gglow ?? 0xffd27a, 2.4) }),
   };
   const legL = limb(body, -0.11, 0.9, 0), legR = limb(body, 0.11, 0.9, 0);
   for (const L of [legL, legR]) {
@@ -427,21 +477,22 @@ export function makeLyra() {
   halo.rotation.x = Math.PI / 2 - 0.25;
   const crystal = mesh(G.oct(0.11), M.glow, 0.45, 1.75, 0, group);
   crystal.scale.set(1, 1.7, 1);
-  const ring = footRing(0x6fe7ff);
+  const ring = footRing(P.glow ?? 0x6fe7ff);
   group.add(ring);
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, ...costumeExtra(cos, body, P.glow ?? 0x6fe7ff) } };
 }
 
-export function makeOru() {
+export function makeOru(cos = null) {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
+  const P = (cos && cos.pal) || {};
   const M = {
-    obs: new THREE.MeshStandardMaterial({ color: 0x2e2840, roughness: 0.35, metalness: 0.3 }),
-    stone: new THREE.MeshStandardMaterial({ color: 0x6b6178, roughness: 0.8 }),
-    gold: new THREE.MeshStandardMaterial({ color: 0xe0b85c, roughness: 0.3, metalness: 0.55 }),
-    glow: new THREE.MeshBasicMaterial({ color: glow(0xb48cff, 3) }),
-    gglow: new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 2.4) }),
+    obs: new THREE.MeshStandardMaterial({ color: P.obs ?? 0x2e2840, roughness: 0.35, metalness: 0.3 }),
+    stone: new THREE.MeshStandardMaterial({ color: P.stone ?? 0x6b6178, roughness: 0.8 }),
+    gold: new THREE.MeshStandardMaterial({ color: P.gold ?? 0xe0b85c, roughness: 0.3, metalness: 0.55 }),
+    glow: new THREE.MeshBasicMaterial({ color: glow(P.glow ?? 0xb48cff, 3) }),
+    gglow: new THREE.MeshBasicMaterial({ color: glow(P.gglow ?? 0xffd27a, 2.4) }),
   };
   const legL = limb(body, -0.17, 0.8, 0), legR = limb(body, 0.17, 0.8, 0);
   for (const L of [legL, legR]) {
@@ -471,9 +522,9 @@ export function makeOru() {
   halo.rotation.x = Math.PI / 2;
   const crystal = mesh(G.oct(0.13), M.glow, 0.5, 1.8, 0, group);
   crystal.scale.set(1, 1.8, 1);
-  const ring = footRing(0xb48cff);
+  const ring = footRing(P.glow ?? 0xb48cff);
   group.add(ring);
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, ...costumeExtra(cos, body, P.glow ?? 0xb48cff) } };
 }
 
 export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
@@ -496,6 +547,14 @@ export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
   const rs = 1 + Math.sin(t * 4) * 0.06;
   p.ring.scale.set(rs, 1, rs);
   if (p.cape) p.cape.rotation.x = 0.12 + run * 0.55 + Math.sin(t * 6) * 0.06 * (0.3 + run);
+  // costume pieces: wings breathe (and sweep back when running), crowns and orbits turn
+  if (p.wings) {
+    const f = 0.35 + Math.sin(t * 3.2) * 0.16 - run * 0.25;
+    p.wings[0].rotation.y = f;
+    p.wings[1].rotation.y = -f;
+  }
+  if (p.crown) p.crown.rotation.y = t * 0.8;
+  if (p.orbit) p.orbit.rotation.y = t * 1.7;
   if (dead) {
     H.fall = Math.min(1, H.fall + dt * 1.6);
     p.body.rotation.x = -H.fall * 1.45;

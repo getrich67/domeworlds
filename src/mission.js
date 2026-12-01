@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
@@ -23,6 +23,10 @@ export class Mission {
     this.id = id;
     this.def = MISSIONS[id];
     this.heroDef = HEROES[heroId];
+    // the costume worn (if it is yours): its look, its trail, its power
+    const cid = app.save.costume && app.save.costume[heroId];
+    this.costume = cid && app.save.costumes.includes(cid) && COSTUMES[cid] && COSTUMES[cid].hero === heroId ? COSTUMES[cid] : null;
+    this.cpow = (this.costume && this.costume.pow) || {};
     this.opts = opts;
     this.theme = THEMES[this.def.theme];
     this.diffIdx = opts.diff || 0;
@@ -76,9 +80,9 @@ export class Mission {
     this.vacuum = false;
     const ark = app.save.ark;
     this.base = {
-      maxHp: this.heroDef.hp + ark.hp * 10,
-      speed: this.heroDef.speed,
-      dmg: 1 + ark.power * 0.06,
+      maxHp: (this.heroDef.hp + ark.hp * 10) * (1 + (this.cpow.hp || 0)),
+      speed: this.heroDef.speed * (1 + (this.cpow.speed || 0)),
+      dmg: (1 + ark.power * 0.06) * (1 + (this.cpow.dmg || 0)),
       pickR: 3.0 * (1 + ark.magnet * 0.12),
     };
     // the luminary shards you have earned stay with you
@@ -161,11 +165,12 @@ export class Mission {
     this.obstacles = this.arena.obstacles;
     if (th.decor === 'moon') Lum.earthInTheSky(sc, earthMapCanvas(512, true));
 
-    this.hero = this.heroDef.id === 'oru' ? Models.makeOru() : Models.makeLyra();
+    this.hero = this.heroDef.id === 'oru' ? Models.makeOru(this.costume) : Models.makeLyra(this.costume);
     this.hero.group.scale.setScalar(1.3);
     sc.add(this.hero.group);
-    this.pool = Models.lightPool(this.heroDef.color);
-    this.heroCol = new THREE.Color(this.heroDef.color);
+    const look = this.costume ? this.costume.color : this.heroDef.color;
+    this.pool = Models.lightPool(look);
+    this.heroCol = new THREE.Color(look);
     this.pool.material.color.copy(glow(this.heroDef.color, 0.32));
     {
       const shade = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }));
@@ -566,7 +571,7 @@ export class Mission {
       pickR: this.base.pickR * (1 + 0.35 * (p.magnet || 0)),
       cd: 1 - 0.08 * (p.focus || 0),
       crit: 0.08,
-      area: 1 + 0.12 * (p.amplify || 0),
+      area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
       armor: 1 - 0.08 * (p.aegis || 0),
       xp: 1 + 0.12 * (p.wisdom || 0),
@@ -796,6 +801,14 @@ export class Mission {
     if (!(this.dashT > 0)) this.collide(P, 0.45); // a dash passes through the crowd
     const spd = Math.hypot(P.vx, P.vz);
     P.moving = spd / sp;
+    // a costume leaves a glowing trail where the hero runs
+    if (this.costume && P.moving > 0.3 && !P.dead) {
+      this.trailT = (this.trailT || 0) - (this.realDt || 1 / 60);
+      if (this.trailT <= 0) {
+        this.trailT = 0.05;
+        this.particles.burst(P.x, 0.3, P.z, this.heroCol, 2, 0.7, 0.1, 0.55, 0.7);
+      }
+    }
     if (this.dashT > 0) P.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
     else if (spd > 0.4 || steer) {
       // face where you steer, not where the run still carries you
@@ -2261,7 +2274,7 @@ export class Mission {
         this.nextCache += 120 + this.cachesDropped * 130;
         this.dropCache();
       }
-      this.ult = Math.min(1, this.ult + (e.type === 'brute' ? 0.05 : 0.013));
+      this.ult = Math.min(1, this.ult + (e.type === 'brute' ? 0.05 : 0.013) * (1 + (this.cpow.ult || 0)));
       // kill combo with milestone bonuses
       this.combo++;
       this.comboT = 2.2;

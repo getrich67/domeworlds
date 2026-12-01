@@ -14,7 +14,7 @@ import * as Save from './save.js';
 import { Cloud } from './cloud.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
-import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS } from './data.js';
+import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES } from './data.js';
 
 const params = new URLSearchParams(location.search);
 // the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
@@ -528,6 +528,7 @@ class App {
     for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
     if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);
     for (const g of goalsDone) if (g.reward.weapon) badges.push('NEW WEAPON: ' + WEAPONS[g.reward.weapon].name.toUpperCase());
+    for (const g of goalsDone) if (g.reward.costume) badges.push('NEW COSTUME: ' + COSTUMES[g.reward.costume].name.toUpperCase());
     S.best = S.best || {};
     if ((r.combo || 0) > (S.best.combo || 0)) {
       if (S.best.combo) badges.push('NEW BEST COMBO');

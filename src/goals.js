@@ -2,7 +2,7 @@
 // something (a weapon now; heroes, costumes and modes as they arrive). The first ones come
 // almost at once, so a new player unlocks things in their first session; the long ones keep
 // players returning.
-import { GOALS, LOCKED_WEAPONS, MISSIONS } from './data.js';
+import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES } from './data.js';
 
 // lifetime tallies kept in the save (sums, and best-in-one-run marks)
 export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 'chests', 'dashes', 'ults', 'arms', 'synergies',
@@ -25,6 +25,7 @@ export function value(g, S) {
 
 // a goal's reward, said plainly
 export function rewardText(r, WEAPONS) {
+  if (r.costume) return 'Costume: ' + COSTUMES[r.costume].name;
   if (r.weapon) return 'Unlocks ' + WEAPONS[r.weapon].name;
   if (r.rubies) return `+${r.rubies} ♦`;
   if (r.crystals) return `+${r.crystals} ◆`;
@@ -44,6 +45,7 @@ export function check(S) {
       S.life.rubies = (S.life.rubies || 0) + r.rubies;
     }
     if (r.weapon && !S.weaponsOpen.includes(r.weapon)) S.weaponsOpen.push(r.weapon);
+    if (r.costume && !S.costumes.includes(r.costume)) S.costumes.push(r.costume);
     fresh.push(g);
   }
   return fresh;

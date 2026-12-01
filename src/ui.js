@@ -1278,8 +1278,8 @@ export class UI {
       }).join('');
       const heroes = Object.values(HEROES).map((h) => {
         const have = S.heroes.includes(h.id);
-        return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${h.color}">
-          <i></i><b>${h.name}</b><small>${have ? h.title : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
+        return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}">
+          <i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
       }).join('');
       const md = app.maxDiff(app.selMission);
       if ((app.selDiff || 0) > md) app.selDiff = md;
@@ -1399,10 +1399,14 @@ export class UI {
         <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
     }).join('');
     const costumes = Object.entries(COSTUMES).map(([id, c]) => {
-      const have = S.costumes.includes(id), can = S.rubies >= c.price;
-      return `<div class="srow" style="--c:${c.color || '#ffd27a'}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero] ? HEROES[c.hero].name + ' · ' : ''}${c.power || ''}</small></div>
-        <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="costume:${id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + c.price}</button></div>`;
-    }).join('') || '<p class="muted small">Costumes with their own powers arrive with the next update.</p>';
+      const have = S.costumes.includes(id), can = c.price && S.rubies >= c.price, worn = S.costume[c.hero] === id;
+      const heroHave = S.heroes.includes(c.hero);
+      const btn = have ? `<button class="btn ${worn ? 'primary' : 'ghost'}" data-wear="${id}" ${heroHave ? '' : 'disabled'}>${worn ? 'Wearing ✓' : 'Wear'}</button>`
+        : c.goal ? `<button class="btn ghost" disabled>Goal</button>`
+          : `<button class="btn ${can ? 'primary' : 'ghost'}" data-buy="costume:${id}">♦ ${c.price}</button>`;
+      const how = !have && c.goal ? ' · won by the goal "' + (GOALS.find((g) => g.id === c.goal) || {}).name + '"' : '';
+      return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div>${btn}</div>`;
+    }).join('');
     const open = Store.moneyOpen();
     const packs = RUBY_PACKS.map((p) => `<div class="srow pack"><i class="sdot ruby"></i><div><b>♦ ${p.rubies} rubies</b><small>${p.tag || '&nbsp;'}</small></div>
       <button class="btn ${open ? 'primary' : 'ghost'}" data-pack="${p.id}">${open ? p.price : 'Soon'}</button></div>`).join('');
@@ -1418,6 +1422,14 @@ export class UI {
       if (r.ok) app.sfx.play('rare');
       this.renderStore({ ok: r.ok, text: r.ok ? (kind === 'hero' ? HEROES[id].name + ' joins you ✓' : 'Costume unlocked ✓') : r.why });
       this.rubyCount();
+    }));
+    $('storeBody').querySelectorAll('[data-wear]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.wear, c = COSTUMES[id];
+      if (S.costume[c.hero] === id) delete S.costume[c.hero];
+      else S.costume[c.hero] = id;
+      app.saveNow();
+      app.sfx.play('click');
+      this.renderStore({ ok: true, text: S.costume[c.hero] ? HEROES[c.hero].name + ' wears ' + c.name + ' ✓' : HEROES[c.hero].name + ' is back in the first look' });
     }));
     $('storeBody').querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => {
       const r = Store.buyPack(app, b.dataset.pack);
