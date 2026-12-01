@@ -1291,6 +1291,13 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .nrow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: #0d1632; color: #fff; }
 .nrow .btn { flex: none; padding: 8px 14px; }
 .namecall.hidden { display: none; }
+/* just saved: a green line under the field says so, and where the name now shows */
+.bname.saved { border-color: rgba(120, 255, 180, 0.5); background: rgba(120, 255, 180, 0.07); }
+.bname .nsaved { color: #8affc1; font-size: 13px; line-height: 1.35; animation: nsIn 0.35s ease-out; }
+.bname .nsaved.warn { color: #ffd27a; }
+.bname .nsaved b { color: #fff; }
+.nrow .btn.ok { background: rgba(120, 255, 180, 0.16); border: 1px solid rgba(120, 255, 180, 0.55); color: #c9ffe0; }
+@keyframes nsIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 .brow .hdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
 
 /* the collection */

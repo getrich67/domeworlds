@@ -1770,7 +1770,7 @@ export class UI {
         return wire();
       }
       const rows = data.top.map((x, i) => `<div class="brow ${x.name === myName ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${x.days} ${x.days === 1 ? 'day' : 'days'}</span><strong>${fmtInt(x.total)}</strong></div>`).join('');
-      body.innerHTML = tabs + `<p class="muted">${data.from.slice(5).replace('-', '/')} to ${data.to.slice(5).replace('-', '/')} · play every day to climb</p>` + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} this week</p>` : '<p class="muted">Nobody yet this week. Play today’s Daily to start it!</p>');
+      body.innerHTML = tabs + `<p class="muted">${data.from.slice(5).replace('-', '/')} to ${data.to.slice(5).replace('-', '/')} · play every day to climb</p>` + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} this week</p>` : this.emptyNote('Nobody yet this week.', 'Play today’s Daily to start it'));
       return wire();
     }
     if (tab === 'fast') {
@@ -1795,7 +1795,7 @@ export class UI {
         const H = HEROES[x.hero];
         return `<div class="brow ${x.name === myName ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${H ? `<i class="hdot" style="background:${H.color}"></i>${H.name}` : ''}</span><strong>${fmtTime(x.time)}</strong></div>`;
       }).join('');
-      body.innerHTML = tabs + pick + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player has' : 'players have'} won it · win it faster to climb</p>` : '<p class="muted">Nobody has won it on this difficulty yet. Be the first!</p>');
+      body.innerHTML = tabs + pick + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player has' : 'players have'} won it · win it faster to climb</p>` : this.emptyNote('Nobody has won it on this difficulty yet.', 'Win it first'));
       return wireFast();
     }
     const D = dailyDef(day);
@@ -1816,7 +1816,7 @@ export class UI {
       return `<div class="brow ${me ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${fmtTime(x.time)}</span><strong>${fmtInt(x.score)}</strong></div>`;
     }).join('');
     body.innerHTML = head + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} today · score = foes + 3 a second + 250 a guardian</p>`
-      : '<p class="muted">Nobody is on the board yet today. Be the first!</p>');
+      : this.emptyNote('Nobody is on the board yet today.', 'Play today’s Daily first'));
     wire();
   }
 
@@ -1840,9 +1840,15 @@ export class UI {
 
   // the name bar over the boards: who you are on them, and where to change it
   nameBarHTML() {
-    const app = this.app, named = app.hasBoardName();
-    return `<div class="bname"><small>${named ? 'Your name on the boards' : `You show as <b>${esc(app.boardName())}</b>. Your name:`}</small>
-      <div class="nrow"><input id="bNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your name" value="${named ? esc(app.boardName()) : ''}"><button class="btn ghost" id="bNameOk">Save</button></div></div>`;
+    const app = this.app, named = app.hasBoardName(), name = esc(app.boardName());
+    // just saved: say so plainly, and say where the name now shows (it stays a few seconds)
+    const S = this.nameSaved && Date.now() - this.nameSaved.at < 9000 ? this.nameSaved : null;
+    const note = !S ? ''
+      : S.same ? `<small class="nsaved">✓ <b>${name}</b> is already your name on the boards.</small>`
+      : S.ok ? `<small class="nsaved">✓ Saved. You are <b>${name}</b> on every board: your times there now, and every win to come.</small>`
+      : `<small class="nsaved warn">Saved on this device. The boards could not be reached just now: <b>${name}</b> goes up with your next win.</small>`;
+    return `<div class="bname ${S && !S.same && S.ok ? 'saved' : ''}"><small>${named ? 'Your name on the boards' : `You show as <b>${name}</b>. Your name:`}</small>
+      <div class="nrow"><input id="bNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your name" value="${named ? name : ''}"><button class="btn ${S && S.ok ? 'ok' : 'ghost'}" id="bNameOk">${S && S.ok ? '✓ Saved' : 'Save'}</button></div>${note}</div>`;
   }
   wireNameBar(reload) {
     const inp = $('bNameIn'), ok = $('bNameOk');
@@ -1850,14 +1856,29 @@ export class UI {
     const go = async () => {
       const v = Save.cleanNick(inp.value);
       if (!v) return inp.focus();
-      if (this.app.hasBoardName() && v === this.app.boardName()) return;
+      if (this.app.hasBoardName() && v === this.app.boardName()) {
+        this.nameSaved = { ok: true, same: true, at: Date.now() };
+        return reload();
+      }
       ok.disabled = true;
-      ok.textContent = '…';
-      await this.app.setBoardName(v);
+      ok.textContent = 'Saving…';
+      const done = await this.app.setBoardName(v);
+      this.nameSaved = { ok: done, at: Date.now() };
       reload();
     };
     ok.onclick = go;
     typeOnly(inp, go);
+    // a change after saving: the button asks to save again
+    inp.oninput = () => {
+      this.nameSaved = null;
+      ok.className = 'btn ghost';
+      ok.textContent = 'Save';
+    };
+  }
+  // the board is empty: where the player's name will show
+  emptyNote(text, how) {
+    const app = this.app;
+    return `<p class="muted">${text} ${how}${app.hasBoardName() ? `, and <b>${esc(app.boardName())}</b> shows here` : ''}.</p>`;
   }
 
   // a place on a board, added to the results as they show
