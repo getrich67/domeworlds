@@ -12,6 +12,7 @@ import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import * as Save from './save.js';
 import { Cloud } from './cloud.js';
+import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Tel from './telemetry.js';
@@ -123,7 +124,8 @@ class App {
     this.resize();
 
     // account saves through the WordPress site, when the game is embedded there (off otherwise)
-    this.cloud = new Cloud(this);
+    // passkey accounts on the game's own site (the WordPress path only when the page asks for it)
+    this.cloud = !params.has('wp') && accountsAvailable() ? new Account(this) : new Cloud(this);
     // keeping the save safe: storage that lasts, installing, a reminder to back up
     this.keep = new Keep(this);
     if (this.save.showFps) this.ui.fpsMeter();
@@ -699,7 +701,8 @@ class App {
 
   // send the result to today's board, then show the place it earned
   async submitDaily(r) {
-    const res = await Tel.sendDaily({ day: r.day, name: this.save.nick, time: Math.floor(r.time), kills: r.kills, bosses: r.bossKills });
+    const C = this.cloud, token = C && C.kind === 'pk' && C.state === 'signed' ? C.token : undefined;
+    const res = await Tel.sendDaily({ day: r.day, name: token ? C.name : this.save.nick, time: Math.floor(r.time), kills: r.kills, bosses: r.bossKills, token });
     if (!res) return;
     r.rank = res.rank;
     r.n = res.n;

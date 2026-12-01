@@ -1889,7 +1889,8 @@ export class UI {
       return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago';
     };
     let acct = '';
-    if (!C || C.state === 'off') acct = '<p>Play on the Domeworlds website while signed in, and your progress follows you to every device.</p>';
+    if (C && C.kind === 'pk') acct = this.passkeyHTML(C);
+    else if (!C || C.state === 'off') acct = '<p>Play on the Domeworlds website while signed in, and your progress follows you to every device.</p>';
     else if (C.state === 'checking') acct = '<p>Checking your account…</p>';
     else if (C.state === 'error') acct = '<p>Your account could not be reached. Your progress is safe on this device.</p>';
     else if (C.state === 'guest') {
@@ -1912,8 +1913,8 @@ export class UI {
     keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
     $('acctBody').innerHTML = `
       <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · ${S.runs} runs · saved on this device</p>
-      <div class="asec"><h4>Keep this save safe</h4>${keep}</div>
-      <div class="asec"><h4>Account</h4>${acct}</div>
+      ${C && C.kind === 'pk' ? `<div class="asec"><h4>Account</h4>${acct}</div><div class="asec"><h4>Keep this save safe</h4>${keep}</div>` : `<div class="asec"><h4>Keep this save safe</h4>${keep}</div>
+      <div class="asec"><h4>Account</h4>${acct}</div>`}
       <div class="asec"><h4>Move to another device</h4>
         <p>Copy this code, then paste it on the other device under “Load a save code”.</p>
         <textarea id="codeOut" readonly rows="3"></textarea>
@@ -1978,6 +1979,61 @@ export class UI {
     if ($('acctIn')) $('acctIn').onclick = () => leave(false);
     if ($('acctReg')) $('acctReg').onclick = () => leave(true);
     if ($('acctSync')) $('acctSync').onclick = () => C.sync().then(() => this.renderAccount());
+    if (C && C.kind === 'pk') this.passkeyWire(C);
+  }
+
+  // the account section with passkeys: no password, no email
+  passkeyHTML(C) {
+    const S = this.app.save;
+    const msg = `<p class="small pkmsg">${esc(C.msg || '')}</p>`;
+    if (C.choice) {
+      const st = (s) => Object.values(s.stars).reduce((a, b) => a + b, 0);
+      return `<p>This device and your account both have progress (here ★ ${st(S)}, in your account ★ ${st(C.choice)}).</p>
+        <p><b>Combine</b> keeps everything from both. <b>Use the account's</b> plays your account's progress here instead.</p>
+        <div class="btns"><button class="btn primary" id="pkCombine">Combine</button><button class="btn" id="pkTheirs">Use the account's</button></div>`;
+    }
+    if (C.state === 'checking') return '<p>Checking your account…</p>';
+    if (C.state === 'signed') {
+      const ago = C.lastSync ? Math.round((Date.now() - C.lastSync) / 60000) : -1;
+      return `<p>Signed in as <b id="pkName"></b> · ${ago < 0 ? 'saving…' : ago < 1 ? 'saved just now' : 'saved ' + ago + ' min ago'}</p>
+        <p class="muted small">Your progress is saved to your account and follows you to every device you sign in on.</p>
+        <div class="btns"><button class="btn" id="pkSync">Sync now</button><button class="btn" id="pkAdd">Add a passkey on this device</button><button class="btn ghost" id="pkOut">Sign out</button></div>
+        ${msg}<button class="btn ghost small" id="pkDel">Delete my account</button>`;
+    }
+    return `<p>Keep your progress safe and play it on every device. You sign in with Face ID, Touch ID or your device's PIN: no password, no email.</p>
+      <label class="pkname"><small>Your name (on the boards)</small><input id="pkNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Lightworker" value="${esc(S.nick || '')}"></label>
+      <div class="btns"><button class="btn primary" id="pkNew">Create my account</button><button class="btn" id="pkIn">I have an account</button></div>
+      ${C.state === 'error' ? '<p class="small">Your account could not be reached. Your progress is safe on this device.</p>' : ''}
+      <p class="muted small">On a computer without your passkey? Choose "I have an account", then your phone (it shows a QR code to scan).</p>${msg}`;
+  }
+
+  passkeyWire(C) {
+    // the passkey sheet has to open straight from the tap: plain clicks, challenges fetched now
+    if (C.state !== 'signed' && !C.choice && C.stale()) C.prepare();
+    if (C.state === 'signed' && !C.opts.add) C.prepare();
+    if ($('pkName')) $('pkName').textContent = C.name;
+    const nameIn = $('pkNameIn');
+    if (nameIn) nameIn.onkeydown = nameIn.onkeyup = (e) => e.stopPropagation();
+    if ($('pkNew')) $('pkNew').onclick = () => {
+      const nm = Save.cleanNick(nameIn ? nameIn.value : '');
+      if (nm) this.app.save.nick = nm;
+      C.create(nm);
+    };
+    if ($('pkIn')) $('pkIn').onclick = () => C.signIn();
+    if ($('pkAdd')) $('pkAdd').onclick = () => C.addPasskey();
+    if ($('pkSync')) $('pkSync').onclick = () => C.sync().then(() => this.renderAccount());
+    if ($('pkOut')) $('pkOut').onclick = () => C.signOut();
+    if ($('pkCombine')) $('pkCombine').onclick = () => C.resolve(true);
+    if ($('pkTheirs')) $('pkTheirs').onclick = () => C.resolve(false);
+    if ($('pkDel')) {
+      $('pkDel').onclick = () => {
+        const b = $('pkDel');
+        if (b.dataset.sure) return C.deleteAccount();
+        b.dataset.sure = '1';
+        b.textContent = 'Tap again to delete your account for good';
+        b.classList.add('danger');
+      };
+    }
   }
 
   // ------------------------------------------------------------ the Galactic Council
