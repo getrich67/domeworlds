@@ -2145,6 +2145,7 @@ export class UI {
     keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
     $('acctBody').innerHTML = `
       <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · ${S.runs} runs · saved on this device</p>
+      <p class="small dashrow"><a class="dashlink" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener">Your dashboard ↗</a> <span class="muted">your saves, Daily results, weekly place and fastest clears, on thelightworkers.co.uk</span></p>
       ${C && C.kind === 'pk' ? `<div class="asec"><h4>Account</h4>${acct}</div><div class="asec"><h4>Keep this save safe</h4>${keep}</div>` : `<div class="asec"><h4>Keep this save safe</h4>${keep}</div>
       <div class="asec"><h4>Account</h4>${acct}</div>`}
       <div class="asec"><h4>Move to another device</h4>
@@ -2229,7 +2230,6 @@ export class UI {
       const ago = C.lastSync ? Math.round((Date.now() - C.lastSync) / 60000) : -1;
       return `<p>Signed in as <b id="pkName"></b> · ${ago < 0 ? 'saving…' : ago < 1 ? 'saved just now' : 'saved ' + ago + ' min ago'}</p>
         <p class="muted small">Your progress is saved to your account and follows you to every device you sign in on.</p>
-        <p class="small"><a class="dashlink" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener">Your dashboard ↗</a> <span class="muted">your Daily results, weekly place and fastest clears, on thelightworkers.co.uk</span></p>
         <div class="btns"><button class="btn" id="pkSync">Sync now</button>${C.here ? '' : '<button class="btn" id="pkAdd">Add a passkey on this device</button>'}<button class="btn ghost" id="pkOut">Sign out</button></div>
         ${C.here ? '' : '<p class="muted small">Signed in with your phone? Add a passkey here and this device signs in on its own.</p>'}
         ${msg}<button class="btn ghost small" id="pkDel">Delete my account</button>`;
