@@ -475,12 +475,17 @@ class App {
     }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
     Tel.ev('run');
-    Tel.where(id, hero, opts.diff || 0); // (the website's live "who is where")
+    // (the website's live "who is where": the stage, hero and difficulty; the run as it stands is
+    // added once this run exists, so a "Try again" never reports the last run's level)
+    Tel.runInfo(null);
+    Tel.where(id, hero, opts.diff || 0);
     // the Crystal Vault: the first run each day pays triple, later ones double
     if (MISSIONS[id].mode === 'vault') opts.cryMul = this.save.vaultDay === today() ? 2 : 3;
     this.mission = new Mission(this, id, hero, opts);
     this.mission.resize(this.w, this.h);
     this.mission.warmUp();
+    const run = this.mission;
+    Tel.runInfo(() => (this.mission === run && this.mode === 'mission' ? { lv: run.level, k: run.kills } : null));
     this.ui.showHUD(this.mission);
     // the first three stages open with the controls, once the stage's name has been shown
     if ((this.save.ctlSeen || 0) < 3) {
@@ -848,6 +853,7 @@ class App {
     }
     this.paused = false;
     this.mode = 'overworld';
+    Tel.runInfo(null);
     Tel.where('map', this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra');
     openWorlds(this.save.stars);
     this.overworld = new Overworld(this);

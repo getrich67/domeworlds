@@ -65,7 +65,20 @@ let at = null;
 export function where(m, h, d = 0) {
   if (at && at.m === m && at.h === h && at.d === d) return;
   at = { m, h, d };
-  if (ON && !document.hidden) post('/beat', { w: 'game', ...at });
+  if (ON && !document.hidden) post('/beat', { w: 'game', ...here() });
+}
+
+// in a stage, the run as it stands: the hero's level (lv) and the foes defeated (k). Asked of
+// the stage at each beat; nothing on the map.
+let run = null;
+export function runInfo(fn) {
+  run = fn;
+}
+function here() {
+  const r = run && run();
+  if (!r) return { ...at };
+  const int = (v, max) => Math.max(0, Math.min(max, Math.floor(v || 0)));
+  return { ...at, lv: Math.max(1, int(r.lv, 999)), k: int(r.k, 1e7) };
 }
 
 // the game is open: the live "playing now" beat, and where this visit sits in the funnel
@@ -73,10 +86,10 @@ export function start(save) {
   if (!ON) return;
   let t = 0, first = true;
   const on = () => {
-    post('/beat', first ? { w: 'game', start: true, ...at } : { w: 'game', ...at });
+    post('/beat', first ? { w: 'game', start: true, ...here() } : { w: 'game', ...here() });
     first = false;
     clearInterval(t);
-    t = setInterval(() => post('/beat', { w: 'game', ...at }), 25000);
+    t = setInterval(() => post('/beat', { w: 'game', ...here() }), 25000);
   };
   const off = () => {
     clearInterval(t);
