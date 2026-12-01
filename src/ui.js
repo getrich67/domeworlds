@@ -1,3 +1,5 @@
+import { RUBY, RUBY_PACKS, COSTUMES } from './data.js';
+import * as Store from './store.js';
 import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
@@ -120,6 +122,7 @@ export class UI {
           <div class="logo small" id="owLogo" title="Back to our dome">DOMEWORLDS</div>
           <div class="ow-right">
             <div class="cry"><b>◆</b><span id="owCry">0</span></div>
+            <button class="cry ruby" id="owRubyBtn" title="Rubies · the Store" aria-label="Rubies and the Store"><b>♦</b><span id="owRuby">0</span></button>
             <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
             <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account">☁</button>
             <button class="icon-btn" id="owSound" aria-label="Sound"></button>
@@ -149,6 +152,11 @@ export class UI {
         <h2>HOW POWER WORKS</h2>
         <div id="guideBody"></div>
         <div class="btns"><button class="btn primary" id="guideClose">Got it</button></div>
+      </div></div>
+      <div class="layer modal hidden" id="store"><div class="panel store">
+        <h2>THE STORE</h2>
+        <div id="storeBody"></div>
+        <div class="btns"><button class="btn primary" id="storeClose">Done</button></div>
       </div></div>
       <div class="layer modal hidden" id="acct"><div class="panel acct">
         <h2>YOUR PROGRESS</h2>
@@ -219,6 +227,8 @@ export class UI {
     };
     $('arkClose').onclick = () => this.hide('ark');
     $('owSave').onclick = () => this.openAccount();
+    $('owRubyBtn').onclick = () => this.openStore();
+    $('storeClose').onclick = () => this.hide('store');
     $('owHome').onclick = () => {
       app.saveNow();
       location.href = 'https://thelightworkers.co.uk/';
@@ -1017,6 +1027,7 @@ export class UI {
     this.show('ow');
     this.refreshSound();
     $('owCry').textContent = fmtNum(this.app.save.crystals);
+    this.rubyCount();
   }
   hideOverworld() {
     this.hide('ow');
@@ -1209,6 +1220,7 @@ export class UI {
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
     $('owCry').textContent = fmtNum(S.crystals);
+    this.rubyCount();
     if (!w.open) {
       let req = '';
       if (w.opensAfter) {
@@ -1241,7 +1253,8 @@ export class UI {
     } else {
       const SM = MISSIONS[app.selMission];
       const foundHere = SM && SM.hidden && SM.world === w.id && S.found.includes(w.id + ':' + app.selMission);
-      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere) app.selMission = this.firstOpenMission(w);
+      const modeHere = SM && SM.mode && SM.world === w.id && (S.stars[SM.requires] || 0) > 0;
+      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere && !modeHere) app.selMission = this.firstOpenMission(w);
       const rows = w.missions.map((mid) => {
         const M = MISSIONS[mid];
         const open = !M.requires || (S.stars[M.requires] || 0) > 0;
@@ -1254,7 +1267,7 @@ export class UI {
       const heroes = Object.values(HEROES).map((h) => {
         const have = S.heroes.includes(h.id);
         return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${h.color}">
-          <i></i><b>${h.name}</b><small>${have ? h.title : '🔒 ' + h.unlock.text}</small></button>`;
+          <i></i><b>${h.name}</b><small>${have ? h.title : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
       }).join('');
       const md = app.maxDiff(app.selMission);
       if ((app.selDiff || 0) > md) app.selDiff = md;
@@ -1271,6 +1284,7 @@ export class UI {
             <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Free ' + w.name + ' to open its ' + (M.trial === 'sun' ? 'sun' : 'moon')}</small></span>
             <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
         }).join('')}</div>` : ''}
+        ${this.modesHTML(w)}
         ${this.gridHTML(w)}
         <div class="label">Difficulty</div>
         <div class="dpills">${diffs}</div>
@@ -1312,6 +1326,71 @@ export class UI {
       app.overworld?.select(null);
     };
     this.show('owSheet');
+  }
+
+  // the ruby counter on the map's top bar
+  rubyCount() {
+    if ($('owRuby')) $('owRuby').textContent = fmtNum(this.app.save.rubies || 0);
+  }
+
+  // a world's challenges: ways to earn outside the journey
+  modesHTML(w) {
+    const app = this.app, S = app.save;
+    const ids = Object.keys(MISSIONS).filter((k) => MISSIONS[k].mode && MISSIONS[k].world === w.id);
+    if (!ids.length) return '';
+    const day = new Date().toLocaleDateString('en-CA');
+    const rows = ids.map((mid) => {
+      const M = MISSIONS[mid], open = (S.stars[M.requires] || 0) > 0;
+      const vault = M.mode === 'vault', won = S.rubyClaims.includes('rush:RUSH');
+      const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
+        : vault ? (S.vaultDay === day ? 'Today’s ×3 is used · it still pays ×2' : 'Your first run today pays ×3 crystals')
+          : won ? 'Won · bosses may still drop rubies' : 'First win: +' + RUBY.rushFirst + ' ♦';
+      const tag = !open ? '🔒' : vault ? (S.vaultDay === day ? '×2' : '×3') : won ? '✓' : '♦';
+      return `<button class="mrow mode ${M.mode} ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+        <span class="mnum">${vault ? '◆' : '☠'}</span>
+        <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
+        <span class="mstars">${tag}</span></button>`;
+    }).join('');
+    return `<div class="label">Challenges</div><div class="missions modes">${rows}</div>`;
+  }
+
+  // the Store: heroes and costumes for rubies; ruby packs (closed until payments are set up)
+  openStore() {
+    this.renderStore();
+    this.show('store');
+  }
+  renderStore(msg = null) {
+    const app = this.app, S = app.save;
+    const heroes = Object.values(HEROES).filter((h) => h.price).map((h) => {
+      const have = S.heroes.includes(h.id), can = S.rubies >= h.price;
+      return `<div class="srow" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}</b><small>${h.title}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
+        <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
+    }).join('');
+    const costumes = Object.entries(COSTUMES).map(([id, c]) => {
+      const have = S.costumes.includes(id), can = S.rubies >= c.price;
+      return `<div class="srow" style="--c:${c.color || '#ffd27a'}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero] ? HEROES[c.hero].name + ' · ' : ''}${c.power || ''}</small></div>
+        <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="costume:${id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + c.price}</button></div>`;
+    }).join('') || '<p class="muted small">Costumes with their own powers arrive with the next update.</p>';
+    const open = Store.moneyOpen();
+    const packs = RUBY_PACKS.map((p) => `<div class="srow pack"><i class="sdot ruby"></i><div><b>♦ ${p.rubies} rubies</b><small>${p.tag || '&nbsp;'}</small></div>
+      <button class="btn ${open ? 'primary' : 'ghost'}" data-pack="${p.id}">${open ? p.price : 'Soon'}</button></div>`).join('');
+    $('storeBody').innerHTML = `
+      <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies. They are rare: earned by ★★★ stages, first Hard and Nightmare clears, the Boss Rush, and the odd golden elite or boss.</p>
+      ${msg ? `<p class="small ${msg.ok ? '' : 'bad'}">${msg.text}</p>` : ''}
+      <div class="asec"><h4>Heroes</h4>${heroes || '<p class="muted small">More heroes are coming.</p>'}</div>
+      <div class="asec"><h4>Costumes</h4>${costumes}</div>
+      <div class="asec"><h4>Ruby packs</h4>${packs}<p class="muted small">${open ? 'Payments are handled by our payment partner.' : 'Ruby packs are not on sale yet. Everything in the Store can be earned by playing.'}</p></div>`;
+    $('storeBody').querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => {
+      const [kind, id] = b.dataset.buy.split(':');
+      const r = Store.buyWithRubies(app, kind, id);
+      if (r.ok) app.sfx.play('rare');
+      this.renderStore({ ok: r.ok, text: r.ok ? (kind === 'hero' ? HEROES[id].name + ' joins you ✓' : 'Costume unlocked ✓') : r.why });
+      this.rubyCount();
+    }));
+    $('storeBody').querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => {
+      const r = Store.buyPack(app, b.dataset.pack);
+      if (!r.ok) this.renderStore({ ok: false, text: r.why });
+    }));
   }
 
   // the "ultimate ready" cue: how to fire it (or that it fires itself)
@@ -1417,6 +1496,7 @@ export class UI {
             app.saveNow();
             app.sfx.play('win');
             if ($('owCry')) $('owCry').textContent = fmtNum(S.crystals);
+            this.rubyCount();
             $('snMoves').outerHTML = `<div class="gift">✦ The ${H.kind === 'well' ? 'well wakes' : 'sanctum opens'}. +${H.reward} ◆ · Gift: ${H.gift}</div>`;
             $('snClose').textContent = 'Take the gift';
             $('snClose').className = 'btn primary';
@@ -1731,6 +1811,7 @@ export class UI {
     this.foldNext = true;
     $('owHint').classList.add('hidden');
     $('owCry').textContent = fmtNum(this.app.save.crystals);
+    this.rubyCount();
     const label = away ? '⟲ Return home' : viaRift ? '⟿ Through the rift' : '◐ Through Sol';
     sheet.innerHTML = `
       <div class="sheet-head"><div><h3>${info.name}</h3></div><button class="icon-btn x" id="owClose">✕</button></div>
@@ -1846,6 +1927,7 @@ export class UI {
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
     $('owCry').textContent = fmtNum(this.app.save.crystals);
+    this.rubyCount();
     sheet.innerHTML = `
       <div class="placecard signal">
         <div class="pc-top"><small>${c.fresh ? 'SIGNAL FOUND' : 'A SIGNAL YOU FOUND'}</small><button class="icon-btn x" id="owClose">✕</button></div>
@@ -1921,6 +2003,7 @@ export class UI {
     const T = O.T, sheet = $('owSheet');
     $('owHint').classList.add('hidden');
     $('owCry').textContent = fmtNum(this.app.save.crystals);
+    this.rubyCount();
     const first = landed && landed.first;
     const head = scan ? 'LONG-RANGE SCAN' : first ? 'FIRST LANDING' : 'YOU HAVE LANDED';
     const note = scan
@@ -2027,6 +2110,7 @@ export class UI {
       this.app.buyArk(b.dataset.k);
       this.openArk();
       $('owCry').textContent = fmtNum(S.crystals);
+      this.rubyCount();
     }));
     this.show('ark');
   }

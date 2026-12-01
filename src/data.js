@@ -15,8 +15,28 @@ export const HEROES = {
     hp: 130, speed: 5.9, start: { bolt: 1, spire: 1 },
     ult: 'grid', ultName: 'CRYSTAL<br>GRID', ultLabel: 'Crystal Grid',
     unlock: { mission: 'E1', text: 'Clear "Giza at Night"' },
+    price: 150, // or bought with rubies
   },
 };
+
+// Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
+export const RUBY = {
+  perfect: 5, // first ★★★ on a stage
+  hard: 10, // first clear on Hard
+  nightmare: 20, // first clear on Nightmare
+  rushFirst: 15, // first Boss Rush won
+  eliteDrop: 0.04, // chance a golden elite drops one
+  bossDrop: 0.2, // chance a boss drops one
+};
+// Ruby packs for real money. Shown in the Store, but not on sale until a payment provider is
+// set up (see store.js): purchases must be confirmed by a server, never by the page alone.
+export const RUBY_PACKS = [
+  { id: 'rubies_80', rubies: 80, price: '£0.99' },
+  { id: 'rubies_500', rubies: 500, price: '£4.99', tag: 'Most popular' },
+  { id: 'rubies_1200', rubies: 1200, price: '£9.99', tag: 'Best value' },
+];
+// Costumes (filled in with the costumes update): { id: { hero, name, price, power, ... } }
+export const COSTUMES = {};
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
 export const WEAPONS = {
@@ -365,6 +385,30 @@ export const MISSIONS = {
       { t: 30, type: 'ring', enemy: 'scaleling', count: 22 },
       { t: 34, type: 'runner' },
     ],
+  },
+  // ---- challenges: ways to earn, outside the journey (no stars, they do not count toward the Source)
+  VAULT: {
+    id: 'VAULT', world: 'earth', num: 0, tier: 2, mode: 'vault', name: 'Crystal Vault', theme: 'giza', hpMul: 1.0, requires: 'E1',
+    brief: 'A Draco treasure hold, cracked open. Gilded drones everywhere: break them for crystals.',
+    obj: { type: 'survive', time: 90 }, goal: 'Survive 1:30 · gilded drones burst into crystals',
+    waves: [
+      { t: 0, rate: 1.4, mix: { scaleling: 0.8, swarmer: 0.2 } },
+      { t: 30, rate: 2.2, mix: { scaleling: 0.55, swarmer: 0.15, drone: 0.15, brute: 0.15 } },
+      { t: 60, rate: 2.9, mix: { scaleling: 0.45, swarmer: 0.15, spitter: 0.12, brute: 0.13, exploder: 0.15 } },
+    ],
+    portals: [[[-24, -10], [22, 14]], [[12, -26], [-14, 24]]],
+    events: [4, 9, 14, 19, 24, 29, 34, 39, 44, 49, 54, 59, 64, 69, 74, 79, 84].map((t) => ({ t, type: 'runner' })).concat([{ t: 30, type: 'gemrain' }, { t: 62, type: 'gemrain' }]),
+  },
+  RUSH: {
+    id: 'RUSH', world: 'earth', num: 0, tier: 3, mode: 'rush', name: 'Boss Rush', theme: 'atlantis', hpMul: 1.3, requires: 'E3',
+    brief: 'Three guardians, one after another. No rest between them.',
+    obj: { type: 'rush', bosses: ['warlord', 'abductor', 'mothership'] }, goal: 'Defeat three bosses back to back',
+    waves: [
+      { t: 0, rate: 1.0, mix: { scaleling: 0.7, swarmer: 0.3 } },
+      { t: 70, rate: 1.4, mix: { scaleling: 0.5, swarmer: 0.2, drone: 0.15, spitter: 0.15 } },
+    ],
+    portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
+    events: [],
   },
   // ---- the luminaries: optional trials, open once their world is free (they do not count toward the Source)
   ES: {

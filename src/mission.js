@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
@@ -27,6 +27,8 @@ export class Mission {
     this.theme = THEMES[this.def.theme];
     this.diffIdx = opts.diff || 0;
     this.diff = DIFFS[this.diffIdx];
+    this.cryMul = opts.cryMul || 1; // the Crystal Vault pays more
+    this.rubiesGot = 0;
     this.maxEnemies = app.isMobile ? 170 : 250;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 300);
@@ -202,6 +204,7 @@ export class Mission {
     this.ebB = new Batch(new THREE.IcosahedronGeometry(0.24, 1), new THREE.MeshBasicMaterial({ color: glow(0xff3d6e, 2.6) }), 400);
     this.xpB = new Batch(new THREE.OctahedronGeometry(0.17, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 900, true);
     this.cryB = new Batch(new THREE.OctahedronGeometry(0.24, 0), new THREE.MeshBasicMaterial({ color: glow(0x58e6ff, 2.8) }), 150);
+    this.rubyB = new Batch(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: glow(0xff3a5c, 3.2) }), 12);
     this.healB = new Batch(new THREE.IcosahedronGeometry(0.25, 1), new THREE.MeshBasicMaterial({ color: glow(0xff6f9a, 2.8) }), 40);
     this.chestB = new Batch(Models.chestGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 12);
     this.vortexB = new Batch(new THREE.TorusGeometry(0.32, 0.08, 6, 24), new THREE.MeshBasicMaterial({ color: glow(0xffffff, 3) }), 8);
@@ -210,7 +213,7 @@ export class Mission {
       new THREE.MeshBasicMaterial({ color: glow(0xffc94d, 2.4), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }),
       20
     );
-    for (const b of [this.shadows, this.shotB, this.ebB, this.xpB, this.cryB, this.healB, this.chestB, this.vortexB, this.auraB]) sc.add(b.mesh);
+    for (const b of [this.shadows, this.shotB, this.ebB, this.xpB, this.cryB, this.rubyB, this.healB, this.chestB, this.vortexB, this.auraB]) sc.add(b.mesh);
 
     this.particles = new Particles(sc, this.app.isMobile ? 380 : 800);
     this.lightning = new Lightning(sc);
@@ -2305,6 +2308,7 @@ export class Mission {
     }
     if (e.elite) {
       pk('chest', 1, 0.1);
+      if (Math.random() < RUBY.eliteDrop) pk('ruby', 1, 0.6);
       for (let i = 0; i < 6; i++) pk('xp', 3, 1.2);
       for (let i = 0; i < 3; i++) pk('cry', 1, 1);
       this.particles.burst(e.x, 1.2, e.z, 0xffc94d, 30, 8, 0.2, 0.8, 4);
@@ -3116,7 +3120,16 @@ export class Mission {
         this.pickups.push({ kind: 'chest', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
         for (let i = 0; i < 16; i++) this.pickups.push({ kind: 'xp', v: 3, x: B.x + rand(-3, 3), z: B.z + rand(-3, 3), t: 0, mag: false, sp: 0 });
         this.app.ui.banner('MINI-BOSS DEFEATED', 'It dropped a treasure chest', 2);
-      } else this.win();
+      } else {
+        if (Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
+        const o = this.def.obj;
+        if (o.type === 'rush' && (this.rushNext || 0) < o.bosses.length) {
+          // Boss Rush: a breath, a shower of crystals, and the next guardian
+          this.rushAt = this.t + 3.5;
+          for (let i = 0; i < 14; i++) this.pickups.push({ kind: 'cry', v: 1, x: B.x + rand(-3, 3), z: B.z + rand(-3, 3), t: 0, mag: false, sp: 0 });
+          this.app.ui.banner('GUARDIAN DOWN', `${this.rushNext} of ${o.bosses.length} · the next one is coming`, 2);
+        } else this.win();
+      }
     }
   }
 
@@ -3228,8 +3241,13 @@ export class Mission {
     if (p.kind === 'xp') {
       this.gainXp(p.v);
       this.app.sfx.play('pickup');
+    } else if (p.kind === 'ruby') {
+      this.rubiesGot += p.v;
+      this.app.sfx.play('rare');
+      this.app.ui.autoGain('<b>♦</b> A ruby!', '#ff5470');
+      this.particles.burst(p.x, 0.8, p.z, 0xff4d6d, 20, 5, 0.12, 0.6, 3);
     } else if (p.kind === 'cry') {
-      this.crystalsGot += p.v;
+      this.crystalsGot += Math.round(p.v * this.cryMul);
       this.app.sfx.play('crystal');
     } else if (p.kind === 'heal') {
       this.hp = Math.min(this.stats.maxHp, this.hp + p.v);
@@ -3459,6 +3477,15 @@ export class Mission {
   // ---------------------------------------------------------------- objective & end
   checkObjective() {
     const o = this.def.obj;
+    if (o.type === 'rush') {
+      if (this.boss && !this.boss.dead) return;
+      this.rushNext = this.rushNext || 0;
+      if (this.rushNext < o.bosses.length && this.t >= (this.rushAt ?? 4)) {
+        this.spawnBoss(o.bosses[this.rushNext]);
+        this.rushNext++;
+      }
+      return;
+    }
     if (o.type === 'vents' && !this.finalSpawned && this.ventsSealed >= this.vents.length && !(this.boss && !this.boss.dead)) {
       this.finalSpawned = true;
       this.spawnBoss(o.boss);
@@ -3503,6 +3530,7 @@ export class Mission {
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ⏱ ' + fmtTime(this.t);
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
+    if (o.type === 'rush') return 'BOSS RUSH  ' + Math.max(0, (this.rushNext || 0)) + '/' + o.bosses.length + '  · NEXT IN ' + Math.max(0, Math.ceil((this.rushAt ?? 4) - this.t)) + 's';
     return (o.arrive || 'MOTHERSHIP ARRIVES') + '  ' + fmtTime(o.at - this.t);
   }
 
@@ -3609,6 +3637,7 @@ export class Mission {
       this.done = {
         id: this.id, won, stars, kills: this.kills, level: this.level, time: this.t,
         crystals: this.crystalsGot + (won ? (20 + stars * 10) * this.diff.cry : 4), found: this.crystalsGot, diff: this.diffIdx,
+        rubies: this.rubiesGot,
         reason: this.reason || '', combo: this.bestCombo, evolutions: this.evolutions,
         crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal,
         dmgBy: Object.entries(this.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6),
@@ -3820,6 +3849,7 @@ export class Mission {
 
     this.xpB.begin();
     this.cryB.begin();
+    this.rubyB.begin();
     this.healB.begin();
     this.chestB.begin();
     this.vortexB.begin();
@@ -3835,6 +3865,7 @@ export class Mission {
         else if (p.v >= 2) this.xpB.color(i, 0.6, 2.2, 0.9);
         else this.xpB.color(i, 1.9, 1.6, 0.8);
       } else if (p.kind === 'cry') this.cryB.push(p.x, y + 0.15, p.z, p.t * 3, 1, 1.6, 1);
+      else if (p.kind === 'ruby') this.rubyB.push(p.x, y + 0.4 + Math.sin(p.t * 3) * 0.12, p.z, p.t * 2.5, 1.3, 2, 1.3);
       else if (p.kind === 'heal') this.healB.push(p.x, y + 0.1, p.z, 0, 1 + Math.sin(p.t * 8) * 0.1);
       else if (p.kind === 'chest') this.chestB.push(p.x, 0.1 + Math.abs(Math.sin(p.t * 3)) * 0.25, p.z, p.t * 1.5, 1.2);
       else if (p.kind === 'vortex') this.vortexB.push(p.x, 0.7, p.z, p.t * 4, 1 + Math.sin(p.t * 6) * 0.15, 1, 1, Math.PI / 2 - 0.4);
@@ -3853,6 +3884,7 @@ export class Mission {
     this.crateB.end();
     this.crateBandB.end();
     this.cryB.end();
+    this.rubyB.end();
     this.healB.end();
     this.chestB.end();
     this.vortexB.end();

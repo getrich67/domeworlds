@@ -13,9 +13,11 @@ import { Sfx } from './audio.js';
 import * as Save from './save.js';
 import { Cloud } from './cloud.js';
 import { Keep } from './keep.js';
-import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, openWorlds } from './data.js';
+import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds } from './data.js';
 
 const params = new URLSearchParams(location.search);
+// the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
+const today = () => new Date().toLocaleDateString('en-CA');
 const QUALITY = {
   high: { bloom: true, dpr: 2, label: 'High' },
   medium: { bloom: true, dpr: 1.5, label: 'Medium' },
@@ -330,6 +332,8 @@ class App {
     this.paused = false;
     this.resultsShown = false;
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
+    // the Crystal Vault: the first run each day pays triple, later ones double
+    if (MISSIONS[id].mode === 'vault') opts.cryMul = this.save.vaultDay === today() ? 2 : 3;
     this.mission = new Mission(this, id, hero, opts);
     this.mission.resize(this.w, this.h);
     this.ui.showHUD(this.mission);
@@ -470,12 +474,27 @@ class App {
     const S = this.save;
     S.runs++;
     S.crystals += r.crystals;
-    const firstClear = r.won && !(S.stars[r.id] > 0);
-    if (r.won) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
+    const M = MISSIONS[r.id];
+    const firstClear = r.won && !M.mode && !(S.stars[r.id] > 0);
+    if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
+    if (M.mode === 'vault') S.vaultDay = today();
+    // rubies: rare, earned by firsts (and the odd drop in battle)
+    let rub = r.rubies || 0;
+    const claim = (key, n) => {
+      if (!S.rubyClaims.includes(key)) {
+        S.rubyClaims.push(key);
+        rub += n;
+      }
+    };
+    if (r.won && !M.mode && r.stars === 3) claim('perfect:' + r.id, RUBY.perfect);
+    if (r.won && !M.mode && r.diff === 1) claim('hard:' + r.id, RUBY.hard);
+    if (r.won && !M.mode && r.diff === 2) claim('night:' + r.id, RUBY.nightmare);
+    if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
+    S.rubies += rub;
     openWorlds(S.stars);
     S.diffs = S.diffs || {};
     const prevDiff = this.maxDiff(r.id);
-    if (r.won) S.diffs[r.id] = Math.max(S.diffs[r.id] || 0, (r.diff || 0) + 1);
+    if (r.won && !M.mode) S.diffs[r.id] = Math.max(S.diffs[r.id] || 0, (r.diff || 0) + 1);
     const newDiff = this.maxDiff(r.id) > prevDiff ? ['', 'HARD', 'NIGHTMARE'][this.maxDiff(r.id)] : '';
     if (this.mission.opts.surge) S.seenIntro = true;
     const unlocked = [];
@@ -487,8 +506,8 @@ class App {
     }
     S.lastSeen = Date.now();
     Save.save();
-    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden);
-    const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden ? undefined : order[order.indexOf(r.id) + 1];
+    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode);
+    const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden || M.mode ? undefined : order[order.indexOf(r.id) + 1];
     const actions = [];
     if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
     if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
@@ -496,7 +515,8 @@ class App {
     if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
     const badges = [];
     if (firstClear) badges.push('FIRST CLEAR');
-    if (r.won && r.stars === 3) badges.push('★★★ PERFECT');
+    if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
+    if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
     S.best = S.best || {};
     if ((r.combo || 0) > (S.best.combo || 0)) {
       if (S.best.combo) badges.push('NEW BEST COMBO');

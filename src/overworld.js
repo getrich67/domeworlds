@@ -2365,6 +2365,8 @@ export class Overworld {
     if (ok && !S.charted.includes(b)) S.charted.push(b);
     this.app.saveNow();
     document.getElementById('owCry').textContent = fmtNum(S.crystals);
+    const ru = document.getElementById('owRuby');
+    if (ru) ru.textContent = fmtNum(S.rubies || 0);
     if (!ok) {
       // thrown back down the wormhole, to where you set out from
       const L = this.tunL, P = this.tunnel.position, end = T.legs[T.i + 1].end;
@@ -3279,7 +3281,7 @@ export class Overworld {
 
   // how far along the journey is: every stage won, every far dome landed in
   journey() {
-    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial && !MISSIONS[id].hidden);
+    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial && !MISSIONS[id].hidden && !MISSIONS[id].mode);
     const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
     return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done: won === ids.length && S.landed.length >= OUTER.length };
   }

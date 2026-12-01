@@ -14,6 +14,7 @@ const fresh = () => ({
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
+  rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', // the rare currency, what it bought, which firsts paid out
   codeAt: 0, nudgeAt: 0, // this device: last backup code copied, last "keep it safe" reminder
   updated: 0,
 });
@@ -103,6 +104,15 @@ export function sanitize(d) {
   f.solved = sites(d.solved);
   f.lastSeen = int(d.lastSeen, 0, Date.now());
   f.codeAt = int(d.codeAt, 0, Date.now());
+  f.rubies = int(d.rubies, 0, 1e7);
+  const ids = (a, re) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && re.test(x)))] : []);
+  f.costumes = ids(d.costumes, /^[a-z0-9_]{1,24}$/);
+  f.rubyClaims = ids(d.rubyClaims, /^[a-z]{1,8}:[A-Z0-9]{1,8}$/);
+  f.costume = {};
+  if (d.costume && typeof d.costume === 'object' && !Array.isArray(d.costume)) {
+    for (const [h, c] of Object.entries(d.costume)) if (HEROES[h] && typeof c === 'string' && f.costumes.includes(c)) f.costume[h] = c;
+  }
+  f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.nudgeAt = int(d.nudgeAt, 0, Date.now());
   f.updated = int(d.updated, 0, Date.now());
   f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
@@ -145,6 +155,11 @@ export function merge(a, b) {
   out.crystals = rich.crystals;
   out.ark = { ...rich.ark };
   out.runs = Math.max(a.runs, b.runs);
+  // rubies: from the copy that has earned more (spent ones included), like crystals; what was bought stays
+  out.rubies = Math.max(a.rubies, b.rubies);
+  out.costumes = [...new Set([...a.costumes, ...b.costumes])];
+  out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
+  out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
   out.best = { combo: Math.max(a.best.combo || 0, b.best.combo || 0) };
   out.seenIntro = a.seenIntro || b.seenIntro;
   out.hints = Math.max(a.hints, b.hints);
@@ -172,7 +187,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

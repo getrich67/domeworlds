@@ -950,3 +950,21 @@ body.scan .scanfx { display: block; }
 @keyframes mkill { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
 @keyframes mkLetter { 0% { opacity: 0; transform: translateX(40px) scale(1.6); } 100% { opacity: 1; transform: none; } }
 @keyframes mkSlash { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* rubies: the rare currency (the top bar chip opens the Store) */
+button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff; cursor: pointer; border-color: rgba(255, 84, 112, 0.5); }
+.cry.ruby b { color: #ff5470; text-shadow: 0 0 8px #ff3a5c; }
+.t-ruby { color: #ff7a90; }
+.panel.store { text-align: left; }
+.panel.store h2 { text-align: center; }
+.srow { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid rgba(111, 231, 255, 0.1); }
+.srow > div { flex: 1; display: flex; flex-direction: column; }
+.srow small { color: #9fb3d8; font-size: 12px; }
+.srow .btn { min-width: 86px; }
+.sdot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); flex: none; }
+.sdot.ruby { --c: #ff4d6d; transform: rotate(45deg); border-radius: 3px; }
+.mrow.mode .mnum { color: #ffd27a; background: radial-gradient(circle, rgba(88, 230, 255, 0.3), rgba(88, 230, 255, 0.05)); text-shadow: 0 0 8px #58e6ff; }
+.mrow.mode.rush .mnum { color: #ffb0b0; background: radial-gradient(circle, rgba(255, 84, 112, 0.35), rgba(255, 84, 112, 0.06)); text-shadow: 0 0 8px #ff5470; }
+.mrow.mode.sel { border-color: #58e6ff; background: rgba(88, 230, 255, 0.08); }
+.mrow.mode.rush.sel { border-color: #ff7a90; background: rgba(255, 84, 112, 0.08); }
+@media (max-width: 400px) { .ow-right .cry.ruby { padding: 3px 7px; } }
