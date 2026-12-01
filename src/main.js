@@ -703,6 +703,7 @@ class App {
     if (!res) return;
     r.rank = res.rank;
     r.n = res.n;
+    r.best = res.best;
     this.ui.dailyRank(res, r.score);
   }
 
@@ -710,7 +711,7 @@ class App {
   shareDaily(r) {
     const mods = (r.mods || []).map((k) => DAILY_MODS[k].name).join(' + ');
     const lines = [`Domeworlds Daily · ${r.day}`, mods, `Score ${fmtInt(r.score)} · ⏱ ${fmtTime(r.time)} · ${fmtInt(r.kills)} foes · ${r.bossKills} ${r.bossKills === 1 ? 'guardian' : 'guardians'}`];
-    if (r.rank) lines.push(`#${r.rank} of ${r.n} today`);
+    if (r.rank) lines.push((r.best > r.score ? "Today's best: " : "") + `#${r.rank} of ${r.n} today`);
     if (this.save.dailyStreak > 1) lines.push(`🔥 ${this.save.dailyStreak}-day streak`);
     const text = lines.join('\n'), url = 'https://play.thelightworkers.co.uk/';
     if (navigator.share && this.isMobile) {

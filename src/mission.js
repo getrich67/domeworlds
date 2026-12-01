@@ -2438,7 +2438,8 @@ export class Mission {
     if (e.elite) {
       this.eliteKills++;
       pk('chest', 1, 0.1);
-      if (Math.random() < RUBY.eliteDrop) pk('ruby', 1, 0.6);
+      // (the Daily Challenge drops none: its ruby comes from a seven-day streak)
+      if (this.def.mode !== 'daily' && Math.random() < RUBY.eliteDrop) pk('ruby', 1, 0.6);
       for (let i = 0; i < 6; i++) pk('xp', 3, 1.2);
       for (let i = 0; i < 3; i++) pk('cry', 1, 1);
       this.particles.burst(e.x, 1.2, e.z, 0xffc94d, 30, 8, 0.2, 0.8, 4);
@@ -3254,7 +3255,7 @@ export class Mission {
         this.app.ui.banner('MINI-BOSS DEFEATED', 'It dropped a treasure chest', 2);
       } else {
         this.app.sfx.announce('hero', 8);
-        if (Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
+        if (this.def.mode !== 'daily' && Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
         const o = this.def.obj;
         if (o.type === 'endless') {
           // the Daily Challenge: a chest, a shower of crystals, and the next guardian later on
