@@ -57,15 +57,26 @@ export function ev(e) {
   post('/event', { e });
 }
 
+// where this player is right now, for the website's live "In the dome right now": the stage (a
+// mission id such as E1, or 'map'), the hero and the difficulty (0 normal, 1 hard, 2 nightmare).
+// Nothing else: no names, no ids beyond the random one above. Sent with every beat, and at once
+// when it changes.
+let at = null;
+export function where(m, h, d = 0) {
+  if (at && at.m === m && at.h === h && at.d === d) return;
+  at = { m, h, d };
+  if (ON && !document.hidden) post('/beat', { w: 'game', ...at });
+}
+
 // the game is open: the live "playing now" beat, and where this visit sits in the funnel
 export function start(save) {
   if (!ON) return;
   let t = 0, first = true;
   const on = () => {
-    post('/beat', first ? { w: 'game', start: true } : { w: 'game' });
+    post('/beat', first ? { w: 'game', start: true, ...at } : { w: 'game', ...at });
     first = false;
     clearInterval(t);
-    t = setInterval(() => post('/beat', { w: 'game' }), 25000);
+    t = setInterval(() => post('/beat', { w: 'game', ...at }), 25000);
   };
   const off = () => {
     clearInterval(t);

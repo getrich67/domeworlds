@@ -472,6 +472,7 @@ class App {
     }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
     Tel.ev('run');
+    Tel.where(id, hero, opts.diff || 0); // (the website's live "who is where")
     // the Crystal Vault: the first run each day pays triple, later ones double
     if (MISSIONS[id].mode === 'vault') opts.cryMul = this.save.vaultDay === today() ? 2 : 3;
     this.mission = new Mission(this, id, hero, opts);
@@ -832,6 +833,7 @@ class App {
     }
     this.paused = false;
     this.mode = 'overworld';
+    Tel.where('map', this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra');
     openWorlds(this.save.stars);
     this.overworld = new Overworld(this);
     this.overworld.resize(this.w, this.h);
@@ -904,6 +906,7 @@ class App {
     if (!this.save.heroes.includes(id)) return;
     this.save.hero = id;
     Save.save();
+    if (this.mode === 'overworld') Tel.where('map', id);
   }
 
   buyArk(k) {
