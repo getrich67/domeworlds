@@ -312,23 +312,24 @@ export function updateEssences(m, dt) {
       }
     } else {
       // the fallen hero: their light leaves the body and climbs a column of light into the sky
-      const k = Math.min(1, t / 1.9);
+      // (slow enough to follow: it lingers over the body, then climbs steadily out of sight)
+      const k = Math.min(1, t / 3.4);
       y = es.y0 + k * k * 13; // slow to leave the body, then faster
-      x += Math.sin(t * 4) * 0.25 * (1 - k);
-      s = (t < 0.35 ? easeOutBack(t / 0.35) : 1) * (1 - k * 0.35);
-      if (Math.random() < 0.95) m.particles.burst(x + rand(-0.3, 0.3), y - 0.4, z + rand(-0.3, 0.3), E.c, 1, 0.6, 0.1, 0.7, -1.5);
+      x += Math.sin(t * 3) * 0.25 * (1 - k);
+      s = (t < 0.5 ? easeOutBack(t / 0.5) : 1) * (1 - k * 0.35);
+      if (Math.random() < 0.95) m.particles.burst(x + rand(-0.3, 0.3), y - 0.4, z + rand(-0.3, 0.3), E.c, 1, 0.6, 0.1, 0.9, -1.5);
       // motes spiral up from where the hero fell
-      if (t < 1.6 && Math.random() < dt * 30) {
+      if (t < 2.8 && Math.random() < dt * 30) {
         const a = rand(0, TAU), r = rand(0.4, 1.4);
         m.particles.burst(es.x0 + Math.cos(a) * r, 0.4, es.z0 + Math.sin(a) * r, E.c2, 1, 0.3, 0.08, 1.1, 6);
       }
       if (es.col) {
         const c = es.col.material;
-        c.opacity = t < 0.4 ? (t / 0.4) * 0.55 : Math.max(0, 0.55 - Math.max(0, t - 1.4) * 0.6);
+        c.opacity = t < 0.6 ? (t / 0.6) * 0.55 : Math.max(0, 0.55 - Math.max(0, t - 2.8) * 0.45);
         es.col.scale.x = es.col.scale.z = 1 + Math.sin(t * 6) * 0.06;
         c.map.offset.x = clock * 0.05;
       }
-      if (t > 2.35) es.done = true;
+      if (t > 4.2) es.done = true;
     }
     g.position.set(x, y, z);
     g.scale.setScalar(Math.max(0.01, s) * es.size);

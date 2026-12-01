@@ -3627,7 +3627,7 @@ export class Mission {
         } else {
           // the hero fell in the same breath as the boss (their last shots still flying): the
           // victory stands, and the hero gets back up for it
-          if (this.phase === 'lost' && this.endT < 1.5 && !this.done) this.lastBreath();
+          if (this.phase === 'lost' && this.endT < 2 && !this.done) this.lastBreath();
           this.win();
         }
       }
@@ -4139,12 +4139,13 @@ export class Mission {
     this.player.dead = true;
     this.pendingLevels = 0;
     this.app.sfx.play('lose');
-    this.app.ui.banner('YOUR LIGHT FADES', reason, 2.2);
-    const P = this.player, look = this.costume ? this.costume.color : this.heroDef.color;
-    BFX.spawnEssence(this, { E: { c: new THREE.Color(look).getHex(), c2: 0xffffff, form: 'wisp' }, x: P.x, y: 1.1, z: P.z, mode: 'ascend', size: 0.85 });
-    // death: everything slows, the camera closes in on the fallen hero
+    this.app.ui.banner('YOUR LIGHT FADES', reason, 3.6);
+    // death, in beats slow enough to follow (real seconds): the world slows and the hero falls
+    // (0-2), their light leaves the body (1) and climbs a column of light into the sky (1-4.5)
+    // while the camera, come down beside them, tilts up after it; then the defeat panel (5.2)
+    this.soulT = 1.0;
     this.cine = { kind: 'end', t: 0, won: false };
-    this.slow = 1.2;
+    this.slow = 2.0;
     this.slowScale = 0.3;
     this.app.ui.cine(true);
   }
@@ -4154,6 +4155,7 @@ export class Mission {
     this.phase = 'play';
     this.reason = '';
     this.lastBreathWin = true;
+    this.soulT = 0;
     const P = this.player;
     P.dead = false;
     P.invuln = 3;
@@ -4171,6 +4173,7 @@ export class Mission {
     this.done = null;
     this.endT = 0;
     this.reason = '';
+    this.soulT = 0;
     const P = this.player;
     P.dead = false;
     P.invuln = 2.5;
@@ -4348,9 +4351,17 @@ export class Mission {
   }
 
   updateEnd(dt) {
-    this.endT += dt;
+    // a defeat runs on real time (its slow motion must not stretch it); a win on game time
+    this.endT += this.phase === 'lost' ? this.realDt : dt;
+    if (this.phase === 'lost' && this.soulT > 0) {
+      this.soulT -= this.realDt;
+      if (this.soulT <= 0) {
+        const P = this.player, look = this.costume ? this.costume.color : this.heroDef.color;
+        BFX.spawnEssence(this, { E: { c: new THREE.Color(look).getHex(), c2: 0xffffff, form: 'wisp' }, x: P.x, y: 1.1, z: P.z, mode: 'ascend', size: 0.85 });
+      }
+    }
     // a win lingers a second longer: the hero cheering under the fireworks
-    if (this.endT > (this.phase === 'won' ? 3.4 : 2.4) && !this.done) {
+    if (this.endT > (this.phase === 'won' ? 3.4 : 5.2) && !this.done) {
       const won = this.phase === 'won';
       const hpR = this.hp / this.stats.maxHp;
       const objR = this.beacon ? this.beacon.hp / this.beacon.max : 1;
@@ -4757,7 +4768,7 @@ export class Mission {
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
-    let pitch = this.camPitch, yawOff = 0, follow = 13;
+    let pitch = this.camPitch, yawOff = 0, follow = 13, lookY = 0.8;
     const C = this.cine;
     if (C) {
       C.t += rdt;
@@ -4776,13 +4787,16 @@ export class Mission {
         pitch = lerp(pitch, pitch - 0.16, w);
         follow = 7;
       } else if (C.kind === 'end') {
-        // the hero alone in frame: a slow orbit on victory, a close, still look on defeat
+        // the hero alone in frame: a slow orbit on victory. On defeat the camera comes down low
+        // beside the fallen hero and tilts up after their light as it climbs its column into the
+        // sky (seen from straight above, the rise could not be seen at all)
         const e = easeOut(Math.min(1, C.t / 2.2));
         tgtx = P.x;
         tgtz = P.z;
-        d *= lerp(1, C.won ? 0.5 : 0.42, e);
-        pitch = lerp(pitch, C.won ? 0.6 : 1.1, e);
-        yawOff = C.won ? e * C.t * 0.3 : 0;
+        d *= lerp(1, C.won ? 0.5 : 0.62, e);
+        pitch = lerp(pitch, C.won ? 0.6 : 0.3, C.won ? e : easeOut(Math.min(1, C.t / 1.4)));
+        yawOff = C.won ? e * C.t * 0.3 : e * C.t * 0.1;
+        if (!C.won) lookY = 0.8 + easeOut(Math.min(1, Math.max(0, C.t - 1.3) / 3.2)) * 5.5;
         follow = 3;
       }
       if (C.dur && C.t >= C.dur) {
@@ -4802,7 +4816,7 @@ export class Mission {
     const h = Math.cos(pitch) * d;
     cam.position.set(this.camTarget.x + Math.sin(yawOff) * h + sx, Math.sin(pitch) * d + sy, this.camTarget.z + Math.cos(yawOff) * h);
     cam.up.set(Math.sin(roll), Math.cos(roll), 0);
-    cam.lookAt(this.camTarget.x + sx * 0.5, 0.8, this.camTarget.z);
+    cam.lookAt(this.camTarget.x + sx * 0.5, lookY, this.camTarget.z);
     // keep the fog behind the play area at any distance
     this.scene.fog.near = d + 14;
     this.scene.fog.far = d + 80;
