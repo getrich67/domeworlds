@@ -10,6 +10,35 @@ import * as THREE from 'three';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const $ = (id) => document.getElementById(id);
+
+// the results emblem: a gilded medallion (an engraved rim of fine ticks, a glass orb, a crisp
+// eight-pointed star), gold on a win, rose on a fall
+function medallionSVG(won) {
+  const p = won
+    ? { a: '#fff3c4', b: '#ffd27a', c: '#b8862b', d: '#5a3a0a', glow: '#ffd27a', ink: '#2a1a02' }
+    : { a: '#f4e4ea', b: '#c8a2b0', c: '#7a5a68', d: '#2c1c26', glow: '#ff7a8e', ink: '#1a0c14' };
+  const star = (n, R, r) => {
+    let d = '';
+    for (let i = 0; i < n * 2; i++) {
+      const a = ((-90 + (i * 180) / n) * Math.PI) / 180, rr = i % 2 ? r : R;
+      d += (i ? 'L' : 'M') + (Math.cos(a) * rr).toFixed(2) + ' ' + (Math.sin(a) * rr).toFixed(2);
+    }
+    return d + 'Z';
+  };
+  let ticks = '';
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    ticks += `<line x1="${(c * 41).toFixed(2)}" y1="${(s * 41).toFixed(2)}" x2="${(c * 44).toFixed(2)}" y2="${(s * 44).toFixed(2)}"/>`;
+  }
+  const k = won ? 'w' : 'l';
+  return `<svg viewBox="-66 -66 132 132" aria-hidden="true"><defs>
+    <radialGradient id="mOrb${k}" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="${p.a}"/><stop offset="0.55" stop-color="${p.b}"/><stop offset="1" stop-color="${p.d}"/></radialGradient>
+    <linearGradient id="mGold${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.a}"/><stop offset="0.45" stop-color="${p.b}"/><stop offset="0.55" stop-color="${p.c}"/><stop offset="1" stop-color="${p.b}"/></linearGradient>
+    <radialGradient id="mHalo${k}"><stop offset="0.55" stop-color="${p.glow}" stop-opacity="0.45"/><stop offset="1" stop-color="${p.glow}" stop-opacity="0"/></radialGradient></defs>
+    <circle r="64" fill="url(#mHalo${k})"/><circle r="50" fill="url(#mGold${k})"/><circle r="45" fill="${p.d}"/>
+    <g class="mticks" stroke="${p.b}" stroke-width="1.2" stroke-linecap="round" opacity="0.9">${ticks}</g>
+    <circle r="37" fill="url(#mOrb${k})"/><path d="${star(8, 22, 8)}" fill="${p.ink}"/><path d="${star(4, 22, 5)}" fill="${p.ink}"/></svg>`;
+}
 // act on touch-down, not on click: a tap from a second finger (the first one steering)
 // often never becomes a click. Keyboard activation still works through click.
 const press = (el, fn) => {
@@ -1025,9 +1054,9 @@ export class UI {
 
   // ------------------------------------------------------------ results
   showResults(r, actions, opts = {}) {
-    const H = HEROES[r.hero] || HEROES.lyra;
-    $('rEmblem').innerHTML = `<i style="--c:${H.color}">${r.won ? '★' : '✦'}</i>`;
-    $('rEmblem').className = 'remblem ' + (opts.cls || (r.won ? 'win' : 'lose'));
+    const cls = opts.cls || (r.won ? 'win' : 'lose');
+    $('rEmblem').innerHTML = medallionSVG(cls !== 'lose');
+    $('rEmblem').className = 'remblem medal ' + cls;
     $('rTitle').textContent = opts.title || (r.won ? 'MISSION COMPLETE' : 'MISSION FAILED');
     $('rTitle').className = opts.cls || (r.won ? 'win' : 'lose');
     // stars pop in one by one
