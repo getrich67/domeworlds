@@ -229,9 +229,10 @@ class App {
         this.slowAt[this.quality] = (this.slowAt[this.quality] || 0) + 1;
         if (this.quality === 'high') this.setQuality('medium');
         else if (this.quality === 'medium') this.setQuality('low');
-      } else if (fps > 55 && this.quality !== 'high') {
+      } else if (fps > 55 && this.quality !== 'high' && this.mode !== 'mission') {
         // a computer that was only busy for a while (a window behind others, another heavy tab)
         // climbs back after a smooth stretch, unless the level above has been slow twice
+        // (only between battles: changing level mid-fight would stall a frame)
         const up = this.quality === 'low' ? 'medium' : 'high';
         this.fastWins = (this.fastWins || 0) + 1;
         if (this.fastWins >= 4 && ((this.slowAt && this.slowAt[up]) || 0) < 2) {
@@ -708,7 +709,7 @@ class App {
     const opts = endless ? {
       title: 'ENDLESS',
       cls: 'win',
-      sub: `Held out ${fmtTime(r.time)}` + (endless.prev ? ` · your best ${fmtTime(Math.max(endless.prev, Math.floor(r.time)))}` : ''),
+      sub: `Held out ${fmtTime(Math.floor(r.time))}` + (endless.prev ? ` · your best ${fmtTime(Math.max(endless.prev, Math.floor(r.time)))}` : ''),
       tip: (r.curses || []).length ? r.curses.map((k) => CURSES[k].icon + ' ' + CURSES[k].name).join('   ') : 'No curses: choose some for a bigger reward',
     } : daily ? {
       title: 'DAILY CHALLENGE',
