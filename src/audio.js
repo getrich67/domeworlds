@@ -96,7 +96,17 @@ export class Sfx {
     this.sfxVol = 0.8;
     this.voiceVol = 0.45; // the announcer's own volume (recorded lines are far louder than the synth)
   }
+  // iPhone: Safari treats a web page's sound as background sound, which the silent switch
+  // mutes, so the game was quiet on some days and not others. As a media player (like a video)
+  // it plays on silent too; muted, it goes back to the polite kind that never stops your own music
+  session() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = this.muted ? 'ambient' : 'playback';
+    } catch (e) { /* not this browser */ }
+  }
+
   unlock() {
+    this.session();
     // a context the browser closed is gone for good: build a fresh one (its old music is dead too)
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
@@ -242,6 +252,7 @@ export class Sfx {
 
   setMuted(m) {
     this.muted = m;
+    this.session();
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.55, this.ctx.currentTime, 0.05);
   }
   tone(type, f, f2, dur, vol, delay = 0) {
