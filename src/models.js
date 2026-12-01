@@ -1021,6 +1021,101 @@ export function makeKael(cos = null) {
 // every hero's model by id
 export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael };
 
+// ---------------------------------------------------------------------------
+// The ascended forms a hero takes in the special stages, laid over any hero and costume: the
+// Solar form inside the central sun (a crown of sun-rays behind the head, a golden aura, sparks of
+// light circling), the Eclipse form inside Sol (a black sun with a burning rim behind the head, a
+// violet aura, motes of night circling). The crown and aura always face the camera, so they read
+// from the battle camera above.
+// ---------------------------------------------------------------------------
+let crownTexs = {};
+function crownTexture(kind) {
+  if (crownTexs[kind]) return crownTexs[kind];
+  const S = 256, c = S / 2, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  if (kind === 'solar') {
+    // long and short rays round a bright ring
+    x.translate(c, c);
+    for (let i = 0; i < 24; i++) {
+      const long = i % 2 === 0, L = c * (long ? 0.98 : 0.7), w = c * (long ? 0.06 : 0.04);
+      const g = x.createLinearGradient(0, 0, L, 0);
+      g.addColorStop(0.3, 'rgba(255,255,255,0.95)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.moveTo(c * 0.3, -w);
+      x.lineTo(L, 0);
+      x.lineTo(c * 0.3, w);
+      x.fill();
+      x.rotate(TAU / 24);
+    }
+    x.strokeStyle = 'rgba(255,255,255,0.95)';
+    x.lineWidth = 6;
+    x.beginPath();
+    x.arc(0, 0, c * 0.32, 0, TAU);
+    x.stroke();
+  } else {
+    // an eclipse: a black disc, its burning rim, and a violet corona round it
+    const g = x.createRadialGradient(c, c, c * 0.36, c, c, c);
+    g.addColorStop(0, 'rgba(255,240,255,1)');
+    g.addColorStop(0.06, 'rgba(200,150,255,0.9)');
+    g.addColorStop(0.35, 'rgba(120,60,220,0.35)');
+    g.addColorStop(1, 'rgba(60,20,120,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, S, S);
+    x.fillStyle = '#000';
+    x.beginPath();
+    x.arc(c, c, c * 0.36, 0, TAU);
+    x.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (crownTexs[kind] = t);
+}
+
+export function ascend(H, form) {
+  const solar = form === 'solar', p = H.parts;
+  const g = new THREE.Group();
+  p.body.add(g);
+  const crown = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: crownTexture(solar ? 'solar' : 'eclipse'), color: solar ? glow(0xffd27a, 1.4) : 0xffffff, transparent: true, depthWrite: false,
+    blending: solar ? THREE.AdditiveBlending : THREE.NormalBlending,
+  }));
+  crown.position.set(0, 1.95, -0.3);
+  crown.scale.setScalar(solar ? 1.5 : 1.2);
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: glow(solar ? 0xffb347 : 0x8a5cff, 0.8), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+  aura.position.y = 1.1;
+  aura.scale.setScalar(2.6);
+  g.add(aura, crown);
+  // lights circling the hero
+  const orbit = new THREE.Group();
+  orbit.position.y = 1.0;
+  g.add(orbit);
+  const orbMat = new THREE.MeshBasicMaterial({ color: solar ? glow(0xfff0c0, 2.6) : glow(0xc8a0ff, 2.2) });
+  const orbs = [];
+  for (let i = 0; i < 4; i++) {
+    const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), orbMat);
+    orbit.add(o);
+    orbs.push(o);
+  }
+  const prev = p.anim;
+  p.anim = (t, run, dt, dead) => {
+    if (prev) prev(t, run, dt, dead);
+    g.visible = !dead;
+    crown.material.rotation = solar ? t * 0.25 : 0;
+    crown.scale.setScalar((solar ? 1.5 : 1.2) * (1 + Math.sin(t * 2.2) * 0.05));
+    aura.material.opacity = 0.28 + Math.sin(t * 3) * 0.06;
+    orbit.rotation.y = t * (solar ? 1.8 : -1.4);
+    orbs.forEach((o, i) => {
+      const a = (i / 4) * TAU;
+      o.position.set(Math.cos(a) * 0.8, Math.sin(t * 2.4 + i * 1.7) * 0.35, Math.sin(a) * 0.8);
+      o.rotation.y = t * 3;
+    });
+  };
+  p.form = { g, crown, aura };
+}
+
 export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
   const p = H.parts;
   const run = Math.min(1, move);

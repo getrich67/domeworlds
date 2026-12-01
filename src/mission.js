@@ -127,6 +127,8 @@ export class Mission {
     // and the shards of the special places
     if ((app.save.stars.CS || 0) > 0) this.base.speed *= 1.08;
     if ((app.save.stars.SH || 0) > 0) this.base.maxHp += 20;
+    // an ascended form burns brighter: +10% power in its special stage
+    if (this.def.form) this.base.dmg *= 1.1;
     // and so do the gifts of the sanctums you have solved
     const solved = app.save.solved || [];
     if (solved.includes('earth:seed')) this.base.pickR *= 1.15;
@@ -245,6 +247,8 @@ export class Mission {
     if (th.decor === 'moon') Lum.earthInTheSky(sc, earthMapCanvas(512, true));
 
     this.hero = (Models.HERO_MODELS[this.heroDef.id] || Models.makeLyra)(this.costume);
+    // in a special stage the hero takes an ascended form (Solar inside the central sun, Eclipse in Sol)
+    if (this.def.form) Models.ascend(this.hero, this.def.form);
     this.hero.group.scale.setScalar(1.3);
     sc.add(this.hero.group);
     const look = this.costume ? this.costume.color : this.heroDef.color;

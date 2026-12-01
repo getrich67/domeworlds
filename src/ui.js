@@ -1181,7 +1181,7 @@ export class UI {
         <span class="specbrief">${M.brief}</span>
         <div class="specgoal">${M.goal}</div>
         <div class="specrows">
-          <div><em>${place.form}</em><i>Your hero ascends here, in a form seen nowhere else</i></div>
+          <div><em>${place.form}</em><i>Your hero ascends here, in a form seen nowhere else: +10% power</i></div>
           <div><em>✦ Gift</em><i>${st ? 'Yours: ' : 'First win: '}${M.shard}</i></div>
           <div><em>🏆 Board</em><i>A fastest-win board of its own</i></div>
         </div>
