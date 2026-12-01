@@ -12,6 +12,7 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
 const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7 };
+const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
 const SIGIL = [
@@ -46,6 +47,9 @@ export class Mission {
     this.id = id;
     this.def = opts.def || MISSIONS[id];
     this.heroDef = HEROES[heroId];
+    // a legendary hero's own gift (Sera's Undertow, Kael's Sunforged)
+    this.trait = (this.heroDef.trait && this.heroDef.trait.id) || null;
+    this.scorchT = 1;
     // the costume worn (if it is yours): its look, its trail, its power
     const cid = app.save.costume && app.save.costume[heroId];
     this.costume = cid && app.save.costumes.includes(cid) && COSTUMES[cid] && COSTUMES[cid].hero === heroId ? COSTUMES[cid] : null;
@@ -645,7 +649,7 @@ export class Mission {
       crit: 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
-      armor: 1 - 0.08 * (p.aegis || 0),
+      armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1),
       xp: 1 + 0.12 * (p.wisdom || 0),
     };
   }
@@ -732,6 +736,7 @@ export class Mission {
     BFX.updateEssences(this, dt);
     this.warn.update(dt);
     this.updateBastion(dt);
+    this.updateTrait(dt);
     this.updateShots(dt);
     this.endShots();
     this.updateEBullets(dt);
@@ -1813,6 +1818,40 @@ export class Mission {
     }
   }
 
+  // the legendary heroes' gifts, every frame: Kael's sunfire scorches foes beside him once a
+  // second; Sera's Undertow shows as a slow ring of sea-light (its pull is in the foes' movement)
+  updateTrait(dt) {
+    if (!this.trait || this.phase !== 'play' || this.player.dead) return;
+    const P = this.player;
+    if (this.trait === 'sunforged') {
+      this.scorchT -= dt;
+      if (this.scorchT > 0) return;
+      this.scorchT = 1;
+      this.src = 'trait';
+      let n = 0;
+      for (const e of this.query(P.x, P.z, 2.8).slice()) {
+        if (e.dead) continue;
+        this.hit(e, 9 * this.stats.dmg, 0, 0);
+        n++;
+      }
+      if (n) this.particles.burst(P.x, 0.5, P.z, 0xffb347, 10, 5, 0.12, 0.45, 2);
+    }
+    if (this.trait === 'undertow') {
+      if (!this.undertowRing) {
+        // twelve arcs of sea-light at the Undertow's reach
+        const g = new THREE.Group();
+        const m = new THREE.MeshBasicMaterial({ color: glow(0x5ff0d0, 1.3), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        for (let i = 0; i < 12; i++) g.add(new THREE.Mesh(new THREE.RingGeometry(UNDERTOW_R - 0.1, UNDERTOW_R, 10, 1, (i / 12) * TAU, TAU / 20).rotateX(-Math.PI / 2), m));
+        this.scene.add(g);
+        this.undertowRing = g;
+        this.undertowMat = m;
+      }
+      this.undertowRing.position.set(P.x, 0.06, P.z);
+      this.undertowRing.rotation.y += dt * 0.4;
+      this.undertowMat.opacity = 0.16 + Math.sin(this.clock * 2) * 0.05;
+    }
+  }
+
   solarFlash(intro) {
     this.src = 'ult';
     const P = this.player;
@@ -2288,6 +2327,11 @@ export class Mission {
       }
       // the Stasis power-up slows every foe to a crawl
       if (this.powers.stasis > 0) sp *= 0.35;
+      // Sera's Undertow: the sea round her drags at every foe that comes near
+      if (this.trait === 'undertow') {
+        const ux = e.x - this.player.x, uz = e.z - this.player.z;
+        if (ux * ux + uz * uz < UNDERTOW_R * UNDERTOW_R) sp *= 0.75;
+      }
       if (e.regen && this.clock - (e.lastHit || 0) > 2) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05 * dt);
       if (e.burning) {
         e.trailT = (e.trailT || 0) - dt;

@@ -19,8 +19,9 @@ export const HEROES = {
   },
   sera: {
     id: 'sera', name: 'Sera', title: 'Tide Singer', color: '#5ff0d0',
-    desc: 'A singer of the Sirian tides. Quick and frail; her songs slow and chill whatever they touch.',
-    hp: 85, speed: 7.7, start: { bolt: 1, frost: 1 },
+    desc: 'A singer of the Sirian tides. The quickest of all; her songs slow and chill whatever they touch.',
+    hp: 105, speed: 7.8, start: { bolt: 1, frost: 1 },
+    tier: 'legend', trait: { id: 'undertow', name: 'Undertow', text: 'Foes near her move 25% slower' },
     ult: 'tide', ultName: 'TIDAL<br>SONG', ultLabel: 'Tidal Song',
     unlock: { goal: 'heroSera', text: 'Defeat 5 bosses' },
     price: 200,
@@ -28,7 +29,8 @@ export const HEROES = {
   kael: {
     id: 'kael', name: 'Kael', title: 'Sun Warden', color: '#ffb347',
     desc: 'A warden of the old sun temples. Slow and very hard to break; sunfire burns all round him.',
-    hp: 165, speed: 5.9, start: { halo: 1, pulse: 1 },
+    hp: 170, speed: 6.2, start: { halo: 1, pulse: 1 },
+    tier: 'legend', trait: { id: 'sunforged', name: 'Sunforged', text: 'Takes 15% less damage; sunfire scorches foes beside him' },
     ult: 'bastion', ultName: 'SUN<br>BASTION', ultLabel: 'Sun Bastion',
     unlock: { goal: 'heroKael', text: 'Win 10 stages' },
     price: 250,

@@ -1058,7 +1058,7 @@ export class UI {
     }
     // the run report: damage by weapon
     const H2 = HEROES[r.hero] || HEROES.lyra;
-    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], jump: ['Jump shockwave', '⤒', '#ffd27a'], other: ['Other', '·', '#9fb3d4'] };
+    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], trait: [H2.trait ? H2.trait.name : 'Gift', '✦', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], jump: ['Jump shockwave', '⤒', '#ffd27a'], other: ['Other', '·', '#9fb3d4'] };
     const list = (r.dmgBy || []).map(([id, v]) => {
       const AR = id.startsWith('arms_') ? ARMS[id.slice(5)] : null;
       const W = WEAPONS[id] || AR, n = names[id] || [id, '·', '#9fb3d4'];
@@ -1382,8 +1382,9 @@ export class UI {
       }).join('');
       const heroes = Object.values(HEROES).map((h) => {
         const have = S.heroes.includes(h.id);
-        return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}">
-          <i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
+        const leg = h.tier === 'legend';
+        return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" ${h.trait ? `title="${h.trait.name}: ${h.trait.text}"` : ''}>
+          ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
       }).join('');
       const md = app.maxDiff(app.selMission);
       if ((app.selDiff || 0) > md) app.selDiff = md;
@@ -1770,7 +1771,7 @@ export class UI {
     const app = this.app, S = app.save;
     const heroes = Object.values(HEROES).filter((h) => h.price).map((h) => {
       const have = S.heroes.includes(h.id), can = S.rubies >= h.price;
-      return `<div class="srow" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}</b><small>${h.title}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
+      return `<div class="srow ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${h.tier === 'legend' ? ' <em class="legtag">LEGENDARY</em>' : ''}</b><small>${h.title}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
         <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
     }).join('');
     const costumes = Object.entries(COSTUMES).map(([id, c]) => {

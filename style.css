@@ -1219,3 +1219,14 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .curse em { font-style: normal; font-size: 11px; font-weight: 800; color: #ffd27a; }
 .curse.on { border-color: #c878ff; background: rgba(200, 120, 255, 0.18); color: #fff; }
 @media (max-width: 420px) { .curses { grid-template-columns: 1fr; } }
+
+/* the legendary heroes: a gold edge that light runs round, and a small tag */
+.hcard.legend { border-color: transparent; background: linear-gradient(rgba(14, 20, 40, 0.92), rgba(14, 20, 40, 0.92)) padding-box, conic-gradient(from var(--la, 0deg), #ffd27a, var(--c), #fff3c4, var(--c), #ffd27a) border-box; border: 1.5px solid transparent; animation: legRun 4s linear infinite; }
+.hcard.legend.sel { background: linear-gradient(color-mix(in srgb, var(--c) 18%, rgba(14, 20, 40, 0.92)), color-mix(in srgb, var(--c) 18%, rgba(14, 20, 40, 0.92))) padding-box, conic-gradient(from var(--la, 0deg), #ffd27a, var(--c), #fff3c4, var(--c), #ffd27a) border-box; box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+.hcard.legend b { background: linear-gradient(90deg, #fff3c4, var(--c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.legtag { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 8.5px; font-weight: 800; letter-spacing: 0.12em; color: #ffd27a; text-shadow: 0 0 6px rgba(255, 210, 122, 0.6); }
+.srow .legtag { position: static; margin-left: 6px; vertical-align: 2px; }
+.srow.legend { border-color: color-mix(in srgb, #ffd27a 45%, transparent); }
+@property --la { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes legRun { to { --la: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .hcard.legend { animation: none; } }
