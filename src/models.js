@@ -6,6 +6,7 @@ export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
 import { decorMars, marsGround } from './mars.js';
 import { decorFarside, farsideGround } from './moon.js';
+import { decorCloudcity, cloudcityGround } from './venus.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -76,6 +77,8 @@ export function groundDetail(decor) {
         v = marsGround(decor, n, m, x, y, S);
       } else if (decor === 'farside') {
         v = farsideGround(n, m, x, y, S);
+      } else if (decor === 'cloudcity') {
+        v = cloudcityGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -1360,7 +1363,8 @@ export function buildArena(scene, th, R, avoid = []) {
     c.multiplyScalar(0.95 + fine * 0.3);
     if (r > R) {
       const k = clamp((r - R - 2) / 14, 0, 1);
-      pos.setY(i, Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9 * k);
+      // (a city in the clouds: past the wall the paving falls away, down under the cloud)
+      pos.setY(i, th.clouds ? -16 * k : Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9 * k);
       // beyond the wall: the colour drains toward the dusk and the light falls away
       const o = clamp((r - R) / 5, 0, 1);
       c.lerp(dusk, 0.55 * o).multiplyScalar(1 - 0.45 * o - 0.2 * k);
@@ -1398,7 +1402,8 @@ export function buildArena(scene, th, R, avoid = []) {
 
   // beyond the wall: a slow mist lies over the land outside (the hilltops rise through it),
   // so the arena reads as a lit place in a darker world
-  const mistC = new THREE.Color(th.fog).lerp(new THREE.Color(th.accent), 0.18).multiplyScalar(1.6);
+  // (over a cloud sea the mist is the cloud itself: lit gold by the low sun)
+  const mistC = th.clouds ? new THREE.Color(0xc88a58) : new THREE.Color(th.fog).lerp(new THREE.Color(th.accent), 0.18).multiplyScalar(1.6);
   const mistMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
     uniforms: { uTime: { value: 0 }, uC: { value: mistC }, uR: { value: R } },
@@ -1456,15 +1461,17 @@ export function buildArena(scene, th, R, avoid = []) {
     motes.rotation.y = t * 0.05;
   });
 
-  // stars
-  const sp = [];
-  for (let i = 0; i < 900; i++) {
-    const a = Math.random() * TAU, e = Math.random() * 1.3 + 0.1;
-    sp.push(Math.cos(a) * Math.cos(e) * 170, Math.sin(e) * 170, Math.sin(a) * Math.cos(e) * 170);
+  // stars (none show through a world's cloud)
+  if (!th.clouds) {
+    const sp = [];
+    for (let i = 0; i < 900; i++) {
+      const a = Math.random() * TAU, e = Math.random() * 1.3 + 0.1;
+      sp.push(Math.cos(a) * Math.cos(e) * 170, Math.sin(e) * 170, Math.sin(a) * Math.cos(e) * 170);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })));
   }
-  const sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })));
 
   const obstacles = [];
   if (th.decor === 'giza') decorGiza(scene, R, obstacles, avoid);
@@ -1481,6 +1488,7 @@ export function buildArena(scene, th, R, avoid = []) {
     if (f) animated.push(f);
   }
   if (th.decor === 'farside') animated.push(decorFarside(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'cloudcity') animated.push(decorCloudcity(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

@@ -332,6 +332,10 @@ export const ENEMIES = {
   walker: { name: 'Grey Walker', hp: 16, speed: 3.2, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
   // their relay masts: they never move; cut them one by one
   relay: { name: 'Grey Relay', hp: 560, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
+  // the Orion Syndicate on Venus: corsairs dart in on hover-discs; a warden's dome shields the
+  // foes inside it (they take half damage until it falls)
+  corsair: { name: 'Syndicate Corsair', hp: 15, speed: 3.3, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
+  warden: { name: 'Syndicate Warden', hp: 46, speed: 2.1, dmg: 9, xp: 5, r: 0.6, scale: 1.1, cry: 0.2 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -347,6 +351,7 @@ export const BOSSES = {
   shadow: { name: 'SHADOW', hp: 2600, flying: false, y: 0, r: 1.0, sub: 'Your own reflection. It knows every move you make' },
   queen: { name: 'HIVE QUEEN', hp: 2300, flying: false, y: 0, r: 3.0, sub: 'The mother of the hive comes for you' },
   overseer: { name: 'THE OVERSEER', hp: 2200, flying: true, y: 3.2, r: 2.4, sub: 'The mind behind every Grey on the far side' },
+  broker: { name: 'THE BROKER', hp: 2350, flying: true, y: 3.0, r: 2.4, sub: 'The Orion Syndicate\'s hand on Venus. Everything has a price' },
 };
 
 export const THEMES = {
@@ -416,6 +421,14 @@ export const THEMES = {
     ground: [0x55585f, 0x9a9ea6], accent: 0x8ff6ff,
     hemi: [0xc8d4e8, 0x0c0e14, 0.9], sun: [0xf4f6ff, 1.35], decor: 'farside', pad: 44,
     meteor: ['MICROMETEORS', 'Nothing up here stops them: dodge the red circles'],
+  },
+  // Venus: a marble city high over a sea of golden cloud, under an amber dusk (clouds: the land
+  // beyond the wall falls away below the clouds, and no stars show through the haze)
+  cloudcity: {
+    sky: 0x1c0d08, fog: 0x3e2212, fogNear: 34, fogFar: 104,
+    ground: [0x66544e, 0xa48c80], accent: 0xff9a8a,
+    hemi: [0xffd2b0, 0x3a160c, 1.0], sun: [0xffe2c0, 1.3], decor: 'cloudcity', pad: 45, clouds: true,
+    meteor: ['ACID RAIN', 'Burning drops fall from the clouds: dodge the red circles'],
   },
 };
 
@@ -836,6 +849,74 @@ export const MISSIONS = {
       { t: 70, type: 'gemrain' },
     ],
   },
+  // ---- Venus: the cloud cities of the Sentinels, taken by the Orion Syndicate (World IV)
+  V1: {
+    id: 'V1', world: 'venus', num: 1, tier: 7, name: 'The Cloud Cities', theme: 'cloudcity', hpMul: 1.75, requires: 'L3',
+    brief: 'High over the golden clouds stand the cities of the Sentinels, Oru\'s people. The Orion Syndicate holds them now. Land, and hold.',
+    obj: { type: 'survive', time: 150, boss: 'sentinel', bossName: 'THE BOUND SENTINEL', bossHp: 0.68, bossScale: 0.95,
+      bossSub: 'The Syndicate chained a Sentinel and set it on you. Break its chains and it is free' },
+    goal: 'Survive 2:30, then free the Bound Sentinel',
+    elites: ['corsair', 'guard'],
+    waves: [
+      { t: 0, rate: 1.15, mix: { corsair: 0.85, swarmer: 0.15 } },
+      { t: 20, rate: 1.65, mix: { corsair: 0.62, spitter: 0.12, swarmer: 0.1, drone: 0.1, warden: 0.06 } },
+      { t: 50, rate: 2.1, mix: { corsair: 0.54, spitter: 0.12, drone: 0.12, exploder: 0.08, swarmer: 0.08, warden: 0.06 } },
+      { t: 85, rate: 2.5, mix: { corsair: 0.48, spitter: 0.12, drone: 0.12, exploder: 0.1, guard: 0.1, warden: 0.08 } },
+      { t: 120, rate: 2.8, mix: { corsair: 0.44, spitter: 0.12, drone: 0.14, exploder: 0.1, guard: 0.12, warden: 0.08 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
+    events: [
+      { t: 28, type: 'ring', enemy: 'corsair', count: 20 },
+      { t: 40, type: 'runner' },
+      { t: 55, type: 'meteors' },
+      { t: 70, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 92, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'corsair', count: 28 },
+      { t: 118, type: 'meteors' },
+      { t: 132, type: 'pack', enemy: 'guard', count: 5 },
+    ],
+  },
+  V2: {
+    id: 'V2', world: 'venus', num: 2, tier: 8, name: 'The Sentinel Towers', theme: 'cloudcity', hpMul: 1.8, requires: 'V1',
+    brief: 'The Sentinel towers kept the cloud cities lit for an age. The Syndicate put them out. Stand in each tower\'s light until it burns again.',
+    obj: { type: 'towers', towers: [[0, 10], [-15, -8], [13, -19]], boss: 'broker', bossName: 'THE BROKER\'S ENVOY', bossHp: 0.6, bossScale: 0.8 },
+    goal: 'Relight the three Sentinel towers, then drive off the Broker\'s envoy',
+    start: [0, 26], elites: ['corsair', 'guard'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { corsair: 0.82, drone: 0.18 } },
+      { t: 25, rate: 1.7, mix: { corsair: 0.6, drone: 0.16, spitter: 0.12, warden: 0.06, swarmer: 0.06 } },
+      { t: 60, rate: 2.15, mix: { corsair: 0.52, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.07, guard: 0.05 } },
+      { t: 100, rate: 2.55, mix: { corsair: 0.46, drone: 0.16, spitter: 0.12, exploder: 0.1, warden: 0.08, guard: 0.08 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'corsair', count: 30 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'guard', count: 6 },
+    ],
+  },
+  V3: {
+    id: 'V3', world: 'venus', num: 3, tier: 8, name: 'The Golden Plains', theme: 'cloudcity', hpMul: 1.85, requires: 'V1',
+    brief: 'The Broker\'s barge comes down on the Golden Plains to collect what the Syndicate has taken. Meet it there, and break its hold on Venus.',
+    obj: { type: 'boss', at: 50, boss: 'broker', arrive: 'THE BROKER LANDS IN', label: 'The Broker' }, goal: 'Hold the plain, then break the Broker',
+    mini: { at: 22, kind: 'warlord' }, elites: ['corsair', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { corsair: 0.72, drone: 0.16, swarmer: 0.12 } },
+      { t: 20, rate: 2.2, mix: { corsair: 0.5, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.07, guard: 0.07 } },
+      { t: 50, rate: 1.2, mix: { corsair: 0.62, drone: 0.22, swarmer: 0.16 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'corsair', count: 22 },
+      { t: 34, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 40, type: 'runner' },
+      { t: 70, type: 'gemrain' },
+    ],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -858,7 +939,12 @@ export const WORLDS = [
   },
   { id: 'saturn', name: 'Saturn', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6, lore: 'Hexagon storms and ringed citadels.' },
   { id: 'maldek', name: 'Maldek Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6, lore: 'The shattered world. Its shards still remember.' },
-  { id: 'venus', name: 'Venus', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6, lore: 'Cloud cities of the high ones.' },
+  {
+    id: 'venus', name: 'Venus', tag: 'World IV · The Cloud Cities', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6,
+    opensAfter: 'L3', missions: ['V1', 'V2', 'V3'], sites: { V1: [0.3, -0.85], V2: [-1.05, 0.55], V3: [0.95, 0.75] },
+    lore: 'Cloud cities of the high ones, lit by the Sentinel towers. Oru\'s people built them.',
+    teaser: 'Cloud cities · Sentinel towers · the Broker of Orion',
+  },
   { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [-4, 7.5, -14], r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
   { id: 'orion', name: 'Orion', color: 0x5b6fd0, land: 0x9aa9f0, pos: [21, 6.2, -9], r: 2.9, lore: 'The hunter\'s belt of gates.' },
@@ -1246,24 +1332,26 @@ export const FACTIONS = {
   wanderers: { name: 'Wanderer Lords', color: '#ff6a4a', stance: 'enemy', note: 'Rulers of the wandering world. Everything else answers to them in the end.' },
 };
 export const RULERS = {
-  earth: 'draco', moon: 'greys', mars: 'mantids', saturn: 'council', maldek: 'remnant', venus: 'sentinels',
+  // (Venus belongs to the Sentinels, but the Orion Syndicate holds it until it is freed)
+  earth: 'draco', moon: 'greys', mars: 'mantids', saturn: 'council', maldek: 'remnant', venus: 'orion',
   pleiades: 'pleiadians', sirius: 'sirians', orion: 'orion', draco: 'draco', lyra: 'lyrans', inner: 'inner',
   crystal: 'crystalfolk', giants: 'giants', telepaths: 'telepaths', keepers: 'keepers', raptors: 'raptors', nibiru: 'wanderers',
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
+const NEWEST = 'venus';
 // a stage can be played: the one before it is won (or a branch preview opens the newest chapter)
-export const stageOpen = (M, stars) => !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === 'moon');
+export const stageOpen = (M, stars) => !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === NEWEST);
 export function openWorlds(stars) {
   for (const w of WORLDS) {
     if (!w.opensAfter) continue;
-    w.open = (stars[w.opensAfter] || 0) > 0 || (PREVIEW && w.id === 'moon');
+    w.open = (stars[w.opensAfter] || 0) > 0 || (PREVIEW && w.id === NEWEST);
     w.next = !w.open;
   }
 }

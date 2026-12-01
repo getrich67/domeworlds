@@ -7,6 +7,8 @@
 //   Mars:  a star tetrahedron of black glass (two pyramids through each other, turning against
 //          each other), over a six-pointed star, in ember red
 //   The Moon: a pearl of light in a silver crescent, over the Moon's phases, in silver-blue
+//   Venus: a dodecahedron of copper (Venus's own metal), over the Rose of Venus (the five-pointed
+//          star its meetings with the Sun draw in eight years), in rose
 //   any other world: a long crystal over the Seed of Life, in that world's own colour
 // Sealed, a relic sleeps (dim and slow); open, it wakes in its world's aura; won, its light turns
 // gold; chosen, it turns faster.
@@ -17,6 +19,8 @@ const THEMES = {
   earth: { core: 'benben', sigil: 0, aura: 0x4ff0c8, edge: 0xfff0c0, base: 0xc08a2a, metal: 0.95, stone: 0xd9ceb2, stone2: 0xb3a586 },
   mars: { core: 'merkaba', sigil: 1, aura: 0xff5a2e, edge: 0xffc27a, base: 0x26090a, metal: 0.7, stone: 0x7c3622, stone2: 0x5a2416 },
   moon: { core: 'pearl', sigil: 2, aura: 0xb8d4ff, edge: 0xffffff, base: 0xe4ebf7, metal: 0.5, stone: 0x6e7484, stone2: 0x50566a },
+  // (rose, not gold: gold is what a won stage turns)
+  venus: { core: 'dodeca', sigil: 4, aura: 0xff8fa0, edge: 0xffeadf, base: 0x9a4626, metal: 0.8, stone: 0xcbb498, stone2: 0x94785e },
 };
 export function relicTheme(id, col) {
   if (THEMES[id]) return THEMES[id];
@@ -67,6 +71,35 @@ function tetraGeo(r, flip) {
   }
   g.deleteAttribute('normal');
   return withEdges(g);
+}
+// the dodecahedron, a pentagon on top: each of its twelve faces drawn as a fan from its middle,
+// and only the five outer edges of each face told they are edges (so no lines cross a face)
+function dodecaGeo(rad) {
+  const f = (1 + Math.sqrt(5)) / 2, i = 1 / f, V = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) V.push(new THREE.Vector3(x, y, z));
+  for (const a of [-1, 1]) for (const b of [-1, 1]) V.push(new THREE.Vector3(0, a * i, b * f), new THREE.Vector3(a * i, b * f, 0), new THREE.Vector3(a * f, 0, b * i));
+  const up = new THREE.Vector3(0, f, 1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+  const P = [], B = [], s = rad / Math.sqrt(3);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    for (const n of [new THREE.Vector3(a, 0, b * f), new THREE.Vector3(a * f, b, 0), new THREE.Vector3(0, a * f, b)]) {
+      n.normalize();
+      // the face that looks this way: the five corners furthest along it, in order round it
+      const top = Math.max(...V.map((v) => v.dot(n)));
+      const F = V.filter((v) => v.dot(n) > top - 1e-4);
+      const c = F.reduce((acc, v) => acc.add(v), new THREE.Vector3()).multiplyScalar(1 / F.length);
+      const u = F[0].clone().sub(c).normalize(), w = new THREE.Vector3().crossVectors(n, u);
+      F.sort((A, Bv) => Math.atan2(A.clone().sub(c).dot(w), A.clone().sub(c).dot(u)) - Math.atan2(Bv.clone().sub(c).dot(w), Bv.clone().sub(c).dot(u)));
+      for (let k = 0; k < F.length; k++) {
+        for (const v of [c, F[k], F[(k + 1) % F.length]]) P.push(...v.clone().applyQuaternion(q).multiplyScalar(s).toArray());
+        B.push(1, 1, 1, 0, 1, 1, 0, 1, 1); // (the middle is far from every edge but the outer one)
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 const RELIC_VERT = `attribute vec3 aB; varying vec3 vN; varying vec3 vW; varying vec3 vB; varying vec3 vL;
@@ -139,6 +172,16 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 3.5) {
+      // the Rose of Venus: the five-pointed star its meetings with the Sun draw over eight years,
+      // and five circles through the middle, the petals of its rose
+      for (int i = 0; i < 5; i++) {
+        float t0 = float(i) * 1.2566371, t2 = t0 + 2.5132741, tp = t0 + 0.6283185;
+        L += seg(p, 0.7 * vec2(sin(t0), cos(t0)), 0.7 * vec2(sin(t2), cos(t2)), w);
+        L += ring(length(p - 0.35 * vec2(sin(tp), cos(tp))), 0.35, w * 0.85) * 0.8;
+        L += ring(length(p - 0.7 * vec2(sin(t0), cos(t0))), 0.06, w * 0.8);
+      }
+      L += ring(r, 0.7, w) + ring(r, 0.2, w * 0.8);
     } else {
       // the Seed of Life: seven circles held in a circle
       float rc = 0.3;
@@ -262,6 +305,10 @@ export function makeRelic(theme, x, z, floorAt) {
     cradle.add(moon);
     core.add(pearl, cradle);
     spin.push([cradle, 0.3]);
+  } else if (T.core === 'dodeca') {
+    const d = new THREE.Mesh(dodecaGeo(3.3), relicMat);
+    core.add(d);
+    spin.push([d, 0.32]);
   } else {
     const cr = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(2.4, 0).scale(1, 1.9, 1)), relicMat);
     core.add(cr);

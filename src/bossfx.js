@@ -17,6 +17,7 @@ export const ESSENCE = {
   sentinel: { name: 'Solar spark', c: 0xffd27a, c2: 0xffffff, form: 'star' },
   shadow: { name: 'Your reflection', c: 0xb070ff, c2: 0xeadcff, form: 'wisp' },
   overseer: { name: 'The Overseer’s mind', c: 0x8ff6ff, c2: 0xffffff, form: 'star' },
+  broker: { name: 'The Belt’s three stars', c: 0xcfe0ff, c2: 0xff8fa0, form: 'star' },
 };
 
 // ------------------------------------------------------------------ the duel ring

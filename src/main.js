@@ -929,7 +929,8 @@ class App {
     if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>, a ${unlocked[0].lineage}`, 4), 600);
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free. On the far side of the <b>Moon</b>, the Greys wake', 4.5), 600);
-    else if (firstClear && LIBERATED_BY.moon === r.id) setTimeout(() => this.ui.toast('The Moon is free: the Greys\' bases fall dark', 4.5), 600);
+    else if (firstClear && LIBERATED_BY.moon === r.id) setTimeout(() => this.ui.toast('The Moon is free. On <b>Venus</b>, the Orion Syndicate holds the cloud cities', 4.5), 600);
+    else if (firstClear && LIBERATED_BY.venus === r.id) setTimeout(() => this.ui.toast('Venus is free: the Sentinel towers burn again', 4.5), 600);
     else if (firstClear && MISSIONS[r.id].special) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].hidden) setTimeout(() => this.ui.toast(`✦ <b>${MISSIONS[r.id].name}</b> is cleared. The grid grows brighter.`, 4.5), 600);

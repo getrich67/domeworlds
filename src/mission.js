@@ -3,6 +3,7 @@ import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, D
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
+import * as Venus from './venus.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -14,7 +15,7 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
-const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6 };
+const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
@@ -243,7 +244,7 @@ export class Mission {
     sc.add(sun, sun.target);
     this.sun = sun;
     const O = this.def.obj, path = O.path || [];
-    const avoid = [...(this.def.portals || []).flat(), ...(O.vents || []), ...path, ...(this.def.start ? [this.def.start] : [])];
+    const avoid = [...(this.def.portals || []).flat(), ...(O.vents || []), ...(O.towers || []), ...path, ...(this.def.start ? [this.def.start] : [])];
     for (let i = 1; i < path.length; i++) for (const k of [0.33, 0.66]) avoid.push([path[i - 1][0] + (path[i][0] - path[i - 1][0]) * k, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * k]);
     if (this.def.start && path.length) avoid.push([(this.def.start[0] + path[0][0]) / 2, (this.def.start[1] + path[0][1]) / 2]);
     // the arena lives in a group of its own, so a portal can carry the stage into another realm
@@ -287,11 +288,12 @@ export class Mission {
       flare: Lum.flareGeo(),
       mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
       walker: Moon.walkerGeo(), relay: Moon.relayGeo(),
+      corsair: Venus.corsairGeo(), warden: Venus.wardenGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {
-      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' || k === 'walker' ? this.maxEnemies + 90 : 190;
+      const max = k === 'scaleling' || k === 'swarmer' || k === 'splitling' || k === 'mantling' || k === 'walker' || k === 'corsair' ? this.maxEnemies + 90 : 190;
       const body = new Batch(geos[k].body, new THREE.MeshLambertMaterial({ vertexColors: true }), max, true);
       const gl = new Batch(geos[k].glow, new THREE.MeshBasicMaterial({ vertexColors: true }), max);
       if (th.silver) {
@@ -571,18 +573,77 @@ export class Mission {
         return { x, z, ...g };
       });
     }
-    if (O.type === 'vents' || O.type === 'run') {
+    if (O.type === 'towers') {
+      // the Sentinel towers: dark until the hero stands in their light; one wakes at a time
+      this.towers = O.towers.map(([x, z], i) => {
+        const m = Venus.makeTower(this.theme.accent);
+        m.group.position.set(x, 0, z);
+        sc.add(m.group);
+        this.obstacles.push({ x, z, r: 1.6 });
+        return { x, z, model: m, k: 0, awake: i === 0, lit: false, on: false };
+      });
+      this.towersLit = 0;
+    }
+    if (O.type === 'vents' || O.type === 'run' || O.type === 'towers') {
       this.guide = Mars.guideArrow(this.theme.accent);
       this.guide.visible = false;
       sc.add(this.guide);
     }
   }
 
-  // where the arrow points: the vent that is awake, or the next gate
+  // where the arrow points: the vent that is awake, the next gate, or the tower to relight
   objTarget() {
     if (this.vents) return this.vents.find((v) => !v.dead && !v.under) || null;
     if (this.runGates && !this.runDone) return this.runGates[this.gateIdx] || null;
+    if (this.towers) return this.towers.find((T) => T.awake && !T.lit) || null;
     return null;
+  }
+
+  // the tower that is awake fills while the hero stands in its light (each takes a little longer
+  // than the one before) and slowly fades while they are away; the Syndicate sends its corsairs at
+  // whoever stands there
+  updateTowers(dt) {
+    const P = this.player, T = this.towers.find((t) => t.awake && !t.lit);
+    for (const t of this.towers) t.on = false;
+    if (T && this.phase === 'play' && !this.finalSpawned) {
+      T.on = !P.dead && dist2(P.x, P.z, T.x, T.z) < Venus.TOWER_R * Venus.TOWER_R;
+      const need = 10 + this.towersLit * 2.5;
+      T.k = clamp(T.k + (T.on ? dt / need : -dt * 0.03), 0, 1);
+      if (T.on) {
+        T.callCd = (T.callCd ?? 1.5) - dt;
+        if (T.callCd <= 0) {
+          T.callCd = 3.2;
+          const a = rand(0, TAU);
+          for (let i = 0; i < 3; i++) this.spawn('corsair', T.x + Math.cos(a + i * 0.5) * 15, T.z + Math.sin(a + i * 0.5) * 15);
+        }
+        // motes of light rise from the circle into the crystal
+        if (Math.random() < dt * 12) this.particles.burst(T.x + rand(-3, 3), 0.3, T.z + rand(-3, 3), this.theme.accent, 2, 0.6, 0.12, 0.9, 6);
+      }
+      if (T.k >= 1) this.towerLit(T);
+    }
+    for (const t of this.towers) t.model.update(t.k, t.awake, t.lit, t.on, this.clock);
+  }
+
+  towerLit(T) {
+    T.lit = true;
+    T.k = 1;
+    this.towersLit++;
+    const n = this.towers.length;
+    this.particles.burst(T.x, 9.5, T.z, this.theme.accent, 70, 12, 0.3, 1, 6);
+    this.rings.spawn(T.x, T.z, 9, this.theme.accent, 0.7);
+    this.rings.spawn(T.x, T.z, 5, 0xffffff, 0.45);
+    // the light pushes the Syndicate back from the tower and mends the hero a little
+    this.blast(T.x, T.z, 7, 0, 60);
+    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.1);
+    this.shake = Math.max(this.shake, 0.6);
+    this.app.flash(0.3);
+    this.app.sfx.play('rare');
+    const next = this.towers.find((t) => !t.lit && !t.awake);
+    if (next) {
+      next.awake = true;
+      this.rings.spawn(next.x, next.z, 5, this.theme.accent, 0.8);
+      this.app.ui.banner(`TOWER RELIT ${this.towersLit}/${n}`, 'The next tower wakes: stand in its light', 2.2);
+    } else this.app.ui.banner(`ALL ${n} TOWERS BURN`, 'Someone has come to collect…', 2.2);
   }
 
   ventSealed(e) {
@@ -819,6 +880,7 @@ export class Mission {
     this.updateBeacon(dt);
     this.twists.update(dt);
     this.updateFireRings(dt);
+    if (this.towers) this.updateTowers(dt);
     this.updateBeam(dt);
     for (const c of this.corpses) c.t += dt;
     this.corpses = this.corpses.filter((c) => c.t < 0.32);
@@ -2161,8 +2223,17 @@ export class Mission {
   updateEnemies(dt) {
     const P = this.player;
     const B = this.beacon;
+    // the Syndicate's wardens: the foes under a warden's dome take half damage (see hit)
+    const W = this.wardens = [];
+    for (const e of this.enemies) if (e.type === 'warden' && !e.dead) W.push(e);
+    const WR2 = Venus.WARD_R * Venus.WARD_R;
     for (const e of this.enemies) {
       if (e.dead) continue;
+      e.warded = false;
+      if (W.length && e.type !== 'warden' && !e.fixed) for (const w of W) if (dist2(e.x, e.z, w.x, w.z) < WR2) {
+        e.warded = true;
+        break;
+      }
       e.spawnT += dt;
       e.cd -= dt;
       e.haloCd -= dt;
@@ -2284,6 +2355,31 @@ export class Mission {
           e.z += dz * step;
           this.particles.burst(e.x, 1, e.z, 0xdffcff, 8, 4, 0.12, 0.45, 3);
         }
+      } else if (e.type === 'corsair') {
+        // a Syndicate corsair: from a fair way off it darts forward on its disc
+        const S = e.surge;
+        if (!S) {
+          e.shootCd -= dt;
+          if (e.shootCd <= 0 && d > 5 && d < 14 && this.phase === 'play' && !e.raider) {
+            e.surge = { t: 0, dx, dz };
+            this.particles.burst(e.x, 0.3, e.z, 0x9a8cff, 6, 3, 0.1, 0.35, 1);
+          }
+        } else {
+          S.t += dt;
+          ux = S.dx;
+          uz = S.dz;
+          if (Math.random() < dt * 30) this.particles.burst(e.x, 0.25, e.z, 0x9a8cff, 1, 0.5, 0.12, 0.35, 0.5);
+          if (S.t > 0.55) {
+            e.surge = null;
+            e.shootCd = rand(3.5, 6);
+          }
+        }
+      } else if (e.type === 'warden') {
+        // a warden hangs back behind the swarm its dome shields
+        const want = d > 7.5 ? 1 : d < 5 ? -0.6 : 0;
+        const s = Math.sin(e.phase * 0.25) > 0 ? 1 : -1;
+        ux = dx * want - dz * 0.4 * s;
+        uz = dz * want + dx * 0.4 * s;
       } else if (e.type === 'stalker') {
         // stalks close, rears up (the wind-up), then pounces through where you stand
         const J = e.leap;
@@ -2399,6 +2495,7 @@ export class Mission {
       if (e.type === 'burrower') sp *= e.under ? 1.6 : 0.5;
       if (e.leap) sp = e.leap.t >= 0.65 && e.leap.t < 0.95 ? 13 : 0;
       if (e.dive) sp = e.dive.t >= 0.45 && e.dive.t < 1.1 ? 13 : 0;
+      if (e.surge) sp = 10;
       // chilled by the Frost Field
       if (e.frozen > 0) {
         e.frozen -= dt;
@@ -2445,7 +2542,7 @@ export class Mission {
           }
         }
       }
-      const k = Math.min(1, dt * ((e.charge && e.charge.t >= 0.65) || (e.leap && e.leap.t >= 0.65) || (e.dive && e.dive.t >= 0.45) ? 14 : 5));
+      const k = Math.min(1, dt * ((e.charge && e.charge.t >= 0.65) || (e.leap && e.leap.t >= 0.65) || (e.dive && e.dive.t >= 0.45) || e.surge ? 14 : 5));
       e.vx += (ux * sp - e.vx) * k;
       e.vz += (uz * sp - e.vz) * k;
       // separation from neighbours
@@ -2526,6 +2623,7 @@ export class Mission {
     const crit = Math.random() < this.stats.crit;
     const vuln = e.frozen > 0 ? 1 + (e.vuln || 0) : 1;
     let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1);
+    if (e.warded) d *= 0.5; // under a Syndicate warden's dome
     if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
@@ -2577,7 +2675,7 @@ export class Mission {
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
-    const col = e.runner || e.elite ? 0xffc94d : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
+    const col = e.runner || e.elite ? 0xffc94d : e.type === 'corsair' || e.type === 'warden' ? 0xa898ff : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
     this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
     if (this.corpses.length < 90 && !e.fixed) {
@@ -2696,7 +2794,7 @@ export class Mission {
     this.app.sfx.announce('boss', mini ? 5 : 8);
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : Models.makeMothership();
+    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
@@ -2719,7 +2817,7 @@ export class Mission {
     }
     this.boss.heat = BFX.collectHeat(m.group);
     if (!mini && this.def.obj.type !== 'endless' && this.def.obj.duel !== false) this.startDuel(this.boss);
-    const sub = mini ? 'A champion blocks your way' : D.sub;
+    const sub = mini ? 'A champion blocks your way' : this.def.obj.bossSub || D.sub;
     this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : this.boss.name, sub, 3, !mini); // (a stage's own name for its boss, when it gives one)
     this.app.sfx.play('boss');
     this.shake = 0.8;
@@ -2778,6 +2876,7 @@ export class Mission {
     if (B.kind === 'seer') return this.updateSeer(B, dt);
     if (B.kind === 'queen') return this.updateQueen(B, dt);
     if (B.kind === 'overseer') return this.updateOverseer(B, dt);
+    if (B.kind === 'broker') return this.updateBroker(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
     const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
     const want = d > 8.5 ? 1 : d < 5.5 ? -0.6 : 0;
@@ -3123,6 +3222,101 @@ export class Mission {
         B.beamCd = 7.5;
       }
     }
+  }
+
+  // The Broker: it keeps its distance on its dais and deals in light. The Belt: its three stars
+  // line up beside it and fire three beams side by side (red lanes show them first: stand between
+  // them, or step aside); fans of star-bolts; acid called down from the clouds where you stand;
+  // corsairs sent in (and once wounded a warden with them, and the Belt fires twice).
+  updateBroker(B, dt) {
+    const P = this.player;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    B.y = B.hoverY + Math.sin(B.t * 1.1) * 0.35;
+    const A = B.act && B.act.type === 'belt' ? B.act : null;
+    if (!A) {
+      const want = d > 13 ? 1 : d < 8.5 ? -0.7 : 0;
+      const side = (rage ? 1.7 : 1.1) * (Math.sin(B.t * 0.3) >= 0 ? 1 : -1);
+      B.x += ((dx / d) * want * 3 + (-dz / d) * side) * dt;
+      B.z += ((dz / d) * want * 3 + (dx / d) * side) * dt;
+      B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-3 * dt));
+    } else B.yaw = angleLerp(B.yaw, A.ang, 1 - Math.exp(-6 * dt));
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 4) {
+      B.x *= (ARENA_R - 4) / rr;
+      B.z *= (ARENA_R - 4) / rr;
+    }
+    if (A) {
+      A.t += dt;
+      if (!A.hit && A.t >= A.warm) {
+        if (!A.boomed) {
+          A.boomed = true;
+          this.shake = Math.max(this.shake, 0.45);
+          this.app.sfx.play('boom');
+        }
+        // along the aim, and across it (the beams stand at -gap, 0 and +gap across it)
+        const fx = Math.sin(A.ang), fz = Math.cos(A.ang), px = P.x - A.x, pz = P.z - A.z;
+        const along = px * fx + pz * fz, across = px * fz - pz * fx;
+        if (along > -1 && along < A.len) {
+          for (let i = -1; i <= 1; i++) {
+            if (Math.abs(across - i * A.gap) < A.w / 2 + 0.4) {
+              A.hit = true;
+              this.damagePlayer(24, 'The Belt');
+              break;
+            }
+          }
+        }
+      }
+      if (A.t >= A.warm + A.fire) {
+        if (A.reps > 1) this.startBelt(B, A.reps - 1); // wounded, it fires again, aimed anew
+        else B.act = null;
+      }
+      return;
+    }
+    if (this.phase !== 'play') return;
+    // a fan of star-bolts
+    B.volleyCd -= dt;
+    if (B.volleyCd <= 0) {
+      B.volleyCd = rage ? 1.8 : 2.5;
+      const a0 = Math.atan2(dx, dz), n = rage ? 7 : 5;
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k - (n - 1) / 2) * 0.15;
+        this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * 8, vz: Math.cos(a) * 8, dmg: 9, life: 4 });
+      }
+      this.app.sfx.play('bossfire');
+    }
+    // the Belt
+    B.chargeCd -= dt;
+    if (B.chargeCd <= 0) {
+      B.chargeCd = rage ? 6 : 8;
+      this.startBelt(B, rage ? 2 : 1);
+      return;
+    }
+    // acid from the clouds: red circles where you stand and round you, then it falls
+    B.slamCd -= dt;
+    if (B.slamCd <= 0) {
+      B.slamCd = rage ? 5.5 : 7.5;
+      for (let i = 0; i < (rage ? 5 : 4); i++) {
+        const a = rand(0, TAU), r = i ? rand(3, 5.5) : 0;
+        this.twists.hazards.push({ x: clamp(P.x + P.vx * 0.5 + Math.cos(a) * r, -34, 34), z: clamp(P.z + P.vz * 0.5 + Math.sin(a) * r, -34, 34), r: 2.2, t: 0, delay: 1.3 + i * 0.12, dmg: 18 });
+      }
+    }
+    // it sends its corsairs in (none come during a duel: spawn refuses them then)
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 8 : 10;
+      for (let i = 0; i < 3; i++) this.spawn('corsair', B.x + rand(-3, 3), B.z + rand(-3, 3));
+      if (rage) this.spawn('warden', B.x + rand(-2, 2), B.z + rand(-2, 2));
+    }
+  }
+
+  // the Belt lines up: three red lanes side by side toward the hero, then the beams
+  startBelt(B, reps = 1) {
+    const P = this.player, ang = Math.atan2(P.x - B.x, P.z - B.z);
+    const A = { type: 'belt', t: 0, warm: reps > 1 && B.act ? 0.9 : 1.15, fire: 0.45, ang, x: B.x, z: B.z, len: 30, w: 1.5, gap: 3.6, reps, hit: false };
+    B.act = A;
+    for (let i = -1; i <= 1; i++) this.warn.lane(B.x + Math.cos(ang) * i * A.gap, B.z - Math.sin(ang) * i * A.gap, ang, A.len, A.w, A.warm);
+    this.app.sfx.play('alarm');
   }
 
   // your Shadow's body: your own hero, cast in dark violet glass
@@ -4242,6 +4436,10 @@ export class Mission {
       this.finalSpawned = true;
       this.spawnBoss(o.boss);
     }
+    if (o.type === 'towers' && !this.finalSpawned && this.towersLit >= this.towers.length && !(this.boss && !this.boss.dead)) {
+      this.finalSpawned = true;
+      this.spawnBoss(o.boss);
+    }
     if (o.type === 'run' && !this.finalSpawned) {
       if (!this.runDone) this.updateRun();
       else if (!(this.boss && !this.boss.dead)) {
@@ -4279,6 +4477,11 @@ export class Mission {
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `${o.kind === 'relay' ? 'CUT THE RELAYS' : 'SEAL THE VENTS'}  ${this.ventsSealed}/${this.vents.length}`;
+    if (o.type === 'towers') {
+      if (this.finalSpawned) return 'FINISH IT';
+      const T = this.towers.find((t) => t.awake && !t.lit);
+      return `RELIGHT THE TOWERS  ${this.towersLit}/${this.towers.length}` + (T && T.k > 0 ? `  · ${Math.floor(T.k * 100)}%` : '');
+    }
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ' + this.parText();
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
@@ -4317,6 +4520,11 @@ export class Mission {
         return clamp(this.twists.rescued / o.need, 0, 1);
       case 'vents':
         return this.vents && this.vents.length ? clamp(this.ventsSealed / this.vents.length, 0, 1) : null;
+      case 'towers': {
+        if (!this.towers || !this.towers.length) return null;
+        const T = this.towers.find((t) => t.awake && !t.lit);
+        return clamp((this.towersLit + (T ? T.k : 0)) / this.towers.length, 0, 1);
+      }
       case 'run':
         return this.runGates && this.runGates.length ? clamp(this.gateIdx / this.runGates.length, 0, 1) : null;
       case 'rush':
@@ -4619,6 +4827,9 @@ export class Mission {
       } else if (o.type === 'vents') {
         const n = this.vents.length;
         progress = { label: o.kind === 'relay' ? `Cut ${this.ventsSealed} of ${n} relays` : `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+      } else if (o.type === 'towers') {
+        const n = this.towers.length;
+        progress = { label: `Relit ${this.towersLit} of ${n} towers`, v: (this.towersLit + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
       } else if (o.type === 'rescue') {
         progress = { label: `Freed ${Tw.rescued} of ${Tw.podTotal} explorers`, v: clamp(Tw.rescued / o.need, 0, 1) };
       } else if (o.type === 'run') {
@@ -4693,7 +4904,7 @@ export class Mission {
       // squash & stretch when hit
       e.sq = Math.max(0, (e.sq || 0) - dt * 7);
       const sxz = s * (1 + 0.22 * e.sq), sy = s * (1 - 0.2 * e.sq);
-      const drone = e.type === 'drone' || e.type === 'hivewing' || e.type === 'flare';
+      const drone = e.type === 'drone' || e.type === 'hivewing' || e.type === 'flare' || e.type === 'corsair'; // (corsairs ride hover-discs)
       const bob = drone ? Math.sin(e.phase * 1.3) * 0.15 : Math.abs(Math.sin(e.phase)) * 0.08;
       const roll = drone ? Math.sin(e.phase * 0.8) * 0.2 : Math.sin(e.phase) * 0.12;
       const sp2 = Math.hypot(e.vx, e.vz);
@@ -4717,6 +4928,8 @@ export class Mission {
         T.body.color(i, 0.5, 0.45, 0.45); // a vent still asleep
       } else if (e.frozen > 0) {
         T.body.color(i, 0.7, 1.1, 1.6); // chilled by the Frost Field
+      } else if (e.warded && !(e.flash > 0)) {
+        T.body.color(i, 1.05, 0.95, 1.75); // shielded by a warden's dome
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];
@@ -4741,6 +4954,11 @@ export class Mission {
       else T.body.color(i, f, f, f);
     }
     for (const s of this.spires) sh.push(s.x, 0.03, s.z, 0, 0.5, 1, 0.5);
+    // the wardens' domes (made the first time a warden comes)
+    if (this.wardens && (this.wardens.length || this.wardDomes)) {
+      if (!this.wardDomes) this.wardDomes = Venus.makeWardDomes(this.scene);
+      this.wardDomes.update(this.wardens, this.clock);
+    }
     const B = this.boss;
     if (B && !B.dead) sh.push(B.x, 0.03, B.z, B.yaw, B.r, 1, B.kind === 'mothership' ? B.r * 1.4 : B.r);
     sh.end();
@@ -4928,6 +5146,11 @@ export class Mission {
       m.capMat.color.set(k > 0.3 ? 0x8ff0ff : 0xff5470).multiplyScalar(1.4 + Math.sin(this.clock * 6) * 0.4);
     }
 
+    if (this.beltBeams || (B && B.kind === 'broker')) {
+      this.beltBeams = this.beltBeams || Venus.makeBeltBeams(this.scene);
+      const A = B && !B.dead && B.act && B.act.type === 'belt' ? B.act : null;
+      this.beltBeams.update(A, A ? A.x : 0, A ? A.z : 0);
+    }
     if (B && !B.dead) {
       const m = B.model;
       m.group.position.set(B.x, B.y, B.z);
