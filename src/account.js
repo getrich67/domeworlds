@@ -2,10 +2,24 @@
 // no email. The stats worker keeps a chosen name, each passkey's public key and the save.
 // The local save stays the source of truth: the account copy is merged into it (nothing earned on
 // either side is lost), and it is never written over it without asking.
+//
+// One sign-in for the website and the game: the stats worker keeps the session in a cookie for
+// .thelightworkers.co.uk (lw_s, which no page script can read) and a readable flag beside it (lw_in=1).
+// Signing in or out on the website signs the game in or out too, and the other way round. A sign-in
+// this game kept in localStorage (older builds) moves into the cookie once ("adopt"). Where cookies
+// are blocked, or the worker is an older one, the game falls back to keeping its own token as before.
 import * as Save from './save.js';
 import { API } from './telemetry.js';
 
 const KEY = 'dw.acct';
+// someone is signed in on thelightworkers.co.uk (the readable half of the shared sign-in)
+const cookieIn = () => {
+  try {
+    return /(?:^|;\s*)lw_in=1(?:;|$)/.test(document.cookie);
+  } catch (e) {
+    return false;
+  }
+};
 const get = (k) => {
   try {
     return localStorage.getItem(k);
@@ -59,8 +73,14 @@ export class Account {
     // this device holds a passkey for the account (no need to add one); entries from before this
     // was noted were made on the device that holds the passkey
     this.here = !!s && s.here !== false;
-    this.state = this.token ? 'checking' : 'guest'; // guest | checking | signed | error
+    // how this game is signed in: 'cookie' (the shared sign-in), 'token' (its own, where cookies
+    // cannot be used), or '' (not signed in)
+    this.auth = '';
+    this.state = this.token || cookieIn() ? 'checking' : 'guest'; // guest | checking | signed | error
     this.lastSync = 0;
+    this.loadedAt = 0;
+    // back on the game (another tab, another app): the website may have signed in or out meanwhile
+    document.addEventListener('visibilitychange', () => !document.hidden && this.recheck());
     this.busy = false;
     this.timer = null;
     this.adopting = false;
@@ -70,37 +90,116 @@ export class Account {
     Save.onSave(() => this.schedule());
   }
 
+  // every call carries the shared cookie; a token goes in the body only where the game keeps its own
+  // (cookies blocked) or to adopt an old one. An older worker refuses credentialed calls (CORS): then
+  // the call is made the old way, with the token, so nothing breaks while the two are updated.
   async api(body) {
-    const r = await fetch(API + '/acct', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' }, cache: 'no-store' });
+    const b = { ...body };
+    if (!b.token) delete b.token;
+    const send = (cred) => fetch(API + '/acct', { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain' }, cache: 'no-store', credentials: cred ? 'include' : 'same-origin' });
+    let r;
+    try {
+      r = await send(true);
+    } catch (e) {
+      if (!b.token) throw e;
+      r = await send(false);
+    }
     return r.json();
   }
 
   remember() {
-    put(KEY, this.token ? JSON.stringify({ token: this.token, name: this.name, here: this.here }) : null);
+    // (with the shared cookie no token is kept here: the cookie is the sign-in)
+    put(KEY, this.auth || this.token ? JSON.stringify({ token: this.auth === 'token' ? this.token : '', name: this.name, here: this.here, cookie: this.auth === 'cookie' }) : null);
+  }
+
+  // after a sign-in (or an adopt): the shared cookie if the browser keeps it, else a token of our own
+  settle(token) {
+    if (cookieIn()) {
+      this.auth = 'cookie';
+      this.token = '';
+    } else {
+      this.auth = 'token';
+      this.token = token || this.token;
+    }
+    this.state = 'signed';
+    this.loadedAt = Date.now();
   }
 
   refresh() {
     this.app.ui.refreshAccount?.();
   }
 
+  // On boot: a sign-in this game kept itself moves into the shared cookie once (adopt); else, if the
+  // website says someone is signed in here, load that account; else the player is signed out.
   async init() {
-    if (!this.token) return;
     try {
-      const r = await this.api({ op: 'load', token: this.token });
-      if (r.error) return this.lost();
-      this.name = r.name;
-      this.state = 'signed';
-      this.remember();
-      await this.mergeIn(r.save, false);
+      if (this.token) {
+        const r = await this.api({ op: 'adopt', token: this.token });
+        if (r.error === 'signed out') {
+          this.token = '';
+          if (!cookieIn()) return this.lost();
+          return await this.loadCookie();
+        }
+        if (r.error) {
+          // an older worker (no adopt yet): keep signing in the old way, with our token
+          const o = await this.api({ op: 'load', token: this.token });
+          if (o.error) return this.lost();
+          this.auth = 'token';
+          this.state = 'signed';
+          this.loadedAt = Date.now();
+          this.name = o.name;
+          this.remember();
+          await this.mergeIn(o.save, false);
+          return;
+        }
+        this.settle(this.token);
+        this.name = r.name;
+        this.remember();
+        await this.mergeIn(r.save, false);
+      } else if (cookieIn()) await this.loadCookie();
     } catch (e) {
       this.state = 'error';
+    } finally {
+      this.refresh();
     }
+  }
+
+  // the account the shared cookie holds (signed in on the website, or by this game)
+  async loadCookie() {
+    const r = await this.api({ op: 'load' });
+    if (r.error) return this.lost();
+    this.settle('');
+    this.name = r.name;
+    this.remember();
+    await this.mergeIn(r.save, false);
     this.refresh();
+  }
+
+  // back on the game: signed in or out on the website meanwhile, or simply time to catch up
+  async recheck() {
+    if (this.busy || this.choice || this.state === 'checking') return;
+    const inn = cookieIn();
+    if (this.auth !== 'token') {
+      if (inn && this.state !== 'signed') {
+        try {
+          await this.loadCookie();
+        } catch (e) { /* offline: next time */ }
+        return;
+      }
+      if (!inn && this.state === 'signed') {
+        this.lost();
+        this.msg = 'Signed out on thelightworkers.co.uk. This device keeps playing its own copy.';
+        this.refresh();
+        return;
+      }
+    }
+    if (this.state === 'signed' && Date.now() - this.loadedAt > 30000) this.sync();
   }
 
   // the session ended on the server (signed out elsewhere, or the account was deleted)
   lost() {
     this.token = '';
+    this.auth = '';
     this.state = 'guest';
     this.remember();
     this.refresh();
@@ -148,9 +247,8 @@ export class Account {
       .then(async (cred) => {
         const r = await this.api({ op: 'create', name: nm, resp: { id: cred.id, clientDataJSON: b64u(cred.response.clientDataJSON), attestationObject: b64u(cred.response.attestationObject) } });
         if (r.error) throw new Error(r.error);
-        this.token = r.token;
+        this.settle(r.token);
         this.name = r.name;
-        this.state = 'signed';
         this.here = cred.authenticatorAttachment !== 'cross-platform';
         this.remember();
         this.app.save.nick = this.app.save.nick || r.name;
@@ -184,9 +282,8 @@ export class Account {
           resp: { id: cred.id, clientDataJSON: b64u(R.clientDataJSON), authenticatorData: b64u(R.authenticatorData), signature: b64u(R.signature), userHandle: R.userHandle ? b64u(R.userHandle) : '' },
         });
         if (r.error) throw new Error(r.error);
-        this.token = r.token;
+        this.settle(r.token);
         this.name = r.name;
-        this.state = 'signed';
         // signed in with a passkey held here (not a phone scanned from a computer)
         this.here = cred.authenticatorAttachment === 'platform';
         this.remember();
@@ -280,7 +377,7 @@ export class Account {
   }
 
   async push() {
-    if (!this.token) return;
+    if (this.state !== 'signed') return;
     try {
       const r = await this.api({ op: 'store', token: this.token, save: JSON.stringify(this.app.save) });
       if (r.error === 'signed out') return this.lost();
@@ -299,6 +396,7 @@ export class Account {
         return false;
       }
       this.name = r.name;
+      this.loadedAt = Date.now();
       await this.mergeIn(r.save, false);
       return true;
     } catch (e) {
@@ -319,11 +417,13 @@ export class Account {
   async signOut() {
     const t = this.token;
     this.token = '';
+    this.auth = '';
     this.here = false;
     this.state = 'guest';
     this.choice = null;
     this.remember();
-    this.msg = 'Signed out. This device keeps playing its own copy.';
+    // (with the shared sign-in this signs the website out too: it is the same cookie)
+    this.msg = 'Signed out of the game and thelightworkers.co.uk. This device keeps playing its own copy.';
     this.refresh();
     try {
       await this.api({ op: 'out', token: t });
@@ -341,6 +441,7 @@ export class Account {
       return;
     }
     this.token = '';
+    this.auth = '';
     this.state = 'guest';
     this.remember();
     this.msg = 'Your account is deleted. This device keeps its own copy of your progress. (Remove the passkey in your device\'s passwords too.)';
