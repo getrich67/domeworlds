@@ -322,10 +322,12 @@ export const BOSSES = {
 };
 
 export const THEMES = {
+  // Giza at night: moonlit sand, braziers burning round the arena, Draco searchlights sweeping
+  // the plateau, and a lamp carried with the hero
   giza: {
-    sky: 0x070b1e, fog: 0x0b1230, fogNear: 34, fogFar: 100,
-    ground: [0x9a7646, 0xd6b070], accent: 0x6fe7ff,
-    hemi: [0xa9bcff, 0x4a3820, 1.25], sun: [0xd2deff, 1.5], decor: 'giza',
+    sky: 0x02040c, fog: 0x050918, fogNear: 30, fogFar: 92,
+    ground: [0x6e5638, 0xa88a5c], accent: 0x6fe7ff,
+    hemi: [0x7088d8, 0x1c140a, 0.8], sun: [0xa8c0ff, 1.1], decor: 'giza', night: true,
   },
   ice: {
     sky: 0x06121e, fog: 0x0f2638, fogNear: 30, fogFar: 92,

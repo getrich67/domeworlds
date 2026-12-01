@@ -257,6 +257,11 @@ export class Mission {
       this.buildSigil(ring);
     }
     sc.add(this.pool);
+    // at night the hero carries a warm lamp: the foes coming at them stay in sight
+    if (th.night) {
+      this.heroLamp = new THREE.PointLight(0xffd8a8, 70, 24, 2);
+      sc.add(this.heroLamp);
+    }
 
     this.etypes = {};
     const geos = {
@@ -4403,6 +4408,7 @@ export class Mission {
     H.group.position.set(P.x, P.y || 0, P.z);
     H.group.rotation.y = P.yaw;
     this.pool.position.set(P.x, 0.06, P.z);
+    if (this.heroLamp) this.heroLamp.position.set(P.x, 4.2, P.z);
     this.pool.material.opacity = P.dead ? 0.2 : 0.85 + Math.sin(this.clock * 3) * 0.15;
     this.updateSigil(dt);
     if (H.cheer) H.cheer = Math.min(1, H.cheer + dt * 3);

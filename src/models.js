@@ -1366,6 +1366,10 @@ export function buildArena(scene, th, R, avoid = []) {
 
   const obstacles = [];
   if (th.decor === 'giza') decorGiza(scene, R, obstacles, avoid);
+  if (th.night) {
+    animated.push(nightLamps(scene, R, obstacles, avoid));
+    animated.push(searchlights(scene, R));
+  }
   if (th.decor === 'ice') animated.push(decorIce(scene, R, obstacles, avoid));
   if (th.decor === 'atlantis') animated.push(decorAtlantis(scene, R, obstacles, avoid));
   if (th.decor === 'sun' || th.decor === 'moon') {
@@ -1476,6 +1480,143 @@ function decorGiza(scene, R, obs, avoid) {
   const moon = new THREE.Mesh(G.sphere(7, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe9eeff, fog: false }));
   moon.position.set(-50, 55, -150);
   scene.add(moon);
+}
+
+// ---- the night: braziers and searchlights -------------------------------------------------
+// Braziers burn round the arena: stone pedestals and bronze bowls (one mesh for them all), flames
+// that flicker (three layers of points, one draw each), and a warm pool of light on the sand
+// under each (one mesh). No real lights: the pools are painted light, cheap on any phone.
+function nightLamps(scene, R, obs, avoid) {
+  const spots = [];
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU + 0.13, r = R - 2.6;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4.5)) continue;
+    if (obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.6)) continue;
+    spots.push([x, z]);
+  }
+  // a few more out among the ruins
+  for (let i = 0; i < 3; i++) {
+    const s = freeSpot(R, obs, avoid, 8, 0.6);
+    if (s) spots.push(s);
+  }
+  const parts = [];
+  for (const [x, z] of spots) {
+    parts.push(part(G.cyl(0.26, 0.4, 0.2, 8), 0x4a3c2c, [x, 0.1, z]));
+    parts.push(part(G.cyl(0.2, 0.28, 0.85, 8), 0x6e5a40, [x, 0.62, z]));
+    parts.push(part(G.cyl(0.52, 0.26, 0.32, 12), 0x7a4a22, [x, 1.2, z]));
+    parts.push(part(G.torus(0.52, 0.045, 4, 20), 0xc89a4a, [x, 1.36, z], [Math.PI / 2, 0, 0]));
+    parts.push(part(G.sphere(0.38, 10, 6), 0x2a1408, [x, 1.3, z], [0, 0, 0], [1, 0.35, 1]));
+    obs.push({ x, z, r: 0.55 });
+  }
+  const stands = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.2, emissive: 0x2a1004 }));
+  scene.add(stands);
+  // the pools of firelight on the sand
+  const pool = [];
+  for (const [x, z] of spots) pool.push(place(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), [x, 0.04, z]));
+  const pg = new THREE.BufferGeometry();
+  {
+    const n = pool.reduce((s, g) => s + g.attributes.position.count, 0);
+    const P = new Float32Array(n * 3), U = new Float32Array(n * 2), I = [];
+    let at = 0;
+    for (const g of pool) {
+      P.set(g.attributes.position.array, at * 3);
+      U.set(g.attributes.uv.array, at * 2);
+      for (let k = 0; k < g.index.count; k++) I.push(g.index.getX(k) + at);
+      at += g.attributes.position.count;
+    }
+    pg.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    pg.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    pg.setIndex(I);
+  }
+  const poolMat = new THREE.MeshBasicMaterial({ map: softDot(), color: glow(0xffa050, 0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const pools = new THREE.Mesh(pg, poolMat);
+  pools.renderOrder = 1;
+  scene.add(pools);
+  // the flames: a wide orange glow, a bright core, and tongues that rise and fade
+  const layer = (size, col, per) => {
+    const n = spots.length * per, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    p.frustumCulled = false;
+    scene.add(p);
+    return { p, g, per, base: new THREE.Color(col) };
+  };
+  const outer = layer(1.9, 0xff7a20, 1), core = layer(0.75, 0xfff0b0, 1), tongues = layer(0.42, 0xffb040, 4);
+  const life = spots.map(() => [0, 1, 2, 3].map((k) => ({ t: k / 4, x: 0, z: 0 })));
+  const ph = spots.map(() => rand(0, 10));
+  return (dt, t) => {
+    const set = (L, i, x, y, z, k) => {
+      L.g.attributes.position.setXYZ(i, x, y, z);
+      L.g.attributes.color.setXYZ(i, L.base.r * k, L.base.g * k, L.base.b * k);
+    };
+    spots.forEach(([x, z], i) => {
+      const f = 0.82 + Math.sin(t * 9 + ph[i]) * 0.1 + Math.sin(t * 23 + ph[i] * 2) * 0.08;
+      set(outer, i, x, 1.75, z, f * 0.9);
+      set(core, i, x + Math.sin(t * 7 + ph[i]) * 0.04, 1.55, z, f * 1.4);
+      life[i].forEach((L, k) => {
+        L.t += dt * 1.6;
+        if (L.t > 1) {
+          L.t -= 1;
+          L.x = rand(-0.18, 0.18);
+          L.z = rand(-0.18, 0.18);
+        }
+        set(tongues, i * 4 + k, x + L.x, 1.5 + L.t * 1.1, z + L.z, (1 - L.t) * 1.3);
+      });
+    });
+    for (const L of [outer, core, tongues]) {
+      L.g.attributes.position.needsUpdate = true;
+      L.g.attributes.color.needsUpdate = true;
+    }
+    poolMat.opacity = 0.85 + Math.sin(t * 11) * 0.06 + Math.sin(t * 29) * 0.04;
+  };
+}
+
+// The Draco ships overhead sweep searchlights across the plateau: tall beams of cold light, and
+// bright ovals sliding over the sand, never still.
+function searchlights(scene, R) {
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    uniforms: { uC: { value: new THREE.Color(0xbfe4ff) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // brightest just above the sand, gone well before it nears the camera
+    fragmentShader: 'uniform vec3 uC; varying vec2 vUv; void main(){ float a = smoothstep(0.0, 0.12, vUv.y) * pow(1.0 - vUv.y, 2.2) * 0.05; gl_FragColor = vec4(uC, a); }',
+  });
+  // the oval on the sand: evenly lit, with a crisp rim (a searchlight, not a cloud)
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,0.75)');
+  gr.addColorStop(0.72, 'rgba(255,255,255,0.6)');
+  gr.addColorStop(0.86, 'rgba(255,255,255,0.95)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  cx.fillStyle = gr;
+  cx.fillRect(0, 0, 128, 128);
+  const spotMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: glow(0xe4efff, 0.42), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const beams = [];
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group();
+    const H = 18;
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.2, H, 20, 1, true).translate(0, H / 2, 0), beamMat);
+    g.add(cone);
+    const spot = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), spotMat);
+    spot.position.y = 0.05;
+    spot.renderOrder = 1;
+    scene.add(g, spot);
+    beams.push({ g, cone, spot, ph: i * 2.1, sp: 0.16 + i * 0.05, r: R * (0.45 + i * 0.18) });
+  }
+  return (dt, t) => {
+    for (const B of beams) {
+      const a = t * B.sp + B.ph;
+      const x = Math.cos(a) * B.r + Math.sin(t * 0.37 + B.ph) * 4, z = Math.sin(a * 1.3) * B.r * 0.8;
+      B.spot.position.set(x, 0.05, z);
+      // the beam leans in from its ship, far out and high up
+      B.g.position.set(x, 0, z);
+      B.g.rotation.set(Math.sin(a * 0.7) * 0.25, 0, Math.cos(a * 0.9) * 0.25);
+    }
+  };
 }
 
 function iceCluster() {
