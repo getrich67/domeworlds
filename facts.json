@@ -200,6 +200,24 @@
       "name": "The Golden Plains",
       "world": "venus",
       "kind": "stage"
+    },
+    {
+      "id": "B1",
+      "name": "The Shattered Belt",
+      "world": "maldek",
+      "kind": "stage"
+    },
+    {
+      "id": "B2",
+      "name": "The Echo Fields",
+      "world": "maldek",
+      "kind": "stage"
+    },
+    {
+      "id": "B3",
+      "name": "The Mourning Engine",
+      "world": "maldek",
+      "kind": "stage"
     }
   ],
   "heroes": [
@@ -237,6 +255,13 @@
       "title": "Evening Star",
       "lineage": "Venusian sentinel",
       "legendary": true
+    },
+    {
+      "id": "tarn",
+      "name": "Tarn",
+      "title": "The Last Navigator",
+      "lineage": "Maldekian navigator",
+      "legendary": true
     }
   ],
   "weapons": 12,
@@ -253,6 +278,6 @@
       "status": "test"
     }
   ],
-  "updated": "2026-12-01T22:11:37.626Z",
-  "version": "ae111ed9a3"
+  "updated": "2026-12-01T23:45:27.934Z",
+  "version": "e2000a30f1"
 }
