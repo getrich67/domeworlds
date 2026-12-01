@@ -1138,6 +1138,10 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .ow-top .homebtn { position: static; pointer-events: auto; }
 @media (max-width: 500px) { .ow-top .homebtn { width: 34px; height: 34px; border-radius: 10px; } .ow-top .homebtn svg { width: 19px; height: 19px; } }
 #pause [hidden] { display: none !important; }
+/* Leave mission and Resume side by side at the top of the pause menu (Resume, the one you want
+   most, on the right under the thumb) */
+#pause .prow { display: flex; gap: 10px; }
+#pause .prow .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 #owSet { font-size: 17px; }
 @media (max-width: 500px) { #ui .ow-right #owSet { font-size: 15px; } }
 

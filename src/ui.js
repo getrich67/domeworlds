@@ -173,7 +173,7 @@ export class UI {
       <div class="layer modal hidden" id="pause"><div class="panel">
         <h2 id="pTitle">PAUSED</h2>
         <div class="btns col">
-          <button class="btn primary" id="pResume">Resume</button>
+          <div class="prow" id="pRow"><button class="btn ghost" id="pQuit">Leave mission</button><button class="btn primary" id="pResume">Resume</button></div>
           <button class="btn" id="pSound"></button>
           <button class="btn" id="pQuality"></button>
           <button class="btn" id="pAuto"></button>
@@ -188,7 +188,6 @@ export class UI {
           <button class="btn" id="pAcct">Account &amp; save</button>
           <button class="btn" id="pCtl">Controls</button>
           <button class="btn" id="pGuide">How power works</button>
-          <button class="btn ghost" id="pQuit">Leave mission</button>
           <button class="btn primary" id="pDone" hidden>Done</button>
         </div>
       </div></div>
@@ -1145,6 +1144,7 @@ export class UI {
     $('pTitle').textContent = on ? 'SETTINGS' : 'PAUSED';
     $('pResume').hidden = on;
     $('pQuit').hidden = on;
+    $('pRow').hidden = on;
     $('pDone').hidden = !on;
   }
 
