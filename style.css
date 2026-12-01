@@ -1268,6 +1268,9 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .pkname input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(0, 0, 0, 0.3); color: #fff; outline: none; }
 .pkname input:focus { border-color: #6fe7ff; }
 .pkmsg { color: #ffd27a; min-height: 1em; }
+.pkmail { margin: 10px 0 4px; }
+.pkmail #mailCode { font-size: 22px; letter-spacing: 0.4em; text-align: center; }
+.linkbtn { font: inherit; padding: 0; border: 0; background: none; color: #6fe7ff; text-decoration: underline; cursor: pointer; }
 #pkDel { margin-top: 6px; font-size: 12px; padding: 6px 10px; }
 #pkDel.danger { color: #ff8a8a; border-color: rgba(255, 90, 90, 0.5); }
 /* the buttons inside the account sections are ordinary rows (only the panel's own bottom bar sticks) */

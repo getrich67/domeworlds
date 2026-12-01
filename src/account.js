@@ -1,5 +1,7 @@
-// Game accounts with passkeys: you sign in with Face ID, Touch ID or your device PIN. No password,
-// no email. The stats worker keeps a chosen name, each passkey's public key and the save.
+// Game accounts with passkeys: you sign in with Face ID, Touch ID or your device PIN, or with a code
+// sent to your email (a device without passkeys, or a lost one). No password. The stats worker keeps
+// a chosen name, each passkey's public key, the save and, for email codes, a keyed hash of the address
+// (never the address itself).
 // The local save stays the source of truth: the account copy is merged into it (nothing earned on
 // either side is lost), and it is never written over it without asking.
 //
@@ -41,11 +43,24 @@ const b64u = (buf) => {
 };
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 
-// on the game's own site (or a local test), in a browser with passkeys
+// on the game's own site (or a local test); a browser without passkeys signs in with email codes
 export function accountsAvailable() {
   const host = location.hostname;
-  if (!API || !window.PublicKeyCredential || !navigator.credentials) return false;
+  if (!API) return false;
   return host === 'play.thelightworkers.co.uk' || host === 'localhost';
+}
+const passkeys = () => !!(window.PublicKeyCredential && navigator.credentials);
+
+// what went wrong with an email code, in words a player can use
+function mailWhy(err, left) {
+  if (err === 'email') return 'That email address does not look right.';
+  if (err === 'wait') return 'A code was sent a moment ago. Check your inbox (and spam), or ask again in a minute.';
+  if (err === 'busy') return 'Many codes asked for today. Try again later.';
+  if (err === 'wrong') return left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many tries. Ask for a new code.';
+  if (err === 'expired') return 'That code has run out. Ask for a new one.';
+  if (err === 'taken') return 'That email already belongs to another account.';
+  if (err === 'full') return 'No new accounts right now. Try again later.';
+  return 'The code could not be sent just now. Try again in a moment.';
 }
 
 // what went wrong, in words a player can use
@@ -64,6 +79,11 @@ export class Account {
   constructor(app) {
     this.app = app;
     this.kind = 'pk';
+    this.pk = passkeys(); // this browser can use passkeys (else: email codes only)
+    this.mail = false; // the account has an email for sign-in codes
+    this.mailTo = ''; // a code was sent here and waits to be typed
+    this.mailLink = false; // ... to add the email to this account (not to sign in)
+    this.mailOpen = false; // the email form is open
     let s = null;
     try {
       s = JSON.parse(get(KEY) || 'null');
@@ -164,12 +184,14 @@ export class Account {
           this.state = 'signed';
           this.loadedAt = Date.now();
           this.name = o.name;
+          this.mail = !!o.mail;
           this.remember();
           await this.mergeIn(o.save, false);
           return;
         }
         this.settle(this.token);
         this.name = r.name;
+        this.mail = !!r.mail;
         this.remember();
         await this.mergeIn(r.save, false);
       } else if (cookieIn()) await this.loadCookie();
@@ -186,6 +208,7 @@ export class Account {
     if (r.error) return this.lost();
     this.settle('');
     this.name = r.name;
+    this.mail = !!r.mail;
     this.remember();
     await this.mergeIn(r.save, false);
     this.refresh();
@@ -216,6 +239,8 @@ export class Account {
   lost() {
     this.token = '';
     this.auth = '';
+    this.mail = false;
+    this.mailReset();
     this.state = 'guest';
     this.remember();
     this.refresh();
@@ -223,6 +248,7 @@ export class Account {
 
   // iPhone allows a passkey only straight from a tap, so the challenges are fetched before it
   async prepare() {
+    if (!this.pk) return;
     try {
       if (this.state === 'signed') this.opts.add = await this.api({ op: 'begin', kind: 'add', token: this.token });
       else {
@@ -300,6 +326,7 @@ export class Account {
         if (r.error) throw new Error(r.error);
         this.settle(r.token);
         this.name = r.name;
+        this.mail = !!r.mail;
         // signed in with a passkey held here (not a phone scanned from a computer)
         this.here = cred.authenticatorAttachment === 'platform';
         this.remember();
@@ -352,6 +379,74 @@ export class Account {
         this.prepare().then(() => this.refresh());
         this.refresh();
       });
+  }
+
+  // Sign-in codes by email, step 1: a code goes to the address. Signed in, the code adds the email to
+  // this account (link); signed out, it signs in to the email's account, or makes one with this name.
+  async mailCode(email, name) {
+    const link = this.state === 'signed';
+    this.msg = '';
+    this.mailSending = true;
+    this.refresh();
+    try {
+      const r = await this.api({ op: 'mail', email, name: name || '', link, token: link ? this.token : '' });
+      if (r && r.sent) {
+        this.mailTo = String(email).trim();
+        this.mailLink = link;
+      } else this.msg = mailWhy(r && r.error);
+    } catch (e) {
+      this.msg = why(e);
+    }
+    this.mailSending = false;
+    this.refresh();
+  }
+
+  // step 2: the code typed in
+  async mailIn(code) {
+    this.msg = '';
+    this.mailSending = true;
+    this.refresh();
+    try {
+      const link = this.mailLink;
+      const r = await this.api({ op: 'code', email: this.mailTo, code, link, token: link ? this.token : '' });
+      if (!r || r.error) {
+        if (r && (r.error === 'expired' || (r.error === 'wrong' && !(r.left > 0)))) this.mailTo = '';
+        this.msg = mailWhy(r && r.error, r && r.left);
+      } else if (link) {
+        this.mail = true;
+        this.mailTo = '';
+        this.mailOpen = false;
+        this.msg = 'Email added: you can now sign in with a code sent to it, on any device.';
+      } else {
+        this.settle(r.token);
+        this.name = r.name;
+        this.mail = true;
+        this.here = false; // (signed in without a passkey: this device may add one)
+        this.mailTo = '';
+        this.mailOpen = false;
+        this.remember();
+        if (r.made) {
+          this.app.save.nick = this.app.save.nick || r.name;
+          await this.push(); // this device's progress becomes the account's
+          this.msg = 'Your account is ready: your progress is saved to it.';
+        } else {
+          await this.mergeIn(r.save, true);
+          if (!this.choice) this.msg = 'Signed in: your progress is saved to your account.';
+        }
+        this.prepare().then(() => this.refresh());
+      }
+    } catch (e) {
+      this.msg = why(e);
+    }
+    this.mailSending = false;
+    this.refresh();
+  }
+
+  mailReset() {
+    this.mailTo = '';
+    this.mailLink = false;
+    this.mailOpen = false;
+    this.mailSending = false;
   }
 
   // the account's copy meets this device's: merged (nothing earned on either side is lost). On a
@@ -412,6 +507,7 @@ export class Account {
         return false;
       }
       this.name = r.name;
+      this.mail = !!r.mail;
       this.loadedAt = Date.now();
       await this.mergeIn(r.save, false);
       return true;
@@ -435,6 +531,8 @@ export class Account {
     this.token = '';
     this.auth = '';
     this.here = false;
+    this.mail = false;
+    this.mailReset();
     this.state = 'guest';
     this.choice = null;
     this.remember();
@@ -458,6 +556,8 @@ export class Account {
     }
     this.token = '';
     this.auth = '';
+    this.mail = false;
+    this.mailReset();
     this.state = 'guest';
     this.remember();
     this.msg = 'Your account is deleted. This device keeps its own copy of your progress. (Remove the passkey in your device\'s passwords too.)';

@@ -2321,6 +2321,9 @@ export class UI {
     if (!inAcct && C && (C.kind === 'pk' || C.state === 'guest')) keep += '<p class="small"><b>Safest:</b> sign in (Account) and your progress is kept in your account, on every device.</p>';
     if (K.persisted && !K.standalone) keep += '<p class="muted small">✓ This browser has agreed to keep the save.</p>';
     keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
+    // what the player was typing survives a redraw (a sync, a message, "Sending…")
+    const typed = {};
+    for (const id of ['pkNameIn', 'mailIn', 'mailCode']) if ($(id)) typed[id] = $(id).value;
     $('acctBody').innerHTML = `
       <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · <span class="t-ruby">♦ ${fmtNum(S.rubies || 0)}</span> rubies${S.blue ? ` · <span class="t-blue">♦ ${S.blue}</span> blue` : ''} · ${S.runs} runs · ${inAcct ? 'saved to your account' : 'saved on this device'}</p>
       <p class="small dashrow"><a class="dashlink" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener">Your dashboard ↗</a> <span class="muted">your saves, Daily results, weekly place and fastest clears, on thelightworkers.co.uk</span></p>
@@ -2334,6 +2337,7 @@ export class UI {
         <textarea id="codeIn" rows="3" placeholder="Paste a DW1… code here"></textarea>
         <div class="btns" id="codeBtns"><button class="btn" id="codeLoad">Load</button></div>
         <p class="small" id="codeMsg"></p></div>`;
+    for (const id in typed) if ($(id)) $(id).value = typed[id];
     if ($('keepInstall')) {
       $('keepInstall').onclick = async () => {
         await K.install();
@@ -2393,7 +2397,21 @@ export class UI {
     if (C && C.kind === 'pk') this.passkeyWire(C);
   }
 
-  // the account section with passkeys: no password, no email
+  // sign-in codes by email: the address (or, once a code was sent, the code) and its button. The same
+  // form signs in when signed out and adds the email to the account when signed in.
+  mailHTML(C) {
+    const wait = C.mailSending ? ' disabled' : '';
+    if (C.mailTo) {
+      return `<div class="pkmail"><p class="small">We sent a 6-digit code to <b id="mailTo"></b>. It works for 10 minutes (check spam too).</p>
+        <label class="pkname"><small>Code</small><input id="mailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false" placeholder="123456"></label>
+        <div class="btns"><button class="btn primary" id="mailGo"${wait}>${C.mailSending ? 'Checking…' : C.mailLink ? 'Add email' : 'Sign in'}</button><button class="btn ghost" id="mailBack">Use another email</button></div></div>`;
+    }
+    return `<div class="pkmail"><label class="pkname"><small>Your email</small><input id="mailIn" type="email" inputmode="email" autocomplete="email" spellcheck="false" maxlength="120" placeholder="you@example.com"></label>
+      <div class="btns"><button class="btn primary" id="mailSend"${wait}>${C.mailSending ? 'Sending…' : 'Send me a code'}</button>${C.pk || C.state === 'signed' ? '<button class="btn ghost" id="mailX">Cancel</button>' : ''}</div>
+      <p class="muted small">We keep only a scrambled fingerprint of your address, never the address itself, and send nothing but sign-in codes.</p></div>`;
+  }
+
+  // the account section: passkeys (no password), or a code sent to your email
   passkeyHTML(C) {
     const S = this.app.save;
     const msg = `<p class="small pkmsg">${esc(C.msg || '')}</p>`;
@@ -2406,17 +2424,33 @@ export class UI {
     if (C.state === 'checking') return '<p>Checking your account…</p>';
     if (C.state === 'signed') {
       const ago = C.lastSync ? Math.round((Date.now() - C.lastSync) / 60000) : -1;
+      const addPk = C.pk && !C.here;
+      // the email for sign-in codes: on, or a form to add one
+      const mail = C.mailOpen || C.mailTo ? this.mailHTML(C)
+        : C.mail ? '<p class="muted small">✓ You can also sign in with a code sent to your email. <button class="linkbtn" id="mailOpen">Use another email</button></p>'
+        : '<p class="muted small">Add your email and you can sign in with a code on any device, even without your passkey. <button class="linkbtn" id="mailOpen">Add email</button></p>';
       return `<p>Signed in as <b id="pkName"></b> · ${ago < 0 ? 'saving…' : ago < 1 ? 'saved just now' : 'saved ' + ago + ' min ago'}</p>
         <p class="muted small">Your progress is saved to your account and follows you to every device you sign in on.</p>
-        <div class="btns"><button class="btn" id="pkSync">Sync now</button>${C.here ? '' : '<button class="btn" id="pkAdd">Add a passkey on this device</button>'}<button class="btn ghost" id="pkOut">Sign out</button></div>
-        ${C.here ? '' : '<p class="muted small">Signed in with your phone? Add a passkey here and this device signs in on its own.</p>'}
-        ${msg}<button class="btn ghost small" id="pkDel">Delete my account</button>`;
+        <div class="btns"><button class="btn" id="pkSync">Sync now</button>${addPk ? '<button class="btn" id="pkAdd">Add a passkey on this device</button>' : ''}<button class="btn ghost" id="pkOut">Sign out</button></div>
+        ${addPk ? '<p class="muted small">Add a passkey here and this device signs in on its own, with Face ID, Touch ID or its PIN.</p>' : ''}
+        ${mail}${msg}<button class="btn ghost small" id="pkDel">Delete my account</button>`;
     }
-    return `<p>Keep your progress safe and play it on every device. You sign in with Face ID, Touch ID or your device's PIN: no password, no email.</p>
-      <label class="pkname"><small>Your name (on the boards)</small><input id="pkNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Lightworker" value="${esc(S.nick || '')}"></label>
+    const nameRow = `<label class="pkname"><small>Your name (on the boards)</small><input id="pkNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Lightworker" value="${esc(S.nick || '')}"></label>`;
+    const err = C.state === 'error' ? '<p class="small">Your account could not be reached. Your progress is safe on this device.</p>' : '';
+    // no passkeys in this browser: email codes are the way in
+    if (!C.pk) {
+      return `<p>Keep your progress safe and play it on every device. We email you a code to sign in: no password.</p>
+        ${C.mailTo ? '' : nameRow}${this.mailHTML(C)}${err}${msg}`;
+    }
+    if (C.mailOpen || C.mailTo) {
+      return `<p>Sign in with a code sent to your email. New here? The code makes your account.</p>
+        ${C.mailTo ? '' : nameRow}${this.mailHTML(C)}${err}${msg}`;
+    }
+    return `<p>Keep your progress safe and play it on every device. You sign in with Face ID, Touch ID or your device's PIN: no password.</p>
+      ${nameRow}
       <div class="btns"><button class="btn primary" id="pkNew">Create my account</button><button class="btn" id="pkIn">I have an account</button></div>
-      ${C.state === 'error' ? '<p class="small">Your account could not be reached. Your progress is safe on this device.</p>' : ''}
-      <p class="muted small">On a computer without your passkey? Choose "I have an account", then your phone (it shows a QR code to scan).</p>${msg}`;
+      ${err}
+      <p class="muted small">On a computer without your passkey? Choose "I have an account", then your phone (it shows a QR code to scan). Or <button class="linkbtn" id="mailOpen">sign in with email</button>.</p>${msg}`;
   }
 
   passkeyWire(C) {
@@ -2433,6 +2467,59 @@ export class UI {
     };
     if ($('pkIn')) $('pkIn').onclick = () => C.signIn();
     if ($('pkAdd')) $('pkAdd').onclick = () => C.addPasskey();
+    // email codes
+    if ($('mailOpen')) $('mailOpen').onclick = () => {
+      C.mailOpen = true;
+      C.msg = '';
+      this.renderAccount();
+      $('mailIn')?.focus();
+    };
+    if ($('mailX')) $('mailX').onclick = () => {
+      C.mailReset();
+      C.msg = '';
+      this.renderAccount();
+    };
+    if ($('mailBack')) $('mailBack').onclick = () => {
+      C.mailTo = '';
+      C.mailOpen = true;
+      C.msg = '';
+      this.renderAccount();
+    };
+    if ($('mailTo')) $('mailTo').textContent = C.mailTo; // typed by the player: never as HTML
+    const mailIn = $('mailIn');
+    if (mailIn) {
+      const send = () => {
+        if (C.mailSending) return;
+        const email = mailIn.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          C.msg = 'That email address does not look right.';
+          return this.renderAccount();
+        }
+        const nm = Save.cleanNick(nameIn ? nameIn.value : '');
+        if (nm) this.app.save.nick = nm;
+        C.mailCode(email, nm || this.app.save.nick || '').then(() => $('mailCode')?.focus());
+      };
+      typeOnly(mailIn, send);
+      $('mailSend').onclick = send;
+    }
+    const codeIn = $('mailCode');
+    if (codeIn) {
+      const go = () => {
+        const code = codeIn.value.replace(/\D/g, '');
+        if (C.mailSending) return;
+        if (code.length !== 6) {
+          C.msg = 'The code has 6 digits.';
+          return this.renderAccount();
+        }
+        C.mailIn(code);
+      };
+      typeOnly(codeIn, go);
+      // a code pasted or filled in by the phone goes straight in
+      codeIn.oninput = () => {
+        if (codeIn.value.replace(/\D/g, '').length === 6) go();
+      };
+      $('mailGo').onclick = go;
+    }
     if ($('pkSync')) {
       // a sync that changes nothing looks the same, so it says what it did
       $('pkSync').onclick = () => {
