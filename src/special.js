@@ -52,6 +52,8 @@ class Horizon {
     drop(sc, this.g);
     for (const w of this.wavePool) drop(sc, w);
     this.m.noSpawn = false;
+    this.m.spawnMul = null;
+    this.m.noEvents = false;
   }
 
   build() {
@@ -262,7 +264,10 @@ class Horizon {
     const m = this.m;
     this.waking = true;
     this.waveT = 2.5;
-    m.noSpawn = true;
+    // the swarm keeps coming, lighter, while its rings of night sweep the arena (it used to stop
+    // dead: an empty arena read as a broken stage); no random events, so the rings stay readable
+    m.spawnMul = 0.55;
+    m.noEvents = true;
     m.app.ui.banner('THE BLACK SUN WAKES', 'Light Step through its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6, true);
     m.app.sfx.play('boss');
     m.app.flash(0.4);
