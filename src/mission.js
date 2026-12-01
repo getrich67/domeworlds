@@ -8,6 +8,7 @@ import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
 import * as BFX from './bossfx.js';
 import { makeSpecial } from './special.js';
+import * as Vault from './vault.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
@@ -191,6 +192,7 @@ export class Mission {
     this.powerT = 15;
     this.floaters = [];
     this.weapons = { ...this.heroDef.start };
+    this.headStart();
     if (mods.includes('armory') && this.def.armory) this.weapons[this.def.armory] = (this.weapons[this.def.armory] || 0) + 1;
     const seen = app.save.seen;
     this.seenSets = { w: new Set(seen.w), x: new Set(seen.x), e: new Set(seen.e), b: new Set(seen.b) };
@@ -472,6 +474,8 @@ export class Mission {
     this.buildObjective();
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
+    // now and then a star falls: it opens the Astral Vault (vault.js)
+    this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
 
   // Mars: the vents to seal up Olympus, the light gates down Valles Marineris, and an arrow
@@ -707,7 +711,8 @@ export class Mission {
       crit: 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
-      armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1),
+      // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
+      armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1) * (this.vaultArmor || 1) * (1 - 0.04 * ((this.app.save.astral && this.app.save.astral.armor) || 0)),
       xp: 1 + 0.12 * (p.wisdom || 0),
     };
   }
@@ -723,6 +728,7 @@ export class Mission {
   endSurge() {
     this.solarFlash(true);
     this.weapons = { ...this.heroDef.start };
+    this.headStart();
     this.timers = { bolt: 0.6, pulse: 1.2, arc: 0.8, spire: 0.4 };
     this.xp = 0;
     this.level = 1;
@@ -745,6 +751,8 @@ export class Mission {
 
   // ---------------------------------------------------------------- main update
   update(dt) {
+    // the battle waits, frozen, while the hero is in the Astral Vault
+    if (this.vault && this.vault.frozen) return;
     // camera moves run on real time, even while the game is slowed
     this.realDt = dt;
     let scale = 1;
@@ -775,6 +783,7 @@ export class Mission {
       this.t += dt;
       this.director(dt);
       this.checkObjective();
+      if (this.vault) this.vault.update(dt);
       // 45 s in the thick of it without a single hit: untouchable (again after the next hit)
       if (this.t - (this.hurtAt || 0) >= 45 && this.kills - (this.untouchKills || 0) >= 60 && !this.untouchDone) {
         this.untouchDone = true;
@@ -4952,7 +4961,16 @@ export class Mission {
     for (const o of hidden) o.visible = false;
   }
 
+  // the Ark's Head Start (blue rubies): the hero's first weapon starts one level up
+  headStart() {
+    const A = this.app.save.astral;
+    if (!A || !A.head) return;
+    const first = Object.keys(this.heroDef.start)[0];
+    if (first && WEAPONS[first] && this.weapons[first] < WEAPONS[first].max) this.weapons[first]++;
+  }
+
   dispose() {
+    if (this.vault) this.vault.dispose();
     disposeTree(this.scene);
   }
 }
