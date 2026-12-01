@@ -3413,6 +3413,17 @@ export class Overworld {
         return;
       }
     }
+    // far out (the Source, All That Is), a tap on our own dome brings it close first: its worlds,
+    // pins and suns answer only once the view is near enough to tell them apart (a tap on the small
+    // dome used to fly to whichever world happened to be under the finger)
+    if (this.zoom > 4.5 && this.domeView === null && this.raycaster.ray.intersectsSphere(this._homeSphere || (this._homeSphere = new THREE.Sphere(new THREE.Vector3(), 36)))) {
+      this.sel = null;
+      this.app.ui.closeSheet();
+      this.zoomGoal = 1.4;
+      this.zoomPan = new THREE.Vector3();
+      this.app.sfx.play('whoosh');
+      return;
+    }
     const pinHit = this.pinPicks && !this.seaBlocks(this.island('earth').g.position) ? this.raycaster.intersectObjects(this.pinPicks, false)[0] : null;
     if (pinHit) {
       const { id, mission } = pinHit.object.userData;
