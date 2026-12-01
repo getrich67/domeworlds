@@ -6,9 +6,13 @@ import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
+import * as BFX from './bossfx.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
+// big flying bosses take every shot in a duel, so they need more health to last as long
+const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7 };
+const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the dash: how long it lasts, how fast it goes, how long until the next one
 const DASH_TIME = 0.17, DASH_SPEED = 27, DASH_COOLDOWN = 1.6;
 // the jump: a leap over the swarm (untouchable in the air, still steerable); the landing
@@ -88,6 +92,9 @@ export class Mission {
     this.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view] || 1;
     this.blink = 0;
     this.vacuum = false;
+    this.duel = null; // the final duel: just the hero and the boss, inside a ring of light
+    this.debris = []; // pieces broken off a boss
+    this.essences = []; // a fallen boss's essence, or the hero's light
     const ark = app.save.ark;
     this.base = {
       maxHp: (this.heroDef.hp + ark.hp * 10) * (1 + (this.cpow.hp || 0)),
@@ -689,6 +696,10 @@ export class Mission {
     this.updateWeapons(dt);
     this.updateEnemies(dt);
     this.updateBoss(dt);
+    if (this.boss) this.bossExtras(this.boss, dt);
+    this.updateDuel(dt);
+    BFX.updateDebris(this, dt);
+    BFX.updateEssences(this, dt);
     this.updateShots(dt);
     this.endShots();
     this.updateEBullets(dt);
@@ -1742,8 +1753,13 @@ export class Mission {
     const d = this.def;
     let w = d.waves[0];
     for (const x of d.waves) if (this.t >= x.t) w = x;
-    this.spawnRate(dt, w.rate, w.mix);
-    while (this.eventIdx < d.events.length && this.t >= d.events[this.eventIdx].t) this.runEvent(d.events[this.eventIdx++]);
+    const duelOn = !!(this.duel && this.duel.on);
+    if (!duelOn) this.spawnRate(dt, w.rate, w.mix);
+    // during a duel the stage's events pass by unseen (none are saved up for later)
+    while (this.eventIdx < d.events.length && this.t >= d.events[this.eventIdx].t) {
+      const ev = d.events[this.eventIdx++];
+      if (!duelOn) this.runEvent(ev);
+    }
     if (d.obj.type === 'boss' && !this.finalSpawned && this.t >= d.obj.at && !(this.boss && !this.boss.dead)) {
       this.finalSpawned = true;
       this.spawnBoss(d.obj.boss || 'mothership');
@@ -1771,7 +1787,7 @@ export class Mission {
       this.spawnElite();
     }
     // a situational power-up every 16-24 s
-    this.powerT -= dt;
+    this.powerT -= this.duel && this.duel.on ? dt * 0.6 : dt;
     if (this.powerT <= 0) {
       this.powerT = rand(16, 24) * this.powerMul;
       const [id, why] = this.choosePower();
@@ -1857,8 +1873,8 @@ export class Mission {
     const a = Math.random() * TAU;
     const [early, late] = this.def.elites || ['scaleling', 'brute'];
     const type = this.t > 60 ? late : early;
-    this.spawn(type, P.x + Math.sin(a) * 18, P.z + Math.cos(a) * 18);
-    const e = this.enemies[this.enemies.length - 1];
+    const e = this.spawn(type, P.x + Math.sin(a) * 18, P.z + Math.cos(a) * 18);
+    if (!e) return;
     e.elite = true;
     e.hp *= (type === late ? 350 : 140) / ENEMIES[type].hp;
     e.r *= 1.3;
@@ -1900,6 +1916,7 @@ export class Mission {
   }
 
   spawn(type, x, z) {
+    if (this.duel && this.duel.on) return null; // a duel: nothing else joins the fight
     const P = this.player;
     let raider = false;
     if (x === undefined) {
@@ -1919,13 +1936,15 @@ export class Mission {
     // enemies get tougher as the mission goes on (faster than before: power ramps quickly too)
     const tt = this.t / 160;
     const hpMul = this.def.hpMul * this.diff.hp * this.tier.hp * (1 + this.t / 95 + tt * tt);
-    this.enemies.push({
+    const en = {
       type, x, z, vx: 0, vz: 0, kx: 0, kz: 0, hp: E.hp * hpMul, maxHp: E.hp * hpMul, r: E.r,
       speed: E.speed * rand(0.9, 1.12) * (1 + this.t / 350), dmg: E.dmg * this.diff.dmg * this.tier.dmg * (1 + this.t / 300), xp: E.xp,
       chargeCd: rand(3, 6),
       phase: Math.random() * 10, flash: 0, cd: 0, haloCd: 0, shootCd: rand(1.5, 3),
       dead: false, raider, yaw: 0, spawnT: 0,
-    });
+    };
+    this.enemies.push(en);
+    return en;
   }
 
   runEvent(ev) {
@@ -2357,8 +2376,8 @@ export class Mission {
     if (e.type === 'splitter' && this.phase === 'play') {
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * TAU + rand(0, 1);
-        this.spawn('splitling', e.x + Math.cos(a) * 0.6, e.z + Math.sin(a) * 0.6);
-        const s = this.enemies[this.enemies.length - 1];
+        const s = this.spawn('splitling', e.x + Math.cos(a) * 0.6, e.z + Math.sin(a) * 0.6);
+        if (!s) continue;
         s.spawnT = 0.3;
         s.kx = Math.cos(a) * 6;
         s.kz = Math.sin(a) * 6;
@@ -2472,7 +2491,7 @@ export class Mission {
       x: D.flying ? P.x : P.x + Math.sin(a) * 12, z: D.flying ? P.z - 13 : P.z + Math.cos(a) * 12,
       y: D.flying ? 26 : -4, yaw: 0, hp, max: hp, model: m, t: 0, enter: D.flying ? 3 : 1.6,
       ringCd: 3.2, volleyCd: 2.2, spawnCd: 6, slamCd: 3.5, chargeCd: 6, beamCd: 6, spiralCd: 3, haloCd: 0,
-      flash: 0, active: false, dead: false, deathT: 0, r: D.r * (mini ? 0.75 : 1),
+      flash: 0, active: false, dead: false, deathT: 0, r: D.r * (mini ? 0.75 : 1), phaseN: 1, guard: 0,
     };
     if (kind === 'shadow') {
       // it rises where your reflection stands, straight across the centre
@@ -2480,6 +2499,8 @@ export class Mission {
       this.boss.x = Math.hypot(mx - P.x, mz - P.z) < 6 ? P.x + 8 : mx;
       this.boss.z = Math.hypot(mx - P.x, mz - P.z) < 6 ? P.z : mz;
     }
+    this.boss.heat = BFX.collectHeat(m.group);
+    if (!mini && this.def.obj.type !== 'endless' && this.def.obj.duel !== false) this.startDuel(this.boss);
     const sub = mini ? 'A champion blocks your way' : D.sub;
     this.app.ui.banner(mini ? 'MINI-BOSS · ' + D.name : D.name, sub, 3);
     this.app.sfx.play('boss');
@@ -3113,7 +3134,9 @@ export class Mission {
       B.spawnCd = rage ? 7 : 9.5;
       for (let i = 0; i < (B.mini ? 2 : 3); i++) {
         const a = rand(0, TAU);
-        this.spawn('burrower', P.x + Math.cos(a) * 8, P.z + Math.sin(a) * 8);
+        // in a duel the mountain answers with falling rock where the hero stands
+        if (B.duel) this.twists.hazards.push({ x: P.x + Math.cos(a) * rand(0, 3), z: P.z + Math.sin(a) * rand(0, 3), r: 2, t: 0, delay: 1.2, dmg: 14 });
+        else this.spawn('burrower', P.x + Math.cos(a) * 8, P.z + Math.sin(a) * 8);
       }
     }
   }
@@ -3163,6 +3186,8 @@ export class Mission {
             const a = rand(0, TAU);
             this.spawn('mantling', B.x + Math.cos(a) * 3.5, B.z + Math.sin(a) * 3.5);
           }
+          // in a duel the brood is acid: it rains round the hero
+          if (B.duel) for (let i = 0; i < 6; i++) this.lobs.push({ x0: B.x, z0: B.z, x1: P.x + rand(-4, 4), z1: P.z + rand(-4, 4), t: 0, dur: 0.9 + i * 0.12 });
           this.particles.burst(B.x, 1, B.z, 0xffb84a, 40, 8, 0.2, 0.8, 3);
           this.rings.spawn(B.x, B.z, 5, 0xffb84a, 0.5);
         }
@@ -3215,9 +3240,177 @@ export class Mission {
     if (!B.act && d < B.r + 0.6 && this.phase === 'play') this.damagePlayer(18);
   }
 
+  // ---------------------------------------------------------------- the final duel
+  startDuel(B) {
+    const P = this.player, R = 16;
+    // the ring: round the hero (round the beacon on a beacon stage), kept inside the arena
+    let cx = this.beacon ? this.beacon.x : P.x, cz = this.beacon ? this.beacon.z : P.z;
+    const lim = ARENA_R - R - 1.5, cr = Math.hypot(cx, cz);
+    if (cr > lim) {
+      cx *= lim / cr;
+      cz *= lim / cr;
+    }
+    // the boss comes down inside it
+    const bx = B.x - cx, bz = B.z - cz, bd = Math.hypot(bx, bz) || 1;
+    if (bd > R - 4) {
+      B.x = cx + (bx / bd) * (R - 4);
+      B.z = cz + (bz / bd) * (R - 4);
+    }
+    // the field clears: every foe bursts into light (a golden elite leaves its chest)
+    let n = 0;
+    for (const e of this.enemies) {
+      if (e.dead || e.fixed) continue;
+      e.dead = true;
+      if (e.elite) this.pickups.push({ kind: 'chest', v: 1, x: e.x, z: e.z, t: 0, mag: false, sp: 0 });
+      if (n++ < 90) this.particles.burst(e.x, 0.9, e.z, 0xfff2c0, 3, 4, 0.12, 0.5, 2);
+    }
+    this.vacuum = true; // the light on the ground gathers to the hero
+    B.duel = true;
+    // with no swarm to soak up the hero's fire a duel boss needs far more health. It grows with the
+    // hero's level (their damage climbs steeply with it), so the fight lasts about the same at any
+    // point; the first stage is gentler
+    const soft = (this.def.tier || 1) <= 1;
+    B.hp = B.max = Math.max(B.max * 1.5, 160 * Math.pow(this.level, 1.6) * this.diff.hp * (soft ? 0.7 : 1)) * (DUEL_TOUGH[B.kind] || 1);
+    if (this.duel) this.duel.ring.dispose();
+    this.duel = { on: true, x: cx, z: cz, r: R, t: 0, k: 0, ring: BFX.makeDuelRing(this.scene, R) };
+    this.duel.ring.group.position.set(cx, 0, cz);
+  }
+
+  updateDuel(dt) {
+    const D = this.duel;
+    if (!D) return;
+    D.t += dt;
+    const B = this.boss;
+    if (D.on && (!B || B.dead)) {
+      // the boss has fallen: the ring sinks away
+      D.on = false;
+      if (this.phase === 'play') this.vacuum = false;
+    }
+    D.k = D.on ? Math.min(1, D.t / 1.2) : Math.max(0, D.k - dt / 1.1);
+    D.ring.set(D.k, this.clock);
+    if (!D.on) {
+      if (D.k <= 0) {
+        D.ring.dispose();
+        this.duel = null;
+      }
+      return;
+    }
+    if (D.t > 2.7 && !D.told && this.phase === 'play') {
+      D.told = true;
+      this.app.ui.banner('FINAL DUEL', 'Just you and the guardian · nothing else comes', 1.8);
+    }
+    // the hero stays inside (eased in during the first moments if the fight began outside it)
+    const P = this.player, lim = D.r - 0.7;
+    const dx = P.x - D.x, dz = P.z - D.z, d = Math.hypot(dx, dz);
+    if (d > lim) {
+      const k = D.t < 2.6 ? Math.min(1, dt * 5) : 1;
+      P.x += (D.x + (dx / d) * lim - P.x) * k;
+      P.z += (D.z + (dz / d) * lim - P.z) * k;
+    }
+    // and so does the boss, once it has landed
+    if (B && B.active) {
+      const bl = D.r - Math.max(1.2, B.r * 0.6);
+      const bx = B.x - D.x, bz = B.z - D.z, bd = Math.hypot(bx, bz);
+      if (bd > bl) {
+        B.x = D.x + (bx / bd) * bl;
+        B.z = D.z + (bz / bd) * bl;
+      }
+    }
+  }
+
+  // a final boss loses a third of its health: it roars, throws the hero back, breaks and burns
+  bossPhase(B) {
+    B.phaseN++;
+    B.guard = 1.3;
+    B.act = null;
+    B.beam = null;
+    const last = B.phaseN >= 3, col = last ? 0xff3a2a : 0xffa040;
+    const P = this.player;
+    this.ebullets.length = 0;
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    if (d < 7) {
+      P.x += (dx / d) * (7 - d);
+      P.z += (dz / d) * (7 - d);
+    }
+    this.rings.spawn(B.x, B.z, 9, col, 0.7);
+    this.rings.spawn(B.x, B.z, 5, 0xffffff, 0.45);
+    this.particles.burst(B.x, Math.max(1, B.y + 1), B.z, col, 60, 13, 0.24, 1, 5);
+    this.shake = Math.max(this.shake, 1);
+    this.kick(0.12);
+    this.app.flash(0.5);
+    this.stopFor(0.15);
+    this.slow = 0.7;
+    this.slowScale = 0.35;
+    this.app.sfx.play('boom');
+    this.app.sfx.play('boss');
+    // the armour gives way at the second phase: the core takes +25% from then on
+    B.broken = true;
+    BFX.breakOff(this, B, last ? 6 : 5);
+    this.app.ui.banner(last ? 'LAST STAND' : 'PHASE 2', last ? 'Its core is burning out · it throws everything it has' : 'The armour breaks: +25% damage · it gets faster', 2);
+  }
+
+  // what a wounded final boss adds to its own moves: quicker attacks, then new ones
+  bossExtras(B, dt) {
+    if (B.dead || !B.active || B.mini) return;
+    BFX.smoulder(this, B, dt);
+    if (B.guard > 0) {
+      B.guard -= dt;
+      B.act = null;
+      B.beam = null;
+      return;
+    }
+    if (this.phase !== 'play' || B.phaseN < 2) return;
+    const P = this.player, last = B.phaseN >= 3;
+    const soft = (this.def.tier || 1) <= 1; // the first stage stays gentler
+    // cooldowns run faster (never the wind-ups: those stay readable)
+    const extra = (last ? 0.35 : 0.18) * (soft ? 0.5 : 1);
+    if (!B.act && !B.beam) for (const k of BOSS_CDS) if (typeof B[k] === 'number') B[k] -= dt * extra;
+    const dx = P.x - B.x, dz = P.z - B.z;
+    // a fan of shots at the hero
+    if (!soft || last) {
+      B.fanCd = (B.fanCd ?? 2.5) - dt;
+      if (B.fanCd <= 0) {
+        B.fanCd = last ? 3.6 : 4.8;
+        const a = Math.atan2(dx, dz);
+        for (let i = -2; i <= 2; i++) this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a + i * 0.16) * 8.5, vz: Math.cos(a + i * 0.16) * 8.5, dmg: 8, life: 4 });
+        this.app.sfx.play('bossfire');
+      }
+    }
+    // the last stand: a nova with one gap to slip through, shown a moment before
+    if (last) {
+      if (B.nova) {
+        B.nova.t += dt;
+        if (B.nova.t >= 0.8) {
+          const n = 28, gap = B.nova.gap;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * TAU;
+            const off = Math.abs(((a - gap + Math.PI * 3) % TAU) - Math.PI);
+            if (off < 0.42) continue;
+            this.ebullets.push({ x: B.x, z: B.z, vx: Math.sin(a) * (soft ? 5.2 : 6.5), vz: Math.cos(a) * (soft ? 5.2 : 6.5), dmg: 10, life: 5 });
+          }
+          this.rings.spawn(B.x, B.z, 6, 0xff3a2a, 0.5);
+          this.app.sfx.play('bossfire');
+          B.nova = null;
+        }
+      } else {
+        B.novaCd = (B.novaCd ?? 2) - dt;
+        if (B.novaCd <= 0) {
+          B.novaCd = soft ? 8 : 6.5;
+          B.nova = { t: 0, gap: Math.atan2(dx, dz) + rand(-1.2, 1.2) };
+          this.twists.hazards.push({ x: B.x, z: B.z, r: 3.5, t: 0, delay: 0.8, dmg: 0, ring: true });
+          B.flash = 0.8;
+        }
+      }
+    }
+  }
+
   hitBoss(dmg) {
     const B = this.boss;
     if (!B || !B.active || B.dead) return;
+    if (B.guard > 0) {
+      B.flash = 0.03; // changing phase: nothing gets through
+      return;
+    }
     const crit = Math.random() < this.stats.crit;
     // once its armour is broken the exposed core takes extra damage
     const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1);
@@ -3226,8 +3419,18 @@ export class Mission {
     B.flash = 0.06;
     if (crit) this.crits++;
     this.floater(B.x, B.y + (B.flying ? 1.5 : 3.5), B.z, d, crit);
-    // half health: the armour blows off and the core shows (machines built with armour only)
-    if (!B.broken && B.model.armoured && B.hp > 0 && B.hp < B.max * 0.5) {
+    // a final boss changes at two thirds and at one third of its health (one big hit can't skip a phase)
+    if (!B.mini && B.hp > 0) {
+      const at = B.phaseN === 1 ? 0.66 : B.phaseN === 2 ? 0.33 : 0;
+      if (at && B.hp < B.max * at) {
+        B.hp = B.max * at;
+        this.bossPhase(B);
+      }
+    }
+    // in a duel there is nothing else to kill: hurting the boss charges the ultimate
+    if (B.duel) this.ult = Math.min(1, this.ult + (d / B.max) * 1.1 * (1 + (this.cpow.ult || 0)));
+    // mini-bosses: at half health the armour blows off and the core shows (machines built with armour only)
+    if (B.mini && !B.broken && B.model.armoured && B.hp > 0 && B.hp < B.max * 0.5) {
       B.broken = true;
       this.shake = Math.max(this.shake, 0.9);
       this.kick(0.1);
@@ -3248,6 +3451,9 @@ export class Mission {
       this.app.sfx.play('bossdie');
       this.stopFor(0.4);
       this.particles.burst(B.x, Math.max(1, B.y), B.z, 0xff9a3a, 80, 14, 0.35, 1.2, 5);
+      BFX.resetHeat(B);
+      const E = BFX.ESSENCE[B.kind] || BFX.ESSENCE.mothership;
+      BFX.spawnEssence(this, { kind: B.kind, x: B.x, y: B.flying ? B.y : 1.6, z: B.z, size: B.mini ? 0.65 : 1.1, label: B.mini ? '' : E.name });
       if (B.mini) {
         // mini-boss: a chest and a shower of gems, then the stage continues
         this.pickups.push({ kind: 'chest', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
@@ -3753,6 +3959,8 @@ export class Mission {
     this.pendingLevels = 0;
     this.app.sfx.play('lose');
     this.app.ui.banner('YOUR LIGHT FADES', reason, 2.2);
+    const P = this.player, look = this.costume ? this.costume.color : this.heroDef.color;
+    BFX.spawnEssence(this, { E: { c: new THREE.Color(look).getHex(), c2: 0xffffff, form: 'wisp' }, x: P.x, y: 1.1, z: P.z, mode: 'ascend', size: 0.85 });
     // death: everything slows, the camera closes in on the fallen hero
     this.cine = { kind: 'end', t: 0, won: false };
     this.slow = 1.2;
@@ -3773,6 +3981,7 @@ export class Mission {
     this.blink = 2.5;
     this.hero.fall = 0;
     this.hero.parts.ring.material.opacity = 0.5;
+    for (const es of this.essences) if (es.mode === 'ascend') es.done = true; // the light comes back
     this.hp = Math.round(this.stats.maxHp * 0.6);
     if (this.beacon && this.beacon.hp <= 0) this.beacon.hp = this.beacon.max * 0.4;
     this.solarFlash(true);
@@ -4123,7 +4332,9 @@ export class Mission {
       const m = B.model;
       m.group.position.set(B.x, B.y, B.z);
       m.group.rotation.y = B.yaw;
+      BFX.resetHeat(B);
       m.update(B, this.clock);
+      BFX.applyHeat(B, this.clock);
     } else if (B && B.dead) {
       B.model.group.position.y = B.y;
     }

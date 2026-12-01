@@ -1136,3 +1136,12 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 #pause [hidden] { display: none !important; }
 #owSet { font-size: 17px; }
 @media (max-width: 500px) { #ui .ow-right #owSet { font-size: 15px; } }
+
+/* a final boss's bar: marks where it changes phase; hotter colours as it burns */
+.bar.boss > .ph { display: none; position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 4px rgba(0, 0, 0, 0.8); }
+.bar.boss.phased > .ph { display: block; }
+.bar.boss > .ph.p1 { left: 66%; }
+.bar.boss > .ph.p2 { left: 33%; }
+.bar.boss[data-ph="2"] > i { background: linear-gradient(90deg, #ffd27a, #ff9a3a); }
+.bar.boss[data-ph="3"] > i { background: linear-gradient(90deg, #ff7a4a, #ff2a3a); animation: bossburn 0.6s ease-in-out infinite alternate; }
+@keyframes bossburn { from { filter: brightness(1); } to { filter: brightness(1.5); } }

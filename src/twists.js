@@ -111,8 +111,8 @@ export class Twists {
   spawnRunner() {
     const m = this.m, P = m.player;
     const a = rand(0, TAU);
-    m.spawn('drone', P.x + Math.sin(a) * 13, P.z + Math.cos(a) * 13);
-    const e = m.enemies[m.enemies.length - 1];
+    const e = m.spawn('drone', P.x + Math.sin(a) * 13, P.z + Math.cos(a) * 13);
+    if (!e) return;
     e.runner = true;
     e.hp = 110 * m.def.hpMul;
     e.speed = 4.7;
@@ -166,7 +166,7 @@ export class Twists {
         this.portalHint = true;
         m.app.ui.toast('Step into a portal to jump across the arena', 3);
       }
-      if (this.cool <= 0 && !P.dead && m.phase === 'play' && dist2(P.x, P.z, p.x, p.z) < 1.25 * 1.25) this.teleport(p);
+      if (this.cool <= 0 && !P.dead && m.phase === 'play' && !(m.duel && m.duel.on) && dist2(P.x, P.z, p.x, p.z) < 1.25 * 1.25) this.teleport(p);
     }
     // light rain
     if (this.rainT > 0 && m.phase === 'play') {

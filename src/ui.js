@@ -59,7 +59,7 @@ export class UI {
           </div>
           <div class="combo hidden" id="hCombo"><b id="hComboN">0</b><small>COMBO</small></div>
           <div class="obj" id="hObj"></div>
-          <div class="bar wide boss hidden" id="hBoss"><i></i><span id="hBossName">BOSS</span></div>
+          <div class="bar wide boss hidden" id="hBoss"><i></i><em class="ph p1"></em><em class="ph p2"></em><span id="hBossName">BOSS</span></div>
           <div class="bar wide beacon hidden" id="hBeacon"><i></i><span>BEACON</span></div>
           <div class="kit" id="hKit"></div>
           <div class="hpowers" id="hPowers"></div>
@@ -508,7 +508,10 @@ export class UI {
     const B = m.boss;
     this.set('hBoss', 'show', !!B && (B.active || B.dead), (el, v) => el.classList.toggle('hidden', !v));
     if (B) {
-      this.set('hBoss', 'name', (B.mini ? 'MINI-BOSS · ' : '') + B.name, (el, v) => (el.querySelector('span').textContent = v));
+      this.set('hBoss', 'name', (B.mini ? 'MINI-BOSS · ' : '') + B.name + (B.phaseN >= 3 ? ' · LAST STAND' : B.phaseN === 2 ? ' · PHASE 2' : ''), (el, v) => (el.querySelector('span').textContent = v));
+      // a final boss's bar is marked where it changes (two thirds, one third)
+      this.set('hBoss', 'phased', !B.mini, (el, v) => el.classList.toggle('phased', v));
+      this.set('hBoss', 'ph', B.phaseN || 1, (el, v) => (el.dataset.ph = v));
       this.set('hBoss', 'w', Math.round((B.hp / B.max) * 200) / 200, (el, v) => (el.querySelector('i').style.transform = `scaleX(${v})`));
     }
     if (m.beacon) this.set('hBeacon', 'w', Math.round((m.beacon.hp / m.beacon.max) * 200) / 200, (el, v) => (el.querySelector('i').style.transform = `scaleX(${v})`));
