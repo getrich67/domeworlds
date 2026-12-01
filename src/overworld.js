@@ -855,12 +855,15 @@ export class Overworld {
   // only the far end (the world's sun, dancing over its land) changes from frame to frame.
   buildSunLinks() {
     const links = [];
-    for (const isl of this.islands) if (isl.lum) for (const s of isl.lum.suns) links.push({ isl, s, col: new THREE.Color(s.S.col ?? 0xffc35c) });
+    for (const isl of this.islands) {
+      if (!isl.lum) continue;
+      isl.lum.suns.forEach((s, si) => links.push({ isl, s, si, k0: isl.lum.U.uSunK.value[si], ph: rand(0, 10), col: new THREE.Color(s.S.col ?? 0xffc35c) }));
+    }
     const SEG = 48, per = (SEG + 1) * 2, n = links.length * per;
     const aT = new Float32Array(n), aSide = new Float32Array(n), aPh = new Float32Array(n), aC = new Float32Array(n * 3);
     const idx = [];
     links.forEach((L, li) => {
-      const ph = rand(0, 10);
+      const ph = L.ph;
       for (let i = 0; i <= SEG; i++) for (let sd = 0; sd < 2; sd++) {
         const v = li * per + i * 2 + sd;
         aT[v] = i / SEG;
@@ -913,7 +916,7 @@ export class Overworld {
           float s = vT * vLen;
           float bead = pow(max(0.0, sin(s * 0.5 - uTime * 2.2 + vPh)), 12.0);
           float shimmer = 0.75 + 0.25 * sin(s * 2.0 - uTime * 4.5 + vPh * 3.0);
-          float ends = smoothstep(0.0, 0.07, vT) * (1.0 - smoothstep(0.9, 1.0, vT));
+          float ends = smoothstep(0.0, 0.07, vT) * (1.0 - smoothstep(0.965, 1.0, vT));
           vec3 c = mix(uGold, vC, smoothstep(0.25, 1.0, vT)) * (1.1 + bead * 2.0);
           gl_FragColor = vec4(c, (core * (0.44 * shimmer + bead * 0.7) + halo * (0.26 + bead * 0.5)) * ends * min(vOn, 1.6));
         }`,
@@ -934,6 +937,14 @@ export class Overworld {
       const want = !shown ? 0 : this.sel ? (this.sel === L.isl.w.id ? 1.6 : 0.35) : 1;
       K.on[li] += (want - K.on[li]) * 0.08;
       const p = shown ? L.s.g.getWorldPosition(K.p) : K.p.copy(A);
+      // the world's sun breathes with the light it receives: as a bead of light reaches it down
+      // its thread it breathes in (swells, and its land brightens), then slowly breathes out.
+      // (the beads move as in the shader: a peak at the far end when len/2 - 2.2t + ph = pi/2)
+      const len = shown ? p.distanceTo(A) : 0;
+      const since = ((((Math.PI / 2 - (len * 0.5 - 2.2 * t + L.ph)) % TAU) + TAU) % TAU) / 2.2;
+      const b = !shown ? 0 : since < 0.18 ? since / 0.18 : Math.exp(-(since - 0.18) * 2.2);
+      L.s.g.scale.setScalar(1 + 0.38 * b);
+      L.isl.lum.U.uSunK.value[L.si] = L.k0 * (1 + 0.3 * b);
       for (let v = li * K.per, end = v + K.per; v < end; v++) {
         B.array[v * 3] = p.x;
         B.array[v * 3 + 1] = p.y;
