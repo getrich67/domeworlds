@@ -224,9 +224,21 @@ class App {
           }
         } else this.goodWins = 0;
       } else if (fps < 38) {
+        this.fastWins = 0;
+        this.slowAt = this.slowAt || {};
+        this.slowAt[this.quality] = (this.slowAt[this.quality] || 0) + 1;
         if (this.quality === 'high') this.setQuality('medium');
         else if (this.quality === 'medium') this.setQuality('low');
-      }
+      } else if (fps > 55 && this.quality !== 'high') {
+        // a computer that was only busy for a while (a window behind others, another heavy tab)
+        // climbs back after a smooth stretch, unless the level above has been slow twice
+        const up = this.quality === 'low' ? 'medium' : 'high';
+        this.fastWins = (this.fastWins || 0) + 1;
+        if (this.fastWins >= 4 && ((this.slowAt && this.slowAt[up]) || 0) < 2) {
+          this.fastWins = 0;
+          this.setQuality(up);
+        }
+      } else this.fastWins = 0;
       this.perfT = this.perfSum = this.perfN = 0;
     }
   }

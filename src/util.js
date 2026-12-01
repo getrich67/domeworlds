@@ -143,6 +143,107 @@ export function mergeParts(parts) {
   return out;
 }
 
+// Static pieces that look the same are drawn as one. Every direct child of root that is a plain
+// mesh with no children of its own (and not in keep) is grouped by its material's look, and each
+// group of two or more becomes one mesh with the first one's material. The map has hundreds of
+// such pieces; older phones choke on the draw calls, not on the triangles.
+const colKey = (c) => (c ? c.r.toFixed(4) + ',' + c.g.toFixed(4) + ',' + c.b.toFixed(4) : '');
+// a plain coloured material (no texture, no vertex colours): pieces that differ only in this
+// colour can still be one mesh, with the colour moved into the vertices
+const tintable = (m) => !m.vertexColors && !m.map && m.color && (m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial);
+function lookKey(o) {
+  const m = o.material;
+  return [m.type, tintable(m) ? 'tint' : colKey(m.color), colKey(m.emissive), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors, m.flatShading,
+    m.transparent, m.opacity, m.side, m.blending, m.depthWrite, m.depthTest, m.fog, m.toneMapped, m.wireframe, m.alphaTest,
+    m.map ? m.map.uuid : '', m.customProgramCacheKey(), o.renderOrder, o.castShadow, o.receiveShadow, o.layers.mask].join('|');
+}
+// live: materials the game changes as it runs (their pieces merge only with each other, keeping
+// the material itself)
+export function bakeStatic(root, keep = [], live = []) {
+  const skip = new Set(keep), alive = new Set(live);
+  const buckets = new Map();
+  for (const o of root.children) {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || skip.has(o)) continue;
+    const m = o.material, g = o.geometry;
+    // (geometry groups only matter with several materials; a part drawn only in part is left alone)
+    if (!m || Array.isArray(m) || !m.visible || m.isShaderMaterial || g.drawRange.start || g.drawRange.count !== Infinity || Object.keys(g.morphAttributes).length) continue;
+    const k = alive.has(m) ? 'live|' + m.uuid + '|' + o.renderOrder + '|' + o.layers.mask : lookKey(o);
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(o);
+  }
+  let saved = 0;
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    let m = list[0].material;
+    const tint = tintable(m) && list.some((o) => !o.material.color.equals(m.color));
+    // the attributes every piece has (uv only where a texture needs it)
+    let names = Object.keys(list[0].geometry.attributes);
+    for (const o of list) names = names.filter((n) => o.geometry.attributes[n] && o.geometry.attributes[n].itemSize === list[0].geometry.attributes[n].itemSize);
+    if (!m.map) names = names.filter((n) => n !== 'uv');
+    if (tint) names = names.filter((n) => n !== 'color');
+    if (!names.includes('position') || (m.vertexColors && !names.includes('color'))) continue;
+    const indexed = list.every((o) => o.geometry.index);
+    const geos = list.map((o) => {
+      o.updateMatrix();
+      const g = o.geometry.clone().applyMatrix4(o.matrix);
+      return indexed ? g : g.index ? g.toNonIndexed() : g;
+    });
+    const out = new THREE.BufferGeometry();
+    for (const n of names) {
+      const size = geos[0].attributes[n].itemSize;
+      const arr = new Float32Array(geos.reduce((s, g) => s + g.attributes[n].count * size, 0));
+      let at = 0;
+      for (const g of geos) {
+        const a = g.attributes[n];
+        for (let i = 0; i < a.count; i++) for (let j = 0; j < size; j++) arr[at++] = a.getComponent(i, j);
+      }
+      out.setAttribute(n, new THREE.BufferAttribute(arr, size, geos[0].attributes[n].normalized));
+    }
+    if (indexed) {
+      const total = geos.reduce((s, g) => s + g.index.count, 0), verts = geos.reduce((s, g) => s + g.attributes.position.count, 0);
+      const idx = verts > 65535 ? new Uint32Array(total) : new Uint16Array(total);
+      let at = 0, base = 0;
+      for (const g of geos) {
+        for (let i = 0; i < g.index.count; i++) idx[at++] = g.index.getX(i) + base;
+        base += g.attributes.position.count;
+      }
+      out.setIndex(new THREE.BufferAttribute(idx, 1));
+    }
+    if (tint) {
+      // each piece's colour in its vertices, under a white copy of the material (shader patches kept)
+      const arr = new Float32Array(geos.reduce((s, g) => s + g.attributes.position.count * 3, 0));
+      let at = 0;
+      geos.forEach((g, i) => {
+        const c = list[i].material.color;
+        for (let k = 0; k < g.attributes.position.count; k++) {
+          arr[at++] = c.r;
+          arr[at++] = c.g;
+          arr[at++] = c.b;
+        }
+      });
+      out.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      const nm = m.clone();
+      nm.onBeforeCompile = m.onBeforeCompile;
+      nm.customProgramCacheKey = m.customProgramCacheKey;
+      nm.vertexColors = true;
+      nm.color.setRGB(1, 1, 1);
+      m = nm;
+    }
+    out.computeBoundingSphere();
+    out.computeBoundingBox();
+    const mesh = new THREE.Mesh(out, m);
+    mesh.renderOrder = list[0].renderOrder;
+    mesh.castShadow = list[0].castShadow;
+    mesh.receiveShadow = list[0].receiveShadow;
+    mesh.layers.mask = list[0].layers.mask;
+    for (const o of list) root.remove(o); // (their geometry may be shared, so it is not disposed)
+    for (const g of geos) g.dispose();
+    root.add(mesh);
+    saved += list.length - 1;
+  }
+  return saved;
+}
+
 export function disposeTree(root) {
   root.traverse((o) => {
     if (o.geometry) o.geometry.dispose();

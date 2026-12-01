@@ -15,7 +15,7 @@ import { SolHeart, heartbeat } from './solheart.js';
 import { SourceRealm } from './source.js';
 
 import { OUTER, outerInfo } from './outer.js';
-import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum, softDot } from './util.js';
+import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum, softDot, bakeStatic } from './util.js';
 
 const ROUTES = [
   ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
@@ -800,9 +800,19 @@ export class Overworld {
     dome.scale.y = 0.62;
     sc.add(dome);
 
-    // the dome's sun
+    // the dome's sun: a white-hot heart in a golden corona. The corona is drawn (not left to the
+    // bloom), so the sun glows gold on every graphics level.
     this.core = new THREE.Mesh(new THREE.SphereGeometry(1.1, 24, 16), new THREE.MeshBasicMaterial({ color: glow(0xfff0c0, 3) }));
     this.core.position.set(0, 19, 0);
+    const corona = (map, col, k, size) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: glow(col, k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      s.scale.setScalar(size);
+      this.core.add(s);
+      return s;
+    };
+    corona(softGlowTexture(), 0xffa820, 0.75, 10);
+    this.coreRays = corona(sunRaysTexture(), 0xffc84a, 0.85, 8);
+    corona(softGlowTexture(), 0xffe08a, 1.1, 4.2);
     sc.add(this.core);
 
     // drifting light motes inside the dome
@@ -825,6 +835,114 @@ export class Overworld {
     this.buildUniverse();
     this.buildUnderworld();
     this.buildTunnel();
+    // the still parts of every world and every far dome, drawn as a few meshes each
+    for (const I of this.islands) bakeStatic(I.g, Object.values(I).filter((v) => v && v.isObject3D));
+    for (const o of this.outer) bakeStatic(o.g);
+    for (const I of this.islands) {
+      const G = I.gate;
+      if (!G) continue;
+      const keep = [...G.spin.map((s) => s.o), G.horizon, G.flare];
+      bakeStatic(G.top, keep, [G.nodeMat]);
+      bakeStatic(G.g, keep, [G.nodeMat]);
+    }
+    this.buildSunLinks();
+  }
+
+  // ------------------------------------------------------------ the threads of the suns
+  // The dome's sun is the heart of every world's light: a fine thread of light runs from it to
+  // each sun of each world, and light flows along it outward in soft beads. All the threads are
+  // one mesh: each is a ribbon bent into its arc and turned to face the camera in the shader, so
+  // only the far end (the world's sun, dancing over its land) changes from frame to frame.
+  buildSunLinks() {
+    const links = [];
+    for (const isl of this.islands) if (isl.lum) for (const s of isl.lum.suns) links.push({ isl, s, col: new THREE.Color(s.S.col ?? 0xffc35c) });
+    const SEG = 48, per = (SEG + 1) * 2, n = links.length * per;
+    const aT = new Float32Array(n), aSide = new Float32Array(n), aPh = new Float32Array(n), aC = new Float32Array(n * 3);
+    const idx = [];
+    links.forEach((L, li) => {
+      const ph = rand(0, 10);
+      for (let i = 0; i <= SEG; i++) for (let sd = 0; sd < 2; sd++) {
+        const v = li * per + i * 2 + sd;
+        aT[v] = i / SEG;
+        aSide[v] = sd ? 1 : -1;
+        aPh[v] = ph;
+        aC[v * 3] = L.col.r;
+        aC[v * 3 + 1] = L.col.g;
+        aC[v * 3 + 2] = L.col.b;
+      }
+      for (let i = 0; i < SEG; i++) {
+        const a = li * per + i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); // (placed in the shader)
+    geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
+    geo.setAttribute('aSide', new THREE.BufferAttribute(aSide, 1));
+    geo.setAttribute('aPh', new THREE.BufferAttribute(aPh, 1));
+    geo.setAttribute('aC', new THREE.BufferAttribute(aC, 3));
+    geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aOn', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setIndex(idx);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      uniforms: { uA: { value: this.core.position }, uTime: { value: 0 }, uW: { value: 0.19 }, uGold: { value: new THREE.Color(0xffd27a) } },
+      vertexShader: `attribute float aT; attribute float aSide; attribute float aPh; attribute vec3 aC; attribute vec3 aB; attribute float aOn;
+        uniform vec3 uA; uniform float uW;
+        varying float vT; varying float vSide; varying float vPh; varying vec3 vC; varying float vLen; varying float vOn;
+        void main(){
+          vec3 d = aB - uA; float len = length(d);
+          if (aOn < 0.01 || len < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          // a soft arc: out and over from the heart, then down onto the world's sun
+          vec3 hz = vec3(d.x, 0.0, d.z);
+          vec3 side = length(hz) > 0.01 ? normalize(hz) : vec3(1.0, 0.0, 0.0);
+          vec3 C = uA + d * 0.5 + side * len * 0.12 + vec3(0.0, len * 0.12, 0.0);
+          float t = aT, u = 1.0 - t;
+          vec3 P = u * u * uA + 2.0 * u * t * C + t * t * aB;
+          vec3 T = normalize(2.0 * u * (C - uA) + 2.0 * t * (aB - C));
+          vec3 S = normalize(cross(T, normalize(cameraPosition - P)));
+          P += S * aSide * uW * mix(1.3, 0.6, t);
+          vT = t; vSide = aSide; vPh = aPh; vC = aC; vLen = len; vOn = aOn;
+          gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
+        }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uGold;
+        varying float vT; varying float vSide; varying float vPh; varying vec3 vC; varying float vLen; varying float vOn;
+        void main(){
+          float x = abs(vSide);
+          float core = exp(-x * x * 24.0), halo = exp(-x * x * 3.0) * 0.32;
+          float s = vT * vLen;
+          float bead = pow(max(0.0, sin(s * 0.5 - uTime * 2.2 + vPh)), 12.0);
+          float shimmer = 0.75 + 0.25 * sin(s * 2.0 - uTime * 4.5 + vPh * 3.0);
+          float ends = smoothstep(0.0, 0.07, vT) * (1.0 - smoothstep(0.9, 1.0, vT));
+          vec3 c = mix(uGold, vC, smoothstep(0.25, 1.0, vT)) * (1.1 + bead * 2.0);
+          gl_FragColor = vec4(c, (core * (0.44 * shimmer + bead * 0.7) + halo * (0.26 + bead * 0.5)) * ends * min(vOn, 1.6));
+        }`,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    this.sunLinks = { mesh, mat, links, per, on: links.map(() => 1), p: new THREE.Vector3() };
+  }
+  updateSunLinks(t) {
+    const K = this.sunLinks;
+    if (!K) return;
+    K.mat.uniforms.uTime.value = t;
+    const B = K.mesh.geometry.attributes.aB, O = K.mesh.geometry.attributes.aOn, A = this.core.position;
+    // a world in focus draws its threads brighter; the others fade back while it is
+    K.links.forEach((L, li) => {
+      const shown = L.isl.g.visible && L.s.g.visible;
+      const want = !shown ? 0 : this.sel ? (this.sel === L.isl.w.id ? 1.6 : 0.35) : 1;
+      K.on[li] += (want - K.on[li]) * 0.08;
+      const p = shown ? L.s.g.getWorldPosition(K.p) : K.p.copy(A);
+      for (let v = li * K.per, end = v + K.per; v < end; v++) {
+        B.array[v * 3] = p.x;
+        B.array[v * 3 + 1] = p.y;
+        B.array[v * 3 + 2] = p.z;
+        O.array[v] = K.on[li];
+      }
+    });
+    B.needsUpdate = true;
+    O.needsUpdate = true;
   }
 
   // ------------------------------------------------------------ the worlds of the other domes
@@ -3565,6 +3683,8 @@ export class Overworld {
       }
     }
     this.core.scale.setScalar(1 + Math.sin(t * 2) * 0.06);
+    this.coreRays.material.rotation = t * 0.06;
+    this.updateSunLinks(t);
     this.motes.rotation.y += dt * 0.02;
 
     // ship
