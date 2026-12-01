@@ -492,7 +492,8 @@ export const MISSIONS = {
   RUSH: {
     id: 'RUSH', world: 'earth', num: 0, tier: 3, mode: 'rush', name: 'Boss Rush', theme: 'atlantis', hpMul: 1.3, requires: 'E3',
     brief: 'Three guardians, one after another. No rest between them.',
-    obj: { type: 'rush', bosses: ['warlord', 'abductor', 'mothership'] }, goal: 'Defeat three bosses back to back',
+    // no duels here: the bosses come back to back, so the swarm between them is where the hero grows
+    obj: { type: 'rush', bosses: ['warlord', 'abductor', 'mothership'], duel: false }, goal: 'Defeat three bosses back to back',
     waves: [
       { t: 0, rate: 1.0, mix: { scaleling: 0.7, swarmer: 0.3 } },
       { t: 70, rate: 1.4, mix: { scaleling: 0.5, swarmer: 0.2, drone: 0.15, spitter: 0.15 } },
@@ -515,7 +516,7 @@ export const MISSIONS = {
   ES: {
     id: 'ES', world: 'earth', num: 1, tier: 3, trial: 'sun', name: 'Trial of the Sun', theme: 'sun', hpMul: 1.35, requires: 'E3',
     brief: "Inside Earth's sun the fire never rests. Run through its rings before the heat takes you.",
-    obj: { type: 'survive', time: 75, boss: 'sentinel', par: [105, 135] }, goal: 'Slip through the rings of fire, then put out the Solar Sentinel · ★★★ under 1:45',
+    obj: { type: 'survive', time: 75, boss: 'sentinel', par: [130, 170] }, goal: 'Slip through the rings of fire, then put out the Solar Sentinel · ★★★ under 2:10',
     shard: '+10% power in every battle', elites: ['flamer', 'flamer'], solar: true,
     waves: [
       { t: 0, rate: 1.3, mix: { flare: 0.4, flamer: 0.25, swarmer: 0.35 } },
