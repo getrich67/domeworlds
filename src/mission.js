@@ -221,7 +221,7 @@ export class Mission {
     this.obstacles = this.arena.obstacles;
     if (th.decor === 'moon') Lum.earthInTheSky(sc, earthMapCanvas(512, true));
 
-    this.hero = this.heroDef.id === 'oru' ? Models.makeOru(this.costume) : Models.makeLyra(this.costume);
+    this.hero = (Models.HERO_MODELS[this.heroDef.id] || Models.makeLyra)(this.costume);
     this.hero.group.scale.setScalar(1.3);
     sc.add(this.hero.group);
     const look = this.costume ? this.costume.color : this.heroDef.color;
@@ -716,6 +716,7 @@ export class Mission {
     BFX.updateDebris(this, dt);
     BFX.updateEssences(this, dt);
     this.warn.update(dt);
+    this.updateBastion(dt);
     this.updateShots(dt);
     this.endShots();
     this.updateEBullets(dt);
@@ -1745,8 +1746,56 @@ export class Mission {
       this.app.flash(0.35);
       this.app.ui.banner('CRYSTAL GRID', '', 1.2);
       this.app.sfx.play('flash');
-    } else this.solarFlash(false);
+    } else if (this.heroDef.ult === 'tide') this.tidalSong();
+    else if (this.heroDef.ult === 'bastion') this.sunBastion();
+    else this.solarFlash(false);
     return true;
+  }
+
+  // Sera's song: a wave of sea-light rolls out, throws every foe near her back, and the cold of
+  // it slows them all to a crawl for a few seconds
+  tidalSong() {
+    this.src = 'ult';
+    const P = this.player, R = 15;
+    for (const e of this.query(P.x, P.z, R).slice()) {
+      if (e.dead) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+      e.kx += (dx / d) * 22;
+      e.kz += (dz / d) * 22;
+      this.hit(e, 55 * this.stats.dmg, 0, 0);
+    }
+    if (this.boss && this.boss.active && Math.hypot(this.boss.x - P.x, this.boss.z - P.z) < R + this.boss.r) this.hitBoss(160);
+    this.powers.stasis = Math.max(this.powers.stasis || 0, 4);
+    for (let i = 0; i < 3; i++) setTimeout(() => this.rings.spawn(this.player.x, this.player.z, R * (0.55 + i * 0.25), i === 1 ? 0xffffff : 0x5ff0d0, 0.7), i * 120);
+    this.particles.burst(P.x, 1.2, P.z, 0x5ff0d0, 70, 16, 0.2, 1, 3);
+    this.shake = Math.max(this.shake, 0.7);
+    this.app.flash(0.35);
+    this.app.ui.banner('TIDAL SONG', 'Every foe slows to a crawl', 1.3);
+    this.app.sfx.play('flash');
+  }
+
+  // Kael's bastion: for a few seconds nothing can hurt him, and sunfire pulses out all round him
+  sunBastion() {
+    this.src = 'ult';
+    this.powers.shield = Math.max(this.powers.shield || 0, 5);
+    this.bastionT = 5;
+    this.bastionTick = 0;
+    this.app.flash(0.3);
+    this.app.ui.banner('SUN BASTION', 'Untouchable · sunfire burns all round you', 1.3);
+    this.app.sfx.play('flash');
+  }
+  updateBastion(dt) {
+    if (!(this.bastionT > 0)) return;
+    this.bastionT -= dt;
+    this.bastionTick -= dt;
+    if (this.bastionTick <= 0 && this.phase === 'play') {
+      this.bastionTick = 0.45;
+      const P = this.player;
+      this.src = 'ult';
+      this.doPulse(P.x, P.z, 6.5, 26 * this.stats.dmg, 0xffb347);
+      if (this.boss && this.boss.active && Math.hypot(this.boss.x - P.x, this.boss.z - P.z) < 6.5 + this.boss.r) this.hitBoss(26);
+      this.particles.burst(P.x, 0.6, P.z, 0xffb347, 14, 7, 0.14, 0.5, 2);
+    }
   }
 
   solarFlash(intro) {
@@ -2812,7 +2861,7 @@ export class Mission {
 
   // your Shadow's body: your own hero, cast in dark violet glass
   makeShadow() {
-    const H = this.heroDef.id === 'oru' ? Models.makeOru() : Models.makeLyra();
+    const H = (Models.HERO_MODELS[this.heroDef.id] || Models.makeLyra)();
     const violet = new THREE.Color(0x2a1048);
     H.group.traverse((o) => {
       if (!o.isMesh || o.userData.outline) return;

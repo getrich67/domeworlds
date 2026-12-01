@@ -527,6 +527,20 @@ export function makeOru(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, ...costumeExtra(cos, body, P.glow ?? 0xb48cff) } };
 }
 
+// Sera, the Tide Singer: a slender singer of the Sirian tides, sea-green and silver, with
+// wings of sea-light
+export function makeSera(cos = null) {
+  return makeLyra(cos || { pal: { armor: 0x4fc8b8, gold: 0xcfe8ff, hair: 0x23407a, suit: 0x0c2a36, cape: 0x1fb8a8, glow: 0x5ff0d0, gglow: 0x9ff6ff }, extra: 'wings' });
+}
+
+// Kael, the Sun Warden: a heavy warden of the old sun temples, bronze and gold, crowned in light
+export function makeKael(cos = null) {
+  return makeOru(cos || { pal: { obs: 0x5a3d22, stone: 0xb8894a, gold: 0xffd27a, glow: 0xffb347, gglow: 0xffe08a }, extra: 'crown' });
+}
+
+// every hero's model by id
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael };
+
 export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
   const p = H.parts;
   const run = Math.min(1, move);

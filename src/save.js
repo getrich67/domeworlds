@@ -156,7 +156,8 @@ function rubySpent(s) {
   for (const c of s.costumes) if (COSTUMES[c] && COSTUMES[c].price) w += COSTUMES[c].price;
   for (const h of s.heroes) {
     const H = HEROES[h];
-    if (H && H.price && !(H.unlock && (s.stars[H.unlock.mission] || 0) > 0)) w += H.price;
+    const earned = H && H.unlock && ((H.unlock.mission && (s.stars[H.unlock.mission] || 0) > 0) || (H.unlock.goal && s.goals.includes(H.unlock.goal)));
+    if (H && H.price && !earned) w += H.price;
   }
   return w;
 }

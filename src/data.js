@@ -17,6 +17,22 @@ export const HEROES = {
     unlock: { mission: 'E1', text: 'Clear "Giza at Night"' },
     price: 150, // or bought with rubies
   },
+  sera: {
+    id: 'sera', name: 'Sera', title: 'Tide Singer', color: '#5ff0d0',
+    desc: 'A singer of the Sirian tides. Quick and frail; her songs slow and chill whatever they touch.',
+    hp: 85, speed: 7.7, start: { bolt: 1, frost: 1 },
+    ult: 'tide', ultName: 'TIDAL<br>SONG', ultLabel: 'Tidal Song',
+    unlock: { goal: 'heroSera', text: 'Defeat 5 bosses' },
+    price: 200,
+  },
+  kael: {
+    id: 'kael', name: 'Kael', title: 'Sun Warden', color: '#ffb347',
+    desc: 'A warden of the old sun temples. Slow and very hard to break; sunfire burns all round him.',
+    hp: 165, speed: 5.9, start: { halo: 1, pulse: 1 },
+    ult: 'bastion', ultName: 'SUN<br>BASTION', ultLabel: 'Sun Bastion',
+    unlock: { goal: 'heroKael', text: 'Win 10 stages' },
+    price: 250,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -95,6 +111,9 @@ export const GOALS = [
   G('solved3', 'Sanctum Keeper', 'Solve 3 sanctums', 'solved', 3, { rubies: 8 }),
   G('hard1', 'Hardened', 'Win a stage on Hard', 'hard', 1, { crystals: 200 }),
   G('night1', 'Nightmare Walker', 'Win a stage on Nightmare', 'nightmare', 1, { rubies: 10 }),
+  // new heroes join through goals (or rubies in the Store)
+  G('heroSera', 'Tide Call', 'Defeat 5 bosses', 'bosses', 5, { hero: 'sera' }),
+  G('heroKael', 'Sun Oath', 'Win 10 stages', 'wins', 10, { hero: 'kael' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
   // challenges
   G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),

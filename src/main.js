@@ -39,6 +39,8 @@ class App {
     this.save = Save.load();
     // goals arrive: what was already done counts, and old players keep every weapon
     this.preGoals = Goals.init(this.save);
+    // goals added since the last visit that are already met (a new hero, say) are paid now
+    this.preGoals.push(...Goals.check(this.save));
     if (this.preGoals.length) Save.save();
     // anonymous play statistics (see telemetry.js): before the first run, so a new player counts as new
     Tel.start(this.save);
@@ -618,6 +620,7 @@ class App {
     S.rubies += rub;
     // goals: add the run to the lifetime tallies, then pay every goal now met
     Goals.addRun(S, r, M, rub);
+    const heroesBefore = [...S.heroes]; // goals can bring new heroes too
     const goalsDone = Goals.check(S);
     for (const g of goalsDone) if (g.reward.rubies) rub += g.reward.rubies;
     openWorlds(S.stars);
@@ -626,13 +629,10 @@ class App {
     if (r.won && !M.mode) S.diffs[r.id] = Math.max(S.diffs[r.id] || 0, (r.diff || 0) + 1);
     const newDiff = this.maxDiff(r.id) > prevDiff ? ['', 'HARD', 'NIGHTMARE'][this.maxDiff(r.id)] : '';
     if (this.mission.opts.surge) S.seenIntro = true;
-    const unlocked = [];
     for (const h of Object.values(HEROES)) {
-      if (h.unlock && !S.heroes.includes(h.id) && (S.stars[h.unlock.mission] || 0) > 0) {
-        S.heroes.push(h.id);
-        unlocked.push(h);
-      }
+      if (h.unlock && h.unlock.mission && !S.heroes.includes(h.id) && (S.stars[h.unlock.mission] || 0) > 0) S.heroes.push(h.id);
     }
+    const unlocked = S.heroes.filter((id) => !heroesBefore.includes(id)).map((id) => HEROES[id]);
     S.lastSeen = Date.now();
     Save.save();
     const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode);
