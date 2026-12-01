@@ -16,6 +16,7 @@ export const ESSENCE = {
   queen: { name: 'Mother soul', c: 0xffb84a, c2: 0xffe8b0, form: 'wings' },
   sentinel: { name: 'Solar spark', c: 0xffd27a, c2: 0xffffff, form: 'star' },
   shadow: { name: 'Your reflection', c: 0xb070ff, c2: 0xeadcff, form: 'wisp' },
+  overseer: { name: 'The Overseer’s mind', c: 0x8ff6ff, c2: 0xffffff, form: 'star' },
 };
 
 // ------------------------------------------------------------------ the duel ring
