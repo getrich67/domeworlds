@@ -9,6 +9,14 @@ import { Twists } from './twists.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
+// the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
+const SIGIL = [
+  { name: 'Spark', c: 0x6fe7ff },
+  { name: 'Awakened', c: 0x5dffc0 },
+  { name: 'Radiant', c: 0xffd27a },
+  { name: 'Ascendant', c: 0xd08cff },
+  { name: 'Godlike', c: 0xfff2c0 },
+];
 // the dash: how long it lasts, how fast it goes, how long until the next one
 const DASH_TIME = 0.17, DASH_SPEED = 27, DASH_COOLDOWN = 1.6;
 // the jump: a leap over the swarm (untouchable in the air, still steerable); the landing
@@ -88,6 +96,7 @@ export class Mission {
     this.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view] || 1;
     this.blink = 0;
     this.vacuum = false;
+    this._sigC = new THREE.Color();
     const ark = app.save.ark;
     this.base = {
       maxHp: (this.heroDef.hp + ark.hp * 10) * (1 + (this.cpow.hp || 0)),
@@ -214,6 +223,7 @@ export class Mission {
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(this.heroDef.color, 1.25), transparent: true, opacity: 0.85, depthWrite: false }));
       ring.position.y = 0.02;
       this.pool.add(shade, ring);
+      this.buildSigil(ring);
     }
     sc.add(this.pool);
 
@@ -3788,6 +3798,119 @@ export class Mission {
     this.app.ui.cine(false);
   }
 
+  // ---------------------------------------------------------------- the hero's sigil
+  // The circles of light under the hero grow with their power: new shapes and a new colour
+  // at each stage (level, evolutions, God Mode)
+  buildSigil(baseRing) {
+    const flat = (geo) => geo.rotateX(-Math.PI / 2);
+    const matA = new THREE.MeshBasicMaterial({ color: glow(this.heroDef.color, 1.4), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const matB = matA.clone();
+    matB.opacity = 0.55;
+    const G = new THREE.Group();
+    G.position.y = 0.03;
+    const add = (parent, geo, mat, y = 0) => {
+      const m = new THREE.Mesh(flat(geo), mat);
+      m.position.y = y;
+      parent.add(m);
+      return m;
+    };
+    const part = (name) => {
+      const g = new THREE.Group();
+      g.visible = false;
+      g.name = name;
+      G.add(g);
+      return g;
+    };
+    // Awakened: a second ring and four compass points that turn
+    const compass = part('compass');
+    add(compass, new THREE.RingGeometry(1.42, 1.48, 64), matA);
+    for (let i = 0; i < 4; i++) {
+      const tri = add(compass, new THREE.CircleGeometry(0.16, 3), matA, 0.01);
+      const a = (i / 4) * TAU;
+      tri.position.set(Math.cos(a) * 1.62, 0.01, Math.sin(a) * 1.62);
+      tri.rotation.y = -a;
+    }
+    // Radiant: a hexagram turning the other way, and eight small points
+    const hexa = part('hexa');
+    for (let i = 0; i < 2; i++) add(hexa, new THREE.RingGeometry(1.24, 1.31, 3, 1, i * Math.PI), matA, 0.005 * i);
+    for (let i = 0; i < 8; i++) {
+      const dot = add(hexa, new THREE.CircleGeometry(0.06, 10), matB, 0.01);
+      const a = (i / 8) * TAU + 0.2;
+      dot.position.set(Math.cos(a) * 1.84, 0.01, Math.sin(a) * 1.84);
+    }
+    // Ascendant: an eight-pointed star and a dashed outer ring
+    const star = part('star');
+    for (let i = 0; i < 2; i++) add(star, new THREE.RingGeometry(1.72, 1.78, 4, 1, i * Math.PI * 0.25), matA, 0.004 * i);
+    for (let i = 0; i < 16; i++) add(star, new THREE.RingGeometry(2.0, 2.07, 6, 1, (i / 16) * TAU, TAU / 32), matB);
+    // Godlike: sixteen rays of a sun
+    const rays = part('rays');
+    {
+      const pos = [];
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU, w = i % 2 ? 0.05 : 0.08, r0 = 2.2, r1 = i % 2 ? 2.7 : 3.05;
+        const ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
+        pos.push(ca * r0 + px * w, 0, sa * r0 + pz * w, ca * r1, 0, sa * r1, ca * r0 - px * w, 0, sa * r0 - pz * w);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const m = new THREE.Mesh(geo, matB);
+      rays.add(m);
+    }
+    this.pool.add(G);
+    this.sigil = { G, matA, matB, baseRing, compass, hexa, star, rays, stage: 0, glowT: 0 };
+    this.setSigilStage(1, true);
+  }
+
+  sigilStage() {
+    if (this.godMode) return 5;
+    const L = this.level, E = this.evolutions;
+    return L >= 16 || E >= 2 ? 4 : L >= 10 || E >= 1 ? 3 : L >= 5 ? 2 : 1;
+  }
+
+  setSigilStage(n, quiet) {
+    const S = this.sigil;
+    S.stage = n;
+    const st = SIGIL[n - 1];
+    S.col = new THREE.Color(n === 1 ? (this.costume ? this.costume.color : this.heroDef.color) : st.c);
+    S.compass.visible = n >= 2;
+    S.hexa.visible = n >= 3;
+    S.star.visible = n >= 4;
+    S.rays.visible = n >= 5;
+    if (quiet) return;
+    // the new stage rises from the ground in its colour
+    const P = this.player, hex = S.col.getHex();
+    S.glowT = 1;
+    this.rings.spawn(P.x, P.z, 3.6, hex, 0.6);
+    this.rings.spawn(P.x, P.z, 2, 0xffffff, 0.4);
+    this.particles.burst(P.x, 0.4, P.z, hex, 30, 6, 0.14, 0.8, 4);
+    this.app.sfx.play('rare');
+    if (n < 5) this.app.ui.autoGain(`<b>✦</b> Your light grows <em>${st.name}</em>`, '#' + S.col.getHexString());
+  }
+
+  updateSigil(dt) {
+    const S = this.sigil;
+    if (!S) return;
+    const n = this.sigilStage();
+    if (n !== S.stage && this.phase === 'play') this.setSigilStage(n, false);
+    const t = this.clock, dead = this.player.dead;
+    S.glowT = Math.max(0, S.glowT - dt * 0.8);
+    // its colour (God Mode cycles through the spectrum), brighter for a moment after it grows
+    const c = S.stage >= 5 ? this._sigC.setHSL((t * 0.08) % 1, 0.75, 0.72) : this._sigC.copy(S.col);
+    const k = 1.25 + S.glowT * 1.6 + (S.stage >= 5 ? Math.sin(t * 4) * 0.25 : 0);
+    S.matA.color.copy(c).multiplyScalar(k);
+    S.matB.color.copy(c).multiplyScalar(k * 0.9);
+    S.matA.opacity = dead ? 0.2 : 0.85;
+    S.matB.opacity = dead ? 0.12 : 0.55 + Math.sin(t * 3) * 0.1;
+    S.baseRing.material.color.copy(c).multiplyScalar(1.25 + S.glowT);
+    if (this.hero.parts.ring) this.hero.parts.ring.material.color.copy(c).multiplyScalar(1.4);
+    this.pool.material.color.copy(c).multiplyScalar(0.32 + S.glowT * 0.3);
+    S.compass.rotation.y = t * 0.35;
+    S.hexa.rotation.y = -t * 0.22;
+    S.star.rotation.y = t * 0.12;
+    S.rays.rotation.y = -t * 0.08;
+    S.rays.scale.setScalar(1 + Math.sin(t * 2.4) * 0.05);
+  }
+
   // a quick camera punch: positive pulls in, negative pushes out
   kick(a) {
     if (Math.abs(a) > Math.abs(this.camPunch)) this.camPunch = a;
@@ -3854,6 +3977,7 @@ export class Mission {
     H.group.rotation.y = P.yaw;
     this.pool.position.set(P.x, 0.06, P.z);
     this.pool.material.opacity = P.dead ? 0.2 : 0.85 + Math.sin(this.clock * 3) * 0.15;
+    this.updateSigil(dt);
     Models.animateHero(H, this.clock, P.moving, dt, P.dead, this.blink > 0, P.lean || 0);
     if (this.godAura) {
       // the God Mode aura follows the hero: a turning floor ring, a floating halo, a pillar of light
