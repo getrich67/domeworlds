@@ -1021,7 +1021,9 @@ class App {
       B3: 'Maldek is at rest: its dead are free, and the Remnant sits with the Alliance',
     }[r.id];
     if (unlocked.length) {
-      setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>, a ${unlocked[0].lineage}`, 4), 600);
+      // (the hero this very stage frees, if several unlock at once)
+      const H = unlocked.find((h) => h.unlock && h.unlock.mission === r.id) || unlocked[0];
+      setTimeout(() => this.ui.toast(`New hero unlocked: <b>${H.name}, ${H.title}</b>, a ${H.lineage}`, 4), 600);
       if (firstClear && freedNote && Object.values(LIBERATED_BY).includes(r.id)) setTimeout(() => this.ui.toast(freedNote, 4.5), 4900);
     } else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free. On the far side of the <b>Moon</b>, the Greys wake', 4.5), 600);

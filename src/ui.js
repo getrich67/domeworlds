@@ -1988,12 +1988,14 @@ export class UI {
   }
 
   // ------------------------------------------------------------ what's new
-  // The newest update (from Settings: the last three). Each line can open what it names.
+  // Every update the player has not seen yet (at most three; from Settings: the last three). Each line
+  // can open what it names.
   openNews(all) {
     const app = this.app, S = app.save;
     const web = !document.body.classList.contains('portal');
     const when = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-    $('newsBody').innerHTML = NEWS.slice(0, all ? 3 : 1).map((e) => `<div class="wnwhen">${esc(when(e.day))}</div>`
+    const unseen = NEWS.filter((e) => e.n > (S.newsSeen || 0)).length;
+    $('newsBody').innerHTML = NEWS.slice(0, all ? 3 : Math.min(3, Math.max(1, unseen))).map((e) => `<div class="wnwhen">${esc(when(e.day))}</div>`
       + e.items.filter((it) => web || !it.web).map((it) => `<div class="wnrow"><i>${it.icon}</i><p>${it.text}</p>${it.go ? `<button class="btn small" data-go="${esc(it.go)}">Show me</button>` : ''}</div>`).join('')).join('');
     $('newsBody').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => this.newsGo(b.dataset.go)));
     S.newsSeen = Math.max(S.newsSeen || 0, NEWS[0].n);

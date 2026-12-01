@@ -3708,7 +3708,8 @@ export class Mission {
     }
     if (A) {
       A.t += dt;
-      if (A.t >= A.warm && A.t < A.warm + A.dur && !P.dead && d < A.r && this.phase === 'play') {
+      // (it draws the hero to its feet, not into its body)
+      if (A.t >= A.warm && A.t < A.warm + A.dur && !P.dead && d < A.r && d > B.r + 1 && this.phase === 'play') {
         // the pull: toward its heart, stronger the nearer
         const f = A.force * (0.55 + 0.45 * (1 - d / A.r));
         P.x -= (dx / d) * f * dt;

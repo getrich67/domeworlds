@@ -524,13 +524,17 @@ export function decorShardbelt(scene, R, obs, avoid, { freeSpot, placeProp }) {
   });
 
   // shards of the world drifting round the edge, tumbling slowly
+  // (in a group of their own: the arena makes every mesh set straight in the scene cast shadows, and
+  // these are far off)
   const rockMat = new THREE.MeshStandardMaterial({ color: ROCK, roughness: 0.9, flatShading: true });
+  const rockG = new THREE.Group();
+  scene.add(rockG);
   const rocks = [];
   for (let i = 0; i < 26; i++) {
     const s = rand(1.2, i < 6 ? 7 : 3.6), m = new THREE.Mesh(rockGeo(s), rockMat);
     const a = (i / 26) * TAU + rand(-0.1, 0.1), d = rand(R + 14, R + 70);
     m.position.set(Math.cos(a) * d, rand(-14, 12), Math.sin(a) * d);
-    scene.add(m);
+    rockG.add(m);
     rocks.push({ m, a, d, y: m.position.y, spin: [rand(-0.2, 0.2), rand(-0.2, 0.2)], ph: rand(0, TAU), orbit: rand(0.004, 0.012) });
   }
   anim.push((dt, t) => {
