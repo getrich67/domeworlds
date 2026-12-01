@@ -1,27 +1,40 @@
 // The special stages play by rules found nowhere else (data.js: CS, SH).
-//  - The Event Horizon (inside Sol): a black sun at the heart of the arena pulls at everything.
-//    Lure the swarm into it (every foe it swallows counts, and its light comes back to you), never
-//    follow them in, and when it has drunk enough it wakes: it sends out rings of night that you
-//    must jump, until it sleeps again.
+//  - The black sun (inside Sol): a black sun at the heart of the arena pulls at everything. Feed
+//    it the swarm (lure foes in, or bring them down on its glowing disk), never follow them in,
+//    and when it wakes it sends out rings of night that you must jump.
 //  - The Photon Storm (inside the dome's sun): photons are born on the plasma floor. Gather them
 //    while flares of plasma rake the floor in long lines (they burn foes as well as you).
+//  - The Event Horizon (SH) is a journey between the two: feed the black sun until a black hole
+//    opens, fall through it into the central sun and gather its photons, then a white hole carries
+//    you home to Sol, which wakes.
 // The mission asks its rule every frame: update, pull (hero and foes), check, text, progress.
 import * as THREE from 'three';
-import { ENEMIES } from './data.js';
+import { ENEMIES, MISSIONS } from './data.js';
 import { TAU, clamp, rand, glow, softDot, fmtTime } from './util.js';
 
 export function makeSpecial(m) {
   const t = m.def.obj.type;
+  if (t === 'cycle') return new LightCycle(m);
   if (t === 'horizon') return new Horizon(m);
   if (t === 'photons') return new PhotonStorm(m);
   return null;
 }
 
-// ------------------------------------------------------------------ the Event Horizon
+// take a group (and everything in it) off the scene for good
+function drop(scene, g) {
+  scene.remove(g);
+  g.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose(); // (their textures are shared, so they stay)
+  });
+}
+
+// ------------------------------------------------------------------ the black sun
+// o: need (foes to feed), wake (seconds awake), onFed (instead of waking), wakeNow
 class Horizon {
-  constructor(m) {
+  constructor(m, o = {}) {
     this.m = m;
-    this.o = m.def.obj;
+    this.o = { ...m.def.obj, ...o };
     this.R = 2.6; // the event horizon
     this.fed = 0;
     this.waking = false;
@@ -31,6 +44,14 @@ class Horizon {
     this.burnT = 0;
     this.glowK = 0;
     this.build();
+    if (this.o.wakeNow) this.wake();
+  }
+
+  dispose() {
+    const sc = this.m.scene;
+    drop(sc, this.g);
+    for (const w of this.wavePool) drop(sc, w);
+    this.m.noSpawn = false;
   }
 
   build() {
@@ -229,15 +250,23 @@ class Horizon {
 
   check() {
     const m = this.m;
-    if (!this.waking && this.fed >= this.o.need && m.phase === 'play') {
-      this.waking = true;
-      this.waveT = 2.5;
-      m.noSpawn = true;
-      m.app.ui.banner('THE BLACK SUN WAKES', 'Jump its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6);
-      m.app.sfx.play('boss');
-      m.app.flash(0.4);
-      m.rings.spawn(0, 0, 9, 0xb48cff, 0.8);
+    if (!this.waking && !this.fedDone && this.fed >= this.o.need && m.phase === 'play') {
+      if (this.o.onFed) {
+        this.fedDone = true;
+        this.o.onFed();
+      } else this.wake();
     }
+  }
+
+  wake() {
+    const m = this.m;
+    this.waking = true;
+    this.waveT = 2.5;
+    m.noSpawn = true;
+    m.app.ui.banner('THE BLACK SUN WAKES', 'Jump its rings of night · hold on for ' + this.o.wake + ' seconds', 2.6);
+    m.app.sfx.play('boss');
+    m.app.flash(0.4);
+    m.rings.spawn(0, 0, 9, 0xb48cff, 0.8);
   }
 
   text() {
@@ -262,10 +291,11 @@ class Horizon {
 }
 
 // ------------------------------------------------------------------ the Photon Storm
+// o: need (photons), onDone (instead of winning)
 class PhotonStorm {
-  constructor(m) {
+  constructor(m, o = {}) {
     this.m = m;
-    this.o = m.def.obj;
+    this.o = { ...m.def.obj, ...o };
     this.got = 0;
     this.photons = [];
     this.spawnT = 0.5;
@@ -312,6 +342,13 @@ class PhotonStorm {
           vec3 c = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.95, 0.8), core * core);
           gl_FragColor = vec4(c * flick * 1.6, core * uK); }`,
     });
+  }
+
+  dispose() {
+    const sc = this.m.scene;
+    for (const s of this.pool) drop(sc, s.g);
+    drop(sc, this.arrow);
+    for (const F of this.flares) if (F.mesh) drop(sc, F.mesh);
   }
 
   spawnPhoton() {
@@ -373,7 +410,7 @@ class PhotonStorm {
     const m = this.m, P = m.player;
     if (m.phase === 'play') {
       this.spawnT -= dt;
-      if (this.spawnT <= 0 && this.photons.length < 5) {
+      if (this.spawnT <= 0 && this.photons.length < 5 && !this.finished) {
         this.spawnT = 1.5;
         this.spawnPhoton();
       }
@@ -433,7 +470,7 @@ class PhotonStorm {
         best = p;
       }
     }
-    this.arrow.visible = !!best && bd > 4 && m.phase === 'play' && !P.dead;
+    this.arrow.visible = !!best && bd > 4 && m.phase === 'play' && !P.dead && !this.finished;
     if (this.arrow.visible) {
       const ang = Math.atan2(best.x - P.x, best.z - P.z);
       this.arrow.position.set(P.x + Math.sin(ang) * 2.4, 0.12, P.z + Math.cos(ang) * 2.4);
@@ -444,14 +481,202 @@ class PhotonStorm {
   }
 
   check() {
-    if (this.got >= this.o.need && this.m.phase === 'play') this.m.win();
+    if (this.finished || this.got < this.o.need || this.m.phase !== 'play') return;
+    if (this.o.onDone) {
+      this.finished = true;
+      this.o.onDone();
+    } else this.m.win();
   }
 
   text() {
-    return `GATHER PHOTONS  ${this.got}/${this.o.need}   ⏱ ${fmtTime(this.m.t)}`;
+    return `GATHER PHOTONS  ${this.got}/${this.o.need}` + (this.o.onDone ? '' : `   ⏱ ${fmtTime(this.m.t)}`);
   }
 
   progress() {
     return { label: `Gathered ${this.got} of ${this.o.need} photons`, v: clamp(this.got / this.o.need, 0, 1) };
+  }
+}
+
+// ------------------------------------------------------------------ portals between the suns
+// A black hole (dark heart, violet rim, matter spiralling in) or a white hole (light pouring out
+// of a gold-white heart): a disk on the ground, a column of light over it so it is seen from afar.
+class Portal {
+  constructor(m, kind, x, z) {
+    this.m = m;
+    this.kind = kind;
+    this.x = x;
+    this.z = z;
+    const white = kind === 'white';
+    const g = (this.g = new THREE.Group());
+    g.position.set(x, 0, z);
+    m.scene.add(g);
+    const look = white
+      ? 'vec3 c = vec3(1.0, 0.93, 0.75) * (smoothstep(0.5, 0.0, r) * 1.4 + arms * 0.7 + rim); float al = clamp(smoothstep(1.0, 0.6, r) * (0.5 + arms * 0.5) + rim, 0.0, 1.0);'
+      : 'float hole = smoothstep(0.42, 0.34, r); vec3 c = mix(vec3(0.55, 0.3, 1.0) * (arms * 1.2 + rim * 2.0), vec3(0.0), hole); float al = clamp(hole + (arms * 0.7 + rim) * smoothstep(1.0, 0.5, r), 0.0, 1.0);';
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: white ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: { uTime: { value: 0 }, uK: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform float uK; varying vec2 vP;
+        void main(){
+          float r = length(vP) / 2.6, a = atan(vP.y, vP.x);
+          float sw = sin(a * 4.0 + log(max(r, 0.02)) * 6.0 ${white ? '+' : '-'} uTime * 3.0);
+          float arms = smoothstep(0.0, 1.0, sw) * (1.0 - r);
+          float rim = exp(-pow((r - 0.42) * 9.0, 2.0));
+          ${look}
+          gl_FragColor = vec4(c, al * uK);
+        }`,
+    });
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(2.6, 64).rotateX(-Math.PI / 2), this.mat);
+    disk.position.y = 0.1;
+    g.add(disk);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.4, 16, 24, 1, true).translate(0, 8, 0), new THREE.MeshBasicMaterial({
+      color: white ? glow(0xfff0c8, 1.2) : glow(0x9a6aff, 1.1), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    g.add(this.beam);
+    this.t = 0;
+  }
+
+  update(dt) {
+    const m = this.m, k = Math.min(1, (this.t += dt) / 0.8), white = this.kind === 'white';
+    this.mat.uniforms.uTime.value = m.clock;
+    this.mat.uniforms.uK.value = k;
+    this.beam.material.opacity = k * (0.18 + Math.sin(m.clock * 3) * 0.05);
+    this.g.scale.setScalar(0.4 + k * 0.6);
+    // dust drawn in (black) or poured out (white)
+    if (Math.random() < 0.5) {
+      const a = rand(0, TAU), r = white ? 0.4 : 3.2;
+      m.particles.burst(this.x + Math.cos(a) * r, 0.4, this.z + Math.sin(a) * r, white ? 0xfff0c8 : 0xb48cff, 1, white ? 2 : 0.5, 0.1, 0.6, white ? 2 : 0.3);
+    }
+  }
+
+  dispose() {
+    drop(this.m.scene, this.g);
+  }
+}
+
+// ------------------------------------------------------------------ the Event Horizon: Sol, the sun, Sol
+class LightCycle {
+  constructor(m) {
+    this.m = m;
+    this.o = m.def.obj;
+    this.step = 0; // 0 feeding Sol · 1 the black hole is open · 2 in the sun · 3 the white hole is open · 4 Sol awake
+    this.act = new Horizon(m, { need: this.o.feed, onFed: () => this.openPortal('black') });
+    this.portal = null;
+    // the arrow at the hero's feet, toward an open portal
+    const ag = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.6), new THREE.Vector2(0.36, 0), new THREE.Vector2(0.13, 0.07), new THREE.Vector2(0, -0.05), new THREE.Vector2(-0.13, 0.07), new THREE.Vector2(-0.36, 0)]));
+    ag.rotateX(Math.PI / 2);
+    this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: glow(0xd8c0ff, 2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.arrow.visible = false;
+    m.scene.add(this.arrow);
+  }
+
+  get R() {
+    return this.act && this.act.R;
+  }
+
+  openPortal(kind) {
+    const m = this.m, P = m.player;
+    this.step++;
+    // a little way off from the hero, well inside the arena (and clear of Sol's horizon)
+    let x = 0, z = 0;
+    for (let tries = 0; tries < 40; tries++) {
+      const a = rand(0, TAU), d = rand(10, 14);
+      x = P.x + Math.cos(a) * d;
+      z = P.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) < 30 && Math.hypot(x, z) > 8) break;
+    }
+    this.portal = new Portal(m, kind, x, z);
+    const black = kind === 'black';
+    this.arrow.material.color.copy(black ? glow(0xd8c0ff, 2) : glow(0xfff0c8, 2));
+    m.app.ui.banner(black ? 'A BLACK HOLE OPENS' : 'A WHITE HOLE OPENS', black ? 'Step into it: it falls into the central sun' : 'Step into it: it carries you home to Sol', 2.6);
+    m.app.sfx.play('portal');
+    m.rings.spawn(x, z, 6, black ? 0xb48cff : 0xfff0c8, 0.6);
+  }
+
+  // through the portal: into the other realm, and the next act
+  enter() {
+    const m = this.m, P = m.player, black = this.portal.kind === 'black';
+    this.portal.dispose();
+    this.portal = null;
+    this.act.dispose();
+    m.app.ui.warp();
+    m.app.flash(0.9);
+    m.app.sfx.play('warp');
+    P.invuln = Math.max(P.invuln, 2.2);
+    m.shiftRealm(black ? 'plasma' : 'blacksun');
+    if (black) {
+      // inside the central sun: its own swarm, its photons, its flares; the hero burns gold
+      P.x = 0;
+      P.z = 0;
+      m.wavesOverride = MISSIONS.CS.waves;
+      m.setForm('solar');
+      this.step = 2;
+      this.act = new PhotonStorm(m, { need: this.o.photons, onDone: () => this.openPortal('white') });
+      m.app.ui.banner('INSIDE THE CENTRAL SUN', `Gather ${this.o.photons} photons · a white hole will carry you home`, 2.8);
+    } else {
+      // home in Sol: it wakes at once
+      P.x = 0;
+      P.z = 16;
+      m.wavesOverride = null;
+      m.setForm('eclipse');
+      this.step = 4;
+      this.act = new Horizon(m, { wake: this.o.wake, wakeNow: true });
+    }
+  }
+
+  pullPlayer(P, dt) {
+    if (this.act.pullPlayer) this.act.pullPlayer(P, dt);
+  }
+
+  pullFoe(e, dt) {
+    if (this.act.pullFoe) this.act.pullFoe(e, dt);
+  }
+
+  onKill(e) {
+    if (this.act.onKill) this.act.onKill(e);
+  }
+
+  onRevive() {
+    if (this.act.onRevive) this.act.onRevive();
+  }
+
+  update(dt) {
+    const m = this.m, P = m.player;
+    this.act.update(dt);
+    const T = this.portal;
+    if (T) {
+      T.update(dt);
+      const d = Math.hypot(P.x - T.x, P.z - T.z);
+      if (d < 1.9 && m.phase === 'play' && !P.dead) this.enter();
+      else {
+        this.arrow.visible = d > 4 && m.phase === 'play' && !P.dead;
+        if (this.arrow.visible) {
+          const ang = Math.atan2(T.x - P.x, T.z - P.z);
+          this.arrow.position.set(P.x + Math.sin(ang) * 2.4, 0.12, P.z + Math.cos(ang) * 2.4);
+          this.arrow.rotation.y = ang;
+          this.arrow.scale.setScalar(1.1 + Math.sin(m.clock * 6) * 0.12);
+        }
+      }
+    } else this.arrow.visible = false;
+  }
+
+  check() {
+    this.act.check();
+  }
+
+  text() {
+    if (this.step === 1) return 'STEP INTO THE BLACK HOLE';
+    if (this.step === 3) return 'STEP INTO THE WHITE HOLE';
+    return this.act.text();
+  }
+
+  progress() {
+    const a = this.act.progress();
+    const base = [0, 0.33, 0.33, 0.66, 0.66][this.step], span = this.step % 2 === 0 ? 0.33 : 0;
+    const label = ['In Sol: ', 'At the black hole · ', 'In the central sun: ', 'At the white hole · ', 'Home in Sol: '][this.step] + a.label;
+    const k = this.step === 4 ? (a.v - 0.75) / 0.25 : this.step === 0 ? a.v / 0.75 : a.v;
+    return { label, v: Math.min(1, base + span * clamp(k, 0, 1)) };
   }
 }

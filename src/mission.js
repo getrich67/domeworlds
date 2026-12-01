@@ -223,7 +223,8 @@ export class Mission {
     sc.background = new THREE.Color(th.sky);
     sc.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
     // softer fill + stronger key light = more shape and contrast
-    sc.add(new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 0.75));
+    this.hemi = new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 0.75);
+    sc.add(this.hemi);
     const sun = new THREE.DirectionalLight(th.sun[0], th.sun[1] * 1.35);
     sun.position.set(-8, 16, 6);
     sun.shadow.mapSize.set(2048, 2048);
@@ -242,7 +243,10 @@ export class Mission {
     const avoid = [...(this.def.portals || []).flat(), ...(O.vents || []), ...path, ...(this.def.start ? [this.def.start] : [])];
     for (let i = 1; i < path.length; i++) for (const k of [0.33, 0.66]) avoid.push([path[i - 1][0] + (path[i][0] - path[i - 1][0]) * k, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * k]);
     if (this.def.start && path.length) avoid.push([(this.def.start[0] + path[0][0]) / 2, (this.def.start[1] + path[0][1]) / 2]);
-    this.arena = Models.buildArena(sc, th, ARENA_R, avoid);
+    // the arena lives in a group of its own, so a portal can carry the stage into another realm
+    this.arenaRoot = new THREE.Group();
+    sc.add(this.arenaRoot);
+    this.arena = Models.buildArena(this.arenaRoot, th, ARENA_R, avoid);
     this.obstacles = this.arena.obstacles;
     if (th.decor === 'moon') Lum.earthInTheSky(sc, earthMapCanvas(512, true));
 
@@ -624,6 +628,45 @@ export class Mission {
       this.runDone = true;
       this.app.ui.banner("THE CANYON'S END", 'Something vast stirs in the dust', 1.8);
     }
+  }
+
+  // the hero's ascended form changes with the realm (Solar in the central sun, Eclipse in Sol)
+  setForm(form) {
+    const f = this.hero.parts.form;
+    if (f) {
+      if (f.kind === form) return;
+      f.g.userData.off = true;
+    }
+    Models.ascend(this.hero, form);
+    this.particles.burst(this.player.x, 1.2, this.player.z, form === 'solar' ? 0xffd27a : 0xb48cff, 30, 6, 0.14, 0.7, 3);
+  }
+
+  // through a portal into another realm, mid-stage (the Event Horizon's journey between the suns):
+  // the arena is rebuilt round the hero in the new realm's look. The hero keeps everything (level,
+  // weapons, health); the swarm, its shots and the gems on the ground stay behind.
+  shiftRealm(key) {
+    const th = (this.theme = THEMES[key]), sc = this.scene;
+    sc.remove(this.arenaRoot);
+    disposeTree(this.arenaRoot);
+    this.arenaRoot = new THREE.Group();
+    sc.add(this.arenaRoot);
+    sc.background = new THREE.Color(th.sky);
+    sc.fog.color.set(th.fog);
+    this.hemi.color.set(th.hemi[0]);
+    this.hemi.groundColor.set(th.hemi[1]);
+    this.hemi.intensity = th.hemi[2] * 0.75;
+    this.sun.color.set(th.sun[0]);
+    this.sun.intensity = th.sun[1] * 1.35;
+    this.arena = Models.buildArena(this.arenaRoot, th, ARENA_R, [[this.player.x, this.player.z]]);
+    this.obstacles = this.arena.obstacles;
+    this.arena.ground.receiveShadow = true;
+    for (const o of this.arena.casters) o.castShadow = true;
+    this.dustColor = new THREE.Color(th.ground[1]).multiplyScalar(1.4);
+    for (const e of this.enemies) e.dead = true; // (left behind, not killed: no credit, no drops)
+    this.ebullets.length = 0;
+    for (const p of this.pickups) if (p.kind !== 'chest') p.done = true;
+    this.warn.clear();
+    this.applyShadows(this.app.quality === 'high');
   }
 
   applyShadows(on) {
@@ -1890,9 +1933,9 @@ export class Mission {
 
   // ---------------------------------------------------------------- enemies
   director(dt) {
-    const d = this.def;
-    let w = d.waves[0];
-    for (const x of d.waves) if (this.t >= x.t) w = x;
+    const d = this.def, waves = this.wavesOverride || d.waves; // (another realm brings its own swarm)
+    let w = waves[0];
+    for (const x of waves) if (this.t >= x.t) w = x;
     const duelOn = !!(this.duel && this.duel.on);
     if (!duelOn) this.spawnRate(dt, w.rate, w.mix);
     // during a duel the stage's events pass by unseen (none are saved up for later)

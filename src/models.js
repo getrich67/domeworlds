@@ -1102,7 +1102,8 @@ export function ascend(H, form) {
   const prev = p.anim;
   p.anim = (t, run, dt, dead) => {
     if (prev) prev(t, run, dt, dead);
-    g.visible = !dead;
+    g.visible = !dead && !g.userData.off; // (off: put away when the hero changes form)
+    if (!g.visible) return;
     crown.material.rotation = solar ? t * 0.25 : 0;
     crown.scale.setScalar((solar ? 1.5 : 1.2) * (1 + Math.sin(t * 2.2) * 0.05));
     aura.material.opacity = 0.28 + Math.sin(t * 3) * 0.06;
@@ -1113,7 +1114,7 @@ export function ascend(H, form) {
       o.rotation.y = t * 3;
     });
   };
-  p.form = { g, crown, aura };
+  p.form = { g, crown, aura, kind: form };
 }
 
 export function animateHero(H, t, move, dt, dead, blink, lean = 0) {

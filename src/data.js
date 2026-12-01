@@ -609,8 +609,8 @@ export const MISSIONS = {
   },
   SH: {
     id: 'SH', world: 'sol', num: 1, tier: 2, special: 'sol', name: 'The Event Horizon', theme: 'blacksun', hpMul: 1.25, requires: 'E2',
-    brief: 'Sol pulls at everything. Lure the swarm into the black sun, and do not follow it in.',
-    obj: { type: 'horizon', need: 120, wake: 30 }, goal: 'Feed the black sun 120 foes: lure them in, or bring them down on its glowing disk. Then outlast its waking', start: [0, 16],
+    brief: 'Sol pulls at everything. Feed it the swarm until a black hole opens: it falls into the central sun, and a white hole carries you home.',
+    obj: { type: 'cycle', feed: 60, photons: 20, wake: 30 }, goal: 'Feed the black sun 60 foes, fall through the black hole and gather 20 photons in the central sun, then come home through the white hole and outlast Sol\'s waking', start: [0, 16],
     shard: '+20 health in every battle', form: 'eclipse', elites: ['brute', 'scaleling'],
     waves: [
       { t: 0, rate: 1.5, mix: { scaleling: 0.6, swarmer: 0.25, drone: 0.15 } },
