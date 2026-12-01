@@ -6,28 +6,37 @@
 // blue rubies (spent on the Ark's astral upgrades) rarer still.
 import * as THREE from 'three';
 import { glow, rand, TAU } from './util.js';
-import { WEAPONS } from './data.js';
+import { WEAPONS, THEMES } from './data.js';
 import * as Save from './save.js';
 
-const SIZE = 4, VOIDS = 3, CHANCE = 0.45, STAY = 15;
-// what an orb can hold: w, how often; max, at most so many on one board
-const PRIZES = [
-  { id: 'cry', w: 30, label: '+15 ◆', icon: '◆', col: '#58e6ff' },
-  { id: 'cry2', w: 12, label: '+40 ◆', icon: '◆', col: '#8ff0ff' },
-  { id: 'heal', w: 10, label: 'Full health', icon: '✚', col: '#ff8fb0' },
-  { id: 'weapon', w: 12, label: 'Weapon +1', icon: '✦', col: '#ffd27a' },
-  { id: 'skill', w: 10, label: 'A free skill', icon: '✧', col: '#b8ffb0' },
-  { id: 'armor', w: 6, label: 'Astral armour', icon: '⛨', col: '#9fd8ff', max: 1 },
-  { id: 'ruby', w: 4, label: '+1 ♦', icon: '♦', col: '#ff6a85', max: 2 },
-  { id: 'ruby3', w: 1, label: '+3 ♦', icon: '♦', col: '#ff3a5c', max: 1 },
-  { id: 'blue', w: 2, label: '+1 blue ruby', icon: '♦', col: '#4fb2ff', max: 1 },
-];
+const SIZE = 4, STAY = 15;
 
-// a vault can open in a stage of the journey, a trial or a hidden stage (not in the Daily, Endless,
-// the Boss Rush, the Crystal Vault, the special stages or the first battle's surge)
+// Every stage has its vault, and each vault is as deep as its stage: the level is the stage's tier
+// plus two for Hard and four for Nightmare (Giza on Normal is 1, Mars's canyon on Nightmare 10).
+// The deeper the level, the more voids hide among the orbs, and the richer what the others hold.
+export function vaultLevel(m) {
+  return Math.max(1, (m.def.tier || 1) + 2 * (m.diffIdx || 0));
+}
+function prizes(lv) {
+  const k = 1 + 0.25 * (lv - 1), cry = Math.round(15 * k), cry2 = Math.round(40 * k);
+  // w: how often; max: at most so many on one board
+  return [
+    { id: 'cry', w: 30, v: cry, label: `+${cry} ◆`, icon: '◆', col: '#58e6ff' },
+    { id: 'cry2', w: 12, v: cry2, label: `+${cry2} ◆`, icon: '◆', col: '#8ff0ff' },
+    { id: 'heal', w: 10, label: 'Full health', icon: '✚', col: '#ff8fb0' },
+    { id: 'weapon', w: 12, label: 'Weapon +1', icon: '✦', col: '#ffd27a' },
+    { id: 'skill', w: 10, label: 'A free skill', icon: '✧', col: '#b8ffb0' },
+    { id: 'armor', w: 6, label: 'Astral armour', icon: '⛨', col: '#9fd8ff', max: 1 },
+    { id: 'ruby', w: 4 + lv * 0.6, v: 1, label: '+1 ♦', icon: '♦', col: '#ff6a85', max: 2 },
+    { id: 'ruby3', w: 1 + lv * 0.3, v: 3, label: '+3 ♦', icon: '♦', col: '#ff3a5c', max: 1 },
+    { id: 'blue', w: 2 + lv * 0.4, label: '+1 blue ruby', icon: '♦', col: '#4fb2ff', max: lv >= 8 ? 2 : 1 },
+  ];
+}
+
+// every stage has one (not the Daily, Endless, the Boss Rush or the Crystal Vault, which are
+// challenges rather than stages, nor the first battle's surge)
 export function eligible(m) {
-  const d = m.def;
-  return !d.mode && !d.special && !m.opts.surge;
+  return !m.def.mode && !m.opts.surge;
 }
 
 export class AstralVault {
@@ -36,10 +45,16 @@ export class AstralVault {
     this.R = R;
     this.state = 'wait'; // wait | falling | here | gone | inside | done
     this.frozen = false;
-    const S = m.app.save, A = S.astral;
-    // the first vault comes early in a player's life (their third battle), then about one battle in two
-    const first = !A.seen && S.runs >= 2;
-    this.at = first || Math.random() < CHANCE ? rand(first ? 35 : 50, first ? 60 : 105) : Infinity;
+    this.lv = vaultLevel(m);
+    this.voids = this.lv >= 8 ? 5 : this.lv >= 4 ? 4 : 3;
+    // the stage's own colour tints its vault
+    const th = THEMES[m.def.theme] || {};
+    this.tint = '#' + new THREE.Color(th.accent ?? 0xb48cff).getHexString();
+    // the star falls in every stage, well before the stage's boss comes (when the stage says when)
+    const o = m.def.obj || {}, bossAt = o.type === 'boss' ? o.at : o.time && o.boss ? o.time : null;
+    let at = rand(35, 80);
+    if (bossAt) at = Math.min(at, Math.max(14, bossAt - 18));
+    this.at = at;
   }
 
   // ---------------------------------------------------------------- the falling star
@@ -150,8 +165,10 @@ export class AstralVault {
     m.player.invuln = 3;
     m.app.sfx.play('portal');
     // keys: three, one more for a big tally, one more for a minute untouched, and the Ark's Star Keys
-    this.keys = 3 + (m.kills >= 100 ? 1 : 0) + (m.t - (m.hurtAt || 0) >= 60 ? 1 : 0) + (S.astral.keys || 0);
-    this.why = [m.kills >= 100 ? '+1 for 100 foes' : '', m.t - (m.hurtAt || 0) >= 60 ? '+1 for a minute untouched' : '', S.astral.keys ? `+${S.astral.keys} Star ${S.astral.keys > 1 ? 'Keys' : 'Key'}` : ''].filter(Boolean);
+    // (a deep vault, level 6 and up, gives one more: it hides more voids)
+    const deep = this.lv >= 6 ? 1 : 0;
+    this.keys = 3 + deep + (m.kills >= 100 ? 1 : 0) + (m.t - (m.hurtAt || 0) >= 60 ? 1 : 0) + (S.astral.keys || 0);
+    this.why = [deep ? '+1 for a deep vault' : '', m.kills >= 100 ? '+1 for 100 foes' : '', m.t - (m.hurtAt || 0) >= 60 ? '+1 for a minute untouched' : '', S.astral.keys ? `+${S.astral.keys} Star ${S.astral.keys > 1 ? 'Keys' : 'Key'}` : ''].filter(Boolean);
     this.cells = this.makeBoard();
     this.voidsSet = false;
     this.found = [];
@@ -160,9 +177,9 @@ export class AstralVault {
   }
 
   makeBoard() {
-    const used = {}, cells = [];
+    const used = {}, cells = [], all = prizes(this.lv);
     for (let i = 0; i < SIZE * SIZE; i++) {
-      const pool = PRIZES.filter((p) => !p.max || (used[p.id] || 0) < p.max);
+      const pool = all.filter((p) => !p.max || (used[p.id] || 0) < p.max);
       let r = Math.random() * pool.reduce((s, p) => s + p.w, 0), pick = pool[0];
       for (const p of pool) {
         r -= p.w;
@@ -180,7 +197,7 @@ export class AstralVault {
   // the voids are placed on the first touch, never under it (the first orb is always safe)
   placeVoids(safe) {
     const free = this.cells.map((_, i) => i).filter((i) => i !== safe);
-    for (let k = 0; k < VOIDS; k++) {
+    for (let k = 0; k < this.voids; k++) {
       const j = free.splice(Math.floor(Math.random() * free.length), 1)[0];
       this.cells[j].void = true;
     }
@@ -207,8 +224,10 @@ export class AstralVault {
       el.className = 'vaultfx';
       document.getElementById('ui').appendChild(el);
     }
+    el.style.setProperty('--vc', this.tint);
     el.innerHTML = `<div class="vsky"></div><div class="vpanel">
-      <small>THE ASTRAL VAULT</small><h2>Open the star-orbs</h2>
+      <small>THE ASTRAL VAULT · ${this.m.def.name.toUpperCase()}</small><h2>Open the star-orbs</h2>
+      <div class="vlevel"><b>Level ${this.lv}</b> · ${this.voids} voids hidden${this.lv >= 4 ? ' · richer prizes' : ''}</div>
       <div class="vkeys" id="vKeys"></div>
       <div class="vgrid" id="vGrid">${this.cells.map((_, i) => `<button class="vorb" data-i="${i}" aria-label="Sealed orb"><i></i></button>`).join('')}</div>
       <div class="vfound" id="vFound"></div>
@@ -292,8 +311,7 @@ export class AstralVault {
 
   give(p) {
     const m = this.m, S = m.app.save;
-    if (p.id === 'cry') m.crystalsGot += 15;
-    else if (p.id === 'cry2') m.crystalsGot += 40;
+    if (p.id === 'cry' || p.id === 'cry2') m.crystalsGot += p.v;
     else if (p.id === 'heal') m.hp = m.stats.maxHp;
     else if (p.id === 'skill') m.pendingLevels++;
     else if (p.id === 'armor') {
