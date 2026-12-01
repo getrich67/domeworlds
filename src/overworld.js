@@ -7,7 +7,7 @@ import { GateRun, GATE } from './gate.js';
 const LAND_REWARD = 120; // crystals for the first landing in each dome
 import { makeLightShip, makeTrafficHull } from './ships.js';
 import { InnerMap } from './innermap.js';
-import { makeLightPath } from './lightpath.js';
+import { makeLightPath, makeLightPathBatch } from './lightpath.js';
 import { WorldMap, earthMapCanvas, earthSky, lemXZ, earthSiteXZ, MAP_HALF } from './worldmap.js';
 import { makeSourceOrb } from './sourceorb.js';
 import { crystalPoint, crystalCluster, crystalMaterial } from './crystal.js';
@@ -850,6 +850,10 @@ export class Overworld {
       const keep = [...G.spin.map((s) => s.o), G.horizon, G.flare];
       bakeStatic(G.top, keep, [G.nodeMat]);
       bakeStatic(G.g, keep, [G.nodeMat]);
+      // each spinning ring turns as one piece: its parts (petals, crystal points, studs, shards)
+      // are one mesh per look too (the map draws everything on a phone's processor: fewer pieces,
+      // fewer draw calls)
+      for (const s of G.spin) bakeStatic(s.o, [], [G.nodeMat]);
     }
     this.buildSunLinks();
     this.initLight();
@@ -2201,17 +2205,17 @@ export class Overworld {
   }
 
   buildRoutes() {
-    this.routePaths = [];
-    for (const [a, b] of ROUTES) {
+    // every route drawn together, in five draw calls (see makeLightPathBatch)
+    const items = ROUTES.map(([a, b]) => {
       const open = this.island(a).w.open && (this.island(b).w.open || this.island(b).w.next);
-      const curve = this.routeCurve(a, b);
-      const path = makeLightPath(curve, {
-        color: open ? 0x6fe7ff : 0x8a7ad8, alpha: open ? 1 : 0.4, width: 0.055, halo: 3.6,
-        comets: open ? 2 : 0, spark: 0.55, speed: 3.2, anchorR: 0.5, segments: 72, pulse: 2.6,
-      });
-      this.scene.add(path.group);
-      this.routePaths.push(path);
-    }
+      return {
+        curve: this.routeCurve(a, b),
+        o: { color: open ? 0x6fe7ff : 0x8a7ad8, alpha: open ? 1 : 0.4, width: 0.055, halo: 3.6, comets: open ? 2 : 0, spark: 0.55, speed: 3.2, anchorR: 0.5, segments: 72, pulse: 2.6 },
+      };
+    });
+    const batch = makeLightPathBatch(items);
+    this.scene.add(batch.group);
+    this.routePaths = [batch];
   }
 
   // ------------------------------------------------------------ ship
@@ -3793,7 +3797,8 @@ export class Overworld {
     this.seaMat.uniforms.uTime.value = t;
     this.domeMat.uniforms.uTime.value = t;
     this.skyMat.uniforms.uTime.value = t;
-    for (const p of this.routePaths) p.update(t);
+    const dbh = this.app.renderer.getDrawingBufferSize(this._dbs || (this._dbs = new THREE.Vector2())).y;
+    for (const p of this.routePaths) p.update(t, dbh);
 
     for (const isl of this.islands) {
       if (isl.w.vortex) {
