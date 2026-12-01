@@ -1150,6 +1150,63 @@ export class UI {
     $('owHint').classList.remove('hidden'); // the hint comes back however the card was closed
   }
 
+  // the hero cards on a world's card (and a special place's)
+  heroCardsHTML() {
+    const S = this.app.save;
+    return Object.values(HEROES).map((h) => {
+      const have = S.heroes.includes(h.id);
+      const leg = h.tier === 'legend';
+      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" ${h.trait ? `title="${h.trait.name}: ${h.trait.text}"` : ''}>
+        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
+    }).join('');
+  }
+
+  // a special place's card (the central sun, Sol): its stage, played by a rule found nowhere
+  // else, the ascended form the hero takes there, the gift its first win leaves, and its own board
+  openSpecial(mid) {
+    const app = this.app, S = app.save, M = MISSIONS[mid], sun = M.special === 'sun';
+    const open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
+    if (open) app.selMission = mid;
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    const place = sun
+      ? { name: 'The Central Sun', lore: 'The heart of every light in the dome. Every world\'s sun drinks from it, and inside it light is born.', form: '☀ Solar form', go: '☀ Enter the storm' }
+      : { name: 'Sol', lore: 'The black sun at the bottom of the world. It drinks the light, and something beats at its heart.', form: '◐ Eclipse form', go: '◐ Face the black sun' };
+    const req = M.requires ? MISSIONS[M.requires] : null;
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3>${place.name}</h3><p>${place.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+      <div class="spec ${sun ? 'sun' : 'sol'} ${open ? '' : 'locked'}">
+        <small>SPECIAL STAGE</small>
+        <b>${M.name}</b>
+        <span class="specbrief">${M.brief}</span>
+        <div class="specgoal">${M.goal}</div>
+        <div class="specrows">
+          <div><em>${place.form}</em><i>Your hero ascends here, in a form seen nowhere else</i></div>
+          <div><em>✦ Gift</em><i>${st ? 'Yours: ' : 'First win: '}${M.shard}</i></div>
+          <div><em>🏆 Board</em><i>A fastest-win board of its own</i></div>
+        </div>
+        <div class="specstars">${open ? stars(st) : `🔒 Win <b>${req.name}</b> to open it`}</div>
+      </div>
+      ${open ? `<div class="label">Hero</div><div class="heroes">${this.heroCardsHTML()}</div>` : ''}
+      <div class="sheet-btns stack">${open ? `<button class="btn primary big" id="owSpec">${place.go}</button>` : ''}${open && st ? '<button class="btn ghost" id="owSpecBoard">🏆 Fastest</button>' : ''}${sun && app.overworld && !app.overworld.inHeart ? '<button class="btn ghost" id="owCore">⤵ Inside the sun</button>' : ''}</div>`;
+    if ($('owSpec')) $('owSpec').onclick = () => {
+      this.keepNick && this.keepNick();
+      app.launchMission(mid);
+    };
+    if ($('owSpecBoard')) $('owSpecBoard').onclick = () => this.openBoard(undefined, 'fast', mid + ':0');
+    if ($('owCore')) $('owCore').onclick = () => app.overworld?.enterCore();
+    sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
+      app.selectHero(b.dataset.h);
+      this.openSpecial(mid);
+    }));
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      this.hideWorldTitle();
+      $('owHint').classList.remove('hidden');
+    };
+    this.show('owSheet');
+  }
+
   // a luminary's card (Earth's Sun or the Moon): what it is, and the way into its trial
   lumRowHTML(mid) {
     const S = this.app.save, M = MISSIONS[mid], open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
@@ -1253,12 +1310,12 @@ export class UI {
   // the Enter / Leave the dome button and the hint under it
   domeButton(inside, world, heart) {
     const awayNow = this.app.overworld && this.app.overworld.atDome !== null && this.app.overworld.atDome !== undefined;
-    $('owOut').classList.toggle('hidden', !(inside || world || heart) || awayNow);
+    $('owOut').classList.toggle('hidden', !(inside || world || heart) || awayNow || world === 'the Sun');
     if (heart) {
       $('owMap2d').classList.add('hidden');
       $('camCtl').classList.add('hidden');
       $('owDome').classList.remove('hidden');
-      $('owDome').textContent = '⤴ Leave the Heart';
+      $('owDome').textContent = '⤴ Leave ' + (world || 'the Heart');
       this.hint('Drag to look round · pinch or scroll to zoom · zoom out to leave', 'Drag to look · pinch to zoom');
       return;
     }
@@ -1380,12 +1437,7 @@ export class UI {
           <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear ' + MISSIONS[M.requires].name + ' first'}</small></span>
           <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
       }).join('');
-      const heroes = Object.values(HEROES).map((h) => {
-        const have = S.heroes.includes(h.id);
-        const leg = h.tier === 'legend';
-        return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" ${h.trait ? `title="${h.trait.name}: ${h.trait.text}"` : ''}>
-          ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
-      }).join('');
+      const heroes = this.heroCardsHTML();
       const md = app.maxDiff(app.selMission);
       if ((app.selDiff || 0) > md) app.selDiff = md;
       const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');

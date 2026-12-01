@@ -13,6 +13,7 @@ import { makeSourceOrb } from './sourceorb.js';
 import { crystalPoint, crystalCluster, crystalMaterial } from './crystal.js';
 import { SolHeart, heartbeat } from './solheart.js';
 import { SourceRealm } from './source.js';
+import { SunCore } from './suncore.js';
 
 import { OUTER, outerInfo } from './outer.js';
 import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum, softDot, bakeStatic } from './util.js';
@@ -815,6 +816,9 @@ export class Overworld {
     this.coreRays = corona(sunRaysTexture(), 0xffc84a, 0.85, 8);
     corona(softGlowTexture(), 0xffe08a, 1.1, 4.2);
     sc.add(this.core);
+    // tap it: the central sun has a stage of its own
+    this.corePick = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    this.core.add(this.corePick);
 
     // drifting light motes inside the dome
     const N = 260, mp = new Float32Array(N * 3);
@@ -2843,6 +2847,15 @@ export class Overworld {
     this.app.sfx.play('rare');
   }
 
+  // the dome's own sun: its card, with its special stage and the way inside it
+  inspectCore() {
+    if (this.atDome !== null || this.trip || this.flight) return;
+    this.sel = null;
+    this.app.ui.worldTitle({ name: 'The Central Sun', tag: 'The heart of every light in the dome', lore: 'Every world\'s sun draws its light from it. Inside, light is born.', open: true });
+    this.app.ui.openSpecial('CS');
+    this.app.sfx.play('rare');
+  }
+
   // the on-screen camera pad far out: hold to keep turning or tilting the view
   camHold(y, p) {
     this.camSpin = { y, p };
@@ -3000,6 +3013,16 @@ export class Overworld {
 
   // PLAY: the camera dives into the mission site, a warp flash, then the mission starts
   launch(mid, cb) {
+    // from inside a sun (or Sol's heart) the light takes you straight in
+    if (this.inHeart) {
+      this.launching = true;
+      this.app.ui.closeSheet();
+      this.app.ui.hideWorldTitle();
+      this.app.ui.warp();
+      this.app.sfx.play('warp');
+      setTimeout(cb, 450);
+      return;
+    }
     if (this.inWorld) {
       this.launching = true;
       this.worldMap.launch(mid, cb);
@@ -3013,7 +3036,8 @@ export class Overworld {
     const isl = this.island(this.sel || 'earth');
     const pin = isl.pins.find((p) => p.mid === mid);
     const T = MISSIONS[mid] && MISSIONS[mid].trial;
-    const pos = T === 'sun' && isl.lum ? isl.lum.sun.getWorldPosition(new THREE.Vector3())
+    const pos = MISSIONS[mid] && MISSIONS[mid].special === 'sun' ? this.core.getWorldPosition(new THREE.Vector3())
+      : T === 'sun' && isl.lum ? isl.lum.sun.getWorldPosition(new THREE.Vector3())
       : T === 'moon' ? this.island('moon').g.position.clone().setY(this.island('moon').g.position.y + 1)
       : pin ? pin.gem.getWorldPosition(new THREE.Vector3()) : isl.g.position.clone();
     this.launching = { t: 0, pos, cb, warped: false };
@@ -3318,6 +3342,11 @@ export class Overworld {
       this.app.sfx.play('click');
       return;
     }
+    // the central sun, high over the worlds
+    if (this.atDome === null && this.raycaster.intersectObject(this.corePick, false).length) {
+      this.inspectCore();
+      return;
+    }
     // Inner Earth's well sits inside Earth's own pick sphere, so it is tested first
     if (!this.seaBlocks(this.island('earth').g.position)) {
       if (this.sunPick && this.raycaster.intersectObject(this.sunPick, false).length) {
@@ -3398,13 +3427,15 @@ export class Overworld {
     this.inWorld = true;
     this.app.insideWorld = id;
     this.app.ui.closeSheet();
-    for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none';
+    for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none'; if (this.coreTag) this.coreTag.style.display = 'none';
     for (const O of this.outerWorlds) O.label.style.display = 'none';
     this.worldMap.enter();
     if (!instant) {
       this.app.ui.warp();
       this.app.sfx.play('warp');
     }
+    // Sol has a special stage: its card opens as you arrive
+    if (id === 'sol') setTimeout(() => this.inWorld && this.worldMap && this.worldMap.id === 'sol' && !this.launching && this.app.ui.openSpecial('SH'), instant ? 0 : 900);
     this.app.ui.domeButton(this.inside, this.worldMap.w.name);
     if (outer) this.outerPanel();
   }
@@ -3475,6 +3506,22 @@ export class Overworld {
     this.app.sfx.play('portal');
   }
 
+  // inside the central sun (suncore.js): it uses the Heart's place, so its input, size and the
+  // way out all work the same; it opens from the globe view, not from a world
+  enterCore() {
+    if (this.inHeart || this.inWorld || this.inside || this.trip || this.flight || this.launching || this.atDome !== null) return;
+    this.app.ui.closeSheet();
+    this.heart = new SunCore(this);
+    this.heart.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.inHeart = true;
+    this.coreView = true;
+    for (const isl of this.islands) isl.label.style.display = 'none';
+    this.heart.enter();
+    this.app.ui.domeButton(false, 'the Sun', true);
+    this.app.ui.warp();
+    this.app.sfx.play('portal');
+  }
+
   exitHeart() {
     if (!this.inHeart) return;
     this.inHeart = false;
@@ -3483,6 +3530,13 @@ export class Overworld {
     this.app.ui.closeSheet();
     this.app.ui.warp();
     this.app.sfx.play('whoosh');
+    if (this.coreView) {
+      // out of the central sun: back to the globe, its card waiting
+      this.coreView = false;
+      this.app.ui.domeButton(false);
+      this.inspectCore();
+      return;
+    }
     const M = this.worldMap;
     M.heartDive = null;
     M.enter();
@@ -3555,7 +3609,7 @@ export class Overworld {
     this.domeView = null;
     this.app.ui.closeSheet();
     this.app.ui.hideWorldTitle();
-    for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none';
+    for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none'; if (this.coreTag) this.coreTag.style.display = 'none';
     this.inner.enter(instant);
     if (!instant) {
       this.app.ui.warp();
@@ -3975,10 +4029,29 @@ export class Overworld {
       };
       this.labels.appendChild(this.sunTag);
     }
+    if (!this.coreTag) {
+      this.coreTag = document.createElement('div');
+      this.coreTag.className = 'wlabel coretag tappable';
+      this.coreTag.innerHTML = '<b>☀ The Central Sun</b><small>special stage</small>';
+      this.coreTag.onpointerdown = (ev) => ev.stopPropagation();
+      this.coreTag.onclick = (ev) => {
+        ev.stopPropagation();
+        this.inspectCore();
+      };
+      this.labels.appendChild(this.coreTag);
+    }
     if (uni || this.zoom > 4.5 || this.trip || this.domeView !== null) {
-      for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none';
+      for (const isl of this.islands) isl.label.style.display = 'none'; if (this.sunTag) this.sunTag.style.display = 'none'; if (this.coreTag) this.coreTag.style.display = 'none';
       this.sunTag.style.display = 'none';
+      this.coreTag.style.display = 'none';
       return;
+    }
+    {
+      // the central sun's tag, just over it (hidden under the sea and while a world is open)
+      const cv = (this._cv || (this._cv = new THREE.Vector3())).set(0, 21.6, 0).project(this.camera);
+      const vis = !this.sel && this.camera.position.y > 0 && cv.z < 1 && Math.abs(cv.x) < 1.05 && Math.abs(cv.y) < 1.05;
+      this.coreTag.style.display = vis ? 'block' : 'none';
+      if (vis) this.coreTag.style.transform = `translate(${(cv.x * 0.5 + 0.5) * this.vw}px, ${(-cv.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
     }
     {
       // the tag sits beside Earth's sun; it only whispers while you inspect Earth or the Moon

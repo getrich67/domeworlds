@@ -1236,3 +1236,28 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
   #results > .panel > #rBtns { background: rgb(9, 14, 34); }
   #results > .panel > #rBtns::before { content: ''; position: absolute; left: 0; right: 0; top: -22px; height: 22px; background: linear-gradient(rgba(9, 14, 34, 0), rgb(9, 14, 34)); pointer-events: none; }
 }
+/* the special places: their stage card (gold plasma for the central sun, violet night for Sol) */
+.spec { position: relative; margin: 10px 0 8px; padding: 14px 14px 12px; border-radius: 16px; text-align: left; display: flex; flex-direction: column; gap: 6px; overflow: hidden; border: 1.5px solid transparent; }
+.spec.sun { background: linear-gradient(rgba(40, 14, 4, 0.94), rgba(26, 8, 2, 0.94)) padding-box, conic-gradient(from var(--la, 0deg), #ffd27a, #ff7a2a, #fff3c4, #ff7a2a, #ffd27a) border-box; animation: legRun 5s linear infinite; }
+.spec.sol { background: linear-gradient(rgba(16, 8, 30, 0.95), rgba(6, 2, 14, 0.95)) padding-box, conic-gradient(from var(--la, 0deg), #b48cff, #2a1048, #f0e0ff, #2a1048, #b48cff) border-box; animation: legRun 6s linear infinite; }
+.spec::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 85% 10%, rgba(255, 210, 122, 0.22), transparent 55%); }
+.spec.sol::after { background: radial-gradient(circle at 85% 10%, rgba(180, 140, 255, 0.25), transparent 55%); }
+.spec > small { font-size: 10px; font-weight: 800; letter-spacing: 0.22em; color: #ffd27a; }
+.spec.sol > small { color: #c9b0ff; }
+.spec > b { font-size: 20px; letter-spacing: 0.03em; background: linear-gradient(90deg, #fff3c4, #ffb347); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.spec.sol > b { background: linear-gradient(90deg, #f0e0ff, #9a6aff); -webkit-background-clip: text; background-clip: text; }
+.spec .specbrief { font-size: 13px; color: #e8dccb; line-height: 1.35; }
+.spec.sol .specbrief { color: #ddd3f2; }
+.spec .specgoal { font-size: 12px; font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 6px 9px; }
+.spec .specrows { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.spec .specrows div { display: grid; grid-template-columns: 108px 1fr; gap: 8px; font-size: 12px; align-items: baseline; }
+.spec .specrows em { font-style: normal; font-weight: 800; color: #ffd27a; }
+.spec.sol .specrows em { color: #c9b0ff; }
+.spec .specrows i { font-style: normal; color: #cfc4b6; }
+.spec.sol .specrows i { color: #cbc2de; }
+.spec .specstars { font-size: 15px; color: #ffd27a; margin-top: 2px; }
+.spec.locked { filter: saturate(0.6); }
+.spec.locked .specstars { font-size: 12.5px; color: #e8dccb; }
+.wlabel.coretag b { color: #ffe08a; }
+.wlabel.coretag small { color: #ffb347; letter-spacing: 0.12em; text-transform: uppercase; font-size: 9px; }
+@media (prefers-reduced-motion: reduce) { .spec { animation: none; } }

@@ -803,6 +803,7 @@ class App {
   }
 
   goOverworld(boot = false) {
+    const lastSpecial = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].special;
     if (this.mission) {
       this.mission.dispose();
       this.mission = null;
@@ -822,6 +823,9 @@ class App {
       if (this.insideDome) this.overworld.enterDome(true);
       this.overworld.enterWorld(w, true);
       if (w !== 'sol' && !String(w).startsWith('outer:')) this.ui.openWorld(w);
+    } else if (lastSpecial === 'sun' && this.awayDome == null && !this.insideDome) {
+      // back from the central sun: its card again
+      this.overworld.inspectCore();
     } else if (this.awayDome != null) {
       // still visiting another dome
       this.overworld.viewDome(this.awayDome);
