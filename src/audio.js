@@ -93,6 +93,7 @@ export class Sfx {
     this.style = 'calm';
     this.musicVol = 0.6;
     this.sfxVol = 0.8;
+    this.voiceVol = 0.45; // the announcer's own volume (recorded lines are far louder than the synth)
   }
   unlock() {
     if (!this.ctx) {
@@ -109,7 +110,7 @@ export class Sfx {
       this.sfxBus.gain.value = this.sfxVol;
       this.sfxBus.connect(this.master);
       this.voiceBus = this.ctx.createGain();
-      this.voiceBus.gain.value = Math.min(1, this.sfxVol * 1.15);
+      this.voiceBus.gain.value = this.voiceGain();
       this.voiceBus.connect(this.master);
       this.noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
@@ -123,13 +124,18 @@ export class Sfx {
     }
   }
   // volumes 0..1, applied smoothly
-  setVolumes(music, sfx) {
+  // the announcer sits under the battle: its slider runs 0..1 onto a quieter range
+  voiceGain() {
+    return this.voiceVol * 0.55;
+  }
+  setVolumes(music, sfx, voice) {
     if (music !== undefined) this.musicVol = music;
     if (sfx !== undefined) this.sfxVol = sfx;
+    if (voice !== undefined) this.voiceVol = voice;
     if (!this.ctx) return;
     this.musicBus.gain.setTargetAtTime(this.musicVol, this.ctx.currentTime, 0.08);
     this.sfxBus.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.08);
-    this.voiceBus.gain.setTargetAtTime(Math.min(1, this.sfxVol * 1.15), this.ctx.currentTime, 0.08);
+    this.voiceBus.gain.setTargetAtTime(this.voiceGain(), this.ctx.currentTime, 0.08);
   }
 
   // ---- the announcer: recorded lines, fetched on first use; one voice at a time, the bigger call wins
@@ -270,9 +276,9 @@ export class Sfx {
       case 'tick': this.tone('square', 1900, 0, 0.025, 0.02); break;
       case 'rare': [880, 1320, 1760].forEach((f, i) => this.tone('triangle', f, 0, 0.14, 0.05, i * 0.05)); break;
       case 'combo': [659, 880, 1175, 1568].forEach((f, i) => this.tone('square', f, 0, 0.1, 0.035, i * 0.05)); break;
-      case 'slam': if (this.sample('slam', 0.85)) break; this.noise(0.18, 0.12, 900, 6000); this.tone('sine', 150, 42, 0.55, 0.3, 0.12); this.noise(0.45, 0.16, 3500, 200, 0.12); [1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, 0, 0.5, 0.025, 0.16 + i * 0.05)); break;
-      case 'slamBig': if (this.sample('slam_big', 0.95)) break; this.noise(0.3, 0.14, 600, 7000); this.tone('sine', 120, 30, 1.1, 0.38, 0.22); this.tone('sawtooth', 60, 40, 0.6, 0.05, 0.22); this.noise(0.9, 0.18, 5000, 150, 0.22); [523, 784, 1047, 1568, 2093].forEach((f, i) => this.tone('triangle', f, 0, 0.9, 0.04, 0.26 + i * 0.04)); break;
-      case 'mkill': if (this.sample('multikill', 0.8)) break; this.noise(0.1, 0.16, 9000, 2500); this.tone('sawtooth', 2400, 300, 0.22, 0.04); this.tone('sine', 220, 60, 0.3, 0.18, 0.03); break;
+      case 'slam': if (this.sample('slam', 0.32)) break; this.noise(0.18, 0.12, 900, 6000); this.tone('sine', 150, 42, 0.55, 0.3, 0.12); this.noise(0.45, 0.16, 3500, 200, 0.12); [1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, 0, 0.5, 0.025, 0.16 + i * 0.05)); break;
+      case 'slamBig': if (this.sample('slam_big', 0.4)) break; this.noise(0.3, 0.14, 600, 7000); this.tone('sine', 120, 30, 1.1, 0.38, 0.22); this.tone('sawtooth', 60, 40, 0.6, 0.05, 0.22); this.noise(0.9, 0.18, 5000, 150, 0.22); [523, 784, 1047, 1568, 2093].forEach((f, i) => this.tone('triangle', f, 0, 0.9, 0.04, 0.26 + i * 0.04)); break;
+      case 'mkill': if (this.sample('multikill', 0.28)) break; this.noise(0.1, 0.16, 9000, 2500); this.tone('sawtooth', 2400, 300, 0.22, 0.04); this.tone('sine', 220, 60, 0.3, 0.18, 0.03); break;
       case 'chest': this.tone('sine', 140, 220, 0.5, 0.12); this.noise(0.6, 0.05, 1500, 300); break;
       case 'burst': this.noise(0.5, 0.2, 8000, 400); [523, 784, 1047, 1568].forEach((f, i) => this.tone('triangle', f, 0, 0.4, 0.06, 0.05 + i * 0.04)); break;
       case 'evolve': [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone('triangle', f, 0, 0.35, 0.07, i * 0.06)); this.noise(1, 0.08, 9000, 500); break;

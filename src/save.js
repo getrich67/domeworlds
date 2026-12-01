@@ -10,7 +10,7 @@ const fresh = () => ({
   v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
   ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
   muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true,
-  musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8,
+  musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
@@ -92,6 +92,7 @@ export function sanitize(d) {
   const vol = (v, dflt) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : dflt);
   f.musicVol = vol(d.musicVol, 0.6);
   f.sfxVol = vol(d.sfxVol, 0.8);
+  f.voiceVol = vol(d.voiceVol, 0.45);
   const domes = (a) => (Array.isArray(a) ? [...new Set(a.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 4))] : []);
   f.charted = domes(d.charted);
   f.homecoming = !!d.homecoming;

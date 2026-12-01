@@ -79,6 +79,7 @@ class App {
     this.sfx.style = this.save.musicStyle;
     this.sfx.musicVol = this.save.musicVol;
     this.sfx.sfxVol = this.save.sfxVol;
+    this.sfx.voiceVol = this.save.voiceVol;
     this.sfx.voiceOff = this.save.announcer === false;
     this.ui = new UI(this);
     this.input = new Input(this.canvas, this);
@@ -360,7 +361,7 @@ class App {
   // the save was replaced by a merge (save code or account): refresh what is on screen
   onSaveReplaced() {
     this.sfx.setMuted(this.save.muted);
-    this.sfx.setVolumes(this.save.musicVol, this.save.sfxVol);
+    this.sfx.setVolumes(this.save.musicVol, this.save.sfxVol, this.save.voiceVol);
     if (this.sfx.style !== this.save.musicStyle) this.sfx.setStyle(this.save.musicStyle);
     if (this.mode === 'overworld' && this.overworld && !this.overworld.trip && !this.overworld.flight) {
       const sel = this.overworld.sel;

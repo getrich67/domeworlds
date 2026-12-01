@@ -1572,6 +1572,7 @@ export class UI {
       <div class="asec"><h4>Volume</h4>
         <label class="vol"><span>Music</span><input type="range" min="0" max="100" value="${Math.round(S.musicVol * 100)}" id="volMusic"><em id="volMusicV">${Math.round(S.musicVol * 100)}</em></label>
         <label class="vol"><span>Effects</span><input type="range" min="0" max="100" value="${Math.round(S.sfxVol * 100)}" id="volSfx"><em id="volSfxV">${Math.round(S.sfxVol * 100)}</em></label>
+        <label class="vol"><span>Voice</span><input type="range" min="0" max="100" value="${Math.round(S.voiceVol * 100)}" id="volVoice"><em id="volVoiceV">${Math.round(S.voiceVol * 100)}</em></label>
       </div>
       <div class="btns"><button class="btn" id="muteAll">${S.muted ? '🔈 Unmute all' : '🔇 Mute all'}</button></div>`;
     $('soundBody').querySelectorAll('.mstyle').forEach((b) => (b.onclick = () => {
@@ -1585,15 +1586,17 @@ export class UI {
       $(id).oninput = (e) => {
         S[key] = +e.target.value / 100;
         $(id + 'V').textContent = e.target.value;
-        app.sfx.setVolumes(S.musicVol, S.sfxVol);
+        app.sfx.setVolumes(S.musicVol, S.sfxVol, S.voiceVol);
       };
       $(id).onchange = () => {
         app.saveNow();
         if (key === 'sfxVol') app.sfx.play('pickup');
+        if (key === 'voiceVol') app.sfx.announce('c50', 9);
       };
     };
     slider('volMusic', 'musicVol');
     slider('volSfx', 'sfxVol');
+    slider('volVoice', 'voiceVol');
     $('muteAll').onclick = () => {
       app.toggleSound();
       this.refreshSound();
