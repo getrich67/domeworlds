@@ -339,6 +339,77 @@ export function makeBeltBeams(scene) {
 }
 
 // ---------------------------------------------------------------------------
+// Vesper's Rose of Venus: the five-pointed star of Venus and its five petals, drawn in rose light
+// on the ground round her, turning, with a pillar of light rising from each point of the star.
+// set(x, z, r, left, t): where, how wide, how long it still burns (0: gone), the clock
+export function makeRoseFx(scene) {
+  const U = { uTime: { value: 0 }, uA: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv;
+      float ring(float d, float r, float w){ float aa = fwidth(d); return 1.0 - smoothstep(w, w + aa * 1.5, abs(d - r)); }
+      float seg(vec2 p, vec2 a, vec2 b, float w){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); float d = length(pa - ba * h); float aa = fwidth(d); return 1.0 - smoothstep(w, w + aa * 1.5, d); }
+      void main(){
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float w = 0.012, L = 0.0;
+        for (int i = 0; i < 5; i++) {
+          float t0 = float(i) * 1.2566371, t2 = t0 + 2.5132741, tp = t0 + 0.6283185;
+          L += seg(p, 0.92 * vec2(sin(t0), cos(t0)), 0.92 * vec2(sin(t2), cos(t2)), w);
+          L += ring(length(p - 0.46 * vec2(sin(tp), cos(tp))), 0.46, w * 0.8) * 0.6;
+        }
+        L += ring(r, 0.95, w * 1.4) + ring(r, 0.3, w);
+        // a soft rose wash inside, brighter at the rim, and a wave running out from her
+        float wash = smoothstep(1.0, 0.2, r) * 0.12 + smoothstep(0.75, 0.98, r) * 0.18;
+        float wave = exp(-pow((r - fract(uTime * 0.9)) * 7.0, 2.0)) * 0.35;
+        vec3 c = mix(vec3(1.0, 0.55, 0.65), vec3(1.0, 0.92, 0.85), clamp(L, 0.0, 1.0) * 0.5);
+        gl_FragColor = vec4(c * 1.4, (min(L, 1.4) * 0.9 + wash + wave) * uA);
+      }`,
+  });
+  const group = new THREE.Group();
+  // the star and its pillars turn together (one group), so each pillar stays on a point
+  const spin = new THREE.Group();
+  group.add(spin);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), mat);
+  disc.position.y = 0.09;
+  spin.add(disc);
+  const pillarMat = new THREE.MeshBasicMaterial({ color: glow(ROSE, 1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const pillars = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.06, 1, 10, 1, true).translate(0, 0.5, 0), pillarMat);
+    // (the disc's v runs toward -z once it lies flat: a point at (sin, cos) in the picture is at
+    // (sin, -cos) on the ground)
+    m.position.set(Math.sin(a) * 0.92, 0, -Math.cos(a) * 0.92);
+    spin.add(m);
+    pillars.push(m);
+  }
+  group.visible = false;
+  scene.add(group);
+  let shown = 0;
+  return {
+    set(x, z, r, left, t) {
+      // it opens fast, and fades out over its last half second
+      const goal = left > 0 ? Math.min(1, left / 0.5) : 0;
+      shown += (goal - shown) * (goal > shown ? 0.35 : 0.2);
+      group.visible = shown > 0.01;
+      if (!group.visible) return;
+      group.position.set(x, 0, z);
+      const grow = 0.75 + 0.25 * shown;
+      group.scale.set(r * grow, 1, r * grow);
+      U.uTime.value = t;
+      U.uA.value = shown;
+      spin.rotation.y = t * 0.35;
+      // (the pillars rise to 4 units, whatever the ring's width)
+      for (const p of pillars) p.scale.set((1 / (r * grow)) * 6, 4 * shown, (1 / (r * grow)) * 6);
+      pillarMat.opacity = 0.55 * shown;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // The cloud city: marble paving high over a sea of golden cloud under an amber dusk, the great
 // hazy sun low in the sky, Sentinel spires, domed halls and colonnades, copper braziers burning
 // rose, sky-islands with their own towers drifting beyond the edge, and warm motes rising.

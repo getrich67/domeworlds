@@ -1,6 +1,7 @@
 // The Store: heroes and costumes, bought with rubies. Rubies are earned only by playing (see
 // RUBY in data.js); nothing in the game is sold for money.
 import * as Save from './save.js';
+import * as Tel from './telemetry.js';
 import { HEROES, COSTUMES } from './data.js';
 
 // what an item is: a hero or a costume
@@ -20,5 +21,7 @@ export function buyWithRubies(app, kind, id) {
   if (kind === 'hero') S.heroes.push(id);
   else S.costumes.push(id);
   Save.save();
+  // (counted: a hero taken for rubies; tried first today, or not)
+  if (kind === 'hero') Tel.ev(S.trials && S.trials[id] ? 'unlockt' : 'unlock');
   return { ok: true };
 }

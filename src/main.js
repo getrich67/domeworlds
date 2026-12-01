@@ -553,6 +553,7 @@ class App {
     }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
     Tel.ev('run');
+    if (MISSIONS[id].world === 'venus') Tel.ev('venus'); // (counted: players who reach World IV)
     // (a battle started this visit: the "lost on the maps" signs start over, the frame rate is the run's own)
     Tel.played();
     this.playedVisit = true;
@@ -608,6 +609,7 @@ class App {
     if (!id || !this.trialReady(heroId)) return false;
     this.save.trials[heroId] = utcDay();
     Save.save();
+    Tel.ev('trial'); // (counted: how many players try a hero before they have one)
     const go = () => this.startMission(id, { trialHero: heroId });
     if (this.overworld && !this.overworld.launching) this.overworld.launch(id, go);
     else if (!this.overworld) go();
@@ -802,6 +804,7 @@ class App {
     }
     S.crystals += r.crystals;
     const firstClear = r.won && !M.mode && !(S.stars[r.id] > 0);
+    if (firstClear && r.id === LIBERATED_BY.venus) Tel.ev('free4'); // (counted: players who free Venus)
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
     if (M.mode === 'vault') S.vaultDay = today();
     // rubies: earned only by playing (see RUBY in data.js): a little for every run, won or lost,
@@ -1007,8 +1010,12 @@ class App {
 
   afterResults(r, actions, unlocked, firstClear, opts) {
     this.ui.showResults(r, actions, opts);
-    if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>, a ${unlocked[0].lineage}`, 4), 600);
-    else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
+    // a new hero is told first; a world freed by the same win (Vesper with Venus) comes right after
+    const freedNote = { E3: 'Earth is free — the seal on <b>Mars</b> is broken', M3: 'Mars is free. On the far side of the <b>Moon</b>, the Greys wake', L3: 'The Moon is free. On <b>Venus</b>, the Orion Syndicate holds the cloud cities', V3: 'Venus is free: the Sentinel towers burn again' }[r.id];
+    if (unlocked.length) {
+      setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>, a ${unlocked[0].lineage}`, 4), 600);
+      if (firstClear && freedNote && Object.values(LIBERATED_BY).includes(r.id)) setTimeout(() => this.ui.toast(freedNote, 4.5), 4900);
+    } else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free. On the far side of the <b>Moon</b>, the Greys wake', 4.5), 600);
     else if (firstClear && LIBERATED_BY.moon === r.id) setTimeout(() => this.ui.toast('The Moon is free. On <b>Venus</b>, the Orion Syndicate holds the cloud cities', 4.5), 600);
     else if (firstClear && LIBERATED_BY.venus === r.id) setTimeout(() => this.ui.toast('Venus is free: the Sentinel towers burn again', 4.5), 600);

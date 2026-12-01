@@ -146,16 +146,16 @@ export async function record(hero, stage, { name = hero, test = null, fov = 40, 
         for (const e of m.enemies) {
           if (e.dead) continue;
           const dc = Math.hypot(e.x - c0x, e.z - c0z);
-          if (dc < 4.4) {
-            const k = ((4.4 - dc) * 0.3) / (dc || 1);
+          if (dc < 5.5) {
+            const k = ((5.5 - dc) * 0.4) / (dc || 1);
             e.x += (e.x - c0x) * k;
             e.z += (e.z - c0z) * k;
           }
           const t = ((e.x - c0x) * vx + (e.z - c0z) * vz) / (L * L);
           if (t < -0.15 || t > 0.85) continue;
           const side = (e.x - c0x) * nx + (e.z - c0z) * nz;
-          if (Math.abs(side) < 1.8) {
-            const push = (1.8 - Math.abs(side)) * 0.3 * (side >= 0 ? 1 : -1);
+          if (Math.abs(side) < 2.6) {
+            const push = (2.6 - Math.abs(side)) * 0.4 * (side >= 0 ? 1 : -1);
             e.x += nx * push;
             e.z += nz * push;
           }

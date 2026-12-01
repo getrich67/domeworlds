@@ -1024,8 +1024,215 @@ export function makeKael(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, tabard, shield, spear, embers: emberPts, anim } };
 }
 
+// Vesper, the Evening Star: a Sentinel of Venus in pearl plate edged with copper (Venus's own
+// metal), a rose gem of twelve faces over her heart like the relics of her world, long hair of pale
+// rose-gold, wings of light, a five-pointed star turning behind her head (the Rose of Venus) and
+// the Spear of Dawn with a star for its head.
+export function makeVesper(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xff9ab0;
+  const C = { pearl: P.armor ?? 0xfff4ea, copper: P.gold ?? 0xd99a72, rose: 0xff8fa0, plum: P.suit ?? 0x4a2a52, wine: 0x8a3e5e, silver: 0xfffaf4, hair: P.hair ?? 0xffe6d6, tip: 0xff9ab0, skin: 0xf0e0d6 };
+  const M = legendMats(glowCol, P.gglow ?? 0xffd8b8);
+  // (pearl and copper kept mostly painted: polished metal shows nothing to reflect in the arenas,
+  // and reads dark)
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.14, emissive: 0x3a1c22 });
+  // a Sentinel glows a little from within: a rose light under the pearl and the cloth
+  M.matte.emissive = new THREE.Color(0x4a2230);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+
+  // the breastplate: pearl over plum, copper at the collar and the belt
+  S.matte.push(paint(place(G.cap(0.14, 0.12, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.plum));
+  S.metal.push(paint(place(G.cap(0.17, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.72]), C.wine, C.pearl, 1.0, 1.4));
+  S.metal.push(paint(place(G.torus(0.135, 0.024, 6, 30), [0, 1.46, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.copper));
+  S.metal.push(paint(place(G.torus(0.16, 0.024, 6, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), C.copper));
+  // the rose gem over her heart, in a five-pointed setting of copper
+  S.light.push(paint(place(new THREE.DodecahedronGeometry(0.06, 0), [0, 1.27, 0.125]), 0xffffff));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU;
+    S.metal.push(paint(place(G.cone(0.02, 0.11, 3), [Math.sin(a) * 0.09, 1.27 + Math.cos(a) * 0.09, 0.118], [0, 0, -a], [1, 1, 0.45]), C.copper));
+  }
+  S.light.push(paint(place(G.torus(0.138, 0.008, 4, 30), [0, 1.47, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), 0xffd8e0));
+  S.light.push(paint(place(G.torus(0.163, 0.007, 4, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), 0xffd8e0));
+  // seams of rose light down the breastplate, meeting at the gem
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.box(0.01, 0.24, 0.01), [sx * 0.085, 1.19, 0.115], [0, 0, sx * 0.4]), 0xffc8d6));
+  S.light.push(paint(place(G.box(0.01, 0.16, 0.01), [0, 1.12, 0.12]), 0xffc8d6));
+  // pauldrons: two lames of pearl edged in copper, a point of copper rising from each
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      S.metal.push(paint(place(new THREE.SphereGeometry(0.125 - i * 0.03, 16, 8, 0, TAU, 0, Math.PI / 2), [sx * (0.25 + i * 0.03), 1.42 - i * 0.05, 0], [0, 0, -sx * (0.45 + i * 0.2)], [1.1, 0.7, 1]), i ? C.wine : C.pearl, i ? C.copper : C.silver, 1.3, 1.5));
+      S.metal.push(paint(place(G.torus(0.125 - i * 0.03, 0.01, 4, 22), [sx * (0.25 + i * 0.03), 1.42 - i * 0.05, 0], [Math.PI / 2, 0, -sx * (0.45 + i * 0.2)], [1.1, 1, 0.7]), C.copper));
+    }
+    S.metal.push(paint(place(G.cone(0.028, 0.26, 4), [sx * 0.31, 1.57, -0.04], [-0.25, 0, -sx * 0.5]), C.copper, C.silver, 1.45, 1.7));
+  }
+  // neck, head, the glow of her eyes, a small star on the brow
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.52, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.15, 20, 14), [0, 1.68, 0], [0, 0, 0], [0.95, 1.04, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.022, 8, 6), [sx * 0.055, 1.685, 0.142], [0, 0, 0], [1.4, 0.75, 0.6]), 0xffffff));
+  S.light.push(paint(place(G.oct(0.026), [0, 1.78, 0.128], [0, 0, 0], [1, 1.3, 0.6]), 0xffffff));
+  // hair: pale rose-gold, swept back from the face, with locks beside it
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.163, 20, 12, 0, TAU, 0, Math.PI * 0.44), [0, 1.69, -0.02], [-0.5, 0, 0]), C.hair));
+  S.matte.push(paint(place(G.sphere(0.13, 14, 10), [0, 1.62, -0.09], [0, 0, 0], [1.05, 1.1, 0.9]), C.hair));
+  for (const sx of [-1, 1]) S.matte.push(paint(place(G.cap(0.033, 0.24, 4, 8), [sx * 0.125, 1.56, 0.03], [0, 0, sx * 0.08]), C.tip, C.hair, 1.42, 1.7));
+  // a circlet of copper with five little points
+  S.metal.push(paint(place(G.torus(0.158, 0.013, 4, 30), [0, 1.79, -0.01], [Math.PI / 2 - 0.25, 0, 0]), C.copper));
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI * (0.2 + (i / 4) * 0.6);
+    S.metal.push(paint(place(G.cone(0.016, 0.09 + (i === 2 ? 0.05 : 0), 3), [Math.cos(a) * 0.16, 1.82 + Math.sin(a) * 0.05, 0.02 + Math.sin(a) * 0.1], [-0.3, 0, a - Math.PI / 2]), C.copper, C.silver, 1.8, 1.95));
+  }
+  kit(body, M, S);
+
+  // her hair flows behind her in two long streams, rose at the ends
+  const hair = [];
+  for (const sx of [-1, 1]) {
+    const h = limb(body, sx * 0.05, 1.64, -0.13);
+    const L = { matte: [], light: [] };
+    for (let j = 0; j < 2; j++) {
+      const o = j * 0.05;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * o, 0, 0), new THREE.Vector3(sx * (0.06 + o), -0.28, -0.08), new THREE.Vector3(sx * (0.03 + o), -0.58, -0.14), new THREE.Vector3(sx * (0.09 + o * 1.5), -0.86 + j * 0.12, -0.1),
+      ]);
+      L.matte.push(paint(taperTube(curve, 0.044 - j * 0.008, 18, 0.2), C.tip, C.hair, -0.8, -0.05));
+      const e = curve.getPointAt(1);
+      L.light.push(paint(place(G.oct(0.02), [e.x, e.y, e.z]), 0xffffff));
+    }
+    kit(h, M, L);
+    hair.push(h);
+  }
+  // a long skirt of plates: wine under pearl, copper at every hem
+  const skirt = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], metal: [] };
+    const plate = (w, len, r0, flare, a, c1, c2) => {
+      const g = new THREE.PlaneGeometry(w, len, 1, 5);
+      g.translate(0, -len / 2, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = -p.getY(i) / len;
+        p.setX(i, p.getX(i) * (1 + k * 0.7));
+        p.setZ(i, r0 + flare * k * k + 0.02 * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      return paint(g, c1, c2, -len, 0);
+    };
+    // (the plates are thin sheets: both sides are drawn, so they sit in the matte, two-sided set)
+    for (let i = 0; i < 9; i++) K.matte.push(plate(0.14, 0.5, 0.13, 0.12, (i / 9) * TAU + 0.35, C.plum, C.wine));
+    for (let i = 0; i < 9; i++) K.matte.push(plate(0.15, 0.6, 0.15, 0.16, (i / 9) * TAU, C.pearl, C.silver));
+    // a hem of rose light on every pearl plate
+    K.light = [];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      K.light.push(paint(place(G.box(0.2, 0.022, 0.02), [Math.sin(a) * 0.335, -0.6, Math.cos(a) * 0.335], [0, a, 0]), 0xffc8d6));
+    }
+    kit(skirt, M, K);
+  }
+  // legs: plum, copper at the knee, pearl greaves, boots with a copper point
+  const legL = limb(body, -0.1, 0.92, 0), legR = limb(body, 0.1, 0.92, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.072, 0.36), [0, -0.24, 0]), C.plum)],
+      metal: [
+        paint(place(G.sphere(0.068, 12, 8), [0, -0.47, 0.035], [0, 0, 0], [1, 0.85, 0.75]), C.copper),
+        paint(place(G.cyl(0.07, 0.05, 0.36, 12), [0, -0.66, 0]), C.wine, C.pearl, -0.84, -0.5),
+        paint(place(G.box(0.1, 0.07, 0.22), [0, -0.875, 0.04]), C.pearl),
+        paint(place(G.cone(0.03, 0.12, 4), [0, -0.875, 0.17], [Math.PI / 2, 0, 0]), C.copper),
+      ],
+      light: [paint(place(G.torus(0.066, 0.01, 4, 18), [0, -0.56, 0], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // arms: pearl vambraces edged in copper, a ring of rose light at the wrist
+  const armL = limb(body, -0.25, 1.4, 0), armR = limb(body, 0.25, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.05, 0.22), [0, -0.16, 0]), C.plum), paint(place(G.sphere(0.05, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [
+        paint(place(G.sphere(0.055, 10, 8), [0, -0.3, 0]), C.copper),
+        paint(place(G.cyl(0.058, 0.046, 0.2, 10), [0, -0.42, 0]), C.wine, C.pearl, -0.52, -0.32),
+      ],
+      light: [paint(place(G.torus(0.052, 0.009, 4, 16), [0, -0.51, 0], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // the Spear of Dawn: a pearl shaft bound in copper, a five-pointed star for its head
+  const spear = limb(armR, 0, -0.57, 0.04);
+  {
+    const K = {
+      metal: [paint(place(G.cyl(0.018, 0.018, 1.75, 8), [0, 0.28, 0]), C.pearl), paint(place(G.cone(0.03, 0.12, 4), [0, -0.63, 0], [Math.PI, 0, 0]), C.copper)],
+      light: [paint(place(G.sphere(0.045, 12, 10), [0, 1.22, 0]), 0xffffff)],
+    };
+    for (const y of [-0.3, 0.05, 1.08]) K.metal.push(paint(place(G.torus(0.026, 0.009, 4, 14), [0, y, 0], [Math.PI / 2, 0, 0]), C.copper));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU, L = i === 0 ? 0.3 : 0.16;
+      K.metal.push(paint(place(G.cone(0.034, L, 4), [Math.sin(a) * (0.05 + L / 2), 1.22 + Math.cos(a) * (0.05 + L / 2), 0], [0, 0, -a], [1, 1, 0.45]), C.copper, C.silver, 1.2, 1.55));
+    }
+    kit(spear, M, K);
+    spear.rotation.x = -0.22;
+  }
+  // wings of light: six spines and a soft rose membrane fading out
+  const wings = [];
+  for (const sx of [-1, 1]) {
+    const w = limb(body, sx * 0.08, 1.4, -0.12);
+    const spines = [], tips = [];
+    for (let j = 0; j < 6; j++) {
+      const len = 1.05 - j * 0.11, a = -sx * (0.2 + j * 0.26);
+      const g = G.cone(0.011, len, 4);
+      g.translate(0, len / 2, 0);
+      spines.push(paint(place(g, [0, 0, 0], [0, 0, a]), 0xffffff));
+      tips.push(new THREE.Vector3(-Math.sin(a) * len, Math.cos(a) * len, 0));
+    }
+    const pos = [], col = [], root = new THREE.Vector3(), c0 = new THREE.Color(0xff8fa0).multiplyScalar(0.5), c1 = new THREE.Color(0x4a1a30).multiplyScalar(0.25);
+    for (let j = 0; j < tips.length - 1; j++) {
+      const a = tips[j], b = tips[j + 1], m = a.clone().add(b).multiplyScalar(0.44);
+      for (const [p, q] of [[a, m], [m, b]]) {
+        pos.push(root.x, root.y, root.z, p.x, p.y, p.z, q.x, q.y, q.z);
+        col.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c1.r, c1.g, c1.b);
+      }
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    mg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    mg.computeVertexNormals();
+    w.add(new THREE.Mesh(mg, M.soft));
+    kit(w, M, { light: spines });
+    w.rotation.x = -1.0;
+    wings.push(w);
+  }
+  // the halo: a five-pointed star in a ring (the Rose of Venus), turning slowly behind her head
+  const hs = [place(G.torus(0.24, 0.01, 6, 48), [0, 0, 0])];
+  for (let i = 0; i < 5; i++) {
+    const a0 = (i / 5) * TAU, a1 = ((i + 2) / 5) * TAU;
+    const x0 = Math.sin(a0) * 0.24, y0 = Math.cos(a0) * 0.24, x1 = Math.sin(a1) * 0.24, y1 = Math.cos(a1) * 0.24;
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    hs.push(place(G.box(L, 0.012, 0.012), [(x0 + x1) / 2, (y0 + y1) / 2, 0], [0, 0, Math.atan2(y1 - y0, x1 - x0)]));
+    hs.push(place(G.oct(0.02), [x0, y0, 0]));
+  }
+  const halo = new THREE.Mesh(fuse(hs.map((g) => paint(g, 0xffffff))), M.halo);
+  halo.position.set(0, 1.9, -0.2);
+  body.add(halo);
+  // her star: a small rose star that follows her
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    skirt.rotation.x = run * 0.22 + Math.sin(t * 3) * 0.025;
+    hair[0].rotation.x = 0.12 + run * 0.55 + Math.sin(t * 3.2) * 0.08;
+    hair[1].rotation.x = 0.12 + run * 0.55 + Math.sin(t * 3.2 + 0.8) * 0.08;
+    const f = Math.sin(t * 2.4) * 0.08 - run * 0.15;
+    wings[0].rotation.z = f;
+    wings[1].rotation.z = -f;
+    halo.rotation.z = t * 0.5;
+    spear.rotation.z = Math.sin(t * 1.4) * 0.04;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, spear, anim } };
+}
+
 // every hero's model by id
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael };
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

@@ -35,6 +35,16 @@ export const HEROES = {
     unlock: { goal: 'heroKael', text: 'Win 10 stages' },
     price: 250,
   },
+  // the hero of World IV: freeing Venus frees her
+  vesper: {
+    id: 'vesper', name: 'Vesper', title: 'Evening Star', lineage: 'Venusian sentinel', color: '#ff9ab0',
+    desc: 'A Sentinel of Venus, freed from the Syndicate\'s chains. Her spear of dawn pierces whole lines; stars fall where she looks.',
+    hp: 115, speed: 7.1, start: { spear: 1, chakram: 1 },
+    tier: 'legend', trait: { id: 'evening', name: 'Evening Star', text: 'Every 5 s a star falls on the toughest foe near her' },
+    ult: 'rose', ultName: 'ROSE OF<br>VENUS', ultLabel: 'Rose of Venus',
+    unlock: { mission: 'V3', text: 'Free Venus' },
+    price: 300,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -334,7 +344,7 @@ export const ENEMIES = {
   relay: { name: 'Grey Relay', hp: 560, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
   // the Orion Syndicate on Venus: corsairs dart in on hover-discs; a warden's dome shields the
   // foes inside it (they take half damage until it falls)
-  corsair: { name: 'Syndicate Corsair', hp: 15, speed: 3.3, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
+  corsair: { name: 'Syndicate Corsair', hp: 15, speed: 3.3, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
   warden: { name: 'Syndicate Warden', hp: 46, speed: 2.1, dmg: 9, xp: 5, r: 0.6, scale: 1.1, cry: 0.2 },
 };
 
@@ -878,7 +888,7 @@ export const MISSIONS = {
   },
   V2: {
     id: 'V2', world: 'venus', num: 2, tier: 8, name: 'The Sentinel Towers', theme: 'cloudcity', hpMul: 1.8, requires: 'V1',
-    brief: 'The Sentinel towers kept the cloud cities lit for an age. The Syndicate put them out. Stand in each tower\'s light until it burns again.',
+    brief: 'The Sentinel towers kept the cloud cities lit for an age. The Syndicate put them out. Stand in each tower\'s light until it burns again: while you stand in it, its light shields you.',
     obj: { type: 'towers', towers: [[0, 10], [-15, -8], [13, -19]], boss: 'broker', bossName: 'THE BROKER\'S ENVOY', bossHp: 0.6, bossScale: 0.8 },
     goal: 'Relight the three Sentinel towers, then drive off the Broker\'s envoy',
     start: [0, 26], elites: ['corsair', 'guard'],

@@ -17,6 +17,10 @@ export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
 const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
+const ROSE_R = 7, ROSE_TIME = 4; // Vesper's Rose of Venus: its reach and how long it burns
+const TOWER_FIRST = 18, TOWER_GAP = 6; // the Sentinel towers: when the first wakes, the pause between them
+const TOWER_SHIELD = 0.65; // the damage a hero still takes standing in a tower's light
+const EVENING_R = 14, EVENING_EVERY = 5; // Vesper's Evening Star: how far it looks, how often it falls
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
 const SIGIL = [
@@ -601,7 +605,8 @@ export class Mission {
         m.group.position.set(x, 0, z);
         sc.add(m.group);
         this.obstacles.push({ x, z, r: 1.6 });
-        return { x, z, model: m, k: 0, awake: i === 0, lit: false, on: false };
+        // (the first wakes a little into the stage, so the hero has grown before standing still)
+        return { x, z, model: m, k: 0, awake: false, wakeAt: i === 0 ? TOWER_FIRST : null, lit: false, on: false };
       });
       this.towersLit = 0;
     }
@@ -616,7 +621,8 @@ export class Mission {
   objTarget() {
     if (this.vents) return this.vents.find((v) => !v.dead && !v.under) || null;
     if (this.runGates && !this.runDone) return this.runGates[this.gateIdx] || null;
-    if (this.towers) return this.towers.find((T) => T.awake && !T.lit) || null;
+    // (the tower to relight, or the one about to wake)
+    if (this.towers) return this.towers.find((T) => T.awake && !T.lit) || this.towers.find((T) => !T.lit && T.wakeAt != null) || null;
     return null;
   }
 
@@ -624,18 +630,30 @@ export class Mission {
   // than the one before) and slowly fades while they are away; the Syndicate sends its corsairs at
   // whoever stands there
   updateTowers(dt) {
-    const P = this.player, T = this.towers.find((t) => t.awake && !t.lit);
-    for (const t of this.towers) t.on = false;
+    const P = this.player;
+    for (const t of this.towers) {
+      t.on = false;
+      if (!t.awake && t.wakeAt != null && this.t >= t.wakeAt && this.phase === 'play') {
+        t.awake = true;
+        this.rings.spawn(t.x, t.z, 5, this.theme.accent, 0.8);
+        this.app.ui.banner(this.towersLit ? 'THE NEXT TOWER WAKES' : 'A TOWER WAKES', 'Stand in its light until it burns again: its light shields you', 2.2);
+        this.app.sfx.play('portal');
+      }
+    }
+    const T = this.towers.find((t) => t.awake && !t.lit);
     if (T && this.phase === 'play' && !this.finalSpawned) {
       T.on = !P.dead && dist2(P.x, P.z, T.x, T.z) < Venus.TOWER_R * Venus.TOWER_R;
-      const need = 10 + this.towersLit * 2.5;
+      // (14, 17, 20 s of light: with the pauses between towers the stage lasts about as long as the
+      // Moon's relays, so a hero has grown before the Broker's envoy comes; the first tower calls
+      // fewer corsairs, and later. Measured with tools/balance-bot.js against the Moon's L2.)
+      const need = 14 + this.towersLit * 3;
       T.k = clamp(T.k + (T.on ? dt / need : -dt * 0.03), 0, 1);
       if (T.on) {
-        T.callCd = (T.callCd ?? 1.5) - dt;
+        T.callCd = (T.callCd ?? (this.towersLit ? 1.5 : 3)) - dt;
         if (T.callCd <= 0) {
-          T.callCd = 3.2;
-          const a = rand(0, TAU);
-          for (let i = 0; i < 3; i++) this.spawn('corsair', T.x + Math.cos(a + i * 0.5) * 15, T.z + Math.sin(a + i * 0.5) * 15);
+          T.callCd = this.towersLit ? 4 : 4.5;
+          const a = rand(0, TAU), n = this.towersLit ? 3 : 2;
+          for (let i = 0; i < n; i++) this.spawn('corsair', T.x + Math.cos(a + i * 0.5) * 15, T.z + Math.sin(a + i * 0.5) * 15);
         }
         // motes of light rise from the circle into the crystal
         if (Math.random() < dt * 12) this.particles.burst(T.x + rand(-3, 3), 0.3, T.z + rand(-3, 3), this.theme.accent, 2, 0.6, 0.12, 0.9, 6);
@@ -655,15 +673,15 @@ export class Mission {
     this.rings.spawn(T.x, T.z, 5, 0xffffff, 0.45);
     // the light pushes the Syndicate back from the tower and mends the hero a little
     this.blast(T.x, T.z, 7, 0, 60);
-    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.1);
+    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.2);
     this.shake = Math.max(this.shake, 0.6);
     this.app.flash(0.3);
     this.app.sfx.play('rare');
     const next = this.towers.find((t) => !t.lit && !t.awake);
     if (next) {
-      next.awake = true;
-      this.rings.spawn(next.x, next.z, 5, this.theme.accent, 0.8);
-      this.app.ui.banner(`TOWER RELIT ${this.towersLit}/${n}`, 'The next tower wakes: stand in its light', 2.2);
+      // a breath before the next one wakes
+      next.wakeAt = this.t + TOWER_GAP;
+      this.app.ui.banner(`TOWER RELIT ${this.towersLit}/${n}`, `The next tower wakes in ${TOWER_GAP} seconds`, 2.2);
     } else this.app.ui.banner(`ALL ${n} TOWERS BURN`, 'Someone has come to collect…', 2.2);
   }
 
@@ -890,6 +908,7 @@ export class Mission {
     BFX.updateEssences(this, dt);
     this.warn.update(dt);
     this.updateBastion(dt);
+    this.updateRose(dt);
     this.updateTrait(dt);
     if (this.special) this.special.update(dt);
     this.updateShots(dt);
@@ -1362,6 +1381,8 @@ export class Mission {
       this.particles.burst(P.x, 1, P.z, 0x9fd8ff, 6, 4, 0.1, 0.3, 1);
       return;
     }
+    // a Sentinel tower's light shields whoever stands in it (standing still is the price of it)
+    if (this.towers && this.towers.some((T) => T.on)) d *= TOWER_SHIELD;
     this.hp -= d * this.stats.armor;
     P.invuln = 0.45;
     this.blink = 0.45;
@@ -1915,6 +1936,7 @@ export class Mission {
       this.app.sfx.play('flash');
     } else if (this.heroDef.ult === 'tide') this.tidalSong();
     else if (this.heroDef.ult === 'bastion') this.sunBastion();
+    else if (this.heroDef.ult === 'rose') this.roseOfVenus();
     else this.solarFlash(false);
     return true;
   }
@@ -1965,11 +1987,67 @@ export class Mission {
     }
   }
 
+  // Vesper's Rose of Venus: the five-pointed star of Venus flares on the ground round her for four
+  // seconds; its light burns every foe inside it and mends her a little with each beat
+  roseOfVenus() {
+    this.src = 'ult';
+    this.roseT = ROSE_TIME;
+    this.roseTick = 0;
+    if (!this.roseFx) this.roseFx = Venus.makeRoseFx(this.scene);
+    this.app.flash(0.25);
+    this.app.ui.banner('ROSE OF VENUS', 'Its light burns everything inside it', 1.3);
+    this.app.sfx.play('flash');
+  }
+  updateRose(dt) {
+    if (this.roseFx) this.roseFx.set(this.player.x, this.player.z, ROSE_R, this.roseT > 0 ? this.roseT : 0, this.clock);
+    if (!(this.roseT > 0)) return;
+    this.roseT -= dt;
+    this.roseTick -= dt;
+    if (this.roseTick > 0 || this.phase !== 'play') return;
+    this.roseTick = 0.35;
+    const P = this.player;
+    this.src = 'ult';
+    for (const e of this.query(P.x, P.z, ROSE_R + 1).slice()) {
+      if (e.dead) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 0.1;
+      if (d < ROSE_R + e.r) this.hit(e, 28, (dx / d) * 2, (dz / d) * 2);
+    }
+    const B = this.boss;
+    if (B && B.active && !B.dead && Math.hypot(B.x - P.x, B.z - P.z) < ROSE_R + B.r) this.hitBoss(26);
+    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.02);
+    this.particles.burst(P.x, 0.5, P.z, 0xff9ab0, 12, 8, 0.14, 0.5, 2);
+  }
+
   // the legendary heroes' gifts, every frame: Kael's sunfire scorches foes beside him once a
-  // second; Sera's Undertow shows as a slow ring of sea-light (its pull is in the foes' movement)
+  // second; Sera's Undertow shows as a slow ring of sea-light (its pull is in the foes' movement);
+  // Vesper's Evening Star falls on the toughest foe near her every few seconds
   updateTrait(dt) {
     if (!this.trait || this.phase !== 'play' || this.player.dead) return;
     const P = this.player;
+    if (this.trait === 'evening') {
+      this.starT = (this.starT ?? 2) - dt;
+      if (this.starT > 0) return;
+      // the toughest foe within reach (a boss in reach above all)
+      const B = this.boss, bossNear = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < EVENING_R * EVENING_R;
+      let best = null;
+      if (!bossNear) for (const e of this.query(P.x, P.z, EVENING_R)) if (!e.dead && !e.under && (!best || e.hp > best.hp)) best = e;
+      if (!bossNear && !best) {
+        this.starT = 0.5;
+        return;
+      }
+      this.starT = EVENING_EVERY;
+      const tx = bossNear ? B.x : best.x, tz = bossNear ? B.z : best.z;
+      this.src = 'trait';
+      if (bossNear) this.hitBoss(55);
+      else this.hit(best, 70, 0, 0);
+      for (const e of this.query(tx, tz, 2.4).slice()) if (!e.dead && e !== best) this.hit(e, 22, 0, 0);
+      // the star: a streak of light falling, a ring where it lands
+      for (let k = 0; k < 6; k++) this.particles.burst(tx, 1 + k * 1.3, tz, 0xffd8e0, 3, 0.4, 0.2, 0.25 + k * 0.03, -6);
+      this.particles.burst(tx, 0.6, tz, 0xff9ab0, 26, 7, 0.16, 0.6, 3);
+      this.rings.spawn(tx, tz, 3, 0xff9ab0, 0.45);
+      this.app.sfx.play('zap');
+      return;
+    }
     if (this.trait === 'sunforged') {
       this.scorchT -= dt;
       if (this.scorchT > 0) return;
@@ -2392,9 +2470,9 @@ export class Mission {
           ux = S.dx;
           uz = S.dz;
           if (Math.random() < dt * 30) this.particles.burst(e.x, 0.25, e.z, 0x9a8cff, 1, 0.5, 0.12, 0.35, 0.5);
-          if (S.t > 0.55) {
+          if (S.t > 0.5) {
             e.surge = null;
-            e.shootCd = rand(3.5, 6);
+            e.shootCd = rand(4.5, 7);
           }
         }
       } else if (e.type === 'warden') {
@@ -2518,7 +2596,7 @@ export class Mission {
       if (e.type === 'burrower') sp *= e.under ? 1.6 : 0.5;
       if (e.leap) sp = e.leap.t >= 0.65 && e.leap.t < 0.95 ? 13 : 0;
       if (e.dive) sp = e.dive.t >= 0.45 && e.dive.t < 1.1 ? 13 : 0;
-      if (e.surge) sp = 10;
+      if (e.surge) sp = 8.5; // (a dart, but one a hero can still step away from)
       // chilled by the Frost Field
       if (e.frozen > 0) {
         e.frozen -= dt;
@@ -4504,6 +4582,8 @@ export class Mission {
     if (o.type === 'towers') {
       if (this.finalSpawned) return 'FINISH IT';
       const T = this.towers.find((t) => t.awake && !t.lit);
+      const W = !T && this.towers.find((t) => !t.lit && t.wakeAt != null);
+      if (W) return `${this.towersLit ? 'NEXT TOWER' : 'A TOWER'} WAKES IN ${fmtTime(Math.max(0, W.wakeAt - this.t))}`;
       return `RELIGHT THE TOWERS  ${this.towersLit}/${this.towers.length}` + (T && T.k > 0 ? `  · ${Math.floor(T.k * 100)}%` : '');
     }
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
