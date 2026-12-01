@@ -27,6 +27,7 @@ const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
 const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
 const LANCE_C = new THREE.Color(0xfff1b0).multiplyScalar(3.4);
 const PLASMA_C = new THREE.Color(0x7dffb0).multiplyScalar(2.8);
+const WHITE = new THREE.Color(1, 1, 1);
 
 // the combo ladder (from the top): the mark, the word, the announcer's line
 const LADDER = [
@@ -97,6 +98,9 @@ export class Mission {
     this.blink = 0;
     this.vacuum = false;
     this._sigC = new THREE.Color();
+    this.boltC = BOLT_C.clone();
+    this.lanceC = LANCE_C.clone();
+    this.spireC = SPIRE_C.clone();
     const ark = app.save.ark;
     this.base = {
       maxHp: (this.heroDef.hp + ark.hp * 10) * (1 + (this.cpow.hp || 0)),
@@ -1599,7 +1603,7 @@ export class Mission {
     const air = tgt === this.boss && this.boss.flying;
     for (let i = 0; i < s.n; i++) {
       const a = base + (i - (s.n - 1) / 2) * (air ? 0.06 : 0.16);
-      this.shots.push({ x, z, y: air ? 2.6 : 1.1, vx: Math.sin(a) * s.speed, vz: Math.cos(a) * s.speed, dmg: s.dmg, life: 1.1, pierce: s.pierce, last: null, c: s.big ? LANCE_C : BOLT_C, air, big: s.big, src: 'bolt' });
+      this.shots.push({ x, z, y: air ? 2.6 : 1.1, vx: Math.sin(a) * s.speed, vz: Math.cos(a) * s.speed, dmg: s.dmg, life: 1.1, pierce: s.pierce, last: null, c: s.big ? this.lanceC : this.boltC, air, big: s.big, src: 'bolt' });
     }
     this.app.sfx.play('shoot');
   }
@@ -1670,7 +1674,7 @@ export class Mission {
         if (tgt) {
           s.cd = s.rate;
           const a = Math.atan2(tgt.x - s.x, tgt.z - s.z);
-          this.shots.push({ x: s.x, z: s.z, y: 1.6, vx: Math.sin(a) * 19, vz: Math.cos(a) * 19, dmg: s.dmg, life: 0.9, pierce: 0, last: null, c: SPIRE_C, src: 'spire' });
+          this.shots.push({ x: s.x, z: s.z, y: 1.6, vx: Math.sin(a) * 19, vz: Math.cos(a) * 19, dmg: s.dmg, life: 0.9, pierce: 0, last: null, c: this.spireC, src: 'spire' });
         } else s.cd = 0.15;
       }
     }
@@ -3857,7 +3861,20 @@ export class Mission {
       rays.add(m);
     }
     this.pool.add(G);
-    this.sigil = { G, matA, matB, baseRing, compass, hexa, star, rays, stage: 0, glowT: 0 };
+    const look = new THREE.Color(this.costume ? this.costume.color : this.heroDef.color);
+    const norm = (c) => {
+      const k = Math.max(c.r, c.g, c.b) || 1;
+      return new THREE.Color(c.r / k, c.g / k, c.b / k);
+    };
+    const lookN = norm(look), body = [];
+    this.hero.group.traverse((o) => {
+      if (!o.isMesh || o.userData.outline || !o.material || !o.material.isMeshBasicMaterial) return;
+      const m = o.material;
+      if (body.some((b) => b.m === m) || m === this.hero.parts.ring?.material) return;
+      const n = norm(m.color);
+      if (Math.abs(n.r - lookN.r) + Math.abs(n.g - lookN.g) + Math.abs(n.b - lookN.b) < 0.45) body.push({ m, c0: m.color.clone(), k: Math.max(m.color.r, m.color.g, m.color.b) });
+    });
+    this.sigil = { G, matA, matB, baseRing, compass, hexa, star, rays, stage: 0, glowT: 0, body };
     this.setSigilStage(1, true);
   }
 
@@ -3876,6 +3893,7 @@ export class Mission {
     S.hexa.visible = n >= 3;
     S.star.visible = n >= 4;
     S.rays.visible = n >= 5;
+    this.tintPowers(n === 1 ? null : S.col);
     if (quiet) return;
     // the new stage rises from the ground in its colour
     const P = this.player, hex = S.col.getHex();
@@ -3885,6 +3903,26 @@ export class Mission {
     this.particles.burst(P.x, 0.4, P.z, hex, 30, 6, 0.14, 0.8, 4);
     this.app.sfx.play('rare');
     if (n < 5) this.app.ui.autoGain(`<b>✦</b> Your light grows <em>${st.name}</em>`, '#' + S.col.getHexString());
+  }
+
+  // the hero's fire and the glow of their body take the sigil's colour (null: their own again)
+  tintPowers(c) {
+    const S = this.sigil, LG = this.lightning; // (the lightning is made after the sigil)
+    if (LG && !this.lightC0) this.lightC0 = LG.mat.color.clone();
+    if (!c) {
+      this.boltC.copy(BOLT_C);
+      this.lanceC.copy(LANCE_C);
+      this.spireC.copy(SPIRE_C);
+      if (LG && this.lightC0) LG.mat.color.copy(this.lightC0);
+      for (const b of S.body) b.m.color.copy(b.c0);
+      return;
+    }
+    const w = this._sigW || (this._sigW = new THREE.Color());
+    this.boltC.copy(c).multiplyScalar(2.4);
+    this.lanceC.copy(w.copy(c).lerp(WHITE, 0.35)).multiplyScalar(3.4);
+    this.spireC.copy(c).multiplyScalar(3);
+    if (LG) LG.mat.color.copy(w.copy(c).lerp(WHITE, 0.4)).multiplyScalar(3);
+    for (const b of S.body) b.m.color.copy(c).multiplyScalar(b.k);
   }
 
   updateSigil(dt) {
@@ -3902,6 +3940,7 @@ export class Mission {
     S.matA.opacity = dead ? 0.2 : 0.85;
     S.matB.opacity = dead ? 0.12 : 0.55 + Math.sin(t * 3) * 0.1;
     S.baseRing.material.color.copy(c).multiplyScalar(1.25 + S.glowT);
+    if (S.stage >= 5) this.tintPowers(c); // God Mode: the fire cycles through the spectrum with the sigil
     if (this.hero.parts.ring) this.hero.parts.ring.material.color.copy(c).multiplyScalar(1.4);
     this.pool.material.color.copy(c).multiplyScalar(0.32 + S.glowT * 0.3);
     S.compass.rotation.y = t * 0.35;
