@@ -1300,4 +1300,5 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 @keyframes mturn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .remblem.medal .mticks { animation: none; } }
 /* Gather's label is longer than the old JUMP: a touch smaller, so it sits inside its ring */
-#hJumpT { font-size: 0.84em; letter-spacing: 0.04em; }
+#hJumpT { font-size: 9.5px; letter-spacing: 0.04em; }
+.touch #hJumpT { font-size: 8.5px; }
