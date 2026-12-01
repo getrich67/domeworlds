@@ -65,7 +65,7 @@ export class UI {
       <div class="layer streak" id="streak"><i class="stk-rays"></i><i class="stk-ring"></i><b id="stkCall"></b><small id="stkSub"></small></div>
       <div class="layer mkill" id="mkill"><b id="mkCall"></b></div>
       <div class="layer modal hidden" id="lvlup"><div class="panel">
-        <h2>LEVEL UP</h2><p class="muted" id="lvlHint">Choose a gift of light</p>
+        <h2 id="lvTitle">LEVEL UP</h2><p class="muted" id="lvlHint">Choose a gift of light</p>
         <div id="lvLoadout"></div>
         <div class="cards" id="cards"></div>
         <div class="lvl-tools">
@@ -428,6 +428,7 @@ export class UI {
   }
   updateHUD(m) {
     this.set('hLvl', 't', m.level, (el, v) => (el.textContent = v));
+    this.set('hLvl', 'pend', m.pendingLevels > 0, (el, v) => el.classList.toggle('pending', v));
     this.set('hXp', 'w', Math.round((m.xp / m.need) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
     this.set('hHp', 'w', Math.round((m.hp / m.stats.maxHp) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
     this.set('hHpT', 't', Math.ceil(m.hp) + ' / ' + m.stats.maxHp, (el, v) => (el.textContent = v));
@@ -694,6 +695,7 @@ export class UI {
       $('lvBanish').disabled = m.banishes <= 0;
       $('lvBanish').classList.remove('on');
       $('lvlHint').textContent = 'Choose a gift of light';
+      $('lvTitle').textContent = h.count ? 'LEVEL UP · ' + h.count : 'LEVEL UP';
     };
     $('lvReroll').onclick = () => {
       const next = h.reroll();

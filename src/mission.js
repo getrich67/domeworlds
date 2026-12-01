@@ -17,6 +17,13 @@ const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
 const LANCE_C = new THREE.Color(0xfff1b0).multiplyScalar(3.4);
 const PLASMA_C = new THREE.Color(0x7dffb0).multiplyScalar(2.8);
 
+// the combo ladder (from the top): the mark, the word, the announcer's line
+const LADDER = [
+  [1500, 'LIGHT ETERNAL', 'c1000'], [1200, 'STARBORN', 'c800'], [1000, 'MASTER OF LIGHT', 'c700'], [900, 'BEYOND THE LIGHT', 'c600'],
+  [800, 'LEGENDARY', 'c500'], [700, 'SUPERNOVA', 'c400'], [600, 'ASCENDED', 'c300'], [500, 'GODLIKE', 'c200'],
+  [400, 'LIGHTSTORM', 'c100'], [300, 'UNSTOPPABLE', 'c50'], [200, 'RAMPAGE', 'c25'],
+];
+
 export class Mission {
   constructor(app, id, heroId, opts = {}) {
     this.app = app;
@@ -102,6 +109,7 @@ export class Mission {
     this.comboT = 0;
     this.bestCombo = 0;
     this.nextMilestone = 25;
+    this.comboRung = LADDER.length; // the highest rung of the ladder this combo has called
     this.crits = 0;
     this.evolutions = 0;
     this.chestsPending = 0;
@@ -672,6 +680,7 @@ export class Mission {
     if (this.comboT <= 0 && this.combo) {
       this.combo = 0;
       this.nextMilestone = 25;
+      this.comboRung = LADDER.length;
     }
     for (const f of this.floaters) f.t += dt;
     this.floaters = this.floaters.filter((f) => f.t < 0.75);
@@ -883,7 +892,6 @@ export class Mission {
     this.particles.burst(x, 1, z, col, 24, 6, 0.14, 0.7, 4);
     this.app.ui.banner('ARMS CACHE', `${ARMS[id].name} inside · the swarm will come for it`, 2.2);
     this.app.sfx.play('chest');
-    this.app.sfx.announce('arms', 4);
   }
 
   takeArms(id) {
@@ -1622,7 +1630,7 @@ export class Mission {
     if (this.ult < 1 || this.phase !== 'play' || this.player.dead) return false;
     this.ult = 0;
     this.ultsUsed++;
-    this.app.sfx.announce('ult', 6);
+    this.ultAt = this.clock;
     this.kick(-0.16); // the view blows outward with the ultimate
     if (this.heroDef.ult === 'grid') {
       const P = this.player;
@@ -1774,7 +1782,6 @@ export class Mission {
   // golden elites carry a treasure chest
   spawnElite() {
     const P = this.player;
-    this.app.sfx.announce('elite', 4);
     const a = Math.random() * TAU;
     const [early, late] = this.def.elites || ['scaleling', 'brute'];
     const type = this.t > 60 ? late : early;
@@ -2293,7 +2300,7 @@ export class Mission {
         this.nextCache += 120 + this.cachesDropped * 130;
         this.dropCache();
       }
-      this.ult = Math.min(1, this.ult + (e.type === 'brute' ? 0.05 : 0.013) * (1 + (this.cpow.ult || 0)));
+      this.ult = Math.min(1, this.ult + (e.type === 'brute' ? 0.05 : 0.013) * (1 + (this.cpow.ult || 0)) * (this.godMode ? 1.25 : 1));
       // kill combo with milestone bonuses
       this.combo++;
       this.comboT = 2.2;
@@ -2312,7 +2319,7 @@ export class Mission {
         this.burstTier = 0;
       }
       this.burstN++;
-      const bt = this.burstN >= 100 ? 4 : this.burstN >= 50 ? 3 : this.burstN >= 25 ? 2 : this.burstN >= 12 ? 1 : 0;
+      const bt = this.clock - (this.ultAt ?? -9) < 1.5 ? 0 : this.burstN >= 150 ? 4 : this.burstN >= 100 ? 3 : this.burstN >= 70 ? 2 : this.burstN >= 40 ? 1 : 0;
       if (bt > this.burstTier) {
         this.burstTier = bt;
         this.app.ui.multikill(['', 'OVERKILL', 'WIPEOUT', 'ANNIHILATION', 'OBLITERATION'][bt], this.burstN, Math.min(3, bt));
@@ -2324,15 +2331,24 @@ export class Mission {
         this.nextMilestone = m < 100 ? m * 2 : m + 100;
         const bonus = Math.round(m / 5);
         this.gainXp(bonus);
-        // the ladder climbs: each step a bigger word, a bigger voice, a bigger slam
-        const step = m >= 1000 ? 10 : m >= 800 ? 9 : m >= 700 ? 8 : m >= 600 ? 7 : m >= 500 ? 6 : m >= 400 ? 5 : m >= 300 ? 4 : m >= 200 ? 3 : m >= 100 ? 2 : m >= 50 ? 1 : 0;
-        const call = ['RAMPAGE', 'UNSTOPPABLE', 'LIGHTSTORM', 'GODLIKE', 'ASCENDED', 'SUPERNOVA', 'LEGENDARY', 'BEYOND THE LIGHT', 'MASTER OF LIGHT', 'STARBORN', 'LIGHT ETERNAL'][step];
-        const tier = Math.min(5, 1 + Math.floor(step * 0.7));
-        this.app.ui.streak(call, m, bonus, tier);
-        this.app.sfx.play('combo');
-        this.app.sfx.play(step >= 3 ? 'slamBig' : 'slam');
-        this.app.sfx.announce(['c25', 'c50', 'c100', 'c200', 'c300', 'c400', 'c500', 'c600', 'c700', 'c800', 'c1000'][step], 3 + step);
-        if (step >= 2) this.app.flash(0.12 + step * 0.03);
+        // the ladder: small combos get a quiet word; from 200 each rung has its own name, its voice
+        // and its slam, and each rung speaks only once a combo (higher marks are true streaks)
+        const rung = LADDER.findIndex(([n]) => m >= n);
+        if (rung < 0) {
+          this.app.ui.streak(m >= 100 ? 'SUPERB' : m >= 50 ? 'GREAT' : 'NICE', m, bonus, 1);
+          this.app.sfx.play('combo');
+        } else {
+          const [, call, voice] = LADDER[rung], step = LADDER.length - 1 - rung;
+          const fresh = rung < this.comboRung;
+          this.comboRung = Math.min(this.comboRung, rung);
+          this.app.ui.streak(call, m, bonus, Math.min(5, 2 + Math.floor(step / 2)));
+          this.app.sfx.play('combo');
+          if (fresh) {
+            this.app.sfx.play(step >= 3 ? 'slamBig' : 'slam');
+            this.app.sfx.announce(voice, 3 + step);
+            if (step >= 2) this.app.flash(0.12 + Math.min(step, 8) * 0.03);
+          }
+        }
         this.rings.spawn(this.player.x, this.player.z, 4, 0xffd27a, 0.4);
       }
     }
@@ -3462,6 +3478,7 @@ export class Mission {
       this.app.sfx.announce('evolve', 7);
     } else if (c.kind === 'w') this.weapons[c.id] = c.level;
     if (c.kind === 'w' || c.kind === 'evo') this.checkSynergies();
+    setTimeout(() => this.checkGodMode(), 0);
     if (c.kind === 'p') {
       this.passives[c.id] = c.level;
       this.recalc();
@@ -3472,6 +3489,37 @@ export class Mission {
       if (r.cry) this.crystalsGot += r.cry;
       if (r.heal) this.hp = this.stats.maxHp;
     }
+  }
+
+  // God Mode: four weapons and four passives, every one at its highest level (evolved counts).
+  // A golden aura for the rest of the run, +15% damage, a faster ultimate, and the voice.
+  checkGodMode() {
+    if (this.godMode || this.phase !== 'play') return;
+    const ws = Object.entries(this.weapons), ps = Object.entries(this.passives);
+    if (ws.length < 4 || ps.length < 4) return;
+    if (!ws.every(([id, l]) => l >= WEAPONS[id].max) || !ps.every(([id, l]) => l >= PASSIVES[id].max)) return;
+    this.godMode = true;
+    this.base.dmg *= 1.15;
+    this.recalc();
+    const P = this.player;
+    this.app.ui.banner('GOD MODE', 'Every skill at full power · +15% damage, a faster ultimate', 2.8);
+    this.app.sfx.play('evolve');
+    this.app.sfx.announce('god', 10);
+    this.app.flash(0.8);
+    this.shake = Math.max(this.shake, 0.8);
+    this.rings.spawn(P.x, P.z, 14, 0xffd27a, 1);
+    this.particles.burst(P.x, 1.5, P.z, 0xffd27a, 70, 12, 0.22, 1.2, 6);
+    const g = new THREE.Group();
+    const mat = (o) => new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 2.2), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.42, 64).rotateX(-Math.PI / 2), mat(0.7));
+    ring.position.y = 0.08;
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.03, 6, 64), mat(0.85));
+    halo.rotation.x = Math.PI / 2;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.15, 7, 32, 1, true), mat(0.14));
+    beam.position.y = 3.5;
+    g.add(ring, halo, beam);
+    this.scene.add(g);
+    this.godAura = { g, ring, halo, beam };
   }
 
   // two weapons that work together: the first time both are yours, the effect switches on
@@ -3684,7 +3732,7 @@ export class Mission {
         id: this.id, won, stars, kills: this.kills, level: this.level, time: this.t,
         crystals: this.crystalsGot + (won ? (20 + stars * 10) * this.diff.cry : 4), found: this.crystalsGot, diff: this.diffIdx,
         rubies: this.rubiesGot,
-        bossKills: this.bossKills, eliteKills: this.eliteKills, dashes: this.dashes, ults: this.ultsUsed, arms: this.armsTaken, synCount: this.syn.size,
+        godMode: !!this.godMode, bossKills: this.bossKills, eliteKills: this.eliteKills, dashes: this.dashes, ults: this.ultsUsed, arms: this.armsTaken, synCount: this.syn.size,
         reason: this.reason || '', combo: this.bestCombo, evolutions: this.evolutions,
         crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal,
         dmgBy: Object.entries(this.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6),
@@ -3704,6 +3752,17 @@ export class Mission {
     this.pool.position.set(P.x, 0.06, P.z);
     this.pool.material.opacity = P.dead ? 0.2 : 0.85 + Math.sin(this.clock * 3) * 0.15;
     Models.animateHero(H, this.clock, P.moving, dt, P.dead, this.blink > 0, P.lean || 0);
+    if (this.godAura) {
+      // the God Mode aura follows the hero: a turning floor ring, a floating halo, a pillar of light
+      const A = this.godAura;
+      A.g.position.set(P.x, 0, P.z);
+      A.g.visible = !P.dead;
+      A.ring.rotation.y = this.clock * 0.6;
+      A.halo.position.y = 1.25 + Math.sin(this.clock * 3) * 0.15;
+      A.halo.rotation.z = this.clock * 2;
+      A.beam.material.opacity = 0.11 + Math.sin(this.clock * 4) * 0.04;
+      if (Math.random() < 0.25) this.particles.burst(P.x + rand(-0.8, 0.8), 0.3, P.z + rand(-0.8, 0.8), 0xffd27a, 1, 0.4, 0.09, 0.9, 3);
+    }
 
     for (const k in this.etypes) {
       this.etypes[k].body.begin();

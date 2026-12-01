@@ -6,7 +6,7 @@ import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES } from './data.js';
 
 // lifetime tallies kept in the save (sums, and best-in-one-run marks)
 export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 'chests', 'dashes', 'ults', 'arms', 'synergies',
-  'time', 'crystals', 'rubies', 'vault', 'rushWins', 'hard', 'nightmare', 'maxCombo', 'maxLevel', 'maxKills'];
+  'time', 'crystals', 'rubies', 'vault', 'rushWins', 'hard', 'nightmare', 'maxCombo', 'maxLevel', 'maxKills', 'godModes'];
 
 // how far along a goal is
 export function value(g, S) {
@@ -80,6 +80,7 @@ export function addRun(S, r, M, rubies) {
   add('time', Math.round(r.time || 0));
   add('crystals', r.crystals);
   add('rubies', rubies);
+  if (r.godMode) add('godModes', 1);
   if (M.mode === 'vault') add('vault', 1);
   if (M.mode === 'rush' && r.won) add('rushWins', 1);
   if (r.won && !M.mode && r.diff === 1) add('hard', 1);

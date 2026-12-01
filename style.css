@@ -105,7 +105,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
   .card .evochip { align-self: center; }
 }
 /* compact cards on phones / short screens: everything fits without scrolling */
-@media (max-height: 820px) and (max-aspect-ratio: 1/1), (max-height: 560px) {
+@media (max-height: 820px) and (max-aspect-ratio: 1/1), (max-height: 560px), (max-width: 500px) {
   .panel { padding: 14px 12px; }
   .panel h2 { font-size: 18px; }
   #lvlHint { display: none; }
@@ -987,3 +987,13 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 .gbar { height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 4px; }
 .gbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #6fe7ff, #ffd27a); }
 .goalrow small.gnum { align-self: flex-end; font-size: 11px; }
+
+/* a level-up waiting for its moment: the level badge glows */
+.lvl.pending { animation: lvlwait 0.9s ease-in-out infinite; box-shadow: 0 0 14px #ffd27a; }
+@keyframes lvlwait { 50% { transform: scale(1.15); box-shadow: 0 0 22px #ffd27a; } }
+/* phones: calmer level-up cards (an evolution recipe shows once its partner is owned) */
+@media (max-width: 500px) {
+  #lvlup .evochip:has(.dim), #lvlup .synchip:not(.on), #lvlup .ctext .hint { display: none; }
+  #lvlup .card .rtag { top: -8px; font-size: 8px; }
+  #lvlup .cards { gap: 12px; }
+}

@@ -107,6 +107,7 @@ export const GOALS = [
   G('combo400', 'Supernova', 'Make a 400-kill combo', 'maxCombo', 400, { costume: 'lyra_aurora', rubies: 10 }),
   G('combo600', 'Beyond the Light', 'Make a 600-kill combo', 'maxCombo', 600, { rubies: 20 }),
   G('lvl25', 'Radiant', 'Reach level 25 in one run', 'maxLevel', 25, { rubies: 5 }),
+  G('god1', 'Light Incarnate', 'Reach God Mode: every skill at full power', 'godModes', 1, { rubies: 15 }),
   G('kills1run', 'One-Hero Army', 'Defeat 1,000 foes in one run', 'maxKills', 1000, { rubies: 8 }),
   G('boss10', 'Colossus Breaker', 'Defeat 10 bosses', 'bosses', 10, { rubies: 8 }),
   G('boss50', 'Doom of Giants', 'Defeat 50 bosses', 'bosses', 50, { rubies: 25 }),
@@ -1145,4 +1146,4 @@ export const DIFFS = [
   { id: 'nightmare', name: 'Nightmare', hp: 2.8, dmg: 1.7, spawn: 1.7, cry: 3, elite: 24, color: '#ff5470' },
 ];
 
-export const xpNeed = (lvl) => Math.floor(4 + lvl * 3 + lvl * lvl * 0.55);
+export const xpNeed = (lvl) => Math.floor(4 + lvl * 3 + lvl * lvl * 0.55 + Math.max(0, lvl - 4) ** 2 * 0.8);

@@ -264,7 +264,7 @@ class App {
             m.chestWait = 0;
             this.openChest();
           }
-        } else if (m.pendingLevels > 0 && m.phase === 'play') this.openLevelUp();
+        } else if (m.pendingLevels > 0 && m.phase === 'play' && (this.save.autoPick || m.lvlVisit || m.t - (m.lvlAt ?? -99) >= 12 || m.pendingLevels >= 3)) this.openLevelUp();
         if (m.done && !this.resultsShown) this.missionEnd(m.done);
       }
       this.ui.updateHUD(m);
@@ -395,18 +395,32 @@ class App {
       this.sfx.play(c.kind === 'evo' ? 'evolve' : 'level');
       return;
     }
+    // one visit can hold several picks in a row ("1 of 2"), then the fight goes on
+    if (!m.lvlVisit) {
+      m.lvlVisit = true;
+      m.lvlAt = m.t;
+      m.lvlTotal = m.pendingLevels;
+      m.lvlIdx = 0;
+    }
+    m.lvlIdx++;
+    const done = () => {
+      if (m.pendingLevels <= 0) m.lvlVisit = false;
+    };
     this.paused = true;
     this.input.release();
     this.sfx.play('level');
     this.ui.showLevelUp(m.rollChoices(), {
+      count: m.lvlTotal > 1 ? `${m.lvlIdx} of ${m.lvlTotal}` : '',
       pick: (c) => {
         m.applyChoice(c);
+        done();
         this.paused = false;
       },
       reroll: () => m.reroll(),
       banish: (c) => m.banish(c),
       skip: () => {
         m.skip();
+        done();
         this.paused = false;
       },
     }, m);
@@ -533,6 +547,7 @@ class App {
     if (firstClear) badges.push('FIRST CLEAR');
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
     if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
+    if (r.godMode) badges.push('GOD MODE');
     if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
     for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
     if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);
