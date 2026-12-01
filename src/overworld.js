@@ -2733,6 +2733,10 @@ export class Overworld {
       this.worldMap.gyro(dYaw, dPitch);
       return;
     }
+    if (this.inside && this.inner && !this.inHeart) {
+      this.inner.gyro(dYaw, dPitch);
+      return;
+    }
     if (this.inside || this.inHeart || this.inSource || this.trip || this.launching) return;
     this.yawDrag = (this.yawDrag || 0) + dYaw;
     const far = this.zoom > 4.5 && !this.sel && this.domeView === null;
