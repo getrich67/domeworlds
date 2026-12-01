@@ -1,4 +1,5 @@
-import { RUBY, RUBY_PACKS, COSTUMES, GOALS } from './data.js';
+import { RUBY, RUBY_PACKS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay } from './data.js';
+import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
 import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS } from './data.js';
@@ -6,7 +7,7 @@ import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
-import { fmtNum } from './util.js';
+import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // act on touch-down, not on click: a tap from a second finger (the first one steering)
@@ -28,6 +29,7 @@ const press = (el, fn) => {
   el.onclick = (e) => e.detail === 0 && act();
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // line icons for the world card's buttons (drawn in code, they take the button's colour)
 const ICON = {
   goals: '<svg viewBox="0 0 24 24"><path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 6H4.2a3 3 0 0 0 3.2 4M17 6h2.8a3 3 0 0 1-3.2 4M12 13.5V17M8.5 20.5h7M9.6 17h4.8"/></svg>',
@@ -205,6 +207,11 @@ export class UI {
       <div class="toast" id="toast"></div>
       <div class="layer modal hidden" id="ctl"><div class="panel ctl"><h2>CONTROLS</h2><div id="ctlBody"></div><div class="btns"><button class="btn primary" id="ctlClose">Done</button></div></div></div>
       <div class="layer modal hidden" id="sanctum"><div class="panel sanctum" id="sanctumP"></div></div>
+      <div class="layer modal hidden" id="boardP"><div class="panel goalsp boardp">
+        <h2>TODAY'S BOARD</h2>
+        <div id="boardBody"></div>
+        <div class="btns"><button class="btn primary" id="boardClose">Done</button></div>
+      </div></div>
       <div class="hurt" id="hurt"></div>
     `;
     this.cache = {};
@@ -249,6 +256,7 @@ export class UI {
     $('owSave').onclick = () => this.openAccount();
     $('owRubyBtn').onclick = () => this.openStore();
     $('storeClose').onclick = () => this.hide('store');
+    $('boardClose').onclick = () => this.hide('boardP');
     $('goalsClose').onclick = () => this.hide('goalsP');
     $('goalsGuide').onclick = () => {
       this.hide('goalsP');
@@ -983,9 +991,9 @@ export class UI {
   showResults(r, actions, opts = {}) {
     const H = HEROES[r.hero] || HEROES.lyra;
     $('rEmblem').innerHTML = `<i style="--c:${H.color}">${r.won ? '★' : '✦'}</i>`;
-    $('rEmblem').className = 'remblem ' + (r.won ? 'win' : 'lose');
+    $('rEmblem').className = 'remblem ' + (opts.cls || (r.won ? 'win' : 'lose'));
     $('rTitle').textContent = opts.title || (r.won ? 'MISSION COMPLETE' : 'MISSION FAILED');
-    $('rTitle').className = r.won ? 'win' : 'lose';
+    $('rTitle').className = opts.cls || (r.won ? 'win' : 'lose');
     // stars pop in one by one
     const st = $('rStars');
     st.innerHTML = r.won ? [0, 1, 2].map((i) => `<span class="${i < r.stars ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.28}s">★</span>`).join('') : '';
@@ -1016,7 +1024,7 @@ export class UI {
       if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    $('rTip').textContent = !r.won && r.tip ? 'Tip: ' + r.tip : r.pods ? `Explorers rescued: ${r.rescued}/${r.pods}` : '';
+    $('rTip').textContent = opts.tip !== undefined ? opts.tip : !r.won && r.tip ? 'Tip: ' + r.tip : r.pods ? `Explorers rescued: ${r.rescued}/${r.pods}` : '';
     // what took you down, plainly
     const rc = $('rRecap');
     rc.classList.toggle('hidden', !r.recap);
@@ -1041,7 +1049,7 @@ export class UI {
       b.className = 'btn ' + (a.primary ? 'primary' : 'ghost');
       b.textContent = a.label;
       b.onclick = () => {
-        this.hide('results');
+        if (!a.keep) this.hide('results');
         a.fn();
       };
       btns.appendChild(b);
@@ -1368,7 +1376,20 @@ export class UI {
         app.selectHero(b.dataset.h);
         this.openWorld(id);
       }));
-      $('owPlay').onclick = () => app.launchMission(app.selMission);
+      $('owPlay').onclick = () => {
+        this.keepNick();
+        app.launchMission(app.selMission);
+      };
+      if ($('owNick')) {
+        const n = $('owNick');
+        // typing a name must not steer the game (WASD, Space)
+        n.onkeydown = n.onkeyup = (e) => e.stopPropagation();
+        n.onchange = n.onblur = () => this.keepNick();
+      }
+      if ($('owBoard')) $('owBoard').onclick = () => {
+        this.keepNick();
+        this.openBoard();
+      };
       $('owArk').onclick = () => this.openArk();
       $('owGoals').onclick = () => this.openGoals();
     }
@@ -1457,9 +1478,21 @@ export class UI {
     const app = this.app, S = app.save;
     const ids = Object.keys(MISSIONS).filter((k) => MISSIONS[k].mode && MISSIONS[k].world === w.id);
     if (!ids.length) return '';
+    ids.sort((a, b) => (MISSIONS[b].mode === 'daily') - (MISSIONS[a].mode === 'daily'));
     const day = new Date().toLocaleDateString('en-CA');
+    const D = dailyDef(utcDay()), dBest = S.dailyBest.day === D.day ? S.dailyBest.score : 0;
+    let card = '';
     const rows = ids.map((mid) => {
       const M = MISSIONS[mid], open = (S.stars[M.requires] || 0) > 0;
+      if (M.mode === 'daily') {
+        const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
+          : D.mods.map((k) => DAILY_MODS[k].name).join(' + ') + (dBest ? ` · today's best ${fmtInt(dBest)}` : ' · new today');
+        if (open && mid === app.selMission) card = this.dailyCardHTML(D);
+        return `<button class="mrow mode daily ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+          <span class="mnum">✶</span>
+          <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
+          <span class="mstars">${!open ? '🔒' : dBest ? '✓' : 'NEW'}</span></button>`;
+      }
       const vault = M.mode === 'vault', won = S.rubyClaims.includes('rush:RUSH');
       const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
         : vault ? (S.vaultDay === day ? 'Today’s ×3 is used · it still pays ×2' : 'Your first run today pays ×3 crystals')
@@ -1470,7 +1503,66 @@ export class UI {
         <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
         <span class="mstars">${tag}</span></button>`;
     }).join('');
-    return `<div class="label">Challenges</div><div class="missions modes">${rows}</div>`;
+    return `<div class="label">Challenges</div><div class="missions modes">${rows}</div>${card}`;
+  }
+
+  // today's Daily Challenge: its two twists, the reset, the streak, the name on the board
+  dailyCardHTML(D) {
+    const S = this.app.save;
+    const left = Date.parse(D.day) + 86400000 - Date.now();
+    const h = Math.max(0, Math.floor(left / 3600000)), m = Math.max(0, Math.floor((left % 3600000) / 60000));
+    const streak = S.dailyStreak > 0 && S.dailyLast >= utcDay(Date.now() - 86400000) ? S.dailyStreak : 0;
+    return `<div class="dailycard">
+      <div class="dmods">${D.mods.map((k) => `<div><i>${DAILY_MODS[k].icon}</i><span><b>${DAILY_MODS[k].name}</b><small>${DAILY_MODS[k].desc}</small></span></div>`).join('')}</div>
+      <p class="dinfo">${D.place} · the same run for everyone · new in ${h}h ${m}m${streak ? ` · 🔥 ${streak}-day streak` : ''}</p>
+      <div class="drow2"><label><small>Your name on the board</small><input id="owNick" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Lightworker" value="${esc(S.nick)}"></label>
+      <button class="btn ghost" id="owBoard">🏆 Board</button></div>
+    </div>`;
+  }
+
+  // the name typed on the Daily card (kept as it is typed, and before a run starts)
+  keepNick() {
+    const n = $('owNick');
+    if (!n) return;
+    const v = Save.cleanNick(n.value);
+    if (v !== this.app.save.nick) {
+      this.app.save.nick = v;
+      this.app.saveNow();
+    }
+  }
+
+  // today's top 20
+  async openBoard(day = utcDay()) {
+    const body = $('boardBody');
+    const D = dailyDef(day), S = this.app.save;
+    const head = `<p class="muted">${D.place} · ${D.mods.map((k) => DAILY_MODS[k].name).join(' + ')}</p>`;
+    body.innerHTML = head + '<p class="muted">Loading…</p>';
+    this.show('boardP');
+    const data = await Tel.board(day);
+    if ($('boardP').classList.contains('hidden')) return;
+    if (!data) {
+      body.innerHTML = head + `<p class="muted">${Tel.API ? 'The board could not be reached. Try again in a moment.' : 'The board is only on the game’s own site.'}</p>`;
+      return;
+    }
+    const mine = S.dailyBest.day === day ? S.dailyBest.score : -1;
+    let marked = false;
+    const rows = data.top.map((x, i) => {
+      const me = !marked && x.score === mine && x.name === (S.nick || 'Lightworker');
+      if (me) marked = true;
+      return `<div class="brow ${me ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${fmtTime(x.time)}</span><strong>${fmtInt(x.score)}</strong></div>`;
+    }).join('');
+    body.innerHTML = head + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} today · score = foes + 3 a second + 250 a guardian</p>`
+      : '<p class="muted">Nobody is on the board yet today. Be the first!</p>');
+  }
+
+  // the place the run earned on today's board, added to the results
+  dailyRank(res, score) {
+    if ($('results').classList.contains('hidden')) return;
+    const span = document.createElement('span');
+    span.className = 'rank';
+    span.textContent = (score < res.best ? "YOUR BEST: " : "") + `#${res.rank} OF ${res.n} TODAY`;
+    $('rBadges').prepend(span);
+    if (res.rank <= 3) this.app.sfx.play('rare');
   }
 
   // Goals: the nearest ones first, each with its progress and what it pays

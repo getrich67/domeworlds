@@ -500,6 +500,17 @@ export const MISSIONS = {
     portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
     events: [],
   },
+  // the Daily Challenge: one endless run for every player, new each day (UTC). Its place, foes,
+  // guardians, events and two twists come from the date: see dailyDef() below
+  DAILY: {
+    id: 'DAILY', world: 'earth', num: 0, tier: 3, mode: 'daily', name: 'Daily Challenge', theme: 'giza', hpMul: 1.2, requires: 'E1',
+    brief: 'The same endless run for every Lightworker today. How long can you hold?',
+    obj: { type: 'endless', first: 100, every: 85, bosses: ['warlord', 'abductor', 'mothership'] },
+    goal: 'Hold out as long as you can · a guardian comes every minute and a half',
+    waves: [{ t: 0, rate: 1.2, mix: { scaleling: 1 } }],
+    portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
+    events: [],
+  },
   // ---- the luminaries: optional trials, open once their world is free (they do not count toward the Source)
   ES: {
     id: 'ES', world: 'earth', num: 1, tier: 3, trial: 'sun', name: 'Trial of the Sun', theme: 'sun', hpMul: 1.35, requires: 'E3',
@@ -1095,6 +1106,93 @@ export const ARK = {
   reroll: { name: 'Reroll Charm', desc: '+1 reroll every run', costs: [60, 140, 260] },
   luck: { name: 'Lucky Star', desc: 'Rare cards and chests more often', costs: [70, 160, 300] },
 };
+
+// ---------------------------------------------------------------------------
+// The Daily Challenge: everyone plays the same rules today. Score = foes defeated
+// + 3 per second survived + 250 per guardian (the stats worker works it out the same way).
+// ---------------------------------------------------------------------------
+export const DAILY_MODS = {
+  glass: { name: 'Glass Cannon', icon: '✹', desc: 'You hit 40% harder, and so do they' },
+  horde: { name: 'The Horde', icon: '⁂', desc: '35% more foes, each a quarter weaker' },
+  gold: { name: 'Golden Hour', icon: '✦', desc: 'A golden elite every 15 seconds' },
+  tailwind: { name: 'Tailwind', icon: '»', desc: 'You run 20% faster' },
+  giants: { name: 'Giants', icon: '▲', desc: 'Foes are 60% tougher and give double light' },
+  surge: { name: 'Power Surge', icon: 'ϟ', desc: 'Power-ups drop twice as often' },
+  armory: { name: 'Armory', icon: '⚔', desc: 'Start with a second weapon' },
+};
+export const dailyScore = (kills, time, bosses) => Math.floor(kills) + Math.floor(time) * 3 + bosses * 250;
+// the day the Daily Challenge runs on: UTC, the same moment for everyone
+export const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+
+// a small seeded random number generator (the same numbers for the same date)
+export function seeded(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const DAILY_PLACES = [
+  { theme: 'giza', foes: 'earth', label: 'Giza' },
+  { theme: 'ice', foes: 'earth', label: 'Antarctica' },
+  { theme: 'atlantis', foes: 'earth', label: 'Atlantis' },
+  { theme: 'cydonia', foes: 'mars', label: 'Cydonia, Mars' },
+];
+const DAILY_WAVES = {
+  earth: [
+    { t: 0, rate: 1.3, mix: { scaleling: 0.8, swarmer: 0.2 } },
+    { t: 30, rate: 1.9, mix: { scaleling: 0.55, swarmer: 0.15, drone: 0.15, spitter: 0.15 } },
+    { t: 75, rate: 2.4, mix: { scaleling: 0.4, swarmer: 0.12, spitter: 0.12, splitter: 0.12, brute: 0.1, exploder: 0.14 } },
+    { t: 140, rate: 2.8, mix: { scaleling: 0.32, swarmer: 0.12, spitter: 0.1, splitter: 0.1, guard: 0.1, brute: 0.1, flamer: 0.08, exploder: 0.08 } },
+  ],
+  mars: [
+    { t: 0, rate: 1.2, mix: { mantling: 0.85, swarmer: 0.15 } },
+    { t: 30, rate: 1.8, mix: { mantling: 0.6, stalker: 0.15, swarmer: 0.1, spitter: 0.15 } },
+    { t: 75, rate: 2.3, mix: { mantling: 0.45, stalker: 0.18, hivewing: 0.12, spitter: 0.12, exploder: 0.13 } },
+    { t: 140, rate: 2.7, mix: { mantling: 0.38, stalker: 0.18, hivewing: 0.14, burrower: 0.1, spitter: 0.1, exploder: 0.1 } },
+  ],
+};
+const DAILY_GUARDIANS = { earth: ['warlord', 'abductor', 'mothership'], mars: ['praetor', 'seer', 'queen'] };
+const DAILY_ARMS = ['halo', 'pulse', 'arc', 'spire', 'spear', 'frost'];
+
+// today's Daily Challenge, built from the date (a new object: MISSIONS.DAILY itself never changes)
+export function dailyDef(day = utcDay()) {
+  const rnd = seeded('domeworlds-daily:' + day);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const place = pick(DAILY_PLACES);
+  const keys = Object.keys(DAILY_MODS);
+  const m1 = pick(keys);
+  let m2 = pick(keys);
+  while (m2 === m1) m2 = pick(keys);
+  const bosses = [...DAILY_GUARDIANS[place.foes]];
+  for (let i = bosses.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [bosses[i], bosses[j]] = [bosses[j], bosses[i]];
+  }
+  const mars = place.foes === 'mars';
+  const events = [];
+  for (let t = 20; t < 1800; t += 22 + Math.floor(rnd() * 14)) {
+    const r = rnd();
+    events.push(r < 0.3 ? { t, type: 'runner' } : r < 0.45 ? { t, type: 'gemrain' } : r < 0.6 ? { t, type: 'meteors' }
+      : r < 0.8 ? { t, type: 'ring', enemy: mars ? 'mantling' : 'scaleling', count: Math.min(40, 18 + Math.floor(t / 15)) }
+        : { t, type: 'pack', enemy: mars ? 'stalker' : 'brute', count: Math.min(10, 4 + Math.floor(t / 60)) });
+  }
+  const D = MISSIONS.DAILY;
+  return {
+    ...D, theme: place.theme, place: place.label, waves: DAILY_WAVES[place.foes], events,
+    elites: mars ? ['mantling', 'stalker'] : ['scaleling', 'brute'],
+    obj: { ...D.obj, bosses }, day, mods: [m1, m2], armory: pick(DAILY_ARMS),
+    goal: `${place.label} · ${DAILY_MODS[m1].name} + ${DAILY_MODS[m2].name} · hold out as long as you can`,
+  };
+}
 
 // difficulty modes: Hard unlocks after clearing a mission, Nightmare after clearing it on Hard
 // ---------------------------------------------------------------------------

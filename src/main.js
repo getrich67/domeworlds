@@ -14,7 +14,9 @@ import * as Save from './save.js';
 import { Cloud } from './cloud.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
-import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES } from './data.js';
+import * as Tel from './telemetry.js';
+import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay } from './data.js';
+import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
 // the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
@@ -37,6 +39,8 @@ class App {
     // goals arrive: what was already done counts, and old players keep every weapon
     this.preGoals = Goals.init(this.save);
     if (this.preGoals.length) Save.save();
+    // anonymous play statistics (see telemetry.js): before the first run, so a new player counts as new
+    Tel.start(this.save);
     this.isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.isMobile, powerPreference: 'high-performance' });
@@ -298,6 +302,10 @@ class App {
       const m = this.mission;
       if (!this.paused) {
         m.update(dt * (this.save.pace || 1)); // Game pace: Quick and Swift run the whole battle faster
+        if (!m.min1 && m.t >= 60) {
+          m.min1 = true;
+          Tel.ev('min1');
+        }
         this.controlTips(m);
         if (m.chestsPending > 0 && m.phase === 'play') {
           // let the slow-motion pillar play before the reveal (real time)
@@ -413,7 +421,13 @@ class App {
     this.mode = 'mission';
     this.paused = false;
     this.resultsShown = false;
+    if (MISSIONS[id].mode === 'daily') {
+      opts.def = dailyDef(utcDay());
+      opts.diff = 0; // the same for everyone
+      Tel.ev('daily');
+    }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
+    Tel.ev('run');
     // the Crystal Vault: the first run each day pays triple, later ones double
     if (MISSIONS[id].mode === 'vault') opts.cryMul = this.save.vaultDay === today() ? 2 : 3;
     this.mission = new Mission(this, id, hero, opts);
@@ -424,7 +438,8 @@ class App {
       const mm = this.mission;
       setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), opts.surge ? 9800 : 2800);
     }
-    this.sfx.startPad(THEMES[MISSIONS[id].theme].pad || { giza: 55, ice: 49, atlantis: 41 }[MISSIONS[id].theme] || 55);
+    const th = this.mission.def.theme;
+    this.sfx.startPad(THEMES[th].pad || { giza: 55, ice: 49, atlantis: 41 }[th] || 55);
     // the ship waits at the world you fight on
     const w = WORLDS.find((x) => x.id === MISSIONS[id].world);
     if (w && w.open) this.shipAt = w.id;
@@ -554,7 +569,7 @@ class App {
     this.resultsShown = true;
     this.paused = true;
     const m = this.mission;
-    this.sfx.announce(r.won ? (m.hurtCount ? 'win' : 'flawless') : 'lose', 9);
+    if (MISSIONS[r.id].mode !== 'daily') this.sfx.announce(r.won ? (m.hurtCount ? 'win' : 'flawless') : 'lose', 9);
     // one second chance per mission (the natural slot for a rewarded ad later)
     if (!r.won && !m.revived) {
       this.ui.showResults(r, [
@@ -575,8 +590,12 @@ class App {
     this.paused = true;
     const S = this.save;
     S.runs++;
-    S.crystals += r.crystals;
     const M = MISSIONS[r.id];
+    if (r.won) Tel.ev('win');
+    // the Daily Challenge: today's best, the streak, and about one crystal per 40 points
+    const daily = M.mode === 'daily' ? this.dailyResult(r) : null;
+    if (daily) r.crystals += Math.floor(r.score / 40);
+    S.crystals += r.crystals;
     const firstClear = r.won && !M.mode && !(S.stars[r.id] > 0);
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
     if (M.mode === 'vault') S.vaultDay = today();
@@ -592,6 +611,8 @@ class App {
     if (r.won && !M.mode && r.diff === 1) claim('hard:' + r.id, RUBY.hard);
     if (r.won && !M.mode && r.diff === 2) claim('night:' + r.id, RUBY.nightmare);
     if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
+    // seven days in a row on the Daily pays a ruby (every seventh day of the streak)
+    if (daily && daily.streak % 7 === 0) claim('streak:' + daily.day.slice(2).replace(/-/g, ''), 1);
     S.rubies += rub;
     // goals: add the run to the lifetime tallies, then pay every goal now met
     Goals.addRun(S, r, M, rub);
@@ -614,12 +635,22 @@ class App {
     Save.save();
     const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode);
     const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden || M.mode ? undefined : order[order.indexOf(r.id) + 1];
-    const actions = [];
-    if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
-    if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
-    actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
-    if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
+    let actions = [];
+    if (daily) actions = [
+      { label: 'Play again', primary: true, fn: () => this.startMission('DAILY') },
+      { label: '🏆 Board', keep: true, fn: () => this.ui.openBoard(daily.day) },
+      { label: 'Share', keep: true, fn: () => this.shareDaily(r) },
+      { label: 'World map', fn: () => this.goOverworld() },
+    ];
+    else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
+    if (!daily) {
+      if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
+      actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
+      if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
+    }
     const badges = [];
+    if (daily && daily.better) badges.push('NEW BEST TODAY');
+    if (daily && daily.streak > 1) badges.push(`🔥 ${daily.streak}-DAY STREAK`);
     if (firstClear) badges.push('FIRST CLEAR');
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
     if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
@@ -642,11 +673,57 @@ class App {
     r.badges = badges;
     Save.save();
     if (r.won) this.keep.persist(); // progress worth keeping: ask the browser to keep it
-    this.showHaul(() => this.afterResults(r, actions, unlocked, firstClear));
+    const opts = daily ? {
+      title: 'DAILY CHALLENGE',
+      cls: 'win', // a Daily always ends with a fall: it is a score, not a defeat
+      sub: `Score ${fmtInt(r.score)}`,
+      tip: (r.mods || []).map((k) => DAILY_MODS[k].icon + ' ' + DAILY_MODS[k].name).join('   ') + (daily.best > r.score ? `   · today's best ${fmtInt(daily.best)}` : ''),
+    } : undefined;
+    this.showHaul(() => {
+      this.afterResults(r, actions, unlocked, firstClear, opts);
+      if (daily) this.submitDaily(r);
+    });
   }
 
-  afterResults(r, actions, unlocked, firstClear) {
-    this.ui.showResults(r, actions);
+  // a finished Daily: today's best (UTC day) and the run of days in a row
+  dailyResult(r) {
+    const S = this.save, day = r.day || utcDay();
+    if (S.dailyLast !== day) {
+      S.dailyStreak = S.dailyLast === utcDay(Date.parse(day) - 86400000) ? S.dailyStreak + 1 : 1;
+      S.dailyLast = day;
+    }
+    const prev = S.dailyBest.day === day ? S.dailyBest.score : 0;
+    if (r.score > prev) S.dailyBest = { day, score: r.score };
+    return { day, streak: S.dailyStreak, better: prev > 0 && r.score > prev, best: Math.max(prev, r.score) };
+  }
+
+  // send the result to today's board, then show the place it earned
+  async submitDaily(r) {
+    const res = await Tel.sendDaily({ day: r.day, name: this.save.nick, time: Math.floor(r.time), kills: r.kills, bosses: r.bossKills });
+    if (!res) return;
+    r.rank = res.rank;
+    r.n = res.n;
+    this.ui.dailyRank(res, r.score);
+  }
+
+  // the result as a few lines of text, for a message or a post
+  shareDaily(r) {
+    const mods = (r.mods || []).map((k) => DAILY_MODS[k].name).join(' + ');
+    const lines = [`Domeworlds Daily · ${r.day}`, mods, `Score ${fmtInt(r.score)} · ⏱ ${fmtTime(r.time)} · ${fmtInt(r.kills)} foes · ${r.bossKills} ${r.bossKills === 1 ? 'guardian' : 'guardians'}`];
+    if (r.rank) lines.push(`#${r.rank} of ${r.n} today`);
+    if (this.save.dailyStreak > 1) lines.push(`🔥 ${this.save.dailyStreak}-day streak`);
+    const text = lines.join('\n'), url = 'https://play.thelightworkers.co.uk/';
+    if (navigator.share && this.isMobile) {
+      navigator.share({ text, url }).catch(() => {});
+      return;
+    }
+    const done = () => this.ui.toast('Copied: paste it anywhere', 2.5);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + '\n' + url).then(done, () => this.ui.toast('Could not copy', 2));
+    else this.ui.toast('Could not copy', 2);
+  }
+
+  afterResults(r, actions, unlocked, firstClear, opts) {
+    this.ui.showResults(r, actions, opts);
     if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free — the Mantid hive falls silent', 4.5), 600);

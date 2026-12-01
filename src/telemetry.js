@@ -1,0 +1,115 @@
+// Anonymous play statistics, sent to the Lightworkers stats worker (stats.thelightworkers.co.uk):
+// how many are playing right now, and a few steps of the play funnel (opened the game, started a
+// run, played a full minute, won, came back), each counted once per player per day.
+// The only id is a random one made in this browser. No cookies, no names, nothing personal.
+// Off when the browser asks not to be tracked (Do Not Track / Global Privacy Control), when storage
+// is blocked (every visit would look new), and away from the game's own sites.
+// Local testing: add ?stats=1 to send to a worker running on 127.0.0.1:8787.
+// The Daily Challenge board is a game feature, not tracking: it works whenever the worker is reachable.
+import { utcDay } from './data.js';
+
+const host = location.hostname;
+const params = new URLSearchParams(location.search);
+const LIVE = /(^|\.)thelightworkers\.co\.uk$/.test(host) || /^([a-z0-9-]+\.)?domeworlds\.pages\.dev$/.test(host);
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(host) && params.has('stats');
+export const API = LIVE ? 'https://stats.thelightworkers.co.uk' : LOCAL ? 'http://127.0.0.1:8787' : '';
+const DNT = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+
+const get = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch (e) {
+    return null;
+  }
+};
+const put = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch (e) { /* storage blocked */ }
+};
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+
+let id = get('lw.vid');
+if (!id) {
+  id = newId();
+  put('lw.vid', id);
+}
+const stored = get('lw.vid') === id;
+const ON = !!API && !DNT && stored;
+
+function post(path, x, beacon) {
+  const body = JSON.stringify({ id, ...x });
+  try {
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon(API + path, new Blob([body], { type: 'text/plain' }));
+    else fetch(API + path, { method: 'POST', body, headers: { 'Content-Type': 'text/plain' }, keepalive: true }).catch(() => {});
+  } catch (e) { /* offline */ }
+}
+
+// one step of the funnel (the worker also counts each one only once per player per day)
+const sent = new Set();
+export function ev(e) {
+  if (!ON) return;
+  const k = e + ':' + utcDay();
+  if (sent.has(k)) return;
+  sent.add(k);
+  post('/event', { e });
+}
+
+// the game is open: the live "playing now" beat, and where this visit sits in the funnel
+export function start(save) {
+  if (!ON) return;
+  let t = 0, first = true;
+  const on = () => {
+    post('/beat', first ? { w: 'game', start: true } : { w: 'game' });
+    first = false;
+    clearInterval(t);
+    t = setInterval(() => post('/beat', { w: 'game' }), 25000);
+  };
+  const off = () => {
+    clearInterval(t);
+    post('/beat', { w: 'game', leave: true }, true);
+  };
+  document.addEventListener('visibilitychange', () => (document.hidden ? off() : on()));
+  addEventListener('pagehide', () => post('/beat', { w: 'game', leave: true }, true));
+  if (!document.hidden) on();
+
+  ev('open');
+  const today = utcDay();
+  let firstDay = get('lw.first');
+  if (!firstDay) {
+    // players from before these statistics: their first day is unknown, so they never count as new
+    firstDay = save.runs > 0 || save.seenIntro ? 'old' : today;
+    put('lw.first', firstDay);
+    if (firstDay === today) ev('new');
+  }
+  if (firstDay === 'old') ev('back');
+  else if (firstDay < today) {
+    ev('back');
+    const days = Math.round((Date.parse(today) - Date.parse(firstDay)) / 86400000);
+    if (days === 1) ev('ret1');
+    if (days === 7) ev('ret7');
+  }
+}
+
+const timeout = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+
+// the Daily Challenge board: send a result (the worker keeps each player's best of the day)
+export async function sendDaily(r) {
+  if (!API) return null;
+  try {
+    const res = await fetch(API + '/daily', { method: 'POST', body: JSON.stringify({ id, ...r }), headers: { 'Content-Type': 'text/plain' }, signal: timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function board(day) {
+  if (!API) return null;
+  try {
+    const res = await fetch(API + '/daily?day=' + encodeURIComponent(day), { signal: timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}

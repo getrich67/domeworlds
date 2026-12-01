@@ -16,6 +16,8 @@ const fresh = () => ({
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
   rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '',
+  // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
+  nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   life: {}, goals: [], weaponsOpen: [], goalsInit: 0, // lifetime tallies, goals met, weapons opened by goals // the rare currency, what it bought, which firsts paid out
   codeAt: 0, nudgeAt: 0, // this device: last backup code copied, last "keep it safe" reminder
   updated: 0,
@@ -61,6 +63,8 @@ export function reset() {
 // it is rebuilt field by field from a fresh save, with types checked and numbers clamped.
 // ---------------------------------------------------------------------------
 const int = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.floor(+v))) : lo);
+// a name for the Daily board: letters, numbers, spaces and . _ - only, up to 16
+export const cleanNick = (v) => String(v || '').replace(/<[^>]*>/g, '').normalize('NFKC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const QUALITIES = ['auto', 'high', 'medium', 'low'];
 const VIEWS = ['normal', 'wide', 'close'];
 
@@ -127,6 +131,11 @@ export function sanitize(d) {
     for (const [h, c] of Object.entries(d.costume)) if (HEROES[h] && typeof c === 'string' && f.costumes.includes(c)) f.costume[h] = c;
   }
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
+  const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  f.nick = cleanNick(d.nick);
+  if (d.dailyBest && isDay(d.dailyBest.day)) f.dailyBest = { day: d.dailyBest.day, score: int(d.dailyBest.score, 0, 5e6) };
+  f.dailyStreak = int(d.dailyStreak, 0, 1e5);
+  f.dailyLast = isDay(d.dailyLast) ? d.dailyLast : '';
   f.nudgeAt = int(d.nudgeAt, 0, Date.now());
   f.updated = int(d.updated, 0, Date.now());
   f.best = { combo: int(d.best && d.best.combo, 0, 1e6) };
@@ -179,6 +188,12 @@ export function merge(a, b) {
   out.goalsInit = a.goalsInit || b.goalsInit;
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
+  out.nick = a.nick || b.nick;
+  const ab = a.dailyBest, bb = b.dailyBest;
+  out.dailyBest = ab.day === bb.day ? { day: ab.day, score: Math.max(ab.score, bb.score) } : { ...(ab.day > bb.day ? ab : bb) };
+  // the streak belongs to the copy that played the Daily most recently
+  out.dailyStreak = a.dailyLast === b.dailyLast ? Math.max(a.dailyStreak, b.dailyStreak) : a.dailyLast > b.dailyLast ? a.dailyStreak : b.dailyStreak;
+  out.dailyLast = a.dailyLast > b.dailyLast ? a.dailyLast : b.dailyLast;
   out.best = { combo: Math.max(a.best.combo || 0, b.best.combo || 0) };
   out.seenIntro = a.seenIntro || b.seenIntro;
   out.hints = Math.max(a.hints, b.hints);
@@ -206,7 +221,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

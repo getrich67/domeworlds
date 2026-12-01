@@ -24,6 +24,8 @@ export function fmtNum(n) {
   if (n < 1e9) return short(n / 1e6, n < 1e8 ? 1 : 0) + 'M';
   return short(n / 1e9, 1) + 'B';
 }
+// an exact whole number with thousands marks (12,345): for scores, where every point counts
+export const fmtInt = (n) => Math.floor(+n || 0).toLocaleString('en-US');
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
 import { Twists } from './twists.js';
-import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, glow, disposeTree } from './util.js';
+import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
 // the dash: how long it lasts, how fast it goes, how long until the next one
@@ -31,7 +31,7 @@ export class Mission {
   constructor(app, id, heroId, opts = {}) {
     this.app = app;
     this.id = id;
-    this.def = MISSIONS[id];
+    this.def = opts.def || MISSIONS[id];
     this.heroDef = HEROES[heroId];
     // the costume worn (if it is yours): its look, its trail, its power
     const cid = app.save.costume && app.save.costume[heroId];
@@ -103,6 +103,29 @@ export class Mission {
     if (solved.includes('earth:seed')) this.base.pickR *= 1.15;
     if (solved.includes('earth:well')) this.base.speed *= 1.05;
     if (solved.includes('mars:pyramid')) this.base.dmg *= 1.05;
+    // the Daily Challenge's two twists for today
+    this.xpMul = 1;
+    this.powerMul = 1;
+    this.endlessN = 0;
+    const mods = this.def.mods || [];
+    if (mods.length) {
+      const D = (this.diff = { ...this.diff });
+      if (mods.includes('glass')) {
+        this.base.dmg *= 1.4;
+        D.dmg *= 1.4;
+      }
+      if (mods.includes('horde')) {
+        D.spawn *= 1.35;
+        D.hp *= 0.75;
+      }
+      if (mods.includes('gold')) D.elite = 15;
+      if (mods.includes('tailwind')) this.base.speed *= 1.2;
+      if (mods.includes('giants')) {
+        D.hp *= 1.6;
+        this.xpMul = 2;
+      }
+      if (mods.includes('surge')) this.powerMul = 0.5;
+    }
     // run modifiers: rerolls / banishes / luck / combo / crits / chests
     this.rerolls = 2 + (ark.reroll || 0);
     this.banishes = 1;
@@ -125,6 +148,7 @@ export class Mission {
     this.powerT = 15;
     this.floaters = [];
     this.weapons = { ...this.heroDef.start };
+    if (mods.includes('armory') && this.def.armory) this.weapons[this.def.armory] = (this.weapons[this.def.armory] || 0) + 1;
     this.passives = {};
     this.recalc();
     this.hp = this.stats.maxHp;
@@ -1743,13 +1767,13 @@ export class Mission {
       this.spawnBoss(d.mini.kind, true);
     }
     if (this.t >= this.nextElite && !this.boss) {
-      this.nextElite += this.diff.elite;
+      this.nextElite = Math.max(this.nextElite + this.diff.elite, this.t + this.diff.elite * 0.5);
       this.spawnElite();
     }
     // a situational power-up every 16-24 s
     this.powerT -= dt;
     if (this.powerT <= 0) {
-      this.powerT = rand(16, 24);
+      this.powerT = rand(16, 24) * this.powerMul;
       const [id, why] = this.choosePower();
       this.spawnPower(id, why);
     }
@@ -2438,7 +2462,8 @@ export class Mission {
     if (mini) m.group.scale.setScalar(0.72);
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
-    const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : this.def.obj.bossHp || 1) * (1 + this.t / 400);
+    // in an endless run each guardian is a third tougher than the one before
+    const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : this.def.obj.bossHp || 1) * (1 + this.t / 400) * (1 + 0.35 * Math.max(0, this.endlessN - 1));
     const P = this.player;
     const a = Math.random() * TAU;
     this.boss = {
@@ -2489,7 +2514,7 @@ export class Mission {
       if (Math.random() < 0.5) this.particles.burst(B.x + rand(-2, 2), Math.max(0.5, B.y + 1.5), B.z + rand(-2, 2), 0xff9a3a, 6, 7, 0.25, 0.7, 3);
       if (B.deathT > 2.2) {
         B.model.group.visible = false;
-        if (B.mini) this.boss = null; // the stage goes on
+        if (B.mini || this.def.obj.type === 'endless') this.boss = null; // the stage goes on
       }
       return;
     }
@@ -3231,7 +3256,13 @@ export class Mission {
         this.app.sfx.announce('hero', 8);
         if (Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
         const o = this.def.obj;
-        if (o.type === 'rush' && (this.rushNext || 0) < o.bosses.length) {
+        if (o.type === 'endless') {
+          // the Daily Challenge: a chest, a shower of crystals, and the next guardian later on
+          this.endlessAt = this.t + o.every;
+          this.pickups.push({ kind: 'chest', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
+          for (let i = 0; i < 14; i++) this.pickups.push({ kind: 'cry', v: 1, x: B.x + rand(-3, 3), z: B.z + rand(-3, 3), t: 0, mag: false, sp: 0 });
+          this.app.ui.banner('GUARDIAN DOWN', '+250 points · it dropped a treasure chest', 2);
+        } else if (o.type === 'rush' && (this.rushNext || 0) < o.bosses.length) {
           // Boss Rush: a breath, a shower of crystals, and the next guardian
           this.rushAt = this.t + 3.5;
           for (let i = 0; i < 14; i++) this.pickups.push({ kind: 'cry', v: 1, x: B.x + rand(-3, 3), z: B.z + rand(-3, 3), t: 0, mag: false, sp: 0 });
@@ -3386,7 +3417,7 @@ export class Mission {
 
   gainXp(v) {
     if (this.phase !== 'play') return;
-    this.xp += v * this.stats.xp;
+    this.xp += v * this.stats.xp * this.xpMul;
     while (this.xp >= this.need) {
       this.xp -= this.need;
       this.level++;
@@ -3617,8 +3648,24 @@ export class Mission {
   }
 
   // ---------------------------------------------------------------- objective & end
+  // the Daily Challenge's score (the stats worker works it out the same way)
+  score() {
+    return dailyScore(this.kills, this.t, this.bossKills);
+  }
+
   checkObjective() {
     const o = this.def.obj;
+    if (o.type === 'endless') {
+      // no end but the hero's: a guardian every so often, each a little tougher
+      if (this.boss && !this.boss.dead) return;
+      if (this.t >= (this.endlessAt ?? o.first)) {
+        const kind = o.bosses[this.endlessN % o.bosses.length];
+        this.endlessN++;
+        this.endlessAt = Infinity; // set again when it falls
+        this.spawnBoss(kind);
+      }
+      return;
+    }
     if (o.type === 'rush') {
       if (this.boss && !this.boss.dead) return;
       this.rushNext = this.rushNext || 0;
@@ -3672,6 +3719,10 @@ export class Mission {
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ⏱ ' + fmtTime(this.t);
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
+    if (o.type === 'endless') {
+      const next = (this.endlessAt ?? o.first) - this.t;
+      return `SCORE ${fmtInt(this.score())}   ⏱ ${fmtTime(this.t)}` + (next < 1e6 ? `   · GUARDIAN IN ${fmtTime(Math.max(0, next))}` : '');
+    }
     if (o.type === 'rush') return 'BOSS RUSH  ' + Math.max(0, (this.rushNext || 0)) + '/' + o.bosses.length + '  · NEXT IN ' + Math.max(0, Math.ceil((this.rushAt ?? 4) - this.t)) + 's';
     return (o.arrive || 'MOTHERSHIP ARRIVES') + '  ' + fmtTime(o.at - this.t);
   }
@@ -3767,6 +3818,8 @@ export class Mission {
       } else if (o.type === 'run') {
         const n = this.runGates.length;
         progress = { label: `Reached ${this.gateIdx} of ${n} gates`, v: (this.gateIdx + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+      } else if (o.type === 'endless') {
+        progress = { label: `Held out ${fmtTime(this.t)} · ${this.bossKills} ${this.bossKills === 1 ? "guardian" : "guardians"} down`, v: 1 };
       } else progress = { label: `Held out ${Math.floor(this.t / 60)}:${String(Math.floor(this.t % 60)).padStart(2, '0')} of ${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}`, v: clamp(this.t / o.time, 0, 1) };
       const tips = [
         'Max a weapon and own its partner passive to EVOLVE it.',
@@ -3788,6 +3841,7 @@ export class Mission {
         syn: [...this.syn],
         hpRatio: hpR, progress, tip: tips[Math.floor(Math.random() * tips.length)],
         bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id,
+        score: this.score(), day: this.def.day || '', mods: this.def.mods || [],
       };
     }
   }
