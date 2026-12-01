@@ -540,11 +540,6 @@ body.scan .scanfx { display: block; }
 @keyframes grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-6%, 3%); } 50% { transform: translate(4%, -5%); } 75% { transform: translate(-3%, -2%); } 100% { transform: translate(0, 0); } }
 .scanfx .sweep { position: absolute; left: 0; right: 0; height: 22%; background: linear-gradient(180deg, transparent, rgba(120, 255, 230, 0.09), transparent); animation: sweep 4.5s linear infinite; }
 @keyframes sweep { from { top: -25%; } to { top: 110%; } }
-.scanfx .sf-c { position: absolute; width: 34px; height: 34px; border: 2px solid rgba(143, 240, 224, 0.55); }
-.sf-c.tl { top: calc(var(--safe-t) + 58px); left: calc(var(--safe-l) + 12px); border-right: 0; border-bottom: 0; }
-.sf-c.tr { top: calc(var(--safe-t) + 58px); right: calc(var(--safe-r) + 12px); border-left: 0; border-bottom: 0; }
-.sf-c.bl { bottom: calc(var(--safe-b) + 12px); left: calc(var(--safe-l) + 12px); border-right: 0; border-top: 0; }
-.sf-c.br { bottom: calc(var(--safe-b) + 12px); right: calc(var(--safe-r) + 12px); border-left: 0; border-top: 0; }
 .scanfx .sf-tag { position: absolute; top: calc(var(--safe-t) + 66px); left: 50%; transform: translateX(-50%); text-align: center; color: #8ff0e0; text-shadow: 0 0 8px rgba(120, 255, 230, 0.6); white-space: nowrap; }
 .sf-tag small { display: block; font-size: 10px; letter-spacing: 0.4em; animation: blink 1.6s steps(2) infinite; }
 .sf-tag b { display: block; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; }
