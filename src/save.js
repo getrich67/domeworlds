@@ -78,7 +78,8 @@ export function sanitize(d) {
   f.runs = int(d.runs, 0, 1e7);
   for (const id of Object.keys(MISSIONS)) {
     if (d.stars && d.stars[id] != null) f.stars[id] = int(d.stars[id], 0, 3);
-    if (d.diffs && d.diffs[id] != null) f.diffs[id] = int(d.diffs[id], 0, 2);
+    // (1 cleared on Normal, 2 on Hard, 3 on Nightmare: a Nightmare clear must survive a reload)
+    if (d.diffs && d.diffs[id] != null) f.diffs[id] = int(d.diffs[id], 0, 3);
   }
   const hs = Array.isArray(d.heroes) ? d.heroes.filter((h) => typeof h === 'string' && HEROES[h]) : [];
   f.heroes = [...new Set(['lyra', ...hs])];

@@ -971,6 +971,8 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 .rubyways { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 6px; }
 .rubyways li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: baseline; font-size: 13px; line-height: 1.35; color: #d7e4f8; }
 .rubyways li b { font-weight: 800; white-space: nowrap; }
+.dashlink { color: #8ff0ff; font-weight: 800; text-decoration: none; border-bottom: 1px solid rgba(143, 240, 255, 0.4); }
+.dashlink:hover { color: #fff; border-bottom-color: #fff; }
 .panel.store { text-align: left; }
 .panel.store h2 { text-align: center; }
 .srow { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid rgba(111, 231, 255, 0.1); }
