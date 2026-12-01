@@ -25,7 +25,7 @@ export function makeSourceOrb(NOISE_GLSL, glowTex) {
         vec3 p = normalize(vP);
         float n = fb(p * 2.4 + vec3(0.0, uTime * 0.22, uTime * 0.13));
         float n2 = fb(p * 6.5 - vec3(uTime * 0.35, 0.0, uTime * 0.18));
-        float f = pow(1.0 - max(0.0, dot(normalize(vN), normalize(vV))), 1.8);
+        float f = pow(clamp(1.0 - dot(normalize(vN), normalize(vV)), 0.0, 1.0), 1.8);
         vec3 gold = vec3(1.0, 0.82, 0.52), pearl = vec3(1.0, 0.97, 0.93);
         vec3 c = mix(gold, pearl, smoothstep(0.32, 0.72, n)) * (1.2 + n2 * 0.9 + uBeat * 0.6);
         vec3 iri = 0.55 + 0.45 * cos(6.2831 * (f * 1.1 + n * 0.6 + vec3(0.0, 0.33, 0.67)) + uTime * 0.4);
@@ -44,7 +44,7 @@ export function makeSourceOrb(NOISE_GLSL, glowTex) {
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
     fragmentShader: `uniform float uTime; uniform float uA; varying vec3 vN; varying vec3 vV; varying vec3 vP; ${NOISE_GLSL}
       void main(){
-        float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+        float f = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 3.0);
         float n = fb(normalize(vP) * 3.0 + uTime * 0.1);
         vec3 iri = 0.55 + 0.45 * cos(6.2831 * (f + n * 0.8 + vec3(0.0, 0.33, 0.67)) - uTime * 0.25);
         gl_FragColor = vec4(iri * f * 0.9 * uA, 1.0);

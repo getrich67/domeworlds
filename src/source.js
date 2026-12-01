@@ -191,7 +191,7 @@ export class SourceRealm {
           c = mix(c, vec3(1.0), cl * 0.6); // clouds
           float nv = max(0.0, dot(vN, vV));
           float day = 0.22 + 0.78 * smoothstep(-0.25, 0.55, dot(vL, uSun));
-          float rim = pow(1.0 - nv, 3.0);
+          float rim = pow(max(0.0, 1.0 - nv), 3.0);
           // (the very edge melts into the air around it, so the outline is soft, not stepped)
           gl_FragColor = vec4((c * day * 1.45 + vec3(0.3, 0.6, 1.0) * rim * 0.9) * uK, 1.0);
         }`,

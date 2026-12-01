@@ -444,7 +444,7 @@ export class WorldMap {
           transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
           uniforms: { uC: { value: new THREE.Color(col) }, uOp: { value: op } },
           vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
-          fragmentShader: 'uniform vec3 uC; uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.5); float a = uOp * (0.15 + 0.85 * pow(vUv.y, 1.6)) * (0.35 + edge); gl_FragColor = vec4(uC * a, 1.0); }',
+          fragmentShader: 'uniform vec3 uC; uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 1.5); float a = uOp * (0.15 + 0.85 * pow(vUv.y, 1.6)) * (0.35 + edge); gl_FragColor = vec4(uC * a, 1.0); }',
         });
         const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 56, 1, true), mat);
         m.userData.h = h;
@@ -671,7 +671,7 @@ export class WorldMap {
             float n = fb(vL * 3.0 + vec3(0.0, uTime * 0.05, 0.0));
             float vein = 1.0 - smoothstep(0.0, 0.035, abs(n - 0.5));
             float vein2 = 1.0 - smoothstep(0.0, 0.025, abs(fb(vL * 7.0 - uTime * 0.03) - 0.5));
-            float rim = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 3.0);
+            float rim = pow(clamp(1.0 - dot(normalize(vN), normalize(vV)), 0.0, 1.0), 3.0);
             vec3 c = vec3(0.01, 0.005, 0.01) + vec3(1.0, 0.55, 0.2) * (vein * 0.9 + vein2 * 0.5) * (0.25 + uBeat * 1.6) + vec3(1.0, 0.7, 0.35) * rim * (0.5 + uBeat);
             gl_FragColor = vec4(c, 1.0);
           }`,

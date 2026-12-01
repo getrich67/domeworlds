@@ -82,7 +82,7 @@ export function crystalMaterial(color = 0xb08aff, glowK = 1) {
       `#include <emissivemap_fragment>
       // brighter toward the tip, and the edges catch the light
       totalEmissiveRadiance *= 0.4 + vColor.r * 1.6;
-      float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.4);
+      float fr = pow(clamp(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.4);
       totalEmissiveRadiance += uRim * fr * (0.5 + vColor.r);`,
     );
   };

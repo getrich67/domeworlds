@@ -1953,7 +1953,7 @@ export class Overworld {
           float land = texture2D(uMap, 0.5 + vec2(cos(az), sin(az)) * th * 0.49).r;
           // the Earth's map, mirrored in it: only a faint glow of light
           c += vec3(0.1, 0.12, 0.16) * smoothstep(0.3, 0.8, land);
-          float f = pow(1.0 - max(0.0, dot(vN, vV)), 2.2);
+          float f = pow(clamp(1.0 - dot(vN, vV), 0.0, 1.0), 2.2);
           c += vec3(0.55, 0.7, 1.0) * f * 0.6;
           gl_FragColor = vec4(c, 1.0);
         }`,
@@ -2704,8 +2704,10 @@ export class Overworld {
         vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
         fragmentShader: `uniform vec3 uC; uniform float uA; uniform float uTime; uniform float uG; uniform float uPh; varying vec3 vN; varying vec3 vV; varying vec3 vP;
           void main(){
-            float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
-            float lon = atan(vP.z, vP.x), lat = asin(clamp(vP.y, -1.0, 1.0));
+            // (every base of pow kept >= 0, and atan never given 0,0: a rounding error there gave
+            // a NaN pixel, and the glow pass spread it into a black flash over the whole screen)
+            float f = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 3.0);
+            float lon = atan(vP.z, vP.x + 1e-5), lat = asin(clamp(vP.y, -1.0, 1.0));
             vec2 q = vec2(lon / 6.2832 * 18.0, lat / 3.1416 * 10.0);
             vec2 d = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-4));
             float line = (1.0 - min(min(d.x, d.y), 1.0)) * smoothstep(1.0, 0.86, abs(vP.y)); // (thin at the poles)

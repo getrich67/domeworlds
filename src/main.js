@@ -56,6 +56,12 @@ class App {
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     // tighter, cleaner glow: only truly bright things bloom, and the halo stays small
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.22, 1.05);
+    // the glow ignores a broken pixel and caps a blinding one: a NaN (a rounding slip in some
+    // shader), or a spot where many glowing layers add up past what the glow's half-precision
+    // buffers can hold, was blurred across the whole screen and showed as a one-frame black flash
+    const hp = this.bloom.materialHighPassFilter;
+    hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 ); texel = clamp( texel, 0.0, 48.0 );');
+    hp.needsUpdate = true;
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
     // passing through a stargate: rings ripple out over the screen like a disturbed water surface
