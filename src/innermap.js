@@ -59,6 +59,12 @@ export class InnerMap {
     this.camera = new THREE.PerspectiveCamera(45, 1, 1, 3000);
     this.focus = new THREE.Vector3(0, 0, 40);
     this.focusTarget = this.focus.clone();
+    // the view can turn round the point it looks at and tilt (the camera pad, the gyroscope)
+    this.yaw = 0;
+    this.yawT = 0;
+    this.tilt = 0;
+    this.tiltT = 0;
+    this.spin = { y: 0, p: 0 };
     this.h = H_MAX;
     this.hTarget = 170;
     this.lands = [];
@@ -389,6 +395,8 @@ export class InnerMap {
   // ------------------------------------------------------------ entering and leaving
   enter(instant) {
     this.active = true;
+    this.yaw = this.yawT = this.tilt = this.tiltT = 0; // facing north again
+    this.camRelease();
     const earth = this.lands.find((L) => L.w.id === 'earth');
     this.focusTarget.copy(earth.c);
     this.focus.copy(instant ? earth.c : new THREE.Vector3(0, 0, 0));
@@ -454,9 +462,9 @@ export class InnerMap {
     p.x = e.clientX;
     p.y = e.clientY;
     p.moved += Math.abs(dx) + Math.abs(dy);
-    const k = this.h * 0.0019;
-    this.focusTarget.x -= dx * k;
-    this.focusTarget.z -= dy * k * 1.3;
+    const k = this.h * 0.0019, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    this.focusTarget.x -= (cy * dx + sy * dy * 1.3) * k;
+    this.focusTarget.z -= (-sy * dx + cy * dy * 1.3) * k;
     this.clampFocus();
   }
 
@@ -556,14 +564,20 @@ export class InnerMap {
     this.ship.rotation.y = -a;
     this.shipBody.rotation.z = 0.25;
 
-    // camera: a map view that pans and zooms; PLAY dives into the site
-    let pitch = PITCH;
+    // camera: a map view that pans, zooms, turns and tilts; PLAY dives into the site
+    if (this.spin.y || this.spin.p) {
+      this.yawT += this.spin.y * dt * 1.2;
+      this.tiltT = clamp(this.tiltT + this.spin.p * dt * 0.6, -0.5, 0.45);
+    }
+    this.yaw = damp(this.yaw, this.yawT, 6, dt);
+    this.tilt = damp(this.tilt, this.tiltT, 6, dt);
+    let pitch = PITCH + this.tilt;
     const Lc = this.launching;
     if (Lc) {
       Lc.t += dt;
       this.focusTarget.copy(Lc.pos);
       this.hTarget = lerp(120, 10, clamp(Lc.t / 0.9, 0, 1));
-      pitch = PITCH + 0.35 * clamp(Lc.t / 0.9, 0, 1);
+      pitch = PITCH + this.tilt + 0.35 * clamp(Lc.t / 0.9, 0, 1);
       if (Lc.t > 0.55 && !Lc.warped) {
         Lc.warped = true;
         this.app.ui.warp();
@@ -579,9 +593,30 @@ export class InnerMap {
     this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
     this.h = damp(this.h, this.hTarget, k, dt);
     const cam = this.camera;
-    cam.position.set(this.focus.x, Math.sin(pitch) * this.h, this.focus.z + Math.cos(pitch) * this.h);
+    const ground = Math.cos(pitch) * this.h;
+    cam.position.set(this.focus.x + Math.sin(this.yaw) * ground, Math.sin(pitch) * this.h, this.focus.z + Math.cos(this.yaw) * ground);
     cam.lookAt(this.focus.x, 0, this.focus.z);
     this.updateLabels();
+  }
+
+  // the camera pad: hold to keep turning or tilting (a tap still moves the view a little)
+  camHold(y, p) {
+    this.spin.y = y;
+    this.spin.p = p;
+    this.yawT += y * 0.12;
+    this.tiltT = clamp(this.tiltT + p * 0.08, -0.5, 0.45);
+  }
+  camRelease() {
+    this.spin.y = this.spin.p = 0;
+  }
+  // face north again, at the usual tilt
+  camReset() {
+    this.yawT = Math.round(this.yaw / TAU) * TAU;
+    this.tiltT = 0;
+  }
+  gyro(dYaw, dPitch) {
+    this.yawT += dYaw;
+    this.tiltT = clamp(this.tiltT + dPitch, -0.5, 0.45);
   }
 
   updateLabels() {

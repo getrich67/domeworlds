@@ -235,7 +235,13 @@ export class UI {
     $('srcSkip').onclick = () => app.overworld && app.overworld.source && app.overworld.source.skip();
     // turning and tilting the view inside a world: hold a button to keep going
     // (far out on the globe the same pad turns the view of the universe)
-    const wm = () => (app.overworld && app.overworld.inWorld ? app.overworld.worldMap : app.overworld && app.overworld.farPadShown ? app.overworld : null);
+    const wm = () => {
+      const ow = app.overworld;
+      if (!ow) return null;
+      if (ow.inWorld) return ow.worldMap;
+      if (ow.inside && ow.inner && !ow.inHeart) return ow.inner;
+      return ow.farPadShown ? ow : null;
+    };
     for (const [id, y, p] of [['camL', -1, 0], ['camR', 1, 0], ['camUp', 0, 1], ['camDn', 0, -1]]) {
       const b = $(id);
       b.onpointerdown = (e) => {
@@ -1232,7 +1238,7 @@ export class UI {
   homeBtn() {}
 
   farCam(on) {
-    if (this.app.overworld && this.app.overworld.inWorld) return;
+    if (this.app.overworld && (this.app.overworld.inWorld || this.app.overworld.inside)) return;
     $('camCtl').classList.toggle('hidden', !on);
     $('camN').title = on ? 'Back to the centre' : 'Face north';
   }
@@ -1250,7 +1256,8 @@ export class UI {
       return;
     }
     $('owMap2d').classList.toggle('hidden', !world);
-    $('camCtl').classList.toggle('hidden', !world);
+    $('camCtl').classList.toggle('hidden', !(world || inside));
+    if (world || inside) $('camN').title = 'Face north';
     // away in another dome there is no dome of ours to enter
     const away = this.app.overworld && this.app.overworld.atDome !== null && this.app.overworld.atDome !== undefined;
     $('owDome').classList.toggle('hidden', !world && away);
