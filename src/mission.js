@@ -2068,9 +2068,10 @@ export class Mission {
   }
 
   spawnRate(dt, rate, mix) {
-    if (this.noSpawn) return; // (the black sun awake: nothing more comes)
+    if (this.noSpawn) return;
     // pressure keeps building through the mission, and harder modes spawn more
     if (this.phase === 'play') rate *= this.diff.spawn * this.tier.spawn * (1 + this.t / 240);
+    if (this.spawnMul != null) rate *= this.spawnMul; // (a lighter swarm while the black sun wakes)
     this.spawnAcc += rate * dt;
     const cap = this.boss && !this.boss.dead ? 55 : this.maxEnemies;
     while (this.spawnAcc >= 1) {
@@ -2122,7 +2123,7 @@ export class Mission {
   }
 
   runEvent(ev) {
-    if (this.noSpawn) return;
+    if (this.noSpawn || this.noEvents) return;
     const P = this.player;
     if (['runner', 'gemrain', 'meteors', 'pod'].includes(ev.type)) {
       this.twists.start(ev.type);
@@ -4931,6 +4932,24 @@ export class Mission {
       passives: { ...this.passives }, boss: this.boss ? Math.round(this.boss.hp) : null,
       beacon: this.beacon ? Math.round(this.beacon.hp) : null, player: [+this.player.x.toFixed(1), +this.player.z.toFixed(1)],
     };
+  }
+
+  // Build every shader the battle may need while it loads, not in the middle of a fight: the first
+  // ultimate or effect of a session used to stall the screen for a moment (up to 125 ms measured)
+  // while the graphics driver built its shader. Hidden pieces (effects waiting their turn) are
+  // shown for the moment of the compile, then hidden again.
+  warmUp() {
+    const hidden = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    try {
+      this.app.renderer.compile(this.scene, this.camera);
+    } catch (e) { /* a driver that cannot: the shaders build on first use as before */ }
+    for (const o of hidden) o.visible = false;
   }
 
   dispose() {

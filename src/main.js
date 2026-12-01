@@ -479,6 +479,7 @@ class App {
     if (MISSIONS[id].mode === 'vault') opts.cryMul = this.save.vaultDay === today() ? 2 : 3;
     this.mission = new Mission(this, id, hero, opts);
     this.mission.resize(this.w, this.h);
+    this.mission.warmUp();
     this.ui.showHUD(this.mission);
     // the first three stages open with the controls, once the stage's name has been shown
     if ((this.save.ctlSeen || 0) < 3) {
