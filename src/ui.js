@@ -57,6 +57,7 @@ export class UI {
         </div>
         <button class="ult" id="hUlt"><span id="hUltT"></span></button>
         <button class="dashbtn" id="hDash"><span id="hDashT">DASH</span></button>
+        <button class="jumpbtn" id="hJump"><span id="hJumpT">JUMP</span></button>
         <div class="lowhp" id="hLow"></div>
         <div class="ultglow" id="hUltGlow"></div>
         <div class="ultcue" id="hUltCue"></div>
@@ -203,6 +204,7 @@ export class UI {
     document.body.classList.toggle('touch', !!app.isMobile);
     press($('hUlt'), () => app.useUlt());
     press($('hDash'), () => app.mission && !app.paused && app.mission.dash());
+    press($('hJump'), () => app.mission && !app.paused && app.mission.jump());
     $('pResume').onclick = () => app.pause(false);
     $('pQuit').onclick = () => app.quitMission();
     $('pSound').onclick = () => this.openSound();
@@ -432,6 +434,8 @@ export class UI {
     $('hUlt').style.setProperty('--c', m.heroDef.color);
     $('hDash').style.setProperty('--c', m.heroDef.color);
     $('hDashT').innerHTML = 'DASH' + (this.app.isMobile ? '<small>or 2× tap</small>' : '<small>Shift</small>');
+    $('hJumpT').innerHTML = 'JUMP' + (this.app.isMobile ? '' : '<small>E</small>');
+    $('hJump').style.setProperty('--c', m.heroDef.color);
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);
     this.ultCue(m);
@@ -456,6 +460,12 @@ export class UI {
       el.classList.toggle('ready', v >= 100);
     });
     this.set('hUlt', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
+    const jumpP = m.jumpMax ? Math.round((1 - (m.jumpCd || 0) / m.jumpMax) * 100) : 100;
+    this.set('hJump', 'p', jumpP, (el, v) => {
+      el.style.setProperty('--p', v + '%');
+      el.classList.toggle('ready', v >= 100);
+    });
+    this.set('hJump', 'vis', m.phase === 'play', (el, v) => (el.style.visibility = v ? 'visible' : 'hidden'));
     const dashP = m.dashMax ? Math.round((1 - (m.dashCd || 0) / m.dashMax) * 100) : 100;
     this.set('hDash', 'p', dashP, (el, v) => {
       el.style.setProperty('--p', v + '%');
@@ -1005,7 +1015,7 @@ export class UI {
     }
     // the run report: damage by weapon
     const H2 = HEROES[r.hero] || HEROES.lyra;
-    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], other: ['Other', '·', '#9fb3d4'] };
+    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], jump: ['Jump shockwave', '⤒', '#ffd27a'], other: ['Other', '·', '#9fb3d4'] };
     const list = (r.dmgBy || []).map(([id, v]) => {
       const AR = id.startsWith('arms_') ? ARMS[id.slice(5)] : null;
       const W = WEAPONS[id] || AR, n = names[id] || [id, '·', '#9fb3d4'];
@@ -1476,7 +1486,7 @@ export class UI {
     const el = $('hUltCue'), compact = this.app.isMobile || matchMedia('(max-width: 700px)').matches;
     el.classList.toggle('compact', compact);
     if (compact) {
-      el.innerHTML = `<b>${this.app.save.autoUlt ? 'Ready · auto' : 'Ready'} ↓</b>`;
+      el.innerHTML = `<b>${this.app.save.autoUlt ? 'Ready · auto' : 'Ready'} ${document.body.classList.contains('touch') ? '→' : '↓'}</b>`;
       return;
     }
     const how = this.app.save.autoUlt ? 'auto: fires when foes close in · or now' : 'double right-click · or Space';

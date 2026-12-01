@@ -355,6 +355,7 @@ class App {
     }
     if (code === 'Space' || code === 'KeyE') this.useUlt();
     if ((code === 'ShiftLeft' || code === 'ShiftRight') && this.mission && !this.paused) this.mission.dash();
+    if (code === 'KeyE' && this.mission && !this.paused) this.mission.jump();
     if (code === 'Escape' || code === 'KeyP') this.pause(!this.paused);
   }
   useUlt() {

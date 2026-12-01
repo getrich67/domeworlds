@@ -826,7 +826,7 @@ body.scan .scanfx { display: block; }
   .modal > .panel > .btns:last-child .btn { flex: 1; }
 }
 /* while any panel is open, the battle buttons step aside */
-#ui:has(> .modal:not(.hidden)) .dashbtn, #ui:has(> .modal:not(.hidden)) .ult, #ui:has(> .modal:not(.hidden)) .ultcue, #ui:has(> .modal:not(.hidden)) .ultglow, #ui:has(> .modal:not(.hidden)) .lowhp { visibility: hidden; }
+#ui:has(> .modal:not(.hidden)) .dashbtn, #ui:has(> .modal:not(.hidden)) .jumpbtn, #ui:has(> .modal:not(.hidden)) .ult, #ui:has(> .modal:not(.hidden)) .ultcue, #ui:has(> .modal:not(.hidden)) .ultglow, #ui:has(> .modal:not(.hidden)) .lowhp { visibility: hidden; }
 
 /* on a phone the open card covers the world: make it solid enough to read at a glance */
 @media (max-aspect-ratio: 1/1) { .sheet { background: linear-gradient(165deg, rgba(18, 30, 64, 0.95), rgba(6, 10, 26, 0.97) 55%); backdrop-filter: none; -webkit-backdrop-filter: none; } }
@@ -1022,3 +1022,18 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 /* any open panel lifts the letterbox bars (they hid the top of a panel and its buttons) */
 #ui:has(> .modal:not(.hidden)) .cinebars i:first-child { transform: translateY(-100%); }
 #ui:has(> .modal:not(.hidden)) .cinebars i:last-child { transform: translateY(100%); }
+
+/* the jump button: like DASH, a gold ring; on a computer it sits left of DASH */
+.jumpbtn { position: absolute; right: calc(var(--safe-r) + 186px); bottom: calc(var(--safe-b) + 32px); width: 58px; height: 58px; border-radius: 50%; border: 0; padding: 0; background: conic-gradient(#ffd27a var(--p, 100%), rgba(255, 255, 255, 0.1) 0); display: grid; place-items: center; cursor: pointer; }
+.jumpbtn span { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #2a2a52, #0d0d22); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; letter-spacing: 0.1em; color: #c4b48f; line-height: 1.1; }
+.jumpbtn span small { font-size: 8px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.7; }
+.jumpbtn.ready span { color: #fff; box-shadow: inset 0 0 12px rgba(255, 210, 122, 0.45); }
+/* touch screens: one column over the ultimate: SOLAR FLASH, a smaller DASH above it, JUMP on top;
+   the READY tag moves to the left of the ultimate */
+.touch .dashbtn { width: 60px; height: 60px; right: calc(var(--safe-r) + 31px); bottom: calc(var(--safe-b) + 124px); }
+.touch .dashbtn span { width: 50px; height: 50px; font-size: 11px; }
+.touch .jumpbtn { width: 56px; height: 56px; right: calc(var(--safe-r) + 33px); bottom: calc(var(--safe-b) + 198px); }
+.touch .jumpbtn span { width: 46px; height: 46px; font-size: 10px; }
+.touch .dashbtn::before, .touch .jumpbtn::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+.touch .ult::before { inset: -6px; }
+.touch .ultcue.compact { right: calc(var(--safe-r) + 112px); bottom: calc(var(--safe-b) + 54px); }

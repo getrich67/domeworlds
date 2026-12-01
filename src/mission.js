@@ -11,6 +11,9 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 export const ARENA_R = 38;
 // the dash: how long it lasts, how fast it goes, how long until the next one
 const DASH_TIME = 0.17, DASH_SPEED = 27, DASH_COOLDOWN = 1.6;
+// the jump: a leap over the swarm (untouchable in the air, still steerable); the landing
+// sends out a shockwave
+const JUMP_TIME = 0.55, JUMP_HEIGHT = 1.7, JUMP_COOLDOWN = 3.5;
 const CS = 2.5; // spatial grid cell size
 const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
 const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
@@ -808,6 +811,20 @@ export class Mission {
         P.vz = D.z * sp;
       }
     }
+    // in the air: up and over, then down with a shockwave
+    this.jumpCd = Math.max(0, (this.jumpCd || 0) - dt);
+    if (this.jumpQueued && this.jumpCd <= 0) {
+      this.jumpQueued = false;
+      this.jump();
+    }
+    if (this.jumpT > 0) {
+      this.jumpT -= dt;
+      P.y = Math.sin(Math.PI * (1 - Math.max(0, this.jumpT) / JUMP_TIME)) * JUMP_HEIGHT;
+      if (this.jumpT <= 0) {
+        P.y = 0;
+        this.jumpLand();
+      }
+    }
     P.x += P.vx * dt;
     P.z += P.vz * dt;
     const r = Math.hypot(P.x, P.z);
@@ -822,7 +839,7 @@ export class Mission {
         P.z = (P.z / d) * 2.4;
       }
     }
-    if (!(this.dashT > 0)) this.collide(P, 0.45); // a dash passes through the crowd
+    if (!(this.dashT > 0) && !(this.jumpT > 0)) this.collide(P, 0.45); // a dash (or a jump) passes through the crowd
     const spd = Math.hypot(P.vx, P.vz);
     P.moving = spd / sp;
     // a costume leaves a glowing trail where the hero runs
@@ -1021,6 +1038,37 @@ export class Mission {
   }
 
   // the dash: a quick burst the way you steer (or face), untouchable for a moment, then a short wait
+  jump() {
+    const P = this.player;
+    if ((this.jumpCd || 0) > 0 && this.jumpCd < 0.25) this.jumpQueued = true; // pressed a touch early: it goes when ready
+    if (this.phase !== 'play' || P.dead || (this.jumpCd || 0) > 0 || (this.jumpT || 0) > 0 || this.app.paused || this.cine) return false;
+    this.jumpT = JUMP_TIME;
+    this.jumpCd = JUMP_COOLDOWN;
+    this.jumpMax = JUMP_COOLDOWN;
+    P.invuln = Math.max(P.invuln, JUMP_TIME + 0.12);
+    this.rings.spawn(P.x, P.z, 1.8, this.heroCol, 0.25);
+    this.particles.burst(P.x, 0.3, P.z, this.heroCol, 14, 4, 0.12, 0.4, 1.5);
+    this.app.sfx.play('whoosh');
+    return true;
+  }
+
+  // landing: a shockwave throws back and hurts what is close
+  jumpLand() {
+    const P = this.player, r = 3.2 * this.stats.area, dmg = 22 * this.stats.dmg;
+    this.src = 'jump';
+    for (const e of this.query(P.x, P.z, r + 1).slice()) {
+      if (e.dead || e.under) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 0.1;
+      if (d < r + e.r) this.hit(e, dmg, (dx / d) * 9, (dz / d) * 9);
+    }
+    this.src = null;
+    this.rings.spawn(P.x, P.z, r * 1.3, this.heroCol, 0.4);
+    this.particles.burst(P.x, 0.2, P.z, this.heroCol, 26, 7, 0.14, 0.5, 2);
+    this.shake = Math.max(this.shake, 0.3);
+    this.kick(0.04);
+    this.app.sfx.play('pulse');
+  }
+
   dash() {
     const P = this.player;
     if ((this.dashCd || 0) > 0 && this.dashCd < 0.25) this.dashQueued = true; // pressed a touch early: it goes when ready
@@ -3747,7 +3795,7 @@ export class Mission {
   // ---------------------------------------------------------------- render sync
   sync(dt) {
     const P = this.player, H = this.hero;
-    H.group.position.set(P.x, 0, P.z);
+    H.group.position.set(P.x, P.y || 0, P.z);
     H.group.rotation.y = P.yaw;
     this.pool.position.set(P.x, 0.06, P.z);
     this.pool.material.opacity = P.dead ? 0.2 : 0.85 + Math.sin(this.clock * 3) * 0.15;
