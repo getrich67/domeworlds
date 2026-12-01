@@ -1,4 +1,5 @@
-import { RUBY, RUBY_PACKS, COSTUMES } from './data.js';
+import { RUBY, RUBY_PACKS, COSTUMES, GOALS } from './data.js';
+import * as Goals from './goals.js';
 import * as Store from './store.js';
 import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS } from './data.js';
 import { gridStats } from './worldmap.js';
@@ -22,6 +23,7 @@ const press = (el, fn) => {
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // line icons for the world card's buttons (drawn in code, they take the button's colour)
 const ICON = {
+  goals: '<svg viewBox="0 0 24 24"><path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 6H4.2a3 3 0 0 0 3.2 4M17 6h2.8a3 3 0 0 1-3.2 4M12 13.5V17M8.5 20.5h7M9.6 17h4.8"/></svg>',
   guide: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.5"/><circle cx="12" cy="16.9" r=".7" fill="currentColor" stroke="none"/></svg>',
   ark: '<svg viewBox="0 0 24 24"><path d="M12 2.8l6.6 6.6L12 21.2 5.4 9.4z"/><path d="M5.4 9.4h13.2M9 9.4l3 11.8 3-11.8M9.2 5.6 9 9.4M14.8 5.6l.2 3.8"/></svg>',
   inner: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8.5" ry="3.2"/><path d="M3.5 8v.5c0 6 3.8 11.5 8.5 11.5s8.5-5.5 8.5-11.5V8"/><path d="M12 6.6c1.6 0 2.4.7 2.1 1.4-.4.9-2.3 1-3.2.3-.6-.5-.2-1.2.6-1.5"/><path d="M12 11.5v5.5M9.8 14.8 12 17l2.2-2.2"/></svg>',
@@ -153,6 +155,11 @@ export class UI {
         <div id="guideBody"></div>
         <div class="btns"><button class="btn primary" id="guideClose">Got it</button></div>
       </div></div>
+      <div class="layer modal hidden" id="goalsP"><div class="panel goalsp">
+        <h2>GOALS</h2>
+        <div id="goalsBody"></div>
+        <div class="btns"><button class="btn" id="goalsGuide">How power works</button><button class="btn primary" id="goalsClose">Done</button></div>
+      </div></div>
       <div class="layer modal hidden" id="store"><div class="panel store">
         <h2>THE STORE</h2>
         <div id="storeBody"></div>
@@ -229,6 +236,11 @@ export class UI {
     $('owSave').onclick = () => this.openAccount();
     $('owRubyBtn').onclick = () => this.openStore();
     $('storeClose').onclick = () => this.hide('store');
+    $('goalsClose').onclick = () => this.hide('goalsP');
+    $('goalsGuide').onclick = () => {
+      this.hide('goalsP');
+      this.openGuide();
+    };
     $('owHome').onclick = () => {
       app.saveNow();
       location.href = 'https://thelightworkers.co.uk/';
@@ -1290,7 +1302,7 @@ export class UI {
         <div class="dpills">${diffs}</div>
         <div class="label">Hero</div>
         <div class="heroes">${heroes}</div>
-        <div class="sheet-btns"><button class="btn ghost ico" id="owGuide" title="How power works">${ICON.guide}<i>Guide</i></button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
+        <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals: aims that pay and unlock">${ICON.goals}<i>Goals</i></button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
       sheet.querySelectorAll('.mrow[data-m]').forEach((b) => (b.onclick = () => {
@@ -1317,7 +1329,7 @@ export class UI {
       }));
       $('owPlay').onclick = () => app.launchMission(app.selMission);
       $('owArk').onclick = () => this.openArk();
-      $('owGuide').onclick = () => this.openGuide();
+      $('owGoals').onclick = () => this.openGoals();
     }
     $('owClose').onclick = () => {
       this.hide('owSheet');
@@ -1352,6 +1364,26 @@ export class UI {
         <span class="mstars">${tag}</span></button>`;
     }).join('');
     return `<div class="label">Challenges</div><div class="missions modes">${rows}</div>`;
+  }
+
+  // Goals: the nearest ones first, each with its progress and what it pays
+  openGoals() {
+    const S = this.app.save;
+    const rows = GOALS.map((g) => {
+      const v = Goals.value(g, S), n = g.n || 1, done = S.goals.includes(g.id);
+      return { g, v: Math.min(v, n), n, done, k: done ? 2 : v / n };
+    });
+    const open = rows.filter((r) => !r.done).sort((a, b) => b.k - a.k);
+    const done = rows.filter((r) => r.done);
+    const row = (r) => `<div class="goalrow ${r.done ? 'done' : ''}">
+        <div class="gtop"><b>${r.done ? '✓ ' : ''}${r.g.name}</b><span class="grew ${r.g.reward.weapon ? 'wpn' : r.g.reward.rubies ? 'rub' : ''}">${Goals.rewardText(r.g.reward, WEAPONS)}</span></div>
+        <small>${r.g.desc}</small>
+        ${r.done ? '' : `<div class="gbar"><i style="width:${Math.round((r.v / r.n) * 100)}%"></i></div><small class="gnum">${fmtNum(Math.floor(r.v))} / ${fmtNum(r.n)}</small>`}
+      </div>`;
+    $('goalsBody').innerHTML = `<p class="muted">${done.length} of ${GOALS.length} done · goals pay crystals and rubies, and open new weapons</p>
+      <div class="glist">${open.map(row).join('')}</div>
+      ${done.length ? `<div class="label">Done</div><div class="glist">${done.map(row).join('')}</div>` : ''}`;
+    this.show('goalsP');
   }
 
   // the Store: heroes and costumes for rubies; ruby packs (closed until payments are set up)

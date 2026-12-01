@@ -38,6 +38,72 @@ export const RUBY_PACKS = [
 // Costumes (filled in with the costumes update): { id: { hero, name, price, power, ... } }
 export const COSTUMES = {};
 
+// Weapons a new player earns through goals (players who had already played keep them all)
+export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity'];
+
+// Goals: k = what is counted (lifetime tallies, or best in one run), n = how many
+const G = (id, name, desc, k, n, reward, extra = {}) => ({ id, name, desc, k, n, reward, ...extra });
+export const GOALS = [
+  // first steps: most come in the first session or two
+  G('kills100', 'First Light', 'Defeat 100 foes', 'kills', 100, { crystals: 50 }),
+  G('win1', 'Foothold', 'Win a stage', 'wins', 1, { rubies: 3 }),
+  G('lvl10', 'Rising', 'Reach level 10 in one run', 'maxLevel', 10, { crystals: 80 }),
+  G('combo50', 'Unstoppable', 'Make a 50-kill combo', 'maxCombo', 50, { crystals: 80 }),
+  G('dash50', 'Quick Step', 'Dash 50 times', 'dashes', 50, { weapon: 'mine' }),
+  G('evo1', 'Evolved', 'Evolve a weapon', 'evolutions', 1, { weapon: 'wisp' }),
+  G('kills500', 'Swarm Breaker', 'Defeat 500 foes', 'kills', 500, { weapon: 'chakram' }),
+  G('lvl15', 'Star Fall', 'Reach level 15 in one run', 'maxLevel', 15, { weapon: 'meteor' }),
+  G('combo200', 'Godlike', 'Make a 200-kill combo', 'maxCombo', 200, { weapon: 'gravity' }),
+  G('boss1', 'Giant Slayer', 'Defeat a boss', 'bosses', 1, { rubies: 3 }),
+  G('elite1', 'Gold Rush', 'Defeat a golden elite', 'elites', 1, { crystals: 100 }),
+  G('chest1', 'Treasure Hunter', 'Open a treasure chest', 'chests', 1, { crystals: 60 }),
+  G('ult10', 'Flash Point', 'Fire your ultimate 10 times', 'ults', 10, { crystals: 120 }),
+  G('arms1', 'Alien Tech', 'Take an Arms Cache', 'arms', 1, { crystals: 100 }),
+  G('syn1', 'In Harmony', 'Trigger a weapon synergy', 'synergies', 1, { rubies: 3 }),
+  // the journey
+  G('stars9', 'Starlit', 'Earn 9 stars', 'stars', 9, { rubies: 5 }),
+  G('earth', 'Earth Is Free', 'Win Atlantis Rising', 'mission', 1, { rubies: 10 }, { m: 'E3' }),
+  G('perfect1', 'Flawless', 'Earn ★★★ on a stage', 'perfects', 1, { crystals: 150 }),
+  G('stars18', 'Constellation', 'Earn 18 stars', 'stars', 18, { rubies: 10 }),
+  G('perfect5', 'Polished', 'Earn ★★★ on 5 stages', 'perfects', 5, { rubies: 10 }),
+  G('mars', 'Red Dawn', 'Win Valles Marineris on Mars', 'mission', 1, { rubies: 20 }, { m: 'M3' }),
+  G('stars27', 'Galaxy', 'Earn 27 stars', 'stars', 27, { rubies: 15 }),
+  G('found3', 'Under the Mist', 'Find 3 hidden places', 'found', 3, { rubies: 6 }),
+  G('solved3', 'Sanctum Keeper', 'Solve 3 sanctums', 'solved', 3, { rubies: 8 }),
+  G('hard1', 'Hardened', 'Win a stage on Hard', 'hard', 1, { crystals: 200 }),
+  G('night1', 'Nightmare Walker', 'Win a stage on Nightmare', 'nightmare', 1, { rubies: 10 }),
+  G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
+  // challenges
+  G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),
+  G('rush1', 'Gauntlet', 'Win the Boss Rush', 'rushWins', 1, { crystals: 300 }),
+  G('rush5', 'Titan Hunter', 'Win the Boss Rush 5 times', 'rushWins', 5, { rubies: 15 }),
+  // the long haul
+  G('kills2000', 'Purifier', 'Defeat 2,000 foes', 'kills', 2000, { rubies: 5 }),
+  G('kills10000', 'Lightbringer', 'Defeat 10,000 foes', 'kills', 10000, { rubies: 15 }),
+  G('kills50000', 'Dawn of Worlds', 'Defeat 50,000 foes', 'kills', 50000, { rubies: 40 }),
+  G('combo400', 'Supernova', 'Make a 400-kill combo', 'maxCombo', 400, { rubies: 10 }),
+  G('combo600', 'Beyond the Light', 'Make a 600-kill combo', 'maxCombo', 600, { rubies: 20 }),
+  G('lvl25', 'Radiant', 'Reach level 25 in one run', 'maxLevel', 25, { rubies: 5 }),
+  G('kills1run', 'One-Hero Army', 'Defeat 1,000 foes in one run', 'maxKills', 1000, { rubies: 8 }),
+  G('boss10', 'Colossus Breaker', 'Defeat 10 bosses', 'bosses', 10, { rubies: 8 }),
+  G('boss50', 'Doom of Giants', 'Defeat 50 bosses', 'bosses', 50, { rubies: 25 }),
+  G('elite25', 'Gilded', 'Defeat 25 golden elites', 'elites', 25, { rubies: 8 }),
+  G('evo5', 'Metamorph', 'Evolve 5 weapons', 'evolutions', 5, { rubies: 6 }),
+  G('evo20', 'Ascendant Arsenal', 'Evolve 20 weapons', 'evolutions', 20, { rubies: 15 }),
+  G('chest20', 'Hoarder', 'Open 20 treasure chests', 'chests', 20, { rubies: 6 }),
+  G('dash1000', 'Blink', 'Dash 1,000 times', 'dashes', 1000, { rubies: 8 }),
+  G('ult100', 'Sunstorm', 'Fire your ultimate 100 times', 'ults', 100, { rubies: 10 }),
+  G('arms10', 'Arms Dealer', 'Take 10 Arms Caches', 'arms', 10, { rubies: 6 }),
+  G('syn10', 'Symphony', 'Trigger 10 weapon synergies', 'synergies', 10, { rubies: 8 }),
+  G('runs10', 'Regular', 'Play 10 runs', 'runs', 10, { crystals: 300 }),
+  G('runs50', 'Devoted', 'Play 50 runs', 'runs', 50, { rubies: 10 }),
+  G('runs200', 'Eternal Flame', 'Play 200 runs', 'runs', 200, { rubies: 30 }),
+  G('wins25', 'Champion', 'Win 25 stages', 'wins', 25, { rubies: 12 }),
+  G('hour', 'An Hour of Light', 'Fight for an hour in all', 'time', 3600, { rubies: 10 }),
+  G('cry5k', 'Treasury', 'Earn 5,000 crystals', 'crystals', 5000, { rubies: 5 }),
+  G('cry50k', 'Crystal Throne', 'Earn 50,000 crystals', 'crystals', 50000, { rubies: 25 }),
+];
+
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
 export const WEAPONS = {
   bolt: {

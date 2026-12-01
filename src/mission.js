@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Lum from './luminaries.js';
@@ -29,6 +29,12 @@ export class Mission {
     this.diff = DIFFS[this.diffIdx];
     this.cryMul = opts.cryMul || 1; // the Crystal Vault pays more
     this.rubiesGot = 0;
+    // tallies for goals
+    this.bossKills = 0;
+    this.eliteKills = 0;
+    this.dashes = 0;
+    this.ultsUsed = 0;
+    this.armsTaken = 0;
     this.maxEnemies = app.isMobile ? 170 : 250;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 300);
@@ -855,6 +861,7 @@ export class Mission {
   takeArms(id) {
     const A = ARMS[id], P = this.player, col = new THREE.Color(A.color);
     this.arms = { id, t: A.dur, cd: 0.2 };
+    this.armsTaken++;
     this.armsGun.mat.color.copy(col).multiplyScalar(2.4);
     this.armsGun.g.visible = true;
     this.armsGun.aim = undefined;
@@ -1005,6 +1012,7 @@ export class Mission {
     }
     this.kick(0.03);
     this.app.sfx.play('whoosh');
+    this.dashes++;
     return true;
   }
 
@@ -1581,6 +1589,7 @@ export class Mission {
   useUlt() {
     if (this.ult < 1 || this.phase !== 'play' || this.player.dead) return false;
     this.ult = 0;
+    this.ultsUsed++;
     this.app.sfx.announce('ult', 6);
     this.kick(-0.16); // the view blows outward with the ultimate
     if (this.heroDef.ult === 'grid') {
@@ -2307,6 +2316,7 @@ export class Mission {
       return;
     }
     if (e.elite) {
+      this.eliteKills++;
       pk('chest', 1, 0.1);
       if (Math.random() < RUBY.eliteDrop) pk('ruby', 1, 0.6);
       for (let i = 0; i < 6; i++) pk('xp', 3, 1.2);
@@ -3108,6 +3118,7 @@ export class Mission {
     if (B.hp <= 0) {
       B.hp = 0;
       B.dead = true;
+      this.bossKills++;
       B.active = false;
       B.beam = null;
       this.shake = 1.2;
@@ -3319,6 +3330,8 @@ export class Mission {
     const wCount = Object.keys(this.weapons).length, pCount = Object.keys(this.passives).length;
     for (const id in WEAPONS) {
       if (exclude.has('w' + id)) continue;
+      // weapons not yet opened by a goal stay out of the draw
+      if (LOCKED_WEAPONS.includes(id) && !this.weapons[id] && !this.app.save.weaponsOpen.includes(id)) continue;
       if (this.canEvolve(id)) {
         pool.push({ kind: 'evo', id, w: 6 });
         continue;
@@ -3638,6 +3651,7 @@ export class Mission {
         id: this.id, won, stars, kills: this.kills, level: this.level, time: this.t,
         crystals: this.crystalsGot + (won ? (20 + stars * 10) * this.diff.cry : 4), found: this.crystalsGot, diff: this.diffIdx,
         rubies: this.rubiesGot,
+        bossKills: this.bossKills, eliteKills: this.eliteKills, dashes: this.dashes, ults: this.ultsUsed, arms: this.armsTaken, synCount: this.syn.size,
         reason: this.reason || '', combo: this.bestCombo, evolutions: this.evolutions,
         crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal,
         dmgBy: Object.entries(this.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6),

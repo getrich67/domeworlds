@@ -1,6 +1,7 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK } from './data.js';
+import { MISSIONS, HEROES, ARK, GOALS, WEAPONS } from './data.js';
+import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
 const BACKUP = KEY + '.backup';
@@ -14,7 +15,8 @@ const fresh = () => ({
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
-  rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', // the rare currency, what it bought, which firsts paid out
+  rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '',
+  life: {}, goals: [], weaponsOpen: [], goalsInit: 0, // lifetime tallies, goals met, weapons opened by goals // the rare currency, what it bought, which firsts paid out
   codeAt: 0, nudgeAt: 0, // this device: last backup code copied, last "keep it safe" reminder
   updated: 0,
 });
@@ -105,6 +107,11 @@ export function sanitize(d) {
   f.lastSeen = int(d.lastSeen, 0, Date.now());
   f.codeAt = int(d.codeAt, 0, Date.now());
   f.rubies = int(d.rubies, 0, 1e7);
+  f.life = {};
+  for (const k of LIFE) f.life[k] = int(d.life && d.life[k], 0, 1e12);
+  f.goals = Array.isArray(d.goals) ? [...new Set(d.goals.filter((g) => typeof g === 'string' && GOALS.some((x) => x.id === g)))] : [];
+  f.weaponsOpen = Array.isArray(d.weaponsOpen) ? [...new Set(d.weaponsOpen.filter((w) => typeof w === 'string' && WEAPONS[w]))] : [];
+  f.goalsInit = d.goalsInit ? 1 : 0;
   const ids = (a, re) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && re.test(x)))] : []);
   f.costumes = ids(d.costumes, /^[a-z0-9_]{1,24}$/);
   f.rubyClaims = ids(d.rubyClaims, /^[a-z]{1,8}:[A-Z0-9]{1,8}$/);
@@ -158,6 +165,11 @@ export function merge(a, b) {
   // rubies: from the copy that has earned more (spent ones included), like crystals; what was bought stays
   out.rubies = Math.max(a.rubies, b.rubies);
   out.costumes = [...new Set([...a.costumes, ...b.costumes])];
+  out.life = {};
+  for (const k of LIFE) out.life[k] = Math.max(a.life[k] || 0, b.life[k] || 0);
+  out.goals = [...new Set([...a.goals, ...b.goals])];
+  out.weaponsOpen = [...new Set([...a.weaponsOpen, ...b.weaponsOpen])];
+  out.goalsInit = a.goalsInit || b.goalsInit;
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
   out.best = { combo: Math.max(a.best.combo || 0, b.best.combo || 0) };
@@ -187,7 +199,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

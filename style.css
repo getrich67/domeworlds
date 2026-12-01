@@ -971,3 +971,19 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 
 /* the loading screen links back to the platform */
 #loading .by { margin-top: 10px; color: #8aa3c7; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }
+
+/* Goals: progress toward each aim, and what it pays */
+.panel.goalsp { text-align: left; }
+.panel.goalsp h2, .panel.goalsp > p { text-align: center; }
+.glist { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.goalrow { padding: 10px 12px; border-radius: 12px; background: rgba(111, 231, 255, 0.05); border: 1px solid rgba(111, 231, 255, 0.14); display: flex; flex-direction: column; gap: 3px; }
+.goalrow.done { opacity: 0.62; }
+.gtop { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.gtop b { font-size: 14px; }
+.goalrow small { color: #9fb3d8; font-size: 12px; }
+.grew { font-size: 12px; font-weight: 800; color: #8ff0ff; white-space: nowrap; }
+.grew.rub { color: #ff7a90; }
+.grew.wpn { color: #ffd27a; }
+.gbar { height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 4px; }
+.gbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #6fe7ff, #ffd27a); }
+.goalrow small.gnum { align-self: flex-end; font-size: 11px; }

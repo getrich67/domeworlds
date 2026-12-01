@@ -13,7 +13,8 @@ import { Sfx } from './audio.js';
 import * as Save from './save.js';
 import { Cloud } from './cloud.js';
 import { Keep } from './keep.js';
-import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds } from './data.js';
+import * as Goals from './goals.js';
+import { MISSIONS, HEROES, ARK, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS } from './data.js';
 
 const params = new URLSearchParams(location.search);
 // the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
@@ -33,6 +34,9 @@ class App {
       history.replaceState(null, '', location.pathname);
     }
     this.save = Save.load();
+    // goals arrive: what was already done counts, and old players keep every weapon
+    this.preGoals = Goals.init(this.save);
+    if (this.preGoals.length) Save.save();
     this.isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.isMobile, powerPreference: 'high-performance' });
@@ -491,6 +495,10 @@ class App {
     if (r.won && !M.mode && r.diff === 2) claim('night:' + r.id, RUBY.nightmare);
     if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
     S.rubies += rub;
+    // goals: add the run to the lifetime tallies, then pay every goal now met
+    Goals.addRun(S, r, M, rub);
+    const goalsDone = Goals.check(S);
+    for (const g of goalsDone) if (g.reward.rubies) rub += g.reward.rubies;
     openWorlds(S.stars);
     S.diffs = S.diffs || {};
     const prevDiff = this.maxDiff(r.id);
@@ -517,6 +525,9 @@ class App {
     if (firstClear) badges.push('FIRST CLEAR');
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
     if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
+    for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
+    if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);
+    for (const g of goalsDone) if (g.reward.weapon) badges.push('NEW WEAPON: ' + WEAPONS[g.reward.weapon].name.toUpperCase());
     S.best = S.best || {};
     if ((r.combo || 0) > (S.best.combo || 0)) {
       if (S.best.combo) badges.push('NEW BEST COMBO');
@@ -575,6 +586,11 @@ class App {
       this.ui.openWorld(home);
     }
     if (boot) this.idleReward();
+    if (boot && this.preGoals && this.preGoals.length) {
+      const n = this.preGoals.length;
+      this.preGoals = null;
+      setTimeout(() => this.ui.toast(`<b>Goals have arrived.</b> ${n} already done by you: their rewards are yours`, 5), 5400);
+    }
     setTimeout(() => this.mode === 'overworld' && this.keep.nudge(), boot ? 6500 : 2200);
   }
 
