@@ -3388,17 +3388,11 @@ export class Overworld {
     }
     if (this.cosmos && this.cosmos.u > 0.3 && this.domeView === null && !this.sel) {
       const ray = this.raycaster.ray;
+      // our universe (or any dome in it): in, one step, to the universe itself, where every dome can
+      // be told apart; a tap there then picks the dome, and a tap in the dome the world
       const dh = this.raycaster.intersectObjects(this.domePicks, false)[0];
-      if (dh) {
-        // a dome of ours: straight to it (its view sets the zoom)
-        this.zoomGoal = this.zoomPan = null;
-        this.viewDome(dh.object.userData.dome);
-        this.app.sfx.play('whoosh');
-        return;
-      }
-      if (ray.intersectsSphere(this._uniSphere || (this._uniSphere = new THREE.Sphere(this.uniCentre.clone(), 330)))) {
-        // our universe: glide all the way home
-        this.zoomGoal = 1.2;
+      if (dh || ray.intersectsSphere(this._uniSphere || (this._uniSphere = new THREE.Sphere(this.uniCentre.clone(), 330)))) {
+        this.zoomGoal = 9.5;
         this.zoomPan = new THREE.Vector3();
         this.app.sfx.play('whoosh');
         return;
