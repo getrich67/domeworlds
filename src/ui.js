@@ -153,6 +153,7 @@ export class UI {
           <button class="btn" id="pVoice"></button>
           <button class="btn" id="pSpeed"></button>
           <button class="btn" id="pFps"></button>
+          <button class="btn" id="pAcct">Account &amp; save</button>
           <button class="btn" id="pCtl">Controls</button>
           <button class="btn" id="pGuide">How power works</button>
           <button class="btn ghost" id="pQuit">Leave mission</button>
@@ -303,6 +304,7 @@ export class UI {
     $('guideClose').onclick = () => this.hide('guide');
     $('pGuide').onclick = () => this.openGuide();
     $('pCtl').onclick = () => this.controlsCard(true);
+    $('pAcct').onclick = () => this.openAccount();
     $('ctlClose').onclick = () => this.hide('ctl');
     $('pAuto').onclick = () => {
       app.save.autoPick = !app.save.autoPick;
@@ -2000,7 +2002,8 @@ export class UI {
       const ago = C.lastSync ? Math.round((Date.now() - C.lastSync) / 60000) : -1;
       return `<p>Signed in as <b id="pkName"></b> · ${ago < 0 ? 'saving…' : ago < 1 ? 'saved just now' : 'saved ' + ago + ' min ago'}</p>
         <p class="muted small">Your progress is saved to your account and follows you to every device you sign in on.</p>
-        <div class="btns"><button class="btn" id="pkSync">Sync now</button><button class="btn" id="pkAdd">Add a passkey on this device</button><button class="btn ghost" id="pkOut">Sign out</button></div>
+        <div class="btns"><button class="btn" id="pkSync">Sync now</button>${C.here ? '' : '<button class="btn" id="pkAdd">Add a passkey on this device</button>'}<button class="btn ghost" id="pkOut">Sign out</button></div>
+        ${C.here ? '' : '<p class="muted small">Signed in with your phone? Add a passkey here and this device signs in on its own.</p>'}
         ${msg}<button class="btn ghost small" id="pkDel">Delete my account</button>`;
     }
     return `<p>Keep your progress safe and play it on every device. You sign in with Face ID, Touch ID or your device's PIN: no password, no email.</p>
@@ -2013,7 +2016,7 @@ export class UI {
   passkeyWire(C) {
     // the passkey sheet has to open straight from the tap: plain clicks, challenges fetched now
     if (C.state !== 'signed' && !C.choice && C.stale()) C.prepare();
-    if (C.state === 'signed' && !C.opts.add) C.prepare();
+    if (C.state === 'signed' && !C.here && !C.opts.add) C.prepare();
     if ($('pkName')) $('pkName').textContent = C.name;
     const nameIn = $('pkNameIn');
     if (nameIn) nameIn.onkeydown = nameIn.onkeyup = (e) => e.stopPropagation();

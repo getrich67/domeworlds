@@ -59,6 +59,9 @@ export class Account {
     } catch (e) { /* none */ }
     this.token = (s && s.token) || '';
     this.name = (s && s.name) || '';
+    // this device holds a passkey for the account (no need to add one); entries from before this
+    // was noted were made on the device that holds the passkey
+    this.here = !!s && s.here !== false;
     this.state = this.token ? 'checking' : 'guest'; // guest | checking | signed | error
     this.lastSync = 0;
     this.busy = false;
@@ -76,7 +79,7 @@ export class Account {
   }
 
   remember() {
-    put(KEY, this.token ? JSON.stringify({ token: this.token, name: this.name }) : null);
+    put(KEY, this.token ? JSON.stringify({ token: this.token, name: this.name, here: this.here }) : null);
   }
 
   refresh() {
@@ -151,6 +154,7 @@ export class Account {
         this.token = r.token;
         this.name = r.name;
         this.state = 'signed';
+        this.here = cred.authenticatorAttachment !== 'cross-platform';
         this.remember();
         this.app.save.nick = this.app.save.nick || r.name;
         await this.push(); // this device's progress becomes the account's
@@ -186,6 +190,8 @@ export class Account {
         this.token = r.token;
         this.name = r.name;
         this.state = 'signed';
+        // signed in with a passkey held here (not a phone scanned from a computer)
+        this.here = cred.authenticatorAttachment === 'platform';
         this.remember();
         await this.mergeIn(r.save, true);
         if (!this.choice) this.msg = 'Signed in: your progress is saved to your account.';
@@ -225,6 +231,8 @@ export class Account {
       .then(async (cred) => {
         const r = await this.api({ op: 'create', resp: { id: cred.id, clientDataJSON: b64u(cred.response.clientDataJSON), attestationObject: b64u(cred.response.attestationObject) } });
         if (r.error) throw new Error(r.error);
+        this.here = true;
+        this.remember();
         this.msg = 'This device can now sign in on its own.';
       })
       .catch((e) => {
@@ -314,6 +322,7 @@ export class Account {
   async signOut() {
     const t = this.token;
     this.token = '';
+    this.here = false;
     this.state = 'guest';
     this.choice = null;
     this.remember();
