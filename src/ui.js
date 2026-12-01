@@ -870,7 +870,7 @@ export class UI {
   // a burst of kills at once: a quick slash of words lower on the screen
   multikill(call, n, tier = 1) {
     const el = $('mkill');
-    this.letters($('mkCall'), `${call}! ×${n}`);
+    this.letters($('mkCall'), n ? `${call}! ×${n}` : call + '!');
     el.className = 'layer mkill t' + tier;
     void el.offsetWidth;
     el.classList.add('on');

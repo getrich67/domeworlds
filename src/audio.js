@@ -75,7 +75,8 @@ export const MUSIC = {
 // the announcer's lines (audio/voice/<take>.mp3), several takes where a call comes often
 const VOICES = {
   c25: ['c25_1', 'c25_2'], c50: ['c50_1', 'c50_2'], c100: ['c100_1'], c200: ['c200_1'], c300: ['c300_1'],
-  c400: ['c400_1'], c500: ['c500_1'], c600: ['c600_1'],
+  c400: ['c400_1'], c500: ['c500_1'], c600: ['c600_1'], c700: ['c700_1'], c800: ['c800_1'], c1000: ['c1000_1'],
+  m100: ['m100_1'], untouch: ['untouch_1'], flawless: ['flawless_1'], hero: ['hero_1'],
   m12: ['m12_1', 'm12_2'], m25: ['m25_1', 'm25_2'], m50: ['m50_1'],
   ult: ['ult_1', 'ult_2'], evolve: ['evolve_1'], boss: ['boss_1'], elite: ['elite_1'], arms: ['arms_1'],
   treasure: ['treasure_1'], win: ['win_1'], lose: ['lose_1'], revive: ['revive_1'], record: ['record_1'],

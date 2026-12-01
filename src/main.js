@@ -464,7 +464,7 @@ class App {
     this.resultsShown = true;
     this.paused = true;
     const m = this.mission;
-    this.sfx.announce(r.won ? 'win' : 'lose', 9);
+    this.sfx.announce(r.won ? (m.hurtCount ? 'win' : 'flawless') : 'lose', 9);
     // one second chance per mission (the natural slot for a rewarded ad later)
     if (!r.won && !m.revived) {
       this.ui.showResults(r, [
@@ -532,6 +532,7 @@ class App {
     const badges = [];
     if (firstClear) badges.push('FIRST CLEAR');
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
+    if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
     if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
     for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
     if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);

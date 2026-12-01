@@ -641,6 +641,12 @@ export class Mission {
       this.t += dt;
       this.director(dt);
       this.checkObjective();
+      // 45 s in the thick of it without a single hit: untouchable (again after the next hit)
+      if (this.t - (this.hurtAt || 0) >= 45 && this.kills - (this.untouchKills || 0) >= 60 && !this.untouchDone) {
+        this.untouchDone = true;
+        this.app.ui.multikill('UNTOUCHABLE', null, 2);
+        this.app.sfx.announce('untouch', 4);
+      }
     }
     this.buildGrid();
     this.updatePlayer(heroDt);
@@ -1089,6 +1095,10 @@ export class Mission {
     this.app.ui.hurt();
     const taken = d * this.stats.armor;
     this.takenBy[by] = (this.takenBy[by] || 0) + taken;
+    this.hurtAt = this.t;
+    this.hurtCount = (this.hurtCount || 0) + 1;
+    this.untouchKills = this.kills;
+    this.untouchDone = false;
     this.lastHit = { by, dmg: Math.round(taken) };
     this.stopFor(taken >= 15 ? 0.05 : 0.025);
     this.rings.spawn(P.x, P.z, 2.4, 0xff3050, 0.3);
@@ -2296,18 +2306,18 @@ export class Mission {
         this.app.sfx.announce('record', 2);
       }
       // many kills at once (a blast, the ultimate): overkill, wipeout, annihilation
-      if (this.clock - (this.burstAt || -9) > 0.6) {
+      if (this.burstAt === undefined || this.clock - this.burstAt > 0.6) {
         this.burstAt = this.clock;
         this.burstN = 0;
         this.burstTier = 0;
       }
       this.burstN++;
-      const bt = this.burstN >= 50 ? 3 : this.burstN >= 25 ? 2 : this.burstN >= 12 ? 1 : 0;
+      const bt = this.burstN >= 100 ? 4 : this.burstN >= 50 ? 3 : this.burstN >= 25 ? 2 : this.burstN >= 12 ? 1 : 0;
       if (bt > this.burstTier) {
         this.burstTier = bt;
-        this.app.ui.multikill(['', 'OVERKILL', 'WIPEOUT', 'ANNIHILATION'][bt], this.burstN, bt);
+        this.app.ui.multikill(['', 'OVERKILL', 'WIPEOUT', 'ANNIHILATION', 'OBLITERATION'][bt], this.burstN, Math.min(3, bt));
         this.app.sfx.play('mkill');
-        this.app.sfx.announce(['', 'm12', 'm25', 'm50'][bt], bt + 1);
+        this.app.sfx.announce(['', 'm12', 'm25', 'm50', 'm100'][bt], bt + 1);
       }
       if (this.combo >= this.nextMilestone) {
         const m = this.nextMilestone;
@@ -2315,13 +2325,13 @@ export class Mission {
         const bonus = Math.round(m / 5);
         this.gainXp(bonus);
         // the ladder climbs: each step a bigger word, a bigger voice, a bigger slam
-        const step = m >= 600 ? 7 : m >= 500 ? 6 : m >= 400 ? 5 : m >= 300 ? 4 : m >= 200 ? 3 : m >= 100 ? 2 : m >= 50 ? 1 : 0;
-        const call = ['RAMPAGE', 'UNSTOPPABLE', 'LIGHTSTORM', 'GODLIKE', 'ASCENDED', 'SUPERNOVA', 'LEGENDARY', 'BEYOND THE LIGHT'][step];
+        const step = m >= 1000 ? 10 : m >= 800 ? 9 : m >= 700 ? 8 : m >= 600 ? 7 : m >= 500 ? 6 : m >= 400 ? 5 : m >= 300 ? 4 : m >= 200 ? 3 : m >= 100 ? 2 : m >= 50 ? 1 : 0;
+        const call = ['RAMPAGE', 'UNSTOPPABLE', 'LIGHTSTORM', 'GODLIKE', 'ASCENDED', 'SUPERNOVA', 'LEGENDARY', 'BEYOND THE LIGHT', 'MASTER OF LIGHT', 'STARBORN', 'LIGHT ETERNAL'][step];
         const tier = Math.min(5, 1 + Math.floor(step * 0.7));
         this.app.ui.streak(call, m, bonus, tier);
         this.app.sfx.play('combo');
         this.app.sfx.play(step >= 3 ? 'slamBig' : 'slam');
-        this.app.sfx.announce(['c25', 'c50', 'c100', 'c200', 'c300', 'c400', 'c500', 'c600'][step], 3 + step);
+        this.app.sfx.announce(['c25', 'c50', 'c100', 'c200', 'c300', 'c400', 'c500', 'c600', 'c700', 'c800', 'c1000'][step], 3 + step);
         if (step >= 2) this.app.flash(0.12 + step * 0.03);
         this.rings.spawn(this.player.x, this.player.z, 4, 0xffd27a, 0.4);
       }
@@ -3154,6 +3164,7 @@ export class Mission {
         for (let i = 0; i < 16; i++) this.pickups.push({ kind: 'xp', v: 3, x: B.x + rand(-3, 3), z: B.z + rand(-3, 3), t: 0, mag: false, sp: 0 });
         this.app.ui.banner('MINI-BOSS DEFEATED', 'It dropped a treasure chest', 2);
       } else {
+        this.app.sfx.announce('hero', 8);
         if (Math.random() < RUBY.bossDrop) this.pickups.push({ kind: 'ruby', v: 1, x: B.x, z: B.z, t: 0, mag: false, sp: 0 });
         const o = this.def.obj;
         if (o.type === 'rush' && (this.rushNext || 0) < o.bosses.length) {
