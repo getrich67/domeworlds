@@ -3,14 +3,14 @@
 
 export const HEROES = {
   lyra: {
-    id: 'lyra', name: 'Lyra', title: 'Star Guardian', color: '#6fe7ff',
+    id: 'lyra', name: 'Lyra', title: 'Star Guardian', lineage: 'Pleiadian starseed', color: '#6fe7ff',
     desc: 'Light-warrior from the Seven Sisters. Quick on her feet, fires bolts of light.',
     hp: 100, speed: 7.35, start: { bolt: 1 },
     ult: 'flash', ultName: 'SOLAR<br>FLASH', ultLabel: 'Solar Flash',
     unlock: null,
   },
   oru: {
-    id: 'oru', name: 'Oru', title: 'Ancient Builder', color: '#b48cff',
+    id: 'oru', name: 'Oru', title: 'Ancient Builder', lineage: 'Venusian starseed', color: '#b48cff',
     desc: 'Crystal architect of a vanished race. Tougher, raises spires that shoot for him.',
     hp: 130, speed: 6.3, start: { bolt: 1, spire: 1 },
     ult: 'grid', ultName: 'CRYSTAL<br>GRID', ultLabel: 'Crystal Grid',
@@ -18,7 +18,7 @@ export const HEROES = {
     price: 150, // or bought with rubies
   },
   sera: {
-    id: 'sera', name: 'Sera', title: 'Tide Singer', color: '#5ff0d0',
+    id: 'sera', name: 'Sera', title: 'Tide Singer', lineage: 'Sirian starseed', color: '#5ff0d0',
     desc: 'A singer of the Sirian tides. The quickest of all; her songs slow and chill whatever they touch.',
     hp: 105, speed: 7.8, start: { bolt: 1, frost: 1 },
     tier: 'legend', trait: { id: 'undertow', name: 'Undertow', text: 'Foes near her move 25% slower' },
@@ -27,7 +27,7 @@ export const HEROES = {
     price: 200,
   },
   kael: {
-    id: 'kael', name: 'Kael', title: 'Sun Warden', color: '#ffb347',
+    id: 'kael', name: 'Kael', title: 'Sun Warden', lineage: 'Lyran starseed', color: '#ffb347',
     desc: 'A warden of the old sun temples. Slow and very hard to break; sunfire burns all round him.',
     hp: 170, speed: 6.2, start: { halo: 1, pulse: 1 },
     tier: 'legend', trait: { id: 'sunforged', name: 'Sunforged', text: 'Takes 15% less damage; sunfire scorches foes beside him' },

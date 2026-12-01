@@ -794,7 +794,7 @@ class App {
 
   afterResults(r, actions, unlocked, firstClear, opts) {
     this.ui.showResults(r, actions, opts);
-    if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>`, 4), 600);
+    if (unlocked.length) setTimeout(() => this.ui.toast(`New hero unlocked: <b>${unlocked[0].name}, ${unlocked[0].title}</b>, a ${unlocked[0].lineage}`, 4), 600);
     else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
     else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free — the Mantid hive falls silent', 4.5), 600);
     else if (firstClear && MISSIONS[r.id].special) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
@@ -837,14 +837,30 @@ class App {
       const home = this.overworld.shipAt;
       this.overworld.select(home);
       this.ui.openWorld(home);
+      // the first time the worlds are seen (after the first battle): the story's beginning first
+      if (!this.save.prologue && !params.has('noprologue')) {
+        const ow = this.overworld;
+        ow.enterPrologue(() => {
+          if (this.overworld !== ow) return;
+          ow.select(home);
+          this.ui.openWorld(home);
+          this.afterMap(boot);
+        });
+        return;
+      }
     }
+    this.afterMap(boot);
+  }
+
+  // back on the map: what was waiting (the gift for time away, goals already done, keeping the save)
+  afterMap(boot) {
     if (boot) this.idleReward();
     if (boot && this.preGoals && this.preGoals.length) {
       const n = this.preGoals.length;
       this.preGoals = null;
       setTimeout(() => this.ui.toast(`<b>Goals have arrived.</b> ${n} already done by you: their rewards are yours`, 5), 5400);
     }
-    setTimeout(() => this.mode === 'overworld' && this.keep.nudge(), boot ? 6500 : 2200);
+    setTimeout(() => this.mode === 'overworld' && !(this.overworld && this.overworld.inSource) && this.keep.nudge(), boot ? 6500 : 2200);
   }
 
   idleReward() {

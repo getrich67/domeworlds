@@ -293,6 +293,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .hcard i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); margin-bottom: 4px; }
 .hcard b { font-size: 15px; }
 .hcard small { font-size: 11px; color: #9fb3d4; }
+.hcard .lin { font-size: 9.5px; letter-spacing: 0.05em; color: color-mix(in srgb, var(--c) 55%, #c9d6ee); font-style: italic; opacity: 0.85; }
+.hcard .lin::before { content: '✧ '; font-style: normal; }
 .hcard.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
 .hcard.locked { opacity: 0.55; }
 .sheet-btns { display: flex; gap: 10px; margin-top: 12px; position: sticky; bottom: 0; padding-top: 10px; background: linear-gradient(rgba(8, 14, 34, 0), rgba(8, 14, 34, 0.97) 35%); }
@@ -645,6 +647,7 @@ body.scan .scanfx { display: block; }
 .src-white { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fffdf6, #fff4dc 60%, #ffe8c0); }
 .src-line { position: absolute; left: 0; right: 0; top: 40%; padding: 0 20px; text-align: center; opacity: 0; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: clamp(24px, 4.4vw, 46px); letter-spacing: 0.06em; color: #fffaf0; text-shadow: 0 0 30px rgba(255, 220, 160, 0.9), 0 2px 12px rgba(40, 20, 60, 0.6); }
 .src-line.on { animation: srcLine 4.2s ease-in-out forwards; }
+.sourceui.pro .src-line { top: 20%; }
 @keyframes srcLine { 0% { opacity: 0; transform: translateY(10px); letter-spacing: 0.03em; } 18% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; letter-spacing: 0.14em; } }
 .src-skip { position: absolute; right: calc(var(--safe-r) + 16px); bottom: calc(var(--safe-b) + 16px); pointer-events: auto; font-size: 13px; padding: 8px 14px; opacity: 0.75; }
 .src-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, 92vw); pointer-events: auto; text-align: center; padding: 30px 24px 24px; border-radius: 24px; color: #fffaf0;

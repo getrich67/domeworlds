@@ -225,7 +225,7 @@ export class UI {
       <div class="layer modal hidden" id="council"><div class="panel council">
         <h2>THE GALACTIC COUNCIL</h2>
         <div id="councilBody"></div>
-        <div class="btns"><button class="btn primary" id="councilClose">Close</button></div>
+        <div class="btns"><button class="btn" id="councilStory">✧ The story</button><button class="btn primary" id="councilClose">Close</button></div>
       </div></div>
       <div class="gatehud hidden" id="gateHud">
         <div class="gh-top"><small>THE GATE WARDEN</small><b>Survive the crossing</b>
@@ -334,6 +334,11 @@ export class UI {
     $('owCouncil').onclick = () => this.openCouncil();
     $('owBoards').onclick = () => this.openBoard(undefined, this.boardTab || 'today');
     $('councilClose').onclick = () => this.hide('council');
+    // the story's beginning again, from the Council
+    $('councilStory').onclick = () => {
+      this.hide('council');
+      if (app.overworld && app.mode === 'overworld') app.overworld.enterPrologue();
+    };
     $('guideClose').onclick = () => this.hide('guide');
     $('pGuide').onclick = () => this.openGuide();
     $('pCtl').onclick = () => this.controlsCard(true);
@@ -1197,8 +1202,8 @@ export class UI {
     return Object.values(HEROES).map((h) => {
       const have = S.heroes.includes(h.id);
       const leg = h.tier === 'legend';
-      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" ${h.trait ? `title="${h.trait.name}: ${h.trait.text}"` : ''}>
-        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small></button>`;
+      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" ${have ? '' : 'disabled'} style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" title="${h.name}, ${h.title}: a ${h.lineage}${h.trait ? `. ${h.trait.name}: ${h.trait.text}` : ''}">
+        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span></button>`;
     }).join('');
   }
 
@@ -1875,7 +1880,7 @@ export class UI {
     const app = this.app, S = app.save;
     const heroes = Object.values(HEROES).filter((h) => h.price).map((h) => {
       const have = S.heroes.includes(h.id), can = S.rubies >= h.price;
-      return `<div class="srow ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${h.tier === 'legend' ? ' <em class="legtag">LEGENDARY</em>' : ''}</b><small>${h.title}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
+      return `<div class="srow ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${h.tier === 'legend' ? ' <em class="legtag">LEGENDARY</em>' : ''}</b><small>${h.title} · ${h.lineage}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
         <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
     }).join('');
     const costumes = Object.entries(COSTUMES).map(([id, c]) => {

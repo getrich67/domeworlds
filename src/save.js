@@ -12,6 +12,7 @@ const fresh = () => ({
   muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, ctlSeen: 0, tipsDone: {}, showFps: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
+  prologue: false, // the story's beginning has been seen (the first time the worlds are shown)
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
@@ -108,6 +109,7 @@ export function sanitize(d) {
   const domes = (a) => (Array.isArray(a) ? [...new Set(a.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 4))] : []);
   f.charted = domes(d.charted);
   f.homecoming = !!d.homecoming;
+  f.prologue = !!d.prologue;
   f.signals = Array.isArray(d.signals) ? [...new Set(d.signals.filter((x) => typeof x === 'string' && /^[0-4]:[0-4]$/.test(x)))] : [];
   f.landed = domes(d.landed);
   f.explored = {};
@@ -181,6 +183,7 @@ export function merge(a, b) {
   out.heroes = [...new Set([...a.heroes, ...b.heroes])];
   out.charted = [...new Set([...a.charted, ...b.charted])];
   out.homecoming = a.homecoming || b.homecoming;
+  out.prologue = a.prologue || b.prologue;
   out.signals = [...new Set([...a.signals, ...b.signals])];
   out.landed = [...new Set([...a.landed, ...b.landed])];
   out.found = [...new Set([...a.found, ...b.found])];
@@ -242,7 +245,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'signals', 'explored', 'found', 'solved'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved'];
 
 function checksum(s) {
   let h = 2166136261;

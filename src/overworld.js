@@ -781,10 +781,10 @@ export class Overworld {
     // the great dome: soft fresnel glass with fine meridians
     this.domeMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uTime: { value: 0 }, uFlash: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uFlash: { value: 0 }, uLight: { value: 0 } },
       vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
         void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `uniform float uTime; uniform float uFlash; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uLight; varying vec3 vN; varying vec3 vV; varying vec3 vP;
         void main(){
           float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.6);
           vec3 p = normalize(vP);
@@ -794,8 +794,9 @@ export class Overworld {
           // the solar flash lights the whole grid, sweeping from the top down
           float wave = uFlash * (1.0 - smoothstep(0.0, 0.35, abs(lat - (1.0 - (1.0 - uFlash) * 1.7))));
           // (kept to a shimmer: seen from above, a strong band read as a white slab over the map)
-          float a = f * 0.22 + g * (0.03 + sweep * 0.08 + uFlash * 0.4) + wave * 0.06;
-          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), uFlash) * (0.7 + f * 1.4 + wave * 0.8), a);
+          // (uLight: the light the worlds have won back, 0 to 1: the glass glows brighter and warmer)
+          float a = f * (0.17 + uLight * 0.15) + g * (0.025 + uLight * 0.045 + sweep * 0.08 + uFlash * 0.4) + wave * 0.06;
+          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), max(uFlash, uLight * 0.3)) * (0.7 + f * 1.4 + wave * 0.8), a);
         }`,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 36, 0, TAU, 0, Math.PI / 2), this.domeMat);
@@ -851,6 +852,38 @@ export class Overworld {
       bakeStatic(G.g, keep, [G.nodeMat]);
     }
     this.buildSunLinks();
+    this.initLight();
+  }
+
+  // ------------------------------------------------------------ the light of the dome
+  // "Every swarm turned back, every light gathered, makes the dome a little brighter": every stage
+  // won for the first time and every far dome landed in. Back on the map after one, it brightens
+  // before your eyes, on a solar flash. (The light last shown is kept by the app for the session.)
+  domeLight() {
+    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].mode);
+    const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
+    return clamp((won + S.landed.length) / (ids.length + OUTER.length), 0, 1);
+  }
+  initLight() {
+    this.lightGoal = this.domeLight();
+    this.light = this.app.domeLight ?? this.lightGoal;
+    this.lightFrom = this.light;
+    this.lightWait = 1.6;
+    this.lightScale = 1;
+    if (this.lightGoal > this.light + 0.001) {
+      this.solarT = this.lightWait; // the flash carries the new light out over the worlds
+      setTimeout(() => this.app.mode === 'overworld' && !this.inSource && this.app.ui.toast('Every swarm turned back makes the dome a little <b>brighter</b>', 3.5), 1700);
+    }
+  }
+  updateLight(dt) {
+    if (this.lightWait > 0) this.lightWait -= dt;
+    else if (this.light < this.lightGoal) this.light = Math.min(this.lightGoal, this.light + dt * Math.max(0.01, (this.lightGoal - this.lightFrom) / 2.6));
+    const L = this.light;
+    this.app.domeLight = L;
+    this.domeMat.uniforms.uLight.value = L;
+    if (this.sunLinks) this.sunLinks.mat.uniforms.uLight.value = L;
+    this.motes.material.opacity = 0.45 + L * 0.5;
+    this.lightScale = 1 + L * 0.3;
   }
 
   // ------------------------------------------------------------ the threads of the suns
@@ -894,7 +927,7 @@ export class Overworld {
     geo.setIndex(idx);
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-      uniforms: { uA: { value: this.core.position }, uTime: { value: 0 }, uW: { value: 0.19 }, uGold: { value: new THREE.Color(0xffd27a) } },
+      uniforms: { uA: { value: this.core.position }, uTime: { value: 0 }, uW: { value: 0.19 }, uGold: { value: new THREE.Color(0xffd27a) }, uLight: { value: 0 } },
       vertexShader: `attribute float aT; attribute float aSide; attribute float aPh; attribute vec3 aC; attribute vec3 aB; attribute float aOn;
         uniform vec3 uA; uniform float uW;
         varying float vT; varying float vSide; varying float vPh; varying vec3 vC; varying float vLen; varying float vOn;
@@ -913,7 +946,7 @@ export class Overworld {
           vT = t; vSide = aSide; vPh = aPh; vC = aC; vLen = len; vOn = aOn;
           gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
         }`,
-      fragmentShader: `uniform float uTime; uniform vec3 uGold;
+      fragmentShader: `uniform float uTime; uniform vec3 uGold; uniform float uLight;
         varying float vT; varying float vSide; varying float vPh; varying vec3 vC; varying float vLen; varying float vOn;
         void main(){
           float x = abs(vSide);
@@ -923,7 +956,7 @@ export class Overworld {
           float shimmer = 0.75 + 0.25 * sin(s * 2.0 - uTime * 4.5 + vPh * 3.0);
           float ends = smoothstep(0.0, 0.07, vT) * (1.0 - smoothstep(0.965, 1.0, vT));
           vec3 c = mix(uGold, vC, smoothstep(0.25, 1.0, vT)) * (1.1 + bead * 2.0);
-          gl_FragColor = vec4(c, (core * (0.44 * shimmer + bead * 0.7) + halo * (0.26 + bead * 0.5)) * ends * min(vOn, 1.6));
+          gl_FragColor = vec4(c, (core * (0.44 * shimmer + bead * 0.7) + halo * (0.26 + bead * 0.5)) * ends * min(vOn, 1.6) * (0.7 + uLight * 0.6));
         }`,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -3478,6 +3511,32 @@ export class Overworld {
     this.app.sfx.startPad(52, 'source');
   }
 
+  // the story's beginning, in the same place as its end: the Source breathes out the worlds, some
+  // forget the light, and your light leaves home for Earth. Then the worlds, as they are now.
+  enterPrologue(done = null) {
+    if (this.inSource) return;
+    this.source = new SourceRealm(this, NOISE_GLSL, { prologue: true });
+    this.source.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.inSource = true;
+    this.prologueDone = done;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.app.ui.hide('ow');
+    this.app.ui.cine(true);
+    this.app.ui.sourceUI(true);
+    document.getElementById('sourceUI').classList.add('pro');
+    this.app.sfx.startPad(52, 'source');
+  }
+
+  exitPrologue() {
+    document.getElementById('sourceUI').classList.remove('pro');
+    this.exitSource();
+    this.app.flash(1);
+    const done = this.prologueDone;
+    this.prologueDone = null;
+    if (done) done();
+  }
+
   exitSource() {
     if (!this.inSource) return;
     this.inSource = false;
@@ -3748,7 +3807,8 @@ export class Overworld {
         p.ringMat.opacity = 0.9 * (1 - ((t * 0.8 + p.g.position.z) % 1));
       }
     }
-    this.core.scale.setScalar(1 + Math.sin(t * 2) * 0.06);
+    this.updateLight(dt);
+    this.core.scale.setScalar((1 + Math.sin(t * 2) * 0.06) * this.lightScale);
     this.coreRays.material.rotation = t * 0.06;
     this.updateSunLinks(t);
     this.motes.rotation.y += dt * 0.02;
