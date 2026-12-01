@@ -792,8 +792,9 @@ export class Overworld {
           float sweep = smoothstep(0.92, 1.0, sin(lon * 1.0 - uTime * 0.35)) * 0.5;
           // the solar flash lights the whole grid, sweeping from the top down
           float wave = uFlash * (1.0 - smoothstep(0.0, 0.35, abs(lat - (1.0 - (1.0 - uFlash) * 1.7))));
-          float a = f * 0.22 + g * (0.03 + sweep * 0.08 + uFlash * 0.5) + wave * 0.25;
-          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), uFlash) * (0.7 + f * 1.4 + wave * 2.0), a);
+          // (kept to a shimmer: seen from above, a strong band read as a white slab over the map)
+          float a = f * 0.22 + g * (0.03 + sweep * 0.08 + uFlash * 0.4) + wave * 0.06;
+          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), uFlash) * (0.7 + f * 1.4 + wave * 0.8), a);
         }`,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 36, 0, TAU, 0, Math.PI / 2), this.domeMat);
@@ -1341,7 +1342,7 @@ export class Overworld {
       this.solarWave += dt;
       const k = this.solarWave / 2.2;
       this.flashRing.scale.setScalar(1 + k * 34);
-      this.flashRing.material.opacity = Math.max(0, 1 - k) * 0.9;
+      this.flashRing.material.opacity = Math.max(0, 1 - k) * 0.55;
       this.core.scale.setScalar(1 + Math.max(0, 1 - this.solarWave * 1.5) * 3);
       this.domeMat.uniforms.uFlash.value = Math.max(0, 1 - k);
       if (k >= 1) this.solarWave = undefined;
