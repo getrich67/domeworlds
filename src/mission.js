@@ -3270,12 +3270,13 @@ export class Mission {
         }
       }
       if (A.t >= A.warm + A.fire) {
-        if (A.reps > 1) this.startBelt(B, A.reps - 1); // wounded, it fires again, aimed anew
+        if (A.reps > 1) this.startBelt(B, A.reps - 1, true); // wounded, it fires again, aimed anew
         else B.act = null;
       }
       return;
     }
-    if (this.phase !== 'play') return;
+    // (nothing new while it reels from a broken phase: its lanes would show with no beam behind them)
+    if (this.phase !== 'play' || B.guard > 0) return;
     // a fan of star-bolts
     B.volleyCd -= dt;
     if (B.volleyCd <= 0) {
@@ -3313,9 +3314,9 @@ export class Mission {
   }
 
   // the Belt lines up: three red lanes side by side toward the hero, then the beams
-  startBelt(B, reps = 1) {
+  startBelt(B, reps = 1, again = false) {
     const P = this.player, ang = Math.atan2(P.x - B.x, P.z - B.z);
-    const A = { type: 'belt', t: 0, warm: reps > 1 && B.act ? 0.9 : 1.15, fire: 0.45, ang, x: B.x, z: B.z, len: 30, w: 1.5, gap: 3.6, reps, hit: false };
+    const A = { type: 'belt', t: 0, warm: again ? 0.9 : 1.15, fire: 0.45, ang, x: B.x, z: B.z, len: 30, w: 1.5, gap: 3.6, reps, hit: false };
     B.act = A;
     for (let i = -1; i <= 1; i++) this.warn.lane(B.x + Math.cos(ang) * i * A.gap, B.z - Math.sin(ang) * i * A.gap, ang, A.len, A.w, A.warm);
     this.app.sfx.play('alarm');
