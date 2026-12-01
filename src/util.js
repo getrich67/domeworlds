@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 
 export const TAU = Math.PI * 2;
+let _dot = null;
+export function softDot() {
+  if (_dot) return _dot;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  _dot = new THREE.CanvasTexture(c);
+  _dot.colorSpace = THREE.SRGBColorSpace;
+  return _dot;
+}
 export function fmtNum(n) {
   n = Math.floor(+n || 0);
   if (n < 1000) return String(n);

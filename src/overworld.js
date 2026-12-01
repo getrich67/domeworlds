@@ -14,7 +14,7 @@ import { SolHeart, heartbeat } from './solheart.js';
 import { SourceRealm } from './source.js';
 
 import { OUTER, outerInfo } from './outer.js';
-import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum } from './util.js';
+import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum, softDot } from './util.js';
 
 const ROUTES = [
   ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
@@ -814,7 +814,7 @@ export class Overworld {
     }
     const mg = new THREE.BufferGeometry();
     mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
-    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: glow(0xbfe9ff, 1.6), size: 0.16, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: glow(0xbfe9ff, 1.6), size: 0.26, map: softDot(), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
     sc.add(this.motes);
 
     for (const w of WORLDS) this.islands.push(this.makeIsland(w));
@@ -2550,7 +2550,7 @@ export class Overworld {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(cs, 3));
-      const pm = new THREE.PointsMaterial({ size: 3.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const pm = new THREE.PointsMaterial({ size: 5.5, sizeAttenuation: false, map: softDot(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
       K.points.push(pm);
       g.add(new THREE.Points(geo, pm));
     };
@@ -2965,11 +2965,13 @@ export class Overworld {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size >= 2) {
         // a second finger: pinch to zoom, not turn
+        if (this.panVel) this.panVel.set(0, 0, 0);
         down = null;
         this.dragging = false;
         return;
       }
       down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: 0, id: e.pointerId, turn: e.button === 2 || e.ctrlKey || e.shiftKey || e.altKey };
+      if (this.panVel) this.panVel.set(0, 0, 0); // a touch catches the glide
       this.dragging = true;
       try {
         c.setPointerCapture(e.pointerId);
@@ -3024,6 +3026,9 @@ export class Overworld {
         this.pan.add(d);
         if (this.pan.length() > 3000) this.pan.setLength(3000);
         else this.focus.add(d);
+        // how fast the hand moves (smoothed), for the glide after release
+        const pv = this.panVel || (this.panVel = new THREE.Vector3());
+        pv.lerp(d.clone().divideScalar(dtm), 0.5);
         this.lastDrag = performance.now();
         return;
       }
@@ -3068,6 +3073,8 @@ export class Overworld {
       }
       if (!down || e.pointerId !== down.id) return;
       this.dragging = false;
+      // no glide after a tap, or if the finger rested before it lifted
+      if (this.panVel && (down.moved < 8 || performance.now() - down.lt > 90)) this.panVel.set(0, 0, 0);
       if (down.moved < 8) {
         this.yawVel = 0;
         this.tap(e.clientX, e.clientY);
@@ -3688,6 +3695,17 @@ export class Overworld {
       this.yaw += take;
       this.yawDrag -= take;
       if (Math.abs(this.yawDrag) < 1e-4) this.yawDrag = 0;
+    }
+    if (!this.dragging && this.panVel && this.panVel.lengthSq() > 1) {
+      // the glide: the picture keeps moving the way it was thrown, slowing to a stop
+      const step = this._glide || (this._glide = new THREE.Vector3());
+      step.copy(this.panVel).multiplyScalar(dt);
+      this.pan.add(step);
+      if (this.pan.length() > 3000) {
+        this.pan.setLength(3000);
+        this.panVel.set(0, 0, 0);
+      } else this.focus.add(step);
+      this.panVel.multiplyScalar(Math.exp(-dt * 5));
     }
     if (!this.dragging && !chase) {
       this.yaw += this.yawVel * dt;
