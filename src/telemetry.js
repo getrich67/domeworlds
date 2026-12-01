@@ -106,6 +106,28 @@ export async function sendDaily(r) {
   }
 }
 
+// the stage boards: a stage won (each player's fastest is kept), and the boards themselves
+export async function sendClear(r) {
+  if (!API) return null;
+  try {
+    const res = await fetch(API + '/clear', { method: 'POST', body: JSON.stringify({ id, ...r }), headers: { 'Content-Type': 'text/plain' }, signal: timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+async function getJSON(path) {
+  if (!API) return null;
+  try {
+    const res = await fetch(API + path, { signal: timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+export const clears = (stage) => getJSON('/clears?stage=' + encodeURIComponent(stage));
+export const weekly = () => getJSON('/weekly');
+
 export async function board(day) {
   if (!API) return null;
   try {

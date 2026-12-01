@@ -1186,3 +1186,12 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 /* the buttons inside the account sections are ordinary rows (only the panel's own bottom bar sticks) */
 #ui .acct .asec .btns { position: static; margin: 8px 0 0; padding: 0; background: none; z-index: auto; }
 #ui .acct .pkmsg:empty { display: none; }
+
+/* the boards: tabs, the stage picker */
+.btabs { display: flex; gap: 6px; justify-content: center; margin: 2px 0 10px; flex-wrap: wrap; }
+.btab { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.04); color: #cfe2ff; cursor: pointer; }
+.btab.on { border-color: #ffc94d; background: rgba(255, 201, 77, 0.16); color: #fff; }
+.bpick { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-bottom: 6px; }
+.bpick select { font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: #0d1632; color: #fff; max-width: 100%; }
+.bdiff { display: flex; gap: 6px; }
+.brow .hdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }

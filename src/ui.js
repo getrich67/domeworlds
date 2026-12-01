@@ -118,6 +118,7 @@ export class UI {
           <div class="ow-right">
             <div class="cry"><b>◆</b><span id="owCry">0</span></div>
             <button class="cry ruby" id="owRubyBtn" title="Rubies · the Store" aria-label="Rubies and the Store"><b>♦</b><span id="owRuby">0</span></button>
+            <button class="icon-btn" id="owBoards" aria-label="Boards" title="Boards: today, this week, fastest clears">🏆</button>
             <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
             <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account">☁</button>
             <button class="icon-btn" id="owSound" aria-label="Sound"></button>
@@ -210,7 +211,7 @@ export class UI {
       <div class="layer modal hidden" id="ctl"><div class="panel ctl"><h2>CONTROLS</h2><div id="ctlBody"></div><div class="btns"><button class="btn primary" id="ctlClose">Done</button></div></div></div>
       <div class="layer modal hidden" id="sanctum"><div class="panel sanctum" id="sanctumP"></div></div>
       <div class="layer modal hidden" id="boardP"><div class="panel goalsp boardp">
-        <h2>TODAY'S BOARD</h2>
+        <h2>BOARDS</h2>
         <div id="boardBody"></div>
         <div class="btns"><button class="btn primary" id="boardClose">Done</button></div>
       </div></div>
@@ -300,6 +301,7 @@ export class UI {
     };
     $('acctClose').onclick = () => this.hide('acct');
     $('owCouncil').onclick = () => this.openCouncil();
+    $('owBoards').onclick = () => this.openBoard(undefined, this.boardTab || 'today');
     $('councilClose').onclick = () => this.hide('council');
     $('guideClose').onclick = () => this.hide('guide');
     $('pGuide').onclick = () => this.openGuide();
@@ -1585,27 +1587,88 @@ export class UI {
   }
 
   // today's top 20
-  async openBoard(day = utcDay()) {
+  // the boards: today's Daily, this week's Daily bests added up, and the fastest clear of each stage
+  async openBoard(day = utcDay(), tab = 'today', stage = null) {
+    const app = this.app, S = app.save;
+    this.boardTab = tab;
+    if (stage) this.boardStage = stage;
+    if (!this.boardStage) {
+      const sm = MISSIONS[app.selMission];
+      this.boardStage = (sm && !sm.mode ? app.selMission : 'E1') + ':' + (app.selDiff || 0);
+    }
     const body = $('boardBody');
-    const D = dailyDef(day), S = this.app.save;
-    const head = `<p class="muted">${D.place} · ${D.mods.map((k) => DAILY_MODS[k].name).join(' + ')}</p>`;
-    body.innerHTML = head + '<p class="muted">Loading…</p>';
+    const tabs = `<div class="btabs">${[['today', 'Today'], ['week', 'This week'], ['fast', 'Fastest']].map(([k, l]) => `<button class="btab ${k === tab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
+    const wire = () => body.querySelectorAll('.btab').forEach((b) => (b.onclick = () => this.openBoard(day, b.dataset.t)));
+    const myName = app.cloud && app.cloud.kind === 'pk' && app.cloud.state === 'signed' ? app.cloud.name : S.nick || 'Lightworker';
+    const offline = `<p class="muted">${Tel.API ? 'The board could not be reached. Try again in a moment.' : 'The boards are only on the game’s own site.'}</p>`;
     this.show('boardP');
+    if (tab === 'week') {
+      body.innerHTML = tabs + '<p class="muted">This week’s Daily Challenge: each player’s best of every day, added up.</p><p class="muted">Loading…</p>';
+      wire();
+      const data = await Tel.weekly();
+      if ($('boardP').classList.contains('hidden') || this.boardTab !== 'week') return;
+      if (!data) {
+        body.innerHTML = tabs + offline;
+        return wire();
+      }
+      const rows = data.top.map((x, i) => `<div class="brow ${x.name === myName ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${x.days} ${x.days === 1 ? 'day' : 'days'}</span><strong>${fmtInt(x.total)}</strong></div>`).join('');
+      body.innerHTML = tabs + `<p class="muted">${data.from.slice(5).replace('-', '/')} to ${data.to.slice(5).replace('-', '/')} · play every day to climb</p>` + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} this week</p>` : '<p class="muted">Nobody yet this week. Play today’s Daily to start it!</p>');
+      return wire();
+    }
+    if (tab === 'fast') {
+      const [mid, dv] = this.boardStage.split(':');
+      const stages = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].mode && (!MISSIONS[k].requires || (S.stars[MISSIONS[k].requires] || 0) > 0 || S.stars[k] > 0));
+      const pick = `<div class="bpick"><select id="bStage">${stages.map((k) => `<option value="${k}" ${k === mid ? 'selected' : ''}>${esc(MISSIONS[k].name)}</option>`).join('')}</select>
+        <div class="bdiff">${DIFFS.map((d, i) => `<button class="btab ${String(i) === dv ? 'on' : ''}" data-d="${i}">${d.name}</button>`).join('')}</div></div>`;
+      const wireFast = () => {
+        wire();
+        $('bStage').onchange = (e) => this.openBoard(day, 'fast', e.target.value + ':' + dv);
+        body.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => this.openBoard(day, 'fast', mid + ':' + b.dataset.d)));
+      };
+      body.innerHTML = tabs + pick + '<p class="muted">Loading…</p>';
+      wireFast();
+      const data = await Tel.clears(this.boardStage);
+      if ($('boardP').classList.contains('hidden') || this.boardTab !== 'fast') return;
+      if (!data || data.error) {
+        body.innerHTML = tabs + pick + offline;
+        return wireFast();
+      }
+      const rows = data.top.map((x, i) => {
+        const H = HEROES[x.hero];
+        return `<div class="brow ${x.name === myName ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${H ? `<i class="hdot" style="background:${H.color}"></i>${H.name}` : ''}</span><strong>${fmtTime(x.time)}</strong></div>`;
+      }).join('');
+      body.innerHTML = tabs + pick + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player has' : 'players have'} won it · win it faster to climb</p>` : '<p class="muted">Nobody has won it on this difficulty yet. Be the first!</p>');
+      return wireFast();
+    }
+    const D = dailyDef(day);
+    const head = tabs + `<p class="muted">${D.place} · ${D.mods.map((k) => DAILY_MODS[k].name).join(' + ')}</p>`;
+    body.innerHTML = head + '<p class="muted">Loading…</p>';
+    wire();
     const data = await Tel.board(day);
-    if ($('boardP').classList.contains('hidden')) return;
+    if ($('boardP').classList.contains('hidden') || this.boardTab !== 'today') return;
     if (!data) {
-      body.innerHTML = head + `<p class="muted">${Tel.API ? 'The board could not be reached. Try again in a moment.' : 'The board is only on the game’s own site.'}</p>`;
-      return;
+      body.innerHTML = head + offline;
+      return wire();
     }
     const mine = S.dailyBest.day === day ? S.dailyBest.score : -1;
     let marked = false;
     const rows = data.top.map((x, i) => {
-      const me = !marked && x.score === mine && x.name === (S.nick || 'Lightworker');
+      const me = !marked && x.score === mine && x.name === myName;
       if (me) marked = true;
       return `<div class="brow ${me ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${fmtTime(x.time)}</span><strong>${fmtInt(x.score)}</strong></div>`;
     }).join('');
     body.innerHTML = head + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player' : 'players'} today · score = foes + 3 a second + 250 a guardian</p>`
       : '<p class="muted">Nobody is on the board yet today. Be the first!</p>');
+    wire();
+  }
+
+  // a place on a board, added to the results as they show
+  rankBadge(text) {
+    if ($('results').classList.contains('hidden')) return;
+    const span = document.createElement('span');
+    span.className = 'rank';
+    span.textContent = text;
+    $('rBadges').prepend(span);
   }
 
   // the place the run earned on today's board, added to the results

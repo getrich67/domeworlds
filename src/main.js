@@ -646,6 +646,7 @@ class App {
     ];
     else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
     if (!daily) {
+      if (r.won && !M.mode) actions.push({ label: '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
       if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
       actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
       if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
@@ -684,6 +685,7 @@ class App {
     this.showHaul(() => {
       this.afterResults(r, actions, unlocked, firstClear, opts);
       if (daily) this.submitDaily(r);
+      else if (r.won && !M.mode) this.submitClear(r);
     });
   }
 
@@ -697,6 +699,14 @@ class App {
     const prev = S.dailyBest.day === day ? S.dailyBest.score : 0;
     if (r.score > prev) S.dailyBest = { day, score: r.score };
     return { day, streak: S.dailyStreak, better: prev > 0 && r.score > prev, best: Math.max(prev, r.score) };
+  }
+
+  // a stage won: its time goes on the stage's board of fastest clears (each player's best is kept)
+  async submitClear(r) {
+    const C = this.cloud, token = C && C.kind === 'pk' && C.state === 'signed' ? C.token : undefined;
+    const res = await Tel.sendClear({ stage: r.id + ':' + (r.diff || 0), time: Math.floor(r.time), hero: r.hero, name: token ? C.name : this.save.nick, token });
+    if (!res) return;
+    this.ui.rankBadge((Math.floor(r.time) > res.best ? 'YOUR BEST: ' : '') + `#${res.rank} OF ${res.n} FASTEST`);
   }
 
   // send the result to today's board, then show the place it earned
