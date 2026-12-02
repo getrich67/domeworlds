@@ -540,6 +540,8 @@ export class UI {
     for (const id of ['ow', 'owSheet', 'results', 'lvlup', 'pause', 'ark', 'chest', 'guide', 'hCombo']) this.hide(id);
     for (const el of this.floaterEls) el.style.opacity = 0;
     this.show('hud');
+    // (a star's trial without weapons: no weapons, no ultimate and no levels shown, so none are looked for)
+    $('hud').classList.toggle('silent', !!m.silent);
     $('hUltT').innerHTML = m.heroDef.ultName + (this.app.isMobile ? '' : '<small>Space</small>');
     $('hUlt').style.setProperty('--c', m.heroDef.color);
     $('hDash').style.setProperty('--c', m.heroDef.color);

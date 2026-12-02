@@ -1533,3 +1533,5 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .sheet.mini .placecard h3 { font-size: 18px; margin: 2px 0 0; }
 .sheet.mini .placecard #starLeave { display: none; }
 .placecard .pc-top .headbtns { margin-left: auto; }
+/* a star's trial without weapons: its HUD shows no weapons, no ultimate and no levels */
+#hud.silent #hUlt, #hud.silent #hUltCue, #hud.silent #hUltGlow, #hud.silent #hKit, #hud.silent .t-lv, #hud.silent .rail.xp { display: none !important; }

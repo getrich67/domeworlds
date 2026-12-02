@@ -140,7 +140,7 @@ class Ascent {
     const P = m.player;
     P.x = 0;
     P.z = 0;
-    m.app.ui.banner('THE ASCENT', 'Run up the beam into the star · gather its light, dodge the shadow', 3, true);
+    m.app.ui.banner('THE ASCENT', 'No weapons here: your light is your health · gather it, dodge the shadow', 3, true);
   }
 
   build() {
@@ -468,7 +468,7 @@ class Ascent {
 }
 
 // ================================================================ the Memory
-const SOUL_R = 0.42;
+const SOUL_R = 0.42, GATHER_CD = 9;
 class Memory {
   constructor(m) {
     this.m = m;
@@ -629,9 +629,11 @@ class Memory {
     return best;
   }
 
-  // Gather in the memory: a ring of light that breaks every wraith near the hero
+  // Gather in the memory: a ring of light that breaks every wraith near the hero (and, with no
+  // weapons here, it is ready again much sooner)
   onGather() {
     const m = this.m, P = m.player;
+    m.gatherCd = m.gatherMax = GATHER_CD;
     for (const e of m.enemies) {
       if (e.dead || e.type !== 'wraith' || (e.x - P.x) ** 2 + (e.z - P.z) ** 2 > 7 * 7) continue;
       m.particles.burst(e.x, 1.2, e.z, 0xffffff, 8, 3, 0.1, 0.5, 2);
@@ -673,6 +675,20 @@ class Memory {
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(last.x - P.x, last.z - P.z) > 0.2) this.trail.push({ x: P.x, z: P.z });
     if (this.trail.length > 400) this.trail.splice(0, this.trail.length - 400);
+    // (once the opening card has gone: what the hero fights with here)
+    if (!this.hinted && m.t > 3.6) {
+      this.hinted = true;
+      m.app.ui.banner('NO WEAPONS IN A MEMORY', 'Your light breaks the wraiths: Light Step through them, Gather, or let them touch you', 3.4);
+    }
+    // a wraith that reaches the hero breaks on their light (it hurts, a little)
+    for (const e of m.enemies) {
+      if (e.dead || e.type !== 'wraith' || m.phase !== 'play' || P.dead) continue;
+      if ((e.x - P.x) ** 2 + (e.z - P.z) ** 2 < (e.r + 0.55) ** 2) {
+        m.damagePlayer(e.dmg * 0.8, ENEMIES.wraith.name);
+        m.particles.burst(e.x, 1.2, e.z, 0xffffff, 10, 3, 0.1, 0.5, 2);
+        m.kill(e, false);
+      }
+    }
     const wraiths = m.enemies.filter((e) => !e.dead && e.type === 'wraith');
     for (const s of this.souls) {
       s.t += dt;

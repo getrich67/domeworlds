@@ -1142,13 +1142,13 @@ export const MISSIONS = {
   // The star's own rule plays each one (astral.js); no swarm, no level-ups, no weapons in the first two.
   SE1: {
     id: 'SE1', world: 'earth', inStar: 'earth', num: 1, tier: 3, name: 'The Ascent', theme: 'astral', hpMul: 1,
-    brief: 'The light of Earth\'s three relics climbs to its star. Run up the beam after it: gather the light as you go, run through its rings, and keep clear of the shadow falling down the beam.',
+    brief: 'The light of Earth\'s three relics climbs to its star. Run up the beam after it, with no weapons: your light is your health. Gather it as you go, run through its rings, and keep clear of the shadow falling down the beam.',
     obj: { type: 'ascent', time: 90 }, goal: 'Run up the beam into the star: gather light, run through the rings, dodge the shadow',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
   SE2: {
     id: 'SE2', world: 'earth', inStar: 'earth', num: 2, tier: 3, name: 'The Memory', theme: 'memory_earth', hpMul: 1, requires: 'SE1',
-    brief: 'The star remembers the night the Draco landed at Giza. In the memory only you are in colour. Lost souls wander it, and its wraiths hunt them: gather the souls, lead them into the light, and the memory gets its colour back.',
+    brief: 'The star remembers the night the Draco landed at Giza. In the memory only you are in colour. Lost souls wander it, and its wraiths hunt them: gather the souls, lead them into the light, and the memory gets its colour back. No weapons work in a memory: your light breaks the wraiths.',
     obj: { type: 'memory', need: 12, time: 165, gate: [0, -8], keep: [[0, -8]] }, goal: 'Lead 12 lost souls into the light before the memory ends', start: [0, 10],
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
