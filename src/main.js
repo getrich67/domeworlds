@@ -119,6 +119,14 @@ class App {
     this.clockLast = performance.now();
 
     window.addEventListener('resize', () => this.resize());
+    // a quiet "Game saved" when real progress was kept (a run, a win, something bought or unlocked,
+    // a goal or a star), not for every setting or hero picked
+    const mark = (s) => [s.runs, s.crystals, s.rubies, s.blue, (s.heroes || []).length, Object.keys(s.stars || {}).length, (s.rubyClaims || []).length, Object.keys(s.align || {}).length, JSON.stringify(s.ark || {})].join('|');
+    Save.onSave((s) => {
+      const k = mark(s || this.save);
+      if (this.saveMark !== undefined && k !== this.saveMark) this.ui.noteSaved('local');
+      this.saveMark = k;
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.save.lastSeen = Date.now();

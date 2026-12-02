@@ -108,6 +108,14 @@ export class Account {
     this.msg = '';
     this.choice = null; // an account save waiting for "combine or use the account's"
     Save.onSave(() => this.schedule());
+    // put away (another app, the screen off, the tab closing): progress waiting for the account goes now
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.timer) {
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.sync();
+      }
+    });
   }
 
   // every call carries the shared cookie; a token goes in the body only where the game keeps its own
@@ -492,7 +500,10 @@ export class Account {
     try {
       const r = await this.api({ op: 'store', token: this.token, save: JSON.stringify(this.app.save) });
       if (r.error === 'signed out') return this.lost();
-      if (!r.error) this.lastSync = Date.now();
+      if (!r.error) {
+        this.lastSync = Date.now();
+        this.app.ui.noteSaved?.('cloud');
+      }
     } catch (e) { /* offline: the next save tries again */ }
   }
 
@@ -523,7 +534,10 @@ export class Account {
   schedule() {
     if (this.state !== 'signed' || this.adopting || this.choice) return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.sync(), 6000);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.sync();
+    }, 6000);
   }
 
   async signOut() {

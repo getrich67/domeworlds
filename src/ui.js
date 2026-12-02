@@ -661,6 +661,28 @@ export class UI {
     this.bannerTimer = setTimeout(() => b.classList.remove('on'), dur * 1000);
   }
 
+  // a quiet "saved" chip at the top: the game kept your progress (cloud: your account has it too).
+  // Never in the middle of a battle, and not more than once in a while.
+  noteSaved(kind = 'local') {
+    const app = this.app, now = performance.now();
+    if (app.mode === 'mission' && app.mission && app.mission.phase === 'play') return;
+    if (now - (this.savedAt || -1e9) < (kind === 'cloud' ? 4000 : 12000)) return;
+    this.savedAt = now;
+    let el = $('saveChip');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'saveChip';
+      el.className = 'savechip';
+      $('ui').appendChild(el);
+    }
+    el.textContent = kind === 'cloud' ? '✓ Saved to your account' : '✓ Game saved';
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    clearTimeout(this.saveChipT);
+    this.saveChipT = setTimeout(() => el.classList.remove('on'), 1900);
+  }
+
   toast(msg, dur = 3) {
     const t = $('toast');
     t.innerHTML = msg;
