@@ -68,8 +68,8 @@ export const HEROES = {
   vael: {
     id: 'vael', name: 'Vael', title: 'The Twin Watcher', lineage: 'Watcher of Mars’ sky', color: '#9fd8ff',
     desc: 'Born of Mars’ two moons, Phobos and Deimos: a watcher who has kept the red world’s sky since before the hive woke. Two small moons circle Vael, and at a call they fall.',
-    hp: 140, speed: 7.0, start: { halo: 1, wisp: 1 },
-    tier: 'legend', trait: { id: 'twins', name: 'Twin Moons', text: 'Every 6 s the twin moons pulse round Vael: every foe close by is burnt and thrown back' },
+    hp: 140, speed: 7.0, start: { halo: 1, wisp: 2 },
+    tier: 'legend', trait: { id: 'twins', name: 'Twin Moons', text: 'Every 5 s the twin moons pulse round Vael: every foe close by is burnt and pushed back' },
     ult: 'moonfall', ultName: 'MOON<br>FALL', ultLabel: 'Moonfall',
     unlock: { mission: 'MDE', text: 'Win the trials of Mars’ sun and moons' },
     price: 400,

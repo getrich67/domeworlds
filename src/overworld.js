@@ -2256,12 +2256,13 @@ export class Overworld {
     top.computeVertexNormals();
     return top;
     };
-    // (a world fills about 30 pixels across at r x 33 from the camera: past that, the coarse land;
-    // the domes view and every view further out drew some 100,000 triangles of land nobody saw)
+    // (a world is about 30 pixels across at r x 65 from the camera: past that, the coarse land; the
+    // domes view and every view further out drew some 100,000 triangles of land nobody saw. The 0.15:
+    // it goes back to fine land only some way nearer, so a camera drifting at the edge never flickers)
     const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
     const land = new THREE.LOD();
     land.addLevel(new THREE.Mesh(earthM ? landGeo(144, 44) : landGeo(72, 18), landMat), 0);
-    land.addLevel(new THREE.Mesh(earthM ? landGeo(48, 12) : landGeo(24, 6), landMat), r * 33);
+    land.addLevel(new THREE.Mesh(earthM ? landGeo(48, 12) : landGeo(24, 6), landMat), r * 65, 0.15);
     land.position.set(p.x, p.y, p.z);
     g.add(land);
     // glossy water sheet
@@ -2308,7 +2309,7 @@ export class Overworld {
     const vl = new THREE.LOD();
     vl.position.set(p.x, p.y, p.z);
     vl.addLevel(veins, 0);
-    vl.addLevel(new THREE.Object3D(), r * 25);
+    vl.addLevel(new THREE.Object3D(), r * 50, 0.15);
     g.add(vl);
   }
 

@@ -40,7 +40,9 @@ const SNARE_ROOT = 0.6, SNARE_DMG = 5, SNARE_MAX = 4, SNARE_LIFE = 10;
 // Rigel's Hunter's Mark: how often, how long, how far it looks, the extra damage; his volley's arrows
 const MARK_EVERY = 6, MARK_TIME = 4, MARK_R = 14, MARK_MUL = 1.3, VOLLEY_N = 24;
 // Vael: the twin moons' pulse (every, reach) and Moonfall's reach
-const TWIN_EVERY = 6, TWIN_R = 4, MOON_R = 5;
+// (Vael's twin moons: a pulse every 5 s. Its push is soft: thrown far, the foes left the reach of
+// Vael's own halo, and Vael, with nothing to strike at range, fell behind on the normal stages)
+const TWIN_EVERY = 5, TWIN_R = 4, MOON_R = 5, TWIN_PUSH = 4;
 // what a fixed foe (it never moves) is and does: the foes it calls while awake, its light, its words
 const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
@@ -2470,7 +2472,7 @@ export class Mission {
       for (const e of this.query(P.x, P.z, TWIN_R).slice()) {
         if (e.dead || e.fixed) continue;
         const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
-        this.hit(e, 30 * this.stats.dmg, (dx / d) * 8, (dz / d) * 8);
+        this.hit(e, 36 * this.stats.dmg, (dx / d) * TWIN_PUSH, (dz / d) * TWIN_PUSH);
       }
       const B = this.boss;
       if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (TWIN_R + B.r) ** 2) this.hitBoss(16 * this.stats.dmg);

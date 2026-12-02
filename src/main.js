@@ -577,6 +577,8 @@ class App {
     if (MISSIONS[id].world === 'venus') Tel.ev('venus'); // (counted: players who reach World IV)
     if (MISSIONS[id].world === 'maldek') Tel.ev('maldek'); // (and World V)
     if (MISSIONS[id].world === 'orion') Tel.ev('orion'); // (and World VI)
+    if (MISSIONS[id].inStar) Tel.ev('star'); // (and who go inside a star; the worker counts it once deployed)
+    if (MISSIONS[id].trial) Tel.ev('lum'); // (and who play a sun's or moon's trial)
     // (a battle started this visit: the "lost on the maps" signs start over, the frame rate is the run's own)
     Tel.played();
     this.playedVisit = true;
@@ -823,6 +825,8 @@ class App {
     const M = MISSIONS[r.id];
     if (r.won) Tel.ev('win');
     else if ((r.time || 0) < 60) Tel.ev('die1'); // lost inside the first minute
+    if (r.won && M.inStar) Tel.ev('starwin');
+    if (r.won && M.trial) Tel.ev('lumwin');
     // the Daily Challenge: today's best, the streak, and about one crystal per 40 points
     const daily = M.mode === 'daily' ? this.dailyResult(r) : null;
     if (daily) r.crystals += Math.floor(r.score / 40);
