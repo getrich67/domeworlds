@@ -292,6 +292,30 @@
       "kind": "star"
     },
     {
+      "id": "SB1",
+      "name": "The Ascent",
+      "world": "maldek",
+      "kind": "star"
+    },
+    {
+      "id": "SB2",
+      "name": "The Memory",
+      "world": "maldek",
+      "kind": "star"
+    },
+    {
+      "id": "SB3",
+      "name": "The Bargain",
+      "world": "maldek",
+      "kind": "star"
+    },
+    {
+      "id": "BSN",
+      "name": "The Witness Sun",
+      "world": "maldek",
+      "kind": "trial"
+    },
+    {
       "id": "SV1",
       "name": "The Ascent",
       "world": "venus",
@@ -418,6 +442,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-02T17:16:37.176Z",
-  "version": "0cea670c9f"
+  "updated": "2026-12-02T17:47:26.851Z",
+  "version": "c2bc170018"
 }
