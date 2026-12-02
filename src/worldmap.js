@@ -150,11 +150,14 @@ export function earthSky(time, out = {}) {
   return out;
 }
 // where an Earth stage sits on the small Earth of the globe (disc radius r)
+// a home world: one with stages of its own (Earth, Mars, the Moon, Venus, Maldek, Orion and every
+// chapter after): its land starts under mist, hides its places, and has a grid to light
+const homeWorld = (id) => { const w = WORLDS.find((x) => x.id === id); return !!(w && (w.missions || []).length && !w.under); };
 // How lit a home world's grid is, from the save alone (so the world card can show it from the
 // globe too). A region is lit once it is explored and every stage and hidden place in it is done.
 export function gridStats(id, S) {
   const P = PLACES[id], w = WORLDS.find((x) => x.id === id);
-  if (!P || !w || !w.open || !['earth', 'mars'].includes(id)) return null;
+  if (!P || !w || !w.open || !homeWorld(id)) return null;
   const N = 32, cs = W / N, hex = S.explored[id] || '';
   const bit = (x, z) => {
     const i = Math.floor((x + HALF) / cs), j = Math.floor((z + HALF) / cs);
@@ -1385,7 +1388,7 @@ export class WorldMap {
   // On the open home worlds the land starts under mist. Flying low clears it (the expedition),
   // and each open stage clears the land round itself. Explored land is saved as 32×32 cells.
   buildFog() {
-    if (this.O || !this.w.open || !['earth', 'mars'].includes(this.id)) return;
+    if (this.O || !this.w.open || !homeWorld(this.id)) return;
     const S = this.app.save, N = 32;
     const bits = new Uint8Array(N * N);
     const hex = S.explored[this.id];

@@ -3,7 +3,7 @@
 // (by the road chosen in each), the gifts of every stage won (the story's and the suns' and moons'),
 // and the hero's own mastery. One source for the battle (mission.js) and for the "your power" card
 // (ui.js), so the card can never say something the battle does not do.
-import { HEROES, MISSIONS, STAR, COSTUMES, starGift } from './data.js';
+import { HEROES, MISSIONS, STAR, COSTUMES, HIDDEN, starGift } from './data.js';
 
 // Mastery: each hero grows from their own runs. Level 1 to 20; every level past the first adds a
 // little power and health, and every fifth gives the hero a new look in battle (a ring of light).
@@ -63,11 +63,20 @@ export function lastingPower(S, heroId) {
     if ((stars.CS || 0) > 0) b.speed *= 1.08;
     if ((stars.SH || 0) > 0) b.maxHp += 20;
   });
+  // every sanctum solved: its gift, as data.js HIDDEN says it (pow)
   step('sanctums', 'Sanctums solved', (b) => {
     const solved = S.solved || [];
-    if (solved.includes('earth:seed')) b.pickR *= 1.15;
-    if (solved.includes('earth:well')) b.speed *= 1.05;
-    if (solved.includes('mars:pyramid')) b.dmg *= 1.05;
+    for (const w of Object.keys(HIDDEN)) {
+      for (const H of HIDDEN[w]) {
+        const g = H.pow;
+        if (!g || !solved.includes(w + ':' + H.id)) continue;
+        b.dmg *= 1 + (g.dmg || 0);
+        b.speed *= 1 + (g.speed || 0);
+        b.pickR *= 1 + (g.magnet || 0);
+        b.stepCd *= 1 - (g.step || 0);
+        b.maxHp += g.hpAdd || 0;
+      }
+    }
   });
   // the Stars whose last trial you have won, by the road chosen in each (added up)
   step('stars', 'The Stars\' gifts', (b) => {

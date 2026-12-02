@@ -171,6 +171,13 @@ export const GOALS = [
   G('perfect5', 'Polished', 'Earn ★★★ on 5 stages', 'perfects', 5, { rubies: 10 }),
   G('mars', 'Red Dawn', 'Win Valles Marineris on Mars', 'mission', 1, { rubies: 20 }, { m: 'M3' }),
   G('stars27', 'Galaxy', 'Earn 27 stars', 'stars', 27, { rubies: 15 }),
+  // every world freed is a goal of its own, as Earth's and Mars's are
+  G('moon', 'Silver Dawn', "Win The Overseer's Throne on the Moon", 'mission', 1, { rubies: 25 }, { m: 'L3' }),
+  G('venus', 'The Towers Burn', 'Win The Golden Plains on Venus', 'mission', 1, { rubies: 30 }, { m: 'V3' }),
+  G('maldek', 'Laid to Rest', 'Lay Maldek to rest', 'mission', 1, { rubies: 35 }, { m: 'B3' }),
+  G('orion', 'The Gates Shut', "Win The Magister's Court on Orion", 'mission', 1, { rubies: 40 }, { m: 'O3' }),
+  G('stars36', 'Nebula', 'Earn 36 stars', 'stars', 36, { rubies: 20 }),
+  G('stars54', 'Every Light', 'Earn 54 stars', 'stars', 54, { rubies: 30 }),
   G('found3', 'Under the Mist', 'Find 3 hidden places', 'found', 3, { rubies: 6 }),
   G('solved3', 'Sanctum Keeper', 'Solve 3 sanctums', 'solved', 3, { rubies: 8 }),
   G('hard1', 'Hardened', 'Win a stage on Hard', 'hard', 1, { crystals: 200 }),
@@ -567,15 +574,36 @@ export const HIDDEN = {
     { id: 'EL', kind: 'lair', name: "The Warlord's Lair", ll: [43, 105] },
     { id: 'seed', kind: 'sanctum', name: 'Sanctum of the Seed', ll: [-25, 131], color: '#b08aff', rings: 3, steps: 6, couple: 1, reward: 80,
       lore: 'A circle of red stone in the desert. Under it, the Seed of Life waits to be woken: turn its rings until every light points to the gate.',
-      gift: 'The light reaches you from 15% further' },
+      gift: 'The light reaches you from 15% further', pow: { magnet: 0.15 } },
     { id: 'well', kind: 'well', name: 'The Moon Well', ll: [-16, -69], night: true, color: '#dfe8ff', rings: 4, steps: 8, couple: 1, reward: 120,
       lore: 'A silver lake high in the mountains. When the Moon stands over it, the water remembers the sky.',
-      gift: 'You move 5% faster' },
+      gift: 'You move 5% faster', pow: { speed: 0.05 } },
   ],
   mars: [
     { id: 'pyramid', kind: 'sanctum', name: 'The Buried Pyramid', at: [-0.55, 0.62], color: '#ff9a5a', rings: 4, steps: 6, couple: 2, reward: 150,
       lore: 'Its tip still shows above the red dust. The Mantid never found the way in. The rings in its door are older than the hive.',
-      gift: '+5% power in every battle' },
+      gift: '+5% power in every battle', pow: { dmg: 0.05 } },
+  ],
+  // (every freed world keeps one sanctum of its own, each harder than the last, each with its gift)
+  moon: [
+    { id: 'mirror', kind: 'sanctum', name: 'The Silent Mirror', ll: [-52, 128], color: '#dfe8ff', rings: 4, steps: 7, couple: 1, reward: 160,
+      lore: 'A lake of black glass on the far side, where the Greys never look. Its rings once turned the Moon’s light back toward the Earth.',
+      gift: 'The light reaches you from 10% further', pow: { magnet: 0.1 } },
+  ],
+  venus: [
+    { id: 'shrine', kind: 'sanctum', name: 'The Veiled Shrine', at: [-0.6, -0.55], color: '#ffc68a', rings: 4, steps: 8, couple: 2, reward: 180,
+      lore: 'Under the cloud floor an old shrine of the Sentinels still hums with heat. Its rings tuned the towers before the Syndicate came.',
+      gift: '+4% power in every battle', pow: { dmg: 0.04 } },
+  ],
+  maldek: [
+    { id: 'heart', kind: 'sanctum', name: 'The Heart Shard', at: [-0.43, -0.3], color: '#c9b6ff', rings: 5, steps: 8, couple: 2, reward: 200,
+      lore: 'The largest shard still holds a piece of the world’s heart. Turn its rings and it beats once more, for you.',
+      gift: '+12 health in every battle', pow: { hpAdd: 12 } },
+  ],
+  orion: [
+    { id: 'chart', kind: 'sanctum', name: 'The Star Chart', at: [-0.55, -0.55], color: '#9fb8ff', rings: 5, steps: 9, couple: 3, reward: 220,
+      lore: 'The Syndicate charted every road between the stars on one great disc. Set its rings true and the roads open to you instead.',
+      gift: 'Your Light Step is ready 8% sooner', pow: { step: 0.08 } },
   ],
 };
 
@@ -1952,6 +1980,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 12, day: '2026-12-02', items: [
+    { icon: '◈', go: 'world:venus', text: '<b>Every world has a map to explore.</b> The Moon, Venus, Maldek and Orion now lie under mist like Earth and Mars: fly low to clear it, light up their regions, and find what they hide.' },
+    { icon: '✦', text: '<b>Four new sanctums.</b> The Silent Mirror on the Moon, the Veiled Shrine on Venus, the Heart Shard on Maldek and the Star Chart on Orion: each a ring puzzle harder than the last, each with a lasting gift.' },
+    { icon: '♦', text: '<b>New goals.</b> Free the Moon, Venus, Maldek and Orion for rubies of their own, and earn 36 and 54 stars.' },
+  ] },
   { n: 11, day: '2026-12-02', items: [
     { icon: '◆', text: '<b>Hero mastery.</b> Every hero now grows from their own runs, up to level 20: each level adds a little power and health, and at levels 5, 10, 15 and 20 a new halo of light appears at their feet.' },
     { icon: '✦', text: '<b>Your power.</b> The Ark now shows everything your hero carries into battle, added up: the Ark, the gifts of every stage, the shards, the Stars and mastery.' },
