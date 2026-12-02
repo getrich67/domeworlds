@@ -13,7 +13,7 @@
 //    it, and the hero, now of the shadow, faces the world's own light on a floor of dark while the
 //    light spreads. Break the anchors it drives into the floor to push its half back.
 import * as THREE from 'three';
-import { STAR, ENEMIES } from './data.js';
+import { STAR, ENEMIES, THEMES, WORLDS } from './data.js';
 import { TAU, clamp, rand, lerp, damp, glow, softDot, fmtTime, part, mergeParts, angleLerp } from './util.js';
 
 // the shadow's colour: a crimson edge on black glass (never gold, never a world's own aura)
@@ -123,7 +123,7 @@ const addSprite = (col, op, size, map = softDot()) => {
 // ================================================================ the Ascent
 // LAT: how fast the hero steers across the beam (the same for every hero: no weapons, no stats here);
 // SPEED: the run, from the foot of the beam to the star; a ring's BOOST; a LEAP's time in the air
-const ROAD_W = 13, LANE = 5.8, FAR = -96, NEAR = 10, LAT = 13, SPEED = [19, 30], BOOST = 1.4, LEAP_T = 0.85, LEAP_CD = 2.2;
+const ROAD_W = 13, LANE = 5.8, FAR = -96, NEAR = 10, LAT = 13, SPEED = [19, 30], BOOST = 1.4, LEAP_T = 0.85, LEAP_CD = 2.2, STORM_WIND = 6;
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -217,7 +217,10 @@ class Ascent {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.streakGeo = sg;
-    const pts = new THREE.Points(sg, new THREE.PointsMaterial({ color: glow(col.getHex(), 1.4), size: 0.22, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    this.streakCol = glow(col.getHex(), 1.4);
+    this.dustCol = new THREE.Color(0xd08050);
+    this.streakMat = new THREE.PointsMaterial({ color: this.streakCol.clone(), size: 0.22, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const pts = new THREE.Points(sg, this.streakMat);
     pts.frustumCulled = false;
     g.add(pts);
     // the star ahead: it grows as the hero climbs
@@ -351,10 +354,22 @@ class Ascent {
       if (T.wall < 1.6) T.wall += 2;
       this.spawn('bar');
     }
+    // a dust storm (the Star of Mars): a warning, then four seconds of wind across the beam and a short
+    // view, never in the last stretch
+    if (this.o.storm && k < 0.92 && !(this.stormT > 0)) {
+      this.stormIn = (this.stormIn ?? 14) - dt;
+      if (this.stormIn <= 0) {
+        this.stormIn = rand(11, 15);
+        this.stormT = 4.5;
+        this.wind = Math.random() < 0.5 ? -1 : 1;
+        m.app.ui.banner('DUST STORM', `The wind blows ${this.wind > 0 ? 'right' : 'left'} across the beam · steer against it`, 1.8);
+        m.app.sfx.play('alarm');
+      }
+    }
   }
 
   // on the beam the hero steers quicker than they run anywhere else (the same for every hero), and
-  // keeps to it
+  // keeps to it (a storm's wind pushes them sideways)
   pullPlayer(P, dt) {
     const m = this.m;
     if (!(m.dashT > 0) && !P.dead && m.phase === 'play') {
@@ -367,6 +382,7 @@ class Ascent {
       P.z += this.vz * dt;
       P.vx = this.vx;
       P.vz = this.vz;
+      if (this.stormT > 0) P.x += this.wind * STORM_WIND * Math.min(1, this.stormT, 4.5 - this.stormT + 0.3) * dt;
     }
     P.x = clamp(P.x, -LANE, LANE);
     P.z = clamp(P.z, -2.5, 2.5);
@@ -496,11 +512,27 @@ class Ascent {
     if (!this.keep) this.keep = new Set([this.moteGeo, this.shardGeo, this.ringGeo, this.moteMat, this.shardMat, this.ringMat, this.wallMat, this.wallEdge, this.barGeo, this.barTopGeo, this.barMat, this.chevGeo]);
     for (const it of this.items) if (it.done) drop(this.g, it.g, this.keep);
     this.items = this.items.filter((x) => !x.done);
+    // a dust storm: the view closes in, red dust blows across, the streaks go with the wind
+    const storm = this.stormT > 0 ? Math.min(1, this.stormT, 4.5 - this.stormT) : 0;
+    if (this.stormT > 0) this.stormT -= dt;
+    if (this.o.storm) {
+      const F = m.scene.fog;
+      F.near = lerp(30, 6, storm);
+      F.far = lerp(92, 30, storm);
+      F.color.setRGB(lerp(0.02, 0.2, storm), lerp(0.03, 0.085, storm), lerp(0.09, 0.05, storm));
+      m.scene.background.copy(F.color);
+      this.streakMat.color.copy(this.streakCol).lerp(this.dustCol, storm);
+      if (storm > 0.2 && Math.random() < storm * 0.8) m.particles.burst(P.x - this.wind * rand(4, 8), rand(0.5, 4), P.z - rand(2, 14), 0xc06a3a, 2, 2, 0.14, 0.6, 0);
+    }
     // the streaks rush past
     const a = this.streakGeo.attributes.position.array;
     for (let i = 0; i < this.streaks.length; i++) {
       const s = this.streaks[i];
       s.z += run * s.s * 1.6;
+      if (storm > 0) {
+        s.x += this.wind * 26 * storm * dt;
+        if (Math.abs(s.x) > 16) s.x = -Math.sign(s.x) * 16;
+      }
       if (s.z > NEAR) s.z -= NEAR - (FAR - 60);
       a[i * 3] = s.x;
       a[i * 3 + 1] = s.y;
@@ -687,9 +719,11 @@ class Memory {
       }
     });
     const th = m.theme;
-    this.sky = { a: new THREE.Color(th.sky), b: new THREE.Color(0x02040c) };
+    // (the colours it comes back to: the world's own, as its stages show it)
+    const home = THEMES[th.memoryOf] || THEMES.giza;
+    this.sky = { a: new THREE.Color(th.sky), b: new THREE.Color(home.sky) };
     this.lightA = { hemi: new THREE.Color(th.hemi[0]), sun: new THREE.Color(th.sun[0]) };
-    this.lightB = { hemi: new THREE.Color(0x7088d8), sun: new THREE.Color(0xa8c0ff) };
+    this.lightB = { hemi: new THREE.Color(home.hemi[0]), sun: new THREE.Color(home.sun[0]) };
   }
 
   applyColour(k) {
@@ -740,7 +774,23 @@ class Memory {
       this.wraithT = Math.max(0.9, 2.6 - m.t / 60);
       const n = m.enemies.filter((e) => !e.dead && e.type === 'wraith').length;
       if (n < 7 + Math.floor(m.t / 25)) {
-        const e = m.spawn('wraith');
+        // (a memory of the hive: half of them burrow up out of the dust a few steps from a soul, a ring
+        // of shadow on the ground a moment before)
+        let at = null;
+        if (this.o.burrow && Math.random() < 0.5) {
+          const near = this.souls.filter((s) => s.state === 'wander' || s.state === 'line');
+          const s = near[Math.floor(Math.random() * near.length)];
+          if (s) {
+            const a = rand(0, TAU), d = rand(5, 7);
+            at = { x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d };
+          }
+        }
+        if (at) {
+          m.rings.spawn(at.x, at.z, 1.8, SHADOW, 0.7);
+          m.particles.burst(at.x, 0.3, at.z, 0x6a3a28, 14, 3, 0.14, 0.6, 1.5);
+        }
+        const e = at ? m.spawn('wraith', at.x, at.z) : m.spawn('wraith');
+        if (e && at) e.frozen = 0.9; // (it rises out of the dust before it moves: a moment to react)
         if (e) {
           e.hp = e.maxHp = 1;
           e.speed *= 1.05 + m.t / 300;
@@ -1127,7 +1177,7 @@ class Bargain {
     m.app.sfx.play('portal');
     m.app.paused = true;
     m.app.ui.starOffer({
-      name: S.shadow.name, sub: S.shadow.sub, offer: S.shadow.offer, gifts: m.app.ui.starGiftText(),
+      name: S.shadow.name, sub: S.shadow.sub, offer: S.shadow.offer, gifts: m.app.ui.starGiftText(m.def.inStar),
       onRefuse: () => this.choose('light'),
       onTake: () => this.choose('shadow'),
     });
@@ -1153,7 +1203,7 @@ class Bargain {
   }
 
   worldName() {
-    const w = { earth: 'Earth' }[this.m.def.inStar];
+    const w = (WORLDS.find((x) => x.id === this.m.def.inStar) || {}).name;
     return w || 'the world';
   }
 

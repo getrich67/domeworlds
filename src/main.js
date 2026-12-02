@@ -18,7 +18,7 @@ import * as Goals from './goals.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, STAR_GIFT } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift } from './data.js';
 import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
@@ -931,7 +931,7 @@ class App {
     const badges = [];
     if (starRoad) {
       const wn = (WORLDS.find((w) => w.id === M.inStar) || { name: '' }).name.toUpperCase();
-      badges.push(`THE STAR OF ${wn} BURNS ${starRoad === 'light' ? 'WHITE' : 'CRIMSON'} · ${STAR_GIFT[starRoad].short}`);
+      badges.push(`THE STAR OF ${wn} BURNS ${starRoad === 'light' ? 'WHITE' : 'CRIMSON'} · ${starGift(M.inStar, starRoad).short}`);
     }
     if (daily && daily.better) badges.push('NEW BEST TODAY');
     if (endless && Math.floor(r.time) > endless.prev && endless.prev > 0) badges.push('NEW LONGEST HOLD-OUT');

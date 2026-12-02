@@ -1,4 +1,4 @@
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, STAR_GIFT, worldStagesWon } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon } from './data.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
@@ -3008,7 +3008,7 @@ export class UI {
     const sheet = $('owSheet');
     // inside the star: its three trials (open once every stage is won), and the road chosen there
     const IN = inside;
-    const road = IN && IN.road ? `<div class="fact ${IN.road}"><small>✦ THE ROAD CHOSEN</small><span>${IN.road === 'light' ? 'You refused its shadow: the star burns white' : 'You took its shadow: the star burns crimson'} · ${STAR_GIFT[IN.road].text}.</span></div>` : '';
+    const road = IN && IN.road ? `<div class="fact ${IN.road}"><small>✦ THE ROAD CHOSEN</small><span>${IN.road === 'light' ? 'You refused its shadow: the star burns white' : 'You took its shadow: the star burns crimson'} · ${starGift(world.id, IN.road).text}.</span></div>` : '';
     const insideHTML = !IN
       ? `<div class="fact"><small>✦ INSIDE THE STAR</small><span>${total ? 'The way into this star opens in a later chapter: three trials, unlike any stage.' : `Its way in is sealed. When ${world.name}'s chapter comes, its stages come first, then three trials inside this star.`}</span></div>`
       : IN.open
@@ -3068,8 +3068,8 @@ export class UI {
     return `<button class="starline open ${road || ''}" id="owStar"><i>✦</i><div><b>Enter the Star of ${w.name}</b><small>${won === ST.missions.length ? (road === 'light' ? 'Burns white · ' : road === 'shadow' ? 'Burns crimson · ' : '') + 'all three trials won' : `${won} of 3 trials won · next: ${MISSIONS[ST.missions.find((m) => !((S.stars[m] || 0) > 0))].name}`}</small></div><em>›</em></button>`;
   }
 
-  starGiftText() {
-    return { light: STAR_GIFT.light.text, shadow: STAR_GIFT.shadow.text };
+  starGiftText(world) {
+    return { light: starGift(world, 'light').text, shadow: starGift(world, 'shadow').text };
   }
 
   // inside a star: its three trials, the one chosen told in full, and its Play
@@ -3085,7 +3085,7 @@ export class UI {
         <h3></h3>
         <p class="sbrief"></p>
         <div class="pc-sec">${info.trials.map((x, i) => `<button class="pstage trialrow ${i === sel ? 'sel' : ''} star-${x.state === 'won' ? 'won' : x.state === 'open' ? 'awake' : 'asleep'}" data-i="${i}" ${x.state === 'locked' && i !== sel ? '' : ''}><i>${N[i]}</i><div><b></b><small>${x.state === 'won' ? 'Won ' + '★'.repeat(x.stars) : x.state === 'open' ? 'Open' : 'Win the one before first'}</small></div><em>›</em></button>`).join('')}</div>
-        ${last ? `<div class="fact"><small>✦ THE CHOICE</small><span>Refuse the shadow: ${STAR_GIFT.light.text}. Take it: ${STAR_GIFT.shadow.text}. Either way you must win the fight that follows. You can come back and choose again.</span></div>` : ''}
+        ${last ? `<div class="fact"><small>✦ THE CHOICE</small><span>Refuse the shadow: ${starGift(world.id, 'light').text}. Take it: ${starGift(world.id, 'shadow').text}. Either way you must win the fight that follows. You can come back and choose again.</span></div>` : ''}
         ${info.road ? `<div class="fact ${info.road}"><small>✦ THE ROAD CHOSEN</small><span>${info.road === 'light' ? 'You refused its shadow: the star burns white' : 'You took its shadow: the star burns crimson'}.</span></div>` : ''}
         <div class="sheet-btns stack">
           <button class="btn primary big" id="starPlay" ${T.state === 'locked' ? 'disabled' : ''}>${T.state === 'locked' ? '🔒 ' : '✦ '}${T.state === 'won' ? 'Play again' : 'Play'}: ${T.name.replace(/^The /, '')}</button>

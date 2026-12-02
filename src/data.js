@@ -209,6 +209,9 @@ export const GOALS = [
   G('starE1', 'Up the Beam', 'Win The Ascent, inside the Star of Earth', 'mission', 1, { rubies: 6 }, { m: 'SE1' }),
   G('starE2', 'Memory Keeper', 'Win The Memory, inside the Star of Earth', 'mission', 1, { rubies: 8 }, { m: 'SE2' }),
   G('starE3', 'The Choice', 'Win The Bargain inside the Star of Earth, on either road', 'mission', 1, { rubies: 12 }, { m: 'SE3' }),
+  G('starM1', 'Through the Dust', 'Win The Ascent, inside the Star of Mars', 'mission', 1, { rubies: 8 }, { m: 'SM1' }),
+  G('starM2', 'Out of the Hive', 'Win The Memory, inside the Star of Mars', 'mission', 1, { rubies: 10 }, { m: 'SM2' }),
+  G('starM3', 'The Hunger Broken', 'Win The Bargain inside the Star of Mars, on either road', 'mission', 1, { rubies: 15 }, { m: 'SM3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -512,7 +515,8 @@ export const THEMES = {
 };
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
 // colour back as the lost souls are led out)
-THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, pad: 50 };
+THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, memoryOf: 'giza', pad: 50 };
+THEMES.memory_mars = { ...THEMES.cydonia, sky: 0x07060a, fog: 0x141216, hemi: [0xb0a8b8, 0x161214, 0.85], sun: [0xd8d0d8, 1.0], memory: true, memoryOf: 'cydonia', pad: 46 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
 // you fly over them. A mission site (rescue, lair) becomes a stage you can play; a sanctum is a
@@ -1158,6 +1162,27 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'warlord', bossHp: 3.8, duel: false }, goal: 'Refuse the shadow and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (Mars): the same three trials, in the red world's own light, each with a twist
+  // of its own: dust storms blow across the beam, the wraiths of its memory burrow up beside the souls,
+  // and at its heart waits the hunger the hive left behind
+  SM1: {
+    id: 'SM1', world: 'mars', inStar: 'mars', num: 1, tier: 6, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'The light of Mars climbs to its star through the red dust. Run up the beam after it, with no weapons: your light is your health. Dust storms blow across the beam: steer against the wind.',
+    obj: { type: 'ascent', time: 90, storm: true }, goal: 'Run up the beam through the dust storms into the star',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SM2: {
+    id: 'SM2', world: 'mars', inStar: 'mars', num: 2, tier: 6, name: 'The Memory', theme: 'memory_mars', hpMul: 1, requires: 'SM1',
+    brief: 'The star remembers the day the Mantid hive rose under Cydonia. Its wraiths burrow up out of the dust, right beside the souls they hunt: keep the line close, and lead it into the light. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 12, time: 180, gate: [0, -8], keep: [[0, -8]], burrow: true }, goal: 'Lead 12 lost souls into the light while wraiths burrow up beside them', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SM3: {
+    id: 'SM3', world: 'mars', inStar: 'mars', num: 3, tier: 6, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SM2',
+    brief: 'At the heart of the star waits the shadow the war left in Mars: the hive\'s hunger, in the shape of its queen. Refuse it and break it in the light, or take its power, and face the light of Mars itself.',
+    obj: { type: 'bargain', boss: 'queen', bossHp: 5.2, duel: false, levels: 12 }, goal: 'Refuse the hunger and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -1651,6 +1676,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 6, day: '2026-12-02', items: [
+    { icon: '✦', go: 'world:mars', text: '<b>The Star of Mars.</b> Win every stage of Mars and its star opens: run up its beam through dust storms, lead the souls of Cydonia out before the burrowing wraiths take them, and face the hive\'s hunger.' },
+    { icon: '☯', text: '<b>Every star its own gift.</b> The Star of Earth gives power, the Star of Mars health. The light\'s gift is pure; the shadow\'s is bigger, with a cost.' },
+    { icon: '✓', text: '<b>Game saved.</b> A quiet note now shows when your progress is kept, and when your account has it too.' },
+  ] },
   { n: 5, day: '2026-12-02', items: [
     { icon: '✦', go: 'world:earth', text: '<b>Inside the Star.</b> Win every stage of Earth and its star opens. Dive in: three trials unlike any stage, inside the light of its relics.' },
     { icon: '↟', go: 'world:earth', text: '<b>The Ascent and the Memory.</b> Run up the beam into the star with no weapons but your light. Then lead the lost souls of Giza out of a memory drained to silver, before its wraiths take them.' },
@@ -1696,12 +1726,26 @@ export const STAR = {
     shadow: { name: 'THE DRACO\'S FEAR', sub: 'The shadow the war left in Earth', offer: 'I am the fear the Draco left in this world. Take me, and nothing will make you afraid again.' },
     light: { name: 'THE LIGHT OF EARTH', sub: 'The light of Earth\'s relics, come to stop you' },
   },
+  mars: {
+    missions: ['SM1', 'SM2', 'SM3'], col: 0xffa86a,
+    memory: 'the day the Mantid hive rose under Cydonia',
+    shadow: { name: 'THE HIVE\'S HUNGER', sub: 'The shadow the war left in Mars', offer: 'I am the hunger the hive left in this world. Take me, and you will never be weak again.' },
+    light: { name: 'THE LIGHT OF MARS', sub: 'The light of the red world\'s relics, come to stop you' },
+  },
 };
-// the gift of a star, by the road chosen (added up over every star: 5% here, 8% there)
-export const STAR_GIFT = {
-  light: { dmg: 0.05, text: '+5% power in every battle', short: '+5% POWER' },
-  shadow: { dmg: 0.08, hp: -0.05, text: '+8% power in every battle, and 5% less health', short: '+8% POWER · −5% HEALTH' },
+// the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
+// the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
+// with a cost. dmg, hp, speed: parts of the hero's power, health and running speed
+export const STAR_GIFTS = {
+  earth: { light: { dmg: 0.05 }, shadow: { dmg: 0.08, hp: -0.05 } },
+  mars: { light: { hp: 0.08 }, shadow: { hp: 0.14, dmg: -0.03 } },
 };
+const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed' };
+export function starGift(world, road) {
+  const G = (STAR_GIFTS[world] || STAR_GIFTS.earth)[road === 'shadow' ? 'shadow' : 'light'];
+  const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);
+  return { ...G, text: parts.join(', ') + ' in every battle', short: parts.join(' · ').toUpperCase() };
+}
 // a star's trial opens once every stage of its world is won, and the trial before it (a branch
 // preview opens them all, to be tried)
 export function worldStagesWon(id, stars) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, STAR_GIFT } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
@@ -166,15 +166,17 @@ export class Mission {
     if (solved.includes('earth:well')) this.base.speed *= 1.05;
     if (solved.includes('mars:pyramid')) this.base.dmg *= 1.05;
     // and the gifts of the stars whose last trial you have won, by the road chosen in each (added up)
-    let starDmg = 0, starHp = 0;
+    let starDmg = 0, starHp = 0, starSpeed = 0;
     for (const w of Object.keys(app.save.align || {})) {
-      const G = STAR_GIFT[app.save.align[w].a];
-      if (!G || !STAR[w]) continue;
+      if (!STAR[w]) continue;
+      const G = starGift(w, app.save.align[w].a);
       starDmg += G.dmg || 0;
       starHp += G.hp || 0;
+      starSpeed += G.speed || 0;
     }
     this.base.dmg *= 1 + starDmg;
     this.base.maxHp *= 1 + starHp;
+    this.base.speed *= 1 + starSpeed;
     // a star's trial: its own rule plays it (astral.js)
     this.inStar = this.def.inStar || null;
     // the Daily Challenge's two twists for today
