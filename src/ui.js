@@ -176,6 +176,7 @@ export class UI {
         </div>
         <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world · pinch to zoom out</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.3v4.1M8 4.8v.05"/></svg>Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
         <div class="owtitle" id="owTitle"><span class="lchip none" id="owtLayer"></span><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
+        <div class="layerinfo" id="layerInfo" role="dialog" aria-label="Layer of the great map"></div>
         <div class="rise" id="rise" aria-live="polite"><i class="rveil"></i><div class="rbox"><small id="riseKick"></small><h1 id="riseName"></h1><b id="riseTag"></b><p id="riseNote"></p></div></div>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
@@ -1600,10 +1601,31 @@ export class UI {
   }
 
   bindLayer(root) {
-    root.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => {
-      const L = DENSITY[b.dataset.layer];
-      this.toast(`<b>${b.dataset.layer}D · ${L.name}</b> · ${L.tag.split(' · ')[1]}<br><small>${L.note}</small>`, 5);
+    root.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      this.layerInfo(+b.dataset.layer);
     }));
+  }
+
+  // what a layer is, as a small card: its number large in the layer's colour, its name, what it
+  // holds, and the ladder of all three (this world's layer marked, the ones you have risen into lit)
+  layerInfo(d) {
+    const L = DENSITY[d], el = $('layerInfo'), rose = this.app.save.rose || 3;
+    if (!L) return;
+    const rung = (k) => {
+      const R = DENSITY[k], here = k === d, reached = k <= rose;
+      return `<li class="l${k} ${here ? 'here' : ''} ${reached ? 'reached' : ''}"><i></i><span><b>${k}D · ${R.name}</b> ${R.tag.split(' · ')[1]}</span><em>${here ? 'this world' : reached ? 'reached' : 'not yet'}</em></li>`;
+    };
+    el.innerHTML = `<div class="li-card l${d}">
+      <div class="li-head"><b class="li-d">${d}D</b><div><strong>${L.name}</strong><small>${L.tag.split(' · ')[1]}</small></div></div>
+      <p>${L.note}</p>
+      <ol class="li-ladder">${[5, 4, 3].map(rung).join('')}</ol>
+      <div class="li-close">Tap anywhere to close</div></div>`;
+    el.classList.add('on');
+    clearTimeout(this.layerTimer);
+    const close = () => { clearTimeout(this.layerTimer); el.classList.remove('on'); };
+    this.layerTimer = setTimeout(close, 12000);
+    el.onclick = close;
   }
 
   // the first time the player rises into a higher layer (4D, then 5D): a veil of light sweeps up and
