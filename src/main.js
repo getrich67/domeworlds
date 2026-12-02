@@ -15,9 +15,10 @@ import { Cloud } from './cloud.js';
 import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
+import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL } from './data.js';
 import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
@@ -834,6 +835,11 @@ class App {
     if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
     // seven days in a row on the Daily pays rubies (every seventh day of the streak)
     if (daily && daily.streak % 7 === 0) claim('streak:' + daily.day.slice(2).replace(/-/g, ''), RUBY.streak7);
+    // daily quests: what this run counts toward today's three (each pays rubies, all three a bonus)
+    const quests = Quests.addRun(S, r, M);
+    rub += quests.rubies;
+    if (quests.done.length) Tel.ev('quest'); // (counted: players who finish a daily quest)
+    if (quests.all) Tel.ev('quest3');
     S.rubies += rub;
     // goals: add the run to the lifetime tallies, then pay every goal now met
     Goals.addRun(S, r, M, rub);
@@ -883,6 +889,8 @@ class App {
     if (r.godMode) badges.push('GOD MODE');
     if (rub) badges.push(`+${rub} ♦ ${rub === 1 ? 'RUBY' : 'RUBIES'}`);
     if (firstToday) badges.push("♦ TODAY'S FIRST WIN");
+    for (const q of quests.done) badges.push(`✓ QUEST: ${Quests.text(q).toUpperCase()} · +${Quests.def(q).ruby} ♦`);
+    if (quests.all) badges.push(`ALL 3 QUESTS DONE · +${QUEST_ALL} ♦`);
     for (const g of goalsDone.slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
     if (goalsDone.length > 3) badges.push(`+${goalsDone.length - 3} MORE GOALS`);
     // new weapons: one badge (several in a row pushed the run report out of sight on a phone)

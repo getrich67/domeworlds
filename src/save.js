@@ -1,6 +1,6 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES, QUESTS } from './data.js';
 import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
@@ -20,6 +20,9 @@ const fresh = () => ({
   rubies: 0, costumes: [], costume: {}, rubyClaims: [], vaultDay: '', rubyDay: '', // rubyDay: the day the day's-first-win rubies were last paid
   trials: {}, // a locked hero's free trial run: the day each hero was last tried (one a day)
   newsSeen: 0, // the last What's new shown (NEWS n)
+  // daily quests: the day they were given, the three (id, progress, done; a hero or world when the
+  // quest names one), the all-three bonus paid, the day of the last swap, the day they were seen
+  quests: { day: '', list: [], all: false, swap: '', seen: '' },
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -126,6 +129,26 @@ export function sanitize(d) {
   f.lastSeen = int(d.lastSeen, 0, Date.now());
   f.codeAt = int(d.codeAt, 0, Date.now());
   f.newsSeen = int(d.newsSeen, 0, 1e6);
+  // daily quests: only quests the game knows, each once, progress kept in range
+  const dq = d.quests && typeof d.quests === 'object' ? d.quests : {};
+  const dayOf = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+  f.quests = { day: dayOf(dq.day), all: !!dq.all, swap: dayOf(dq.swap), seen: dayOf(dq.seen), list: [] };
+  if (Array.isArray(dq.list)) {
+    for (const q of dq.list.slice(0, 3)) {
+      const D = q && QUESTS.find((x) => x.id === q.id);
+      if (!D || f.quests.list.some((x) => x.id === D.id)) continue;
+      const o = { id: D.id, p: int(q.p, 0, D.n), done: !!q.done };
+      if (D.k === 'heroWin') {
+        if (!HEROES[q.hero]) continue;
+        o.hero = q.hero;
+      }
+      if (D.k === 'worldWin') {
+        if (typeof q.world !== 'string' || !/^[a-z]{2,12}$/.test(q.world)) continue;
+        o.world = q.world;
+      }
+      f.quests.list.push(o);
+    }
+  }
   f.rubies = int(d.rubies, 0, 1e7);
   f.life = {};
   for (const k of LIFE) f.life[k] = int(d.life && d.life[k], 0, 1e12);
@@ -249,6 +272,10 @@ export function merge(a, b) {
   out.hints = Math.max(a.hints, b.hints);
   out.lastSeen = Math.max(a.lastSeen, b.lastSeen);
   out.newsSeen = Math.max(a.newsSeen || 0, b.newsSeen || 0);
+  // daily quests: the newer day's set; on the same day, the one further along
+  const qp = (x) => (x.quests.list || []).reduce((s, q) => s + (q.done ? 1000 : 0) + q.p, 0);
+  const qa = a.quests, qb = b.quests;
+  out.quests = JSON.parse(JSON.stringify(qa.day !== qb.day ? (qa.day > qb.day ? qa : qb) : qp(a) >= qp(b) ? qa : qb));
   out.updated = Date.now();
   return out;
 }

@@ -1,4 +1,5 @@
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL } from './data.js';
+import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
@@ -1552,7 +1553,7 @@ export class UI {
         <div class="dpills">${diffs}</div>
         <div class="label">Hero</div>
         <div class="heroes">${heroes}</div>
-        <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals: aims that pay and unlock">${ICON.goals}<i>Goals</i></button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
+        <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
       sheet.querySelectorAll('.mrow[data-m]').forEach((b) => (b.onclick = () => {
@@ -1922,10 +1923,21 @@ export class UI {
   }
 
   // Goals: the nearest ones first, each with its progress and what it pays
-  openGoals(tab = 'goals') {
+  // today's quests are new (not yet seen today)
+  questsNew() {
+    const S = this.app.save;
+    Quests.refresh(S);
+    return S.quests.seen !== S.quests.day && S.quests.list.length > 0;
+  }
+
+  // the Goals panel opens on today's quests while some are left to do
+  openGoals(tab) {
+    const S = this.app.save;
+    Quests.refresh(S);
+    if (!tab) tab = S.quests.list.some((q) => !q.done) ? 'today' : 'goals';
+    if (tab === 'today') return this.openQuests();
     if (tab === 'coll') return this.openCollection();
     $('goalsTitle').textContent = 'GOALS';
-    const S = this.app.save;
     const rows = GOALS.map((g) => {
       const v = Goals.value(g, S), n = g.n || 1, done = S.goals.includes(g.id);
       return { g, v: Math.min(v, n), n, done, k: done ? 2 : v / n };
@@ -1945,7 +1957,39 @@ export class UI {
   }
 
   goalTabs(on) {
-    return `<div class="btabs">${[['goals', 'Goals'], ['coll', 'Collection']].map(([k, l]) => `<button class="btab ${k === on ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>`;
+    return `<div class="btabs">${[['today', 'Today'], ['goals', 'Goals'], ['coll', 'Collection']].map(([k, l]) => `<button class="btab ${k === on ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>`;
+  }
+
+  // today's three quests: what each asks, how far along, what it pays; one can be swapped a day
+  openQuests() {
+    const app = this.app, S = app.save, Q = S.quests;
+    Quests.refresh(S);
+    Q.seen = Q.day;
+    app.saveNow();
+    const canSwap = Q.swap !== Q.day;
+    const row = (q, i) => {
+      const D = Quests.def(q), k = Math.min(1, q.p / D.n);
+      const num = D.k === 'time' ? `${Math.floor(q.p / 60)} / ${D.n / 60} min` : `${fmtNum(q.p)} / ${fmtNum(D.n)}`;
+      return `<div class="goalrow qrow ${q.done ? 'done' : ''}">
+        <div class="gtop"><b><i class="qic">${D.icon}</i>${q.done ? '✓ ' : ''}${esc(Quests.text(q))}</b><span class="grew rub">+${D.ruby} ♦</span></div>
+        ${q.done ? '<small>Done: its rubies are yours</small>' : `<div class="gbar"><i style="width:${Math.round(k * 100)}%"></i></div><small class="gnum">${num}</small>
+        ${canSwap ? `<button class="btn ghost small qswap" data-swap="${i}">↻ Swap</button>` : ''}`}
+      </div>`;
+    };
+    const left = Q.list.filter((q) => !q.done).length;
+    $('goalsTitle').textContent = 'TODAY';
+    $('goalsBody').innerHTML = `${this.goalTabs('today')}
+      <p class="muted">Three quests a day, each paying rubies. ${left ? 'An unfinished one waits for you tomorrow too.' : 'All done for today!'}</p>
+      <div class="glist">${Q.list.map(row).join('')}</div>
+      <div class="goalrow qall ${Q.all ? 'done' : ''}"><div class="gtop"><b>${Q.all ? '✓ ' : ''}All three today</b><span class="grew rub">+${QUEST_ALL} ♦</span></div>
+        <small>${Q.all ? 'Paid. See you tomorrow.' : `${3 - left} of 3 done`}</small></div>
+      <p class="muted small">New quests in ${Quests.untilNext()}${canSwap ? ' · you can swap one quest a day' : ' · swapped one today'}.</p>`;
+    $('goalsBody').querySelectorAll('[data-swap]').forEach((b) => (b.onclick = () => {
+      if (Quests.swap(S, +b.dataset.swap)) app.saveNow();
+      this.openQuests();
+    }));
+    this.wireGoalTabs();
+    this.show('goalsP');
   }
 
   // the collection: every weapon, evolution, foe, boss and hero, and which of them this player
@@ -2018,6 +2062,7 @@ export class UI {
       if (id) this.openHeroPreview(id);
     } else if (k === 'boards') this.openBoard(undefined, 'today');
     else if (k === 'acct') this.openAccount();
+    else if (k === 'quests') this.openGoals('today');
   }
 
   // A locked hero's preview: a clip of them in battle, what they bring, how far the player is from

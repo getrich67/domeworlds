@@ -1081,6 +1081,13 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 .gbar { height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 4px; }
 .gbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #6fe7ff, #ffd27a); }
 .goalrow small.gnum { align-self: flex-end; font-size: 11px; }
+/* daily quests: an icon before each, a swap button, the all-three row, the dot on the Goals button */
+.qrow .qic { font-style: normal; display: inline-block; width: 20px; color: #ffd27a; }
+.qrow .qswap { align-self: flex-start; margin-top: 2px; padding: 4px 10px; font-size: 11px; }
+.goalrow.qall { margin-top: 8px; background: rgba(255, 122, 144, 0.07); border-color: rgba(255, 122, 144, 0.25); }
+.goalrow.qall.done { opacity: 0.75; }
+.sheet-btns .btn.ico { position: relative; }
+.qdot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ff7a90; box-shadow: 0 0 8px #ff7a90; }
 
 /* a level-up waiting for its moment: the level badge glows */
 .lvl.pending { animation: lvlwait 0.9s ease-in-out infinite; box-shadow: 0 0 14px #ffd27a; }
