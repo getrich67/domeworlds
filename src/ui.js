@@ -1,4 +1,4 @@
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
@@ -6,6 +6,7 @@ import * as Store from './store.js';
 import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
+import { lastingPower, masteryOf, masteryLook, MASTERY } from './power.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
@@ -152,6 +153,7 @@ export class UI {
         <h2 id="rTitle"></h2><div class="stars" id="rStars"></div><p class="muted" id="rSub"></p>
         <div class="rprog" id="rProg"><div class="rbar"><i></i></div><small></small></div>
         <div class="badges" id="rBadges"></div>
+        <div class="nudges" id="rNudge"></div>
         <div class="namecall hidden" id="rName"></div>
         <div class="rstats" id="rStats"></div>
         <div class="rrecap hidden" id="rRecap"></div>
@@ -173,7 +175,8 @@ export class UI {
           </div>
         </div>
         <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world · pinch to zoom out</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.3v4.1M8 4.8v.05"/></svg>Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
-        <div class="owtitle" id="owTitle"><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
+        <div class="owtitle" id="owTitle"><span class="lchip none" id="owtLayer"></span><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
+        <div class="rise" id="rise" aria-live="polite"><i class="rveil"></i><div class="rbox"><small id="riseKick"></small><h1 id="riseName"></h1><b id="riseTag"></b><p id="riseNote"></p></div></div>
         <div class="camctl hidden" id="camCtl">
           <button class="icon-btn" id="camL" title="Turn left (Q)" aria-label="Turn left">⟲</button>
           <button class="icon-btn" id="camR" title="Turn right (E)" aria-label="Turn right">⟳</button>
@@ -194,6 +197,7 @@ export class UI {
           <button class="btn" id="pAuto"></button>
           <button class="btn" id="pView"></button>
           <button class="btn" id="pShake"></button>
+          <button class="btn" id="pNums"></button>
           <button class="btn" id="pGlow"></button>
           <button class="btn" id="pAutoUlt"></button>
           <button class="btn" id="pMouse"></button>
@@ -424,6 +428,11 @@ export class UI {
     };
     $('pShake').onclick = () => {
       app.save.noShake = !app.save.noShake;
+      app.saveNow();
+      this.refreshPause();
+    };
+    $('pNums').onclick = () => {
+      app.save.noNums = !app.save.noNums;
       app.saveNow();
       this.refreshPause();
     };
@@ -1156,6 +1165,8 @@ export class UI {
       pr.querySelector('i').style.transform = `scaleX(${Math.max(0.02, r.progress.v)})`;
     }
     $('rBadges').innerHTML = (opts.badges || r.badges || []).map((b, i) => `<span style="animation-delay:${0.9 + i * 0.15}s">${b}</span>`).join('');
+    // the next goals in sight (one on a phone)
+    $('rNudge').innerHTML = (r.nudges || []).map((g) => `<span>✦ Next: ${g.text}${g.reward ? ` <em>${g.reward}</em>` : ''}</span>`).join('');
     $('rName').classList.add('hidden');
     const t = Math.floor(r.time);
     const cell = (v, label, cls = '', fmt = '') => `<div class="${cls}"><b data-to="${v}" data-fmt="${fmt}">0</b><small>${label}</small></div>`;
@@ -1236,6 +1247,7 @@ export class UI {
     $('pAuto').textContent = 'Upgrades: ' + (this.app.save.autoPick ? 'Auto-pick (no pause)' : 'Choose (pauses)');
     $('pView').textContent = 'Camera: ' + ({ normal: 'Normal', wide: 'Wide', close: 'Close' }[this.app.save.view || 'normal']);
     $('pShake').textContent = 'Screen shake: ' + (this.app.save.noShake ? 'Off' : 'On');
+    $('pNums').textContent = 'Damage numbers: ' + (this.app.save.noNums ? 'Off' : 'On');
     $('pAutoUlt').textContent = 'Ultimate: ' + (this.app.save.autoUlt ? 'Auto (when it counts)' : 'Manual');
     $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
     $('pVoice').textContent = 'Announcer: ' + (this.app.save.announcer === false ? 'Off' : 'On');
@@ -1287,10 +1299,10 @@ export class UI {
   heroPickHTML() {
     const S = this.app.save, h = HEROES[S.hero] || Object.values(HEROES)[0], cos = COSTUMES[S.costume[h.id]];
     if (this.heroGrid) return `<div class="label hlabel">Hero <button class="hchange" id="heroDone">Done ▴</button></div><div class="heroes">${this.heroCardsHTML()}</div>`;
-    const more = Object.keys(HEROES).length - 1;
+    const more = Object.keys(HEROES).length - 1, m = masteryOf(S, h.id);
     return `<div class="label">Hero</div>
       <div class="heropick ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${(cos || h).color}"><i></i>
-        <span><b>${h.name}</b><small>${cos ? '✦ ' + cos.name : h.trait ? '✦ ' + h.trait.name : h.title}</small></span>
+        <span><b>${h.name} <em class="mlv" title="Mastery ${m.lv}${m.need ? `: ${m.into} of ${m.need} experience to the next level` : ', the highest'}">Lv ${m.lv}</em></b><small>${cos ? '✦ ' + cos.name : h.trait ? '✦ ' + h.trait.name : h.title}</small><span class="mbar"><span style="width:${m.need ? Math.round((m.into / m.need) * 100) : 100}%"></span></span></span>
         <button class="btn ghost hchange" id="heroChange" title="${more} other heroes">Change ›</button></div>`;
   }
 
@@ -1321,7 +1333,7 @@ export class UI {
       const leg = h.tier === 'legend';
       // (a locked hero opens its preview: its gameplay, and a free trial run a day)
       return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" title="${h.name}, ${h.title}: a ${h.lineage}${h.trait ? `. ${h.trait.name}: ${h.trait.text}` : ''}">
-        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span>${have ? '' : `<span class="hctry">${this.app.trialReady(h.id) ? '▶ Try free' : '▶ Preview'}</span>`}</button>`;
+        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}${have ? ` <em class="mlv">Lv ${masteryOf(S, h.id).lv}</em>` : ''}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span>${have ? '' : `<span class="hctry">${this.app.trialReady(h.id) ? '▶ Try free' : '▶ Preview'}</span>`}</button>`;
     }).join('');
   }
 
@@ -1575,7 +1587,75 @@ export class UI {
     $('hud').classList.toggle('cine', !!on);
   }
 
+  // which layer of the great map a place is in: 3 (the lower dome), 4 (the astral sea), 5 (beyond
+  // the barrier). w.layer when a caller names it (far domes, the suns), else the world's own
+  layerOf(w) {
+    return w.layer || (COSMOS[w.id] || {}).d || 0;
+  }
+
+  // the layer as a pill on a world's card: tap it to read what the layer is
+  layerHTML(w) {
+    const d = this.layerOf(w);
+    return d ? `<button class="lchip l${d}" data-layer="${d}" title="${DENSITY[d].tag}">${d}D · ${DENSITY[d].name}</button>` : '';
+  }
+
+  bindLayer(root) {
+    root.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => {
+      const L = DENSITY[b.dataset.layer];
+      this.toast(`<b>${b.dataset.layer}D · ${L.name}</b> · ${L.tag.split(' · ')[1]}<br><small>${L.note}</small>`, 5);
+    }));
+  }
+
+  // the first time the player rises into a higher layer (4D, then 5D): a veil of light sweeps up and
+  // names it. Once per layer, kept in the save. Returns whether it showed.
+  rise(d) {
+    const S = this.app.save, L = DENSITY[d];
+    if (!L || d <= (S.rose || 3)) return false;
+    S.rose = d;
+    this.app.saveNow();
+    const el = $('rise');
+    $('riseKick').textContent = `You rise into ${d}D`;
+    $('riseName').textContent = L.name;
+    $('riseTag').textContent = L.tag.split(' · ')[1];
+    $('riseNote').textContent = L.note;
+    el.className = 'rise l' + d;
+    void el.offsetWidth;
+    el.classList.add('on');
+    this.app.sfx.play('rise');
+    clearTimeout(this.riseTimer);
+    const close = () => { clearTimeout(this.riseTimer); el.classList.remove('on'); };
+    this.riseTimer = setTimeout(close, 7000);
+    el.onclick = close;
+    return true;
+  }
+
+  // a world freed for the first time, back on the map: the veil of light sweeps up in gold, the
+  // world is named free, the next chapter is told, the fanfare plays and a second flash crosses the dome
+  freed({ world, note }) {
+    const w = WORLDS.find((x) => x.id === world);
+    if (!w) return;
+    const el = $('rise');
+    $('riseKick').textContent = w.tag || w.name;
+    $('riseName').textContent = world === 'maldek' ? 'Maldek is at rest' : (world === 'moon' ? 'The Moon' : w.name) + ' is free';
+    $('riseTag').textContent = 'The dome burns brighter';
+    // (the game's own line, with the next world in bold, less its opening "Mars is free": the title says that)
+    const rest = (note || '').replace(/^(The )?[A-Z][a-z]+ is (free|at rest)(, and | — |: |\. )/, '');
+    $('riseNote').innerHTML = rest.charAt(0).toUpperCase() + rest.slice(1);
+    el.className = 'rise freed';
+    void el.offsetWidth;
+    el.classList.add('on');
+    this.app.sfx.play('freed');
+    if (this.app.overworld && this.app.overworld.celebrate) this.app.overworld.celebrate(world);
+    clearTimeout(this.riseTimer);
+    const close = () => { clearTimeout(this.riseTimer); el.classList.remove('on'); };
+    this.riseTimer = setTimeout(close, 8000);
+    el.onclick = close;
+  }
+
   worldTitle(w) {
+    const d = this.layerOf(w), chip = $('owtLayer');
+    chip.className = 'lchip ' + (d ? 'l' + d : 'none');
+    chip.textContent = d ? `${d}D · ${DENSITY[d].name}` : '';
     $('owtTag').textContent = w.tag || (w.open ? 'Open world' : w.next ? 'Next chapter' : 'Sealed world');
     $('owtName').textContent = w.name;
     $('owtLore').textContent = w.lore;
@@ -1618,7 +1698,7 @@ export class UI {
           <small>★ ${have} / ${w.need.stars} on ${src.name}${have >= w.need.stars ? ' — the seal is weakening. Opens in the next update.' : ''}</small></div>`;
       } else req = `<div class="req"><span>A future chapter</span><small>Free the worlds before it to reach ${w.name}.</small></div>`;
       sheet.innerHTML = `
-        <div class="sheet-head"><div><h3>${w.name}</h3></div><button class="icon-btn x" id="owClose">✕</button></div>
+        <div class="sheet-head"><div><h3>${w.name}</h3>${this.layerHTML(w)}</div><button class="icon-btn x" id="owClose">✕</button></div>
         ${this.rulerHTML(w)}${this.factHTML(w)}
         <div class="seal ${w.next ? 'next' : ''}">
           <div class="sealicon">⟁</div>
@@ -1629,6 +1709,7 @@ export class UI {
         </div>
         ${w.id === 'moon' ? this.lumRowHTML('EM') : ''}
         <div class="sheet-btns stack">${w.id === 'moon' && (S.stars[MISSIONS.EM.requires] || 0) > 0 ? '<button class="btn primary big" id="owLum">☾ Enter the Mirror</button>' : ''}${w.id === 'inner' ? '<button class="btn primary" id="owBelow">◐ Look beneath</button>' : ''}${app.overworld?.inWorld ? '' : `<button class="btn ${w.id === 'moon' ? '' : 'primary'} big" id="owInside">⤵ Go inside ${w.name}</button>`}</div>`;
+      this.bindLayer(sheet);
       if ($('owLum')) $('owLum').onclick = () => {
         app.selMission = 'EM';
         app.launchMission('EM');
@@ -1639,7 +1720,8 @@ export class UI {
       const SM = MISSIONS[app.selMission];
       const foundHere = SM && SM.hidden && SM.world === w.id && S.found.includes(w.id + ':' + app.selMission);
       const modeHere = SM && SM.mode && SM.world === w.id && (S.stars[SM.requires] || 0) > 0;
-      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere && !modeHere) app.selMission = this.firstOpenMission(w);
+      // (a world's card opens on what its Next line names, so PLAY plays it)
+      if (!w.missions.includes(app.selMission) && !(w.trials || []).includes(app.selMission) && !foundHere && !modeHere) app.selMission = this.nextStage(w) || this.firstOpenMission(w);
       const rows = w.missions.map((mid) => {
         const M = MISSIONS[mid];
         const open = stageOpen(M, S.stars);
@@ -1664,8 +1746,9 @@ export class UI {
       if ((app.selDiff || 0) > md) app.selDiff = md;
       const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');
       sheet.innerHTML = `
-        <div class="sheet-head"><div><h3>${w.name}</h3><p>${w.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
-        ${this.rulerHTML(w)}${this.factHTML(w)}
+        <div class="sheet-head"><div><h3>${w.name}</h3>${this.layerHTML(w)}<p class="wlore">${w.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+        <div class="aboutTop">${this.rulerHTML(w)}${this.factHTML(w)}</div>
+        ${this.nextHTML(w)}
         <div class="missions">${rows}</div>
         ${(w.trials || []).length ? `<div class="label">Luminaries</div><div class="missions trials">${w.trials.map((mid) => {
           const M = MISSIONS[mid], open = stageOpen(M, S.stars), st = S.stars[mid] || 0;
@@ -1676,6 +1759,7 @@ export class UI {
             <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
         }).join('')}</div>` : ''}
         ${this.starHTML(w)}
+        ${this.aboutHTML(w)}
         ${this.modesHTML(w)}
         ${this.gridHTML(w)}
         <div class="label">Difficulty${selA ? ' <small>(Ascension plays on Normal)</small>' : ''}</div>
@@ -1683,6 +1767,7 @@ export class UI {
         ${ascHTML}
         ${heroes}
         <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
+      this.bindLayer(sheet);
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
       // into the world's star (from the planet: into the world first)
@@ -1720,6 +1805,25 @@ export class UI {
         this.openWorld(id);
       }));
       this.bindHeroPick(sheet, () => this.openWorld(id));
+      // the Next line: the stage it names is chosen (PLAY then plays it); or into the Star; or on to
+      // the world it opened
+      const nx = sheet.querySelector('.nextline[data-next]');
+      if (nx) nx.onclick = () => {
+        const [k, v] = nx.dataset.next.split(':');
+        if (k === 'm') {
+          app.selMission = v;
+          this.openWorld(id);
+          const r = $('owSheet').querySelector('.mrow.sel');
+          if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } else if (k === 'star' && $('owStar')) $('owStar').click();
+        else if (k === 'world') app.overworld?.goTo(v);
+      };
+      const ab = sheet.querySelector('details.about');
+      if (ab) ab.ontoggle = () => {
+        try {
+          localStorage.setItem('dw.about', ab.open ? '1' : '0');
+        } catch (e) { /* storage blocked */ }
+      };
       $('owPlay').onclick = () => {
         this.keepNick();
         app.launchMission(app.selMission);
@@ -3144,6 +3248,41 @@ export class UI {
 
   // the world card's line about its star: open (and how far in), shut until its stages are won, or
   // for a later chapter
+  // one line at the top of a world's card: what to do next here
+  // the first stage here not yet won (then a sun or moon trial), if one is open
+  nextStage(w) {
+    const S = this.app.save, open = (m) => stageOpen(MISSIONS[m], S.stars) && !((S.stars[m] || 0) > 0);
+    return (w.missions || []).find(open) || (w.trials || []).find(open) || null;
+  }
+
+  nextHTML(w) {
+    const S = this.app.save, won = (m) => (S.stars[m] || 0) > 0;
+    const line = (next, name, sub, gift) => `<button class="nextline" data-next="${next}"><small>NEXT</small><div><b>${name}</b><span>${sub}</span></div>${gift ? `<i class="ngift" title="A lasting gift for the first win">✦ ${gift}</i>` : ''}<em>›</em></button>`;
+    const m = this.nextStage(w);
+    if (m) return MISSIONS[m].lum || MISSIONS[m].trial ? line('m:' + m, MISSIONS[m].name, 'Shard: ' + MISSIONS[m].shard) : line('m:' + m, MISSIONS[m].name, MISSIONS[m].goal, MISSIONS[m].gift && giftLine(MISSIONS[m].gift));
+    const ST = STAR[w.id];
+    if (ST && ST.missions.some((m) => !won(m)) && (worldStagesWon(w.id, S.stars) || stageOpen(MISSIONS[ST.missions[0]], S.stars))) {
+      return line('star', `Enter the Star of ${starOfName(w)}`, 'Three trials inside, and a choice');
+    }
+    const after = WORLDS.find((x) => x.opensAfter && (w.missions || []).includes(x.opensAfter) && x.open);
+    if (after) return line('world:' + after.id, `On to ${after.name}`, after.teaser || after.lore);
+    return '';
+  }
+
+  // who holds the world, its real fact, what it is in the dome and its sky, folded into one line on a
+  // phone (open it with a tap; it stays the way you left it). On a wide screen they stand at the top.
+  aboutHTML(w) {
+    const inner = this.rulerHTML(w) + this.factHTML(w);
+    if (!inner) return '';
+    const F = FACTIONS[w.ruler], by = LIBERATED_BY[w.id], freed = by && (this.app.save.stars[by] || 0) > 0;
+    const hint = [F ? (freed ? 'Freed from ' : 'Held by ') + F.name : '', w.fact ? 'a real fact' : '', SKIES[w.id] && SKIES[w.id].note ? 'its sky' : ''].filter(Boolean).join(' · ');
+    let open = false;
+    try {
+      open = localStorage.getItem('dw.about') === '1';
+    } catch (e) { /* storage blocked */ }
+    return `<details class="about" ${open ? 'open' : ''}><summary><span>About ${w.name}</span><small>${hint}</small></summary><p class="alore">${w.lore}</p>${inner}</details>`;
+  }
+
   starHTML(w) {
     if (!(w.missions || []).length) return '';
     const ST = STAR[w.id], S = this.app.save;
@@ -3331,6 +3470,23 @@ export class UI {
     return pick;
   }
 
+  // Your power: every lasting gift the chosen hero carries into battle, added up, and where each
+  // comes from (power.js works it out, the same way the battle does)
+  powerHTML() {
+    const S = this.app.save, P = lastingPower(S, S.hero), H = P.hero, b = P.base, m = P.mastery;
+    const pc = (x) => { const v = (x - 1) * 100; return (v >= 0 ? '+' : '') + (Math.abs(v) < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)) + '%'; };
+    // each change as [figure, what]: "+12%" "power"
+    const pairs = (d) => [d.dmg !== 1 && [pc(d.dmg), 'power'], d.hp && [`+${Math.round(d.hp)}`, 'health'], d.speed !== 1 && [pc(d.speed), 'speed'], d.magnet !== 1 && [pc(d.magnet), 'magnet reach'], d.step !== 1 && [`−${Math.round((1 - d.step) * 100)}%`, 'Light Step recharge']].filter(Boolean);
+    const bits = (d) => pairs(d).map(([v, w]) => v + ' ' + w);
+    const total = { dmg: b.dmg, hp: b.maxHp - H.hp, speed: b.speed / H.speed, magnet: b.pickR / 3, step: b.stepCd };
+    const tot = pairs(total).map(([v, w]) => `<span><b>${v}</b> ${w}</span>`).join('');
+    const rows = P.parts.map((d) => `<div class="prow"><b>${d.label}</b><span>${bits(d).join(' · ')}</span></div>`).join('');
+    const look = masteryLook(m.lv), nextLook = MASTERY.looks.find(([at]) => at > m.lv);
+    return `<div class="power"><h4>Your power · ${H.name}</h4>
+      <div class="ptot">${tot || '<span>Nothing yet: win stages, trials and Stars, and fill the Ark</span>'}</div>${rows}
+      <p class="muted small">Mastery ${m.lv}${m.need ? ` · ${m.into} of ${m.need} experience to level ${m.lv + 1}` : ' · the highest'}. Every level adds +${MASTERY.dmg * 100}% power and +${MASTERY.hp} health${look ? `; ${H.name} wears the ${look[1].toLowerCase()}` : ''}${nextLook ? `; at level ${nextLook[0]}, the ${nextLook[1].toLowerCase()}` : ''}.</p></div>`;
+  }
+
   openArk() {
     const S = this.app.save;
     const rows = Object.entries(ARK).map(([k, a]) => {
@@ -3349,7 +3505,7 @@ export class UI {
       return `<div class="arow astral"><div><b>${a.name}</b><small>${a.desc}</small><div class="pips">${pips}</div></div>
         <button class="btn ${!max && S.blue >= cost ? 'primary' : 'ghost'}" data-a="${k}" ${max || S.blue < cost ? 'disabled' : ''}>${max ? 'MAX' : cost + ' <b class="t-blue">♦</b>'}</button></div>`;
     }).join('') : '';
-    $('arkRows').innerHTML = `<div class="arkcry">◆ ${fmtNum(S.crystals)}</div>` + rows
+    $('arkRows').innerHTML = this.powerHTML() + `<div class="arkcry">◆ ${fmtNum(S.crystals)}</div>` + rows
       + (astral ? `<div class="arkastral"><h4>Astral upgrades</h4><p class="muted small">For blue rubies, found only in the Astral Vault. You have <b class="t-blue">♦ ${S.blue || 0}</b>.</p>${astral}</div>` : '');
     $('arkRows').querySelectorAll('button[data-k]').forEach((b) => (b.onclick = () => {
       this.app.buyArk(b.dataset.k);

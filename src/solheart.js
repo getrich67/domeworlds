@@ -227,7 +227,7 @@ export class SolHeart {
   }
 
   enter() {
-    this.app.ui.worldTitle({ name: 'The Heart of Sol', tag: 'Inside the black sun', lore: 'The life force of every dome is born here. Each stream carries it home.', open: true, small: true });
+    this.app.ui.worldTitle({ name: 'The Heart of Sol', tag: 'Inside the black sun', lore: 'The life force of every dome is born here. Each stream carries it home.', open: true, small: true, layer: 4 });
     this.app.ui.openHeart(this.ow.journey());
   }
 

@@ -1103,6 +1103,8 @@ export class WorldMap {
     });
     this.app.ui.hideWorldTitle && this.app.ui.hideWorldTitle();
     this.insideCard();
+    // inside a Star is the astral sea: the first time, you rise into it
+    this.app.ui.rise(4);
   }
 
   insideCard() {
@@ -1363,7 +1365,7 @@ export class WorldMap {
     this.focus.set(0, 0, 0);
     this.h = H_MAX;
     this.hTarget = 330;
-    this.app.ui.worldTitle({ ...this.w, tag: (this.w.tag || this.w.name) + (this.scan ? ' · long-range scan' : ' · inside'), lore: this.w.lore, small: true });
+    this.app.ui.worldTitle({ ...this.w, tag: (this.w.tag || this.w.name) + (this.scan ? ' · long-range scan' : ' · inside'), lore: this.w.lore, small: true, layer: String(this.id).startsWith('outer:') ? 5 : undefined });
     this.app.ui.scanFx(!!this.scan, this.w.name);
     // Q / E turn the view, R / F tilt it; the right mouse button drags to turn and tilt
     const KEYS = { q: ['y', -1], e: ['y', 1], r: ['p', 1], f: ['p', -1] };

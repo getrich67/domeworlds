@@ -1556,3 +1556,81 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .fact.dome { background: rgba(190, 160, 255, 0.07); border-color: rgba(190, 160, 255, 0.3); }
 .fact.dome small { color: #cdb8ff; }
 .fact.dome span { font-style: italic; }
+
+/* the layers of the great map: 3D the lower dome, 4D the astral sea, 5D beyond the barrier */
+.lchip { display: inline-block; margin: 0 0 6px; padding: 2px 10px 2px 11px; border-radius: 999px; border: 1px solid; font: 800 10px/1.6 inherit; font-family: inherit; letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; color: var(--lc); background: var(--lb); border-color: var(--lr); text-shadow: none; }
+.lchip.l3 { --lc: #ffab80; --lb: rgba(255, 106, 58, 0.13); --lr: rgba(255, 122, 74, 0.5); }
+.lchip.l4 { --lc: #d6c0ff; --lb: rgba(154, 123, 255, 0.15); --lr: rgba(201, 168, 255, 0.5); }
+.lchip.l5 { --lc: #ffe7a0; --lb: rgba(255, 210, 122, 0.13); --lr: rgba(255, 231, 160, 0.55); }
+.lchip.none { display: none; }
+button.lchip { cursor: pointer; margin: 4px 0 2px; }
+.sheet-head .lchip + p { margin-top: 4px; }
+.owtitle .lchip { background: rgba(2, 6, 16, 0.55); }
+.owtitle.on .lchip { animation: tReveal 0.7s ease-out both; }
+
+/* the first rise into a higher layer: a veil of light sweeps up the screen and names it */
+.rise { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding-top: calc(var(--safe-t) + 20vh); opacity: 0; pointer-events: none; transition: opacity 0.7s ease; overflow: hidden; }
+.rise::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 32%, rgba(2, 6, 16, 0.9), rgba(2, 6, 16, 0.72) 80%); }
+.rise.on { opacity: 1; pointer-events: auto; }
+.rise.l4 { --rc: #c9a8ff; --rg: rgba(170, 130, 255, 0.6); --rv: rgba(170, 130, 255, 0.42); }
+.rise.l5 { --rc: #ffd27a; --rg: rgba(255, 210, 122, 0.65); --rv: rgba(255, 228, 150, 0.45); }
+.rise .rveil { position: absolute; left: 0; right: 0; top: 100%; height: 70vh; background: linear-gradient(0deg, transparent, var(--rv) 50%, transparent); will-change: transform; }
+.rise.on .rveil { animation: riseVeil 3.4s cubic-bezier(.3, .6, .3, 1) both; }
+@keyframes riseVeil { from { transform: translateY(0); } to { transform: translateY(-190vh); } }
+.rbox { position: relative; text-align: center; padding: 0 24px; max-width: 580px; }
+.rbox small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.42em; text-transform: uppercase; color: var(--rc); }
+.rbox h1 { font-size: clamp(36px, 10vw, 80px); white-space: nowrap; font-weight: 900; letter-spacing: 0.1em; line-height: 1.2; margin: 4px 0 0; padding: 0 0.06em 0.14em; background: linear-gradient(180deg, #fff 25%, var(--rc) 80%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px var(--rg)); }
+.rbox b { display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: #fff; opacity: 0.85; }
+.rbox p { margin: 14px auto 0; max-width: 460px; font-size: 14px; line-height: 1.55; color: #d4e6ff; text-shadow: 0 2px 8px #000; }
+.rise.on .rbox small { animation: tReveal 0.8s ease-out 0.5s both; }
+.rise.on .rbox h1 { animation: tName 1s cubic-bezier(.2, .8, .2, 1) 0.8s both; }
+.rise.on .rbox b { animation: tReveal 0.8s ease-out 1.3s both; }
+.rise.on .rbox p { animation: tReveal 0.9s ease-out 1.8s both; }
+@media (max-aspect-ratio: 1/1) { .rise::before { background: rgba(2, 6, 16, 0.92); } .rise { padding-top: calc(var(--safe-t) + 26vh); } }
+
+/* a world's card: one Next line at the top; on a phone, who holds it, its facts and its sky fold into About */
+.nextline { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 210, 122, 0.45); background: linear-gradient(90deg, rgba(255, 210, 122, 0.15), rgba(255, 210, 122, 0.03)); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.nextline small { font-size: 10px; font-weight: 800; letter-spacing: 0.28em; color: #ffd27a; }
+.nextline div { min-width: 0; flex: 1; }
+.nextline b { display: block; font-size: 14px; letter-spacing: 0.02em; }
+.nextline span { display: block; font-size: 12px; color: #cfe0ff; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nextline em { font-style: normal; color: #ffd27a; font-size: 20px; line-height: 1; }
+details.about { margin: 10px 0; border: 1px solid rgba(111, 231, 255, 0.22); border-radius: 12px; background: rgba(10, 20, 44, 0.5); }
+details.about > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+details.about > summary::-webkit-details-marker { display: none; }
+details.about > summary span { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #bfe9ff; white-space: nowrap; }
+details.about > summary small { flex: 1; min-width: 0; font-size: 11px; color: #9fb3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.about > summary::after { content: '▾'; color: #9fe9ff; }
+details.about[open] > summary::after { content: '▴'; }
+details.about .alore { padding: 0 12px 8px; font-size: 13px; line-height: 1.5; color: #d4e6ff; }
+details.about > .ruler, details.about > .fact { margin-left: 10px; margin-right: 10px; }
+details.about > :last-child { margin-bottom: 10px; }
+@media (max-aspect-ratio: 1/1) { #owSheet .aboutTop, #owSheet .sheet-head p.wlore { display: none; } }
+@media (min-aspect-ratio: 1001/1000) { #owSheet details.about { display: none; } }
+/* (gradient text is clipped to its box: room below for the tails of g, p and y) */
+.owtitle h1 { padding-bottom: 0.12em; }
+.nextline .ngift { font-style: normal; font-size: 11px; font-weight: 700; color: #ffe7a0; white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: rgba(255, 210, 122, 0.14); }
+
+/* hero mastery and the "your power" card */
+.mlv { font-style: normal; font-size: 11px; font-weight: 800; color: #ffe7a0; padding: 1px 7px; border-radius: 999px; background: rgba(255, 210, 122, 0.14); vertical-align: middle; letter-spacing: 0.04em; }
+.mbar { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; max-width: 160px; }
+.mbar span { display: block; height: 100%; background: linear-gradient(90deg, #ffd27a, #fff4d6); border-radius: 2px; }
+.power { background: rgba(255, 210, 122, 0.06); border: 1px solid rgba(255, 210, 122, 0.28); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+.power h4 { margin: 0 0 8px; font-size: 15px; letter-spacing: 0.06em; color: #ffe7a0; }
+.power .ptot { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; font-size: 13px; color: #d4e6ff; }
+.power .ptot b { font-size: 18px; color: #fff; }
+.power .prow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 13px; }
+.power .prow b { font-weight: 600; color: #cfe0ff; }
+.power .prow span { text-align: right; color: #fff; }
+.power p { margin: 8px 0 0; }
+@media (max-width: 480px) { .power .prow { flex-direction: column; gap: 1px; } .power .prow span { text-align: left; } }
+.nudges { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 8px 0 2px; }
+.nudges span { font-size: 13px; color: #d4e6ff; animation: tReveal 0.6s ease-out 1.4s both; }
+.nudges b { color: #fff; }
+.nudges em { font-style: normal; color: #ffd27a; font-weight: 700; margin-left: 4px; }
+@media (max-width: 600px) { .nudges span:nth-child(n + 2) { display: none; } }
+/* a world freed: the same veil, in gold, with the name free to wrap */
+.rise.freed { --rc: #ffd27a; --rg: rgba(255, 210, 122, 0.7); --rv: rgba(255, 236, 190, 0.5); }
+.rise.freed .rbox h1 { white-space: normal; font-size: clamp(34px, 9vw, 72px); }
+.rise.freed .rbox p b { color: #ffe7a0; }
+.rbox p b { display: inline; font-size: inherit; letter-spacing: normal; text-transform: none; opacity: 1; }

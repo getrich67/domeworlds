@@ -161,7 +161,7 @@ export class SunCore {
   }
 
   enter() {
-    this.app.ui.worldTitle({ name: 'Inside the Central Sun', tag: 'Where the light is born', lore: 'Every photon here wanders for an age before it reaches the surface, and the dome.', open: true, small: true });
+    this.app.ui.worldTitle({ name: 'Inside the Central Sun', tag: 'Where the light is born', lore: 'Every photon here wanders for an age before it reaches the surface, and the dome.', open: true, small: true, layer: 5 });
     setTimeout(() => this.ow.heart === this && this.app.ui.openSpecial('CS'), 1400);
   }
 

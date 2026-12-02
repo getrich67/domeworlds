@@ -960,7 +960,10 @@ export const MISSIONS = {
   L3: {
     id: 'L3', world: 'moon', num: 3, tier: 7, name: 'The Overseer\'s Throne', theme: 'farside', hpMul: 1.7, requires: 'L1',
     brief: 'Under the largest dome, the Overseer sits on its throne and thinks for every Grey at once. Break its crown, and the far side goes dark.',
-    obj: { type: 'boss', at: 50, boss: 'overseer', arrive: 'THE OVERSEER WAKES IN', label: 'The Overseer' }, goal: 'Hold out under the dome, then defeat the Overseer',
+    // (it wakes at 62 s, not 50: at 50 the hero was a level or three below the later chapters' bosses,
+    // and the Moon was harder than Venus, Maldek and Orion after it)
+    // (and its fight is shorter, bossHp 0.8: the bot still lost 6 of 8 to its spears at full health)
+    obj: { type: 'boss', at: 62, boss: 'overseer', bossHp: 0.8, arrive: 'THE OVERSEER WAKES IN', label: 'The Overseer' }, goal: 'Hold out under the dome, then defeat the Overseer',
     mini: { at: 22, kind: 'abductor' }, elites: ['walker', 'splitter'],
     waves: [
       { t: 0, rate: 1.5, mix: { walker: 0.7, drone: 0.2, swarmer: 0.1 } },
@@ -1008,9 +1011,11 @@ export const MISSIONS = {
     obj: { type: 'towers', towers: [[0, 10], [-15, -8], [13, -19]], boss: 'broker', bossName: 'THE BROKER\'S ENVOY', bossHp: 0.6, bossScale: 0.8 },
     goal: 'Relight the three Sentinel towers, then drive off the Broker\'s envoy',
     start: [0, 26], elites: ['corsair', 'guard'],
+    // (you must stand still in a tower's light here, where Venus I lets you run: its opening is
+    // gentler, or the corsairs ended runs in the first minute, at the first tower)
     waves: [
-      { t: 0, rate: 1.2, mix: { corsair: 0.82, drone: 0.18 } },
-      { t: 25, rate: 1.7, mix: { corsair: 0.6, drone: 0.16, spitter: 0.12, warden: 0.04, swarmer: 0.06 } },
+      { t: 0, rate: 1.0, mix: { corsair: 0.62, drone: 0.38 } },
+      { t: 25, rate: 1.45, mix: { corsair: 0.48, drone: 0.22, spitter: 0.12, warden: 0.04, swarmer: 0.14 } },
       { t: 60, rate: 2.15, mix: { corsair: 0.52, drone: 0.16, spitter: 0.12, exploder: 0.08, warden: 0.04, guard: 0.05 } },
       { t: 100, rate: 2.55, mix: { corsair: 0.46, drone: 0.16, spitter: 0.12, exploder: 0.1, warden: 0.04, guard: 0.08 } },
     ],
@@ -1114,7 +1119,7 @@ export const MISSIONS = {
   },
   // ---- Orion: the home of the Orion Syndicate, its docks and its three star-gates (World VI)
   O1: {
-    id: 'O1', world: 'orion', num: 1, tier: 8, name: 'The Syndicate Docks', theme: 'docks', hpMul: 1.95, requires: 'B3',
+    id: 'O1', world: 'orion', num: 1, tier: 9, name: 'The Syndicate Docks', theme: 'docks', hpMul: 2.0, requires: 'B3',
     brief: 'You freed Venus from the Orion Syndicate. Now take the fight to its home: the docks where it ships what it takes from other worlds. Land, and hold.',
     obj: { type: 'survive', time: 150, boss: 'mothership', bossName: 'A DRACO TRADE-SHIP', bossHp: 1.0, bossScale: 0.9,
       bossSub: 'The Syndicate\'s partners have come to collect. Bring it down' },
@@ -1140,7 +1145,7 @@ export const MISSIONS = {
     ],
   },
   O2: {
-    id: 'O2', world: 'orion', num: 2, tier: 9, name: 'The Three Gates', theme: 'docks', hpMul: 1.95, requires: 'O1',
+    id: 'O2', world: 'orion', num: 2, tier: 9, name: 'The Three Gates', theme: 'docks', hpMul: 2.05, requires: 'O1',
     brief: 'Three star-gates carry the Syndicate\'s trade: Alnitak, Alnilam and Mintaka, each held open by an anchor. Break the anchors one by one and the gates shut. Rift hounds pour through while a gate stands open.',
     obj: { type: 'vents', kind: 'anchor', vents: [[0, 10], [-14, -8], [12, -20]], boss: 'magister', bossName: 'THE MAGISTER\'S ENVOY', bossHp: 0.55, bossScale: 0.8 },
     goal: 'Break the three gate anchors, then drive off the Magister\'s envoy',
@@ -1388,22 +1393,24 @@ export const WORLDS = [
     lore: 'Cloud cities of the high ones, lit by the Sentinel towers. Oru\'s people built them.',
     teaser: 'Cloud cities · Sentinel towers · the Broker of Orion',
   },
-  { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [-4, 7.5, -14], r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
+  // (the great map puts the dark on the left and the light on the right, so the worlds hang that way:
+  // Orion and Nibiru moved left, the Pleiades and Lyra right. seed: the land their old places gave them)
+  { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [20, 7.5, -10], seed: -36.2, r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
   {
-    id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [21, 6.2, -9], r: 2.9,
+    id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [-23, 6.2, -12], seed: 49.8, r: 2.9,
     opensAfter: 'B3', missions: ['O1', 'O2', 'O3'], sites: { O1: [0.66, 1.21], O2: [-0.88, 0.22], O3: [0.1, -0.1] },
     lore: 'The hunter\'s belt of gates.',
     teaser: 'The Syndicate\'s docks · three star-gates · the Magister',
   },
   { id: 'draco', name: 'Draco', color: 0x2e6b33, land: 0x4f9a46, pos: [-21, 6.6, 6], r: 3.4, lore: 'Homeworld of the swarm.' },
-  { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [-12, 8.2, -20], r: 2.4, lore: 'Cradle of the first travellers.' },
+  { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [15, 8.2, -21], seed: -71.2, r: 2.4, lore: 'Cradle of the first travellers.' },
   {
     id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
     pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
     teaser: 'Crystal cities · an inner sun · forgotten races',
   },
-  { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [3, 9.5, -25], r: 3.8, lore: 'The wandering world. The end of the road.' },
+  { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [-7, 9.5, -24.5], seed: -33.2, r: 3.8, lore: 'The wandering world. The end of the road.' },
   // the hollow realm: five peoples live in the lower half of the globe, around Sol
   { id: 'crystal', under: true, name: 'Crystal Spires', color: 0x3a8aa8, land: 0x9ff0ff, pos: [16, -8, 0], r: 2.4,
     lore: 'Cities grown from living crystal, lit by Sol.', teaser: 'Singing towers · light-forges · the Crystal Folk' },
@@ -1416,6 +1423,69 @@ export const WORLDS = [
   { id: 'raptors', under: true, name: 'Raptor Warrens', color: 0x5a2a1a, land: 0xa0603a, pos: [-12.9, -11, -9.4], r: 2.2,
     lore: 'Tunnels of a hunting people who fear the light.', teaser: 'Bone towers · night hunts · the Raptor clans' },
 ];
+
+// Every story stage's first win leaves the hero a small lasting gift, so the hero grows with every
+// stage while every stage asks more of them than the last (tools/audit.mjs checks that the foes always
+// grow by more than the power the stage before gave). By the stage's place in its world: the first
+// gives health, the second a longer magnet reach, the third, which frees the world, power. They are
+// applied with the suns' and moons' gifts (mission.js), and shown on the card and the results.
+export const STORY_GIFT = { 1: { hpAdd: 4 }, 2: { magnet: 0.03 }, 3: { dmg: 0.02 } };
+for (const w of WORLDS) for (const id of w.missions || []) if (MISSIONS[id] && !MISSIONS[id].gift) MISSIONS[id].gift = STORY_GIFT[MISSIONS[id].num];
+// a gift in words: "+2% power", "+4 health"
+export const giftLine = (g = {}) => [g.dmg && `+${Math.round(g.dmg * 100)}% power`, g.hpAdd && `+${g.hpAdd} health`, g.speed && `+${Math.round(g.speed * 100)}% speed`,
+  g.magnet && `+${Math.round(g.magnet * 100)}% magnet reach`, g.step && `a Light Step ${Math.round(g.step * 100)}% sooner`].filter(Boolean).join(', ');
+
+// The great map, read as layers. Every place sits in one density: 3, the lower dome, duality, where
+// light and dark live side by side and each soul chooses; 4, the astral sea between the floor and the stars, where each soul chooses its
+// road; 5, the stars past the dome's glass, and above them the Source. On one side of the map: -1
+// the dark left, 0 the contested middle, 1 the light right (it agrees with the stance of the
+// place's people, f, in FACTIONS). And in one age of the story, era: an index into ERAS.
+// The game shows the layer on every world's title and card, and once as you first rise into 4D (a
+// Star, or a 4D world) and 5D (a far dome): ui.js rise(), save.rose. tools/audit.mjs checks that
+// every place and stage has a density, that the road only climbs, and that each side agrees with its
+// people.
+export const ERAS = [
+  'Before the beginning', // all is one with the Source
+  'The first light', // Lyra's travellers set out, the Builders seed the stars
+  'The fall', // the cold signal finds its first hosts
+  'The long war', // the barrier rises, Maldek breaks, the Moon is set in the sky
+  'After the war', // Mars' survivors cross to Earth; the old sites are raised
+  'The great year', // the sky turns through its long cycle, the dome sleeps
+  'Now', // the swarms land; the hidden war in the astral sea
+  'The flash', // the Sun wakes, and the false light burns away
+  'After the end', // the way home
+];
+export const DENSITY = {
+  // (Earth is both: light and dark side by side, and every soul free to choose between them)
+  3: { name: 'Duality', tag: '3D · The Lower Dome', note: 'The dome floor, where light and dark live side by side and every soul has free will. It is ruled from above, but the choice stays its own. Every journey begins here.' },
+  4: { name: 'Purgatory', tag: '4D · The Astral Sea', note: 'Between the floor and the stars: the planets\' hidden war, the Moon\'s mirror, the memories inside every Star. Here each soul chooses its road.' },
+  5: { name: 'Heaven', tag: '5D · Beyond the Barrier', note: 'The stars past the dome\'s glass: the first travellers, the councils of light, and the false light that copies them. Above it all, the Source.' },
+};
+export const COSMOS = {
+  // 3D: the lower dome
+  earth: { d: 3, side: 0, era: 6 },
+  // 4D: the astral sea (the solar system's hidden war, and the hollow realm's 4D peoples)
+  mars: { d: 4, side: 0, era: 3, f: 'mantids' },
+  moon: { d: 4, side: -1, era: 3, f: 'greys' },
+  venus: { d: 4, side: 1, era: 4, f: 'sentinels' },
+  maldek: { d: 4, side: 1, era: 3, f: 'remnant' },
+  orion: { d: 4, side: -1, era: 6, f: 'orion' }, // the gate between 4D and 5D, held by the dark
+  saturn: { d: 4, side: 0, era: 5, f: 'council' }, // the last hall of the astral sea, outside time
+  sol: { d: 4, side: 0, era: 7 },
+  inner: { d: 4, side: 1, era: 4, f: 'inner' },
+  crystal: { d: 4, side: 1, f: 'crystalfolk' }, giants: { d: 4, side: 0, era: 3, f: 'giants' }, telepaths: { d: 4, side: 1, f: 'telepaths' },
+  keepers: { d: 4, side: 0, f: 'keepers' }, raptors: { d: 4, side: -1, f: 'raptors' },
+  // 5D: beyond the barrier
+  core: { d: 5, side: 1, era: 1 },
+  lyra: { d: 5, side: 1, era: 1, f: 'lyrans' },
+  pleiades: { d: 5, side: 1, f: 'pleiadians' }, sirius: { d: 5, side: 0, f: 'sirians' },
+  draco: { d: 5, side: -1, era: 2, f: 'draco' }, nibiru: { d: 5, side: -1, f: 'wanderers' },
+  // the far domes (outer.js), and the Source above everything
+  crimson: { d: 5, side: -1, f: 'draco' }, violet: { d: 5, side: 0 }, gold: { d: 5, side: 1, era: 1 }, green: { d: 5, side: 1 }, azure: { d: 5, side: 1 },
+  source: { d: 5, side: 0, era: 0 },
+};
+// a stage's density: its own if it names one; inside a Star it is always the astral sea; else its world's
+export const densityOf = (m) => (m.density || (m.inStar ? 4 : (COSMOS[m.world] || {}).d));
 
 // What each named place on a world's map is: [what you see, a real fact where there is one].
 export const PLACE_INFO = {
@@ -1882,6 +1952,17 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 11, day: '2026-12-02', items: [
+    { icon: '◆', text: '<b>Hero mastery.</b> Every hero now grows from their own runs, up to level 20: each level adds a little power and health, and at levels 5, 10, 15 and 20 a new halo of light appears at their feet.' },
+    { icon: '✦', text: '<b>Your power.</b> The Ark now shows everything your hero carries into battle, added up: the Ark, the gifts of every stage, the shards, the Stars and mastery.' },
+    { icon: '☀', text: '<b>Worlds freed in style.</b> Free a world and, back on the map, the dome flashes and the world is named free. The results now show your next goal in sight, and damage numbers can be turned off in the settings.' },
+  ] },
+  { n: 10, day: '2026-12-02', items: [
+    { icon: '✧', go: 'world:mars', text: '<b>The dome in layers.</b> Every world now shows its layer: <b>3D Duality</b>, the dome floor, where light and dark live side by side and every soul is free to choose; <b>4D Purgatory</b>, the astral sea of the planets and the stars inside them; <b>5D Heaven</b>, beyond the dome\'s glass. The first time you rise into each, it is named.' },
+    { icon: '⟷', go: 'world:orion', text: '<b>The worlds take their sides.</b> Orion and Nibiru now hang on the dark side of the dome, the Pleiades and Lyra on the light side.' },
+    { icon: '✦', text: '<b>Every stage leaves a gift.</b> The first win of each story stage now leaves your heroes a small lasting gift: more health, a longer magnet reach, or, for freeing a world, more power. Every stage still asks more than the last: Orion is a little tougher, Venus II opens gentler, and the Overseer wakes a little later.' },
+    { icon: '▤', text: '<b>A shorter card on phones.</b> One Next line says what to play, the stages come first, and a world\'s story folds into About.' },
+  ] },
   { n: 9, day: '2026-12-02', items: [
     { icon: '✦', go: 'world:maldek', text: '<b>The Star of Maldek.</b> Lay Maldek to rest and its star opens: leap the gaps of its broken beam, lead the souls off the cracks as the world breaks again in its memory, and face the Engine\'s grief. Its gift: a Light Step that is ready sooner.' },
     { icon: '☀', go: 'world:maldek', text: '<b>The Witness Sun.</b> Maldek\'s sun has a trial of its own: shards of the dead world still fall into it. Fight in the light of a fallen shard, and your power burns brighter.' },

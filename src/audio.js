@@ -326,6 +326,8 @@ export class Sfx {
       case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone('triangle', f, 0, 0.3, 0.07, i * 0.09)); break;
       case 'lose': [440, 370, 311, 262].forEach((f, i) => this.tone('triangle', f, 0, 0.35, 0.07, i * 0.14)); break;
       case 'click': this.tone('sine', 700, 900, 0.05, 0.04); break;
+      case 'freed': [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, 0, 0.22, 0.07, i * 0.11)); [523, 659, 784, 1047, 1319].forEach((f) => this.tone('sine', f, 0, 1.6, 0.035, 0.5)); this.noise(1.6, 0.02, 9000, 3000); break;
+      case 'rise': [392, 523, 659, 880, 1175].forEach((f, i) => this.tone('sine', f, f * 1.5, 0.9, 0.045, i * 0.16)); this.noise(1.4, 0.025, 9000, 2500); break;
       case 'portal': this.tone('sine', 300, 1400, 0.35, 0.09); this.noise(0.4, 0.08, 6000, 800); break;
       case 'boom': this.noise(0.6, 0.22, 2500, 60); this.tone('sine', 110, 40, 0.5, 0.18); break;
       case 'warp': this.noise(1.4, 0.16, 200, 9000); this.tone('sawtooth', 60, 900, 1.3, 0.05); break;

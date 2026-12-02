@@ -2,7 +2,7 @@
 // something (a weapon now; heroes, costumes and modes as they arrive). The first ones come
 // almost at once, so a new player unlocks things in their first session; the long ones keep
 // players returning.
-import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES, HEROES } from './data.js';
+import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES, HEROES, WEAPONS } from './data.js';
 
 // lifetime tallies kept in the save (sums, and best-in-one-run marks)
 export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 'chests', 'dashes', 'ults', 'arms', 'synergies',
@@ -33,6 +33,36 @@ export function rewardText(r, WEAPONS) {
   if (r.rubies) return `+${r.rubies} ♦`;
   if (r.crystals) return `+${r.crystals} ◆`;
   return '';
+}
+
+// The next goals in sight, for the end of a run: the closest few not yet met, those that open
+// something (a hero, a weapon, a costume) a little ahead of those that pay, each said plainly:
+// "2 more bosses for Colossus Breaker". (Stage goals are left out: the map says those.)
+const UNIT = { kills: 'foe', runs: 'run', wins: 'win', bosses: 'boss', elites: 'golden elite', evolutions: 'evolution', chests: 'chest',
+  dashes: 'Light Step', ults: 'ultimate', arms: 'alien arm', synergies: 'synergy', crystals: 'crystal', rubies: 'ruby', vault: 'vault raid',
+  rushWins: 'Gauntlet win', hard: 'win on Hard', nightmare: 'win on Nightmare', godModes: 'God Mode', stars: 'star', perfects: 'perfect stage',
+  found: 'hidden place', solved: 'sanctum', heroes: 'hero', asc3: 'stage at Ascension 3' };
+const PLURAL = { boss: 'bosses', synergy: 'synergies', ruby: 'rubies', 'hidden place': 'hidden places', hero: 'heroes', 'win on Hard': 'wins on Hard',
+  'win on Nightmare': 'wins on Nightmare', 'stage at Ascension 3': 'stages at Ascension 3' };
+const many = (u, n) => (n === 1 ? u : PLURAL[u] || u + 's');
+export function nudges(S, count = 2) {
+  const out = [];
+  for (const g of GOALS) {
+    if (S.goals.includes(g.id) || g.k === 'mission') continue;
+    const v = value(g, S), n = g.n || 1, p = v / n;
+    if (p >= 1 || p < 0.3) continue;
+    const r = g.reward || {}, unlock = !!(r.hero || r.weapon || r.costume);
+    let text;
+    if (g.k === 'maxCombo') text = `Reach a combo of ${n} (best ${v})`;
+    else if (g.k === 'maxLevel') text = `Reach level ${n} in a run (best ${v})`;
+    else if (g.k === 'maxKills') text = `Defeat ${n} foes in one run (best ${v})`;
+    else if (g.k === 'ascMax') text = `Win Ascension ${n} (best ${v})`;
+    else if (g.k === 'time') text = `${Math.ceil((n - v) / 60)} more minutes of play`;
+    else if (UNIT[g.k]) text = `${n - v} more ${many(UNIT[g.k], n - v)}`;
+    else continue;
+    out.push({ p: p + (unlock ? 0.25 : 0), text: `${text} for <b>${g.name}</b>`, reward: rewardText(r, WEAPONS) });
+  }
+  return out.sort((a, b) => b.p - a.p).slice(0, count);
 }
 
 // mark every goal that is now met, pay its reward, and return the new ones

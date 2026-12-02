@@ -9,10 +9,12 @@ const BACKUP = KEY + '.backup';
 const fresh = () => ({
   v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
   ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
-  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, ctlSeen: 0, tipsDone: {}, showFps: false,
+  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, noNums: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, ctlSeen: 0, tipsDone: {}, showFps: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
   prologue: false, // the story's beginning has been seen (the first time the worlds are shown)
+  mastery: {}, // each hero's experience from their own runs (power.js: their mastery level)
+  rose: 3, // the highest layer of the great map the player has risen into (3D, 4D, 5D: data.js DENSITY)
   charted: [], landed: [], signals: [],
   // the world maps: land explored (a 32×32 grid of bits per world, as hex), hidden sites found ('world:site'), sanctums solved
   explored: {}, found: [], solved: [], // other domes: routes, landings, and the signals found ('dome:world'): routes past the Gate Warden, and domes you have landed in
@@ -97,6 +99,7 @@ export function sanitize(d) {
   f.muted = !!d.muted;
   f.autoPick = !!d.autoPick;
   f.noShake = !!d.noShake;
+  f.noNums = !!d.noNums; // damage numbers hidden (the words for feats and the health you lose stay)
   f.glow = ['full', 'balanced', 'soft'].includes(d.glow) ? d.glow : 'balanced';
   f.autoUlt = !!d.autoUlt;
   f.mouseFollow = !!d.mouseFollow;
@@ -119,6 +122,7 @@ export function sanitize(d) {
   f.charted = domes(d.charted);
   f.homecoming = !!d.homecoming;
   f.prologue = !!d.prologue;
+  f.rose = Math.min(5, Math.max(3, Math.floor(+d.rose) || 3));
   f.signals = Array.isArray(d.signals) ? [...new Set(d.signals.filter((x) => typeof x === 'string' && /^[0-4]:[0-4]$/.test(x)))] : [];
   f.landed = domes(d.landed);
   f.explored = {};
@@ -131,6 +135,11 @@ export function sanitize(d) {
   f.lastSeen = int(d.lastSeen, 0, Date.now());
   f.codeAt = int(d.codeAt, 0, Date.now());
   f.newsSeen = int(d.newsSeen, 0, 1e6);
+  // mastery: each known hero's experience
+  f.mastery = {};
+  if (d.mastery && typeof d.mastery === 'object' && !Array.isArray(d.mastery)) {
+    for (const [k, v] of Object.entries(d.mastery)) if (HEROES[k]) f.mastery[k] = int(v, 0, 1e7);
+  }
   // Ascension: a level 1 to 10 for each stage the game knows
   f.asc = {};
   if (d.asc && typeof d.asc === 'object' && !Array.isArray(d.asc)) {
@@ -240,6 +249,7 @@ export function merge(a, b) {
   out.charted = [...new Set([...a.charted, ...b.charted])];
   out.homecoming = a.homecoming || b.homecoming;
   out.prologue = a.prologue || b.prologue;
+  out.rose = Math.max(a.rose || 3, b.rose || 3);
   out.signals = [...new Set([...a.signals, ...b.signals])];
   out.landed = [...new Set([...a.landed, ...b.landed])];
   out.found = [...new Set([...a.found, ...b.found])];
@@ -288,6 +298,9 @@ export function merge(a, b) {
   out.newsSeen = Math.max(a.newsSeen || 0, b.newsSeen || 0);
   out.asc = { ...a.asc };
   for (const [k, v] of Object.entries(b.asc || {})) out.asc[k] = Math.max(out.asc[k] || 0, v);
+  // a hero's mastery: the most experience either device has
+  out.mastery = { ...(a.mastery || {}) };
+  for (const [k, v] of Object.entries(b.mastery || {})) out.mastery[k] = Math.max(out.mastery[k] || 0, v);
   // a star's road: the one chosen last, on whichever device
   out.align = { ...(a.align || {}) };
   for (const [w, v] of Object.entries(b.align || {})) if (!out.align[w] || v.at > out.align[w].at) out.align[w] = v;
@@ -318,7 +331,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved', 'asc', 'align'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align'];
 
 function checksum(s) {
   let h = 2166136261;

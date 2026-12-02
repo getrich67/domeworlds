@@ -5,69 +5,96 @@
     {
       "id": "earth",
       "name": "Earth",
-      "open": true
+      "open": true,
+      "layer": 3
     },
     {
       "id": "mars",
       "name": "Mars",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "moon",
       "name": "Moon",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "saturn",
       "name": "Saturn",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "maldek",
       "name": "the Maldek Belt",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "venus",
       "name": "Venus",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "pleiades",
       "name": "the Pleiades",
-      "open": false
+      "open": false,
+      "layer": 5
     },
     {
       "id": "sirius",
       "name": "Sirius",
-      "open": false
+      "open": false,
+      "layer": 5
     },
     {
       "id": "orion",
       "name": "Orion",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "draco",
       "name": "Draco",
-      "open": false
+      "open": false,
+      "layer": 5
     },
     {
       "id": "lyra",
       "name": "Lyra",
-      "open": false
+      "open": false,
+      "layer": 5
     },
     {
       "id": "inner",
       "name": "Inner Earth",
-      "open": false
+      "open": false,
+      "layer": 4
     },
     {
       "id": "nibiru",
       "name": "Nibiru",
-      "open": false
+      "open": false,
+      "layer": 5
     }
   ],
+  "layers": {
+    "3": {
+      "name": "Duality",
+      "tag": "3D · The Lower Dome"
+    },
+    "4": {
+      "name": "Purgatory",
+      "tag": "4D · The Astral Sea"
+    },
+    "5": {
+      "name": "Heaven",
+      "tag": "5D · Beyond the Barrier"
+    }
+  },
   "stages": [
     {
       "id": "E1",
@@ -438,10 +465,14 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth and Mars each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus and the Maldek Belt each hold three trials and a choice between light and shadow",
+      "status": "live"
+    },
+    {
+      "text": "The great map in layers: 3D the lower dome, 4D the astral sea, 5D beyond the barrier",
       "status": "live"
     }
   ],
-  "updated": "2026-12-02T17:47:26.851Z",
-  "version": "2ec257e215"
+  "updated": "2026-12-02T19:13:45.533Z",
+  "version": "e792a930a0"
 }

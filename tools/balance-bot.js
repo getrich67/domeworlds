@@ -198,10 +198,12 @@ function steer(m, mv) {
 }
 
 // one run: { stage, hero, won, t, death1 (when the first death came, if one did), level, kills, hpLow }
-export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0, maxT = 420, dt = 1 / 30, road = 'light' } = {}) {
+export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0, maxT = 420, dt = 1 / 30, road = 'light', mastery = 0 } = {}) {
   const a = window.__dw.app, S = a.save;
-  const keep = { ark: { ...S.ark }, hero: S.hero, heroes: [...S.heroes], autoPick: S.autoPick, autoUlt: S.autoUlt, stars: { ...S.stars }, align: { ...(S.align || {}) } };
+  const keep = { ark: { ...S.ark }, hero: S.hero, heroes: [...S.heroes], autoPick: S.autoPick, autoUlt: S.autoUlt, stars: { ...S.stars }, align: { ...(S.align || {}) }, mastery: { ...(S.mastery || {}) } };
   S.ark = { ...PROFILES[profile] };
+  // (no hero mastery in a measured run, unless asked for, and the run's experience is not kept)
+  S.mastery = mastery ? { [hero]: mastery } : {};
   // (no star's gift in a measured run; in a star's last trial the bot takes the road it is given)
   S.align = {};
   a.botRoad = road;
@@ -249,7 +251,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   const out = { stage, hero, won: !!(m.done && m.done.won), t: Math.round(m.t), death1, cause, level: m.level, kills: m.kills, hpLow: Math.round(hpLow * 100), boss: m.boss ? Math.round((m.boss.hp / m.boss.max) * 100) : null };
   a.input.move = realMove;
   a.ui.hide('results');
-  Object.assign(S, { ark: keep.ark, hero: keep.hero, heroes: keep.heroes, autoPick: keep.autoPick, autoUlt: keep.autoUlt, stars: keep.stars, align: keep.align });
+  Object.assign(S, { ark: keep.ark, hero: keep.hero, heroes: keep.heroes, autoPick: keep.autoPick, autoUlt: keep.autoUlt, stars: keep.stars, align: keep.align, mastery: keep.mastery });
   a.botRoad = null;
   S.ctlSeen = keep.ctlSeen;
   return out;

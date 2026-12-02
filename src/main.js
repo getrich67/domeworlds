@@ -11,6 +11,7 @@ import { UI } from './ui.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import * as Save from './save.js';
+import { masteryOf, masteryLook, runXp, MASTERY } from './power.js';
 import { Cloud } from './cloud.js';
 import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
@@ -18,7 +19,7 @@ import * as Goals from './goals.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine } from './data.js';
 import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
@@ -842,6 +843,16 @@ class App {
     if (firstClear && r.id === LIBERATED_BY.maldek) Tel.ev('free5'); // (and who lay Maldek to rest)
     if (firstClear && r.id === LIBERATED_BY.orion) Tel.ev('free6'); // (and who free Orion)
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
+    // the hero's mastery grows from every run they finish (a free trial run of a locked hero never
+    // gets here, and a run left early does not finish)
+    const hero = this.mission && this.mission.heroDef;
+    let mUp = null;
+    if (hero) {
+      const was = masteryOf(S, hero.id), xp = runXp(r, M);
+      S.mastery = { ...(S.mastery || {}), [hero.id]: ((S.mastery || {})[hero.id] || 0) + xp };
+      const now = masteryOf(S, hero.id), look = masteryLook(now.lv);
+      mUp = { name: hero.name, xp, from: was.lv, to: now.lv, look: look && look[0] > was.lv ? look : null };
+    }
     // a star's last trial won: the road chosen there is kept (the latest, if it is played again)
     const starRoad = r.won && M.inStar && (r.align === 'light' || r.align === 'shadow') ? r.align : null;
     if (starRoad) S.align = { ...(S.align || {}), [M.inStar]: { a: starRoad, at: Date.now() } };
@@ -943,6 +954,14 @@ class App {
     if (daily && daily.streak > 1) badges.push(`🔥 ${daily.streak}-DAY STREAK`);
     // (Ascension opens only on journey stages: not on trials, special stages or hidden ones)
     if (firstClear) badges.push(this.ascOpen(r.id) ? 'FIRST CLEAR · ASCENSION 1 OPENS' : 'FIRST CLEAR');
+    // the hero's mastery: a level reached (and a new look at every fifth), or the experience earned
+    if (mUp && mUp.to > mUp.from) {
+      const n = mUp.to - mUp.from;
+      badges.push(`${mUp.name.toUpperCase()} REACHES MASTERY ${mUp.to} · +${(n * MASTERY.dmg * 100).toFixed(1).replace(/\.0$/, '')}% POWER, +${n * MASTERY.hp} HEALTH`);
+      if (mUp.look) badges.push(`NEW LOOK FOR ${mUp.name.toUpperCase()}: ${mUp.look[1].toUpperCase()}`);
+    } else if (mUp) badges.push(`${mUp.name.toUpperCase()} · MASTERY ${mUp.to} · +${mUp.xp} XP`);
+    // a story stage's lasting gift (the suns' and moons' trials tell theirs as a shard)
+    if (firstClear && M.gift && !M.trial && !M.lum && !M.inStar && !M.special) badges.push('✦ LASTING GIFT · ' + giftLine(M.gift).toUpperCase());
     if (ascUp) badges.push(`ASCENSION ${ascUp} CLEARED${ascUp < ASC_MAX ? ` · ${ascUp + 1} OPENS` : ' · THE PEAK'}`);
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
     if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
@@ -969,6 +988,8 @@ class App {
     if (newDiff) badges.push(newDiff + ' MODE UNLOCKED');
     if (r.won && r.diff) badges.push(['', 'HARD', 'NIGHTMARE'][r.diff] + ' CLEAR');
     r.badges = badges;
+    // the next goals in sight
+    r.nudges = Goals.nudges(S, 2);
     Save.save();
     if (r.won) this.keep.persist(); // progress worth keeping: ask the browser to keep it
     const opts = endless ? {
@@ -1089,15 +1110,14 @@ class App {
       B3: 'Maldek is at rest, and the Remnant sits with the Alliance. On <b>Orion</b>, the Syndicate waits at home',
       O3: 'Orion is free: the gates are shut, and the Syndicate has fallen',
     }[r.id];
+    // a world freed for the first time: back on the map, it is celebrated (ui.freed), with this line
+    const freedWorld = firstClear && Object.keys(LIBERATED_BY).find((w) => LIBERATED_BY[w] === r.id);
+    if (freedWorld) this.freedPending = { world: freedWorld, note: freedNote };
     if (unlocked.length) {
       // (the hero this very stage frees, if several unlock at once)
       const H = unlocked.find((h) => h.unlock && h.unlock.mission === r.id) || unlocked[0];
       setTimeout(() => this.ui.toast(`New hero unlocked: <b>${H.name}, ${H.title}</b>, a ${H.lineage}`, 4), 600);
-      if (firstClear && freedNote && Object.values(LIBERATED_BY).includes(r.id)) setTimeout(() => this.ui.toast(freedNote, 4.5), 4900);
-    } else if (firstClear && LIBERATED_BY.earth === r.id) setTimeout(() => this.ui.toast('Earth is free — the seal on <b>Mars</b> is broken', 4.5), 600);
-    else if (firstClear && LIBERATED_BY.mars === r.id) setTimeout(() => this.ui.toast('Mars is free. On the far side of the <b>Moon</b>, the Greys wake', 4.5), 600);
-    else if (firstClear && LIBERATED_BY.moon === r.id) setTimeout(() => this.ui.toast('The Moon is free. On <b>Venus</b>, the Orion Syndicate holds the cloud cities', 4.5), 600);
-    else if (firstClear && (LIBERATED_BY.venus === r.id || LIBERATED_BY.maldek === r.id || LIBERATED_BY.orion === r.id)) setTimeout(() => this.ui.toast(freedNote, 4.5), 600);
+    } else if (freedWorld) { /* (the map celebrates it, once you are back on it: goOverworld) */ }
     else if (firstClear && MISSIONS[r.id].special) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].hidden) setTimeout(() => this.ui.toast(`✦ <b>${MISSIONS[r.id].name}</b> is cleared. The grid grows brighter.`, 4.5), 600);
@@ -1122,6 +1142,12 @@ class App {
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
     this.ui.showOverworld();
     this.sfx.startPad(65);
+    // a world freed in the run just won: celebrated once the map has settled and its light has risen
+    if (this.freedPending) {
+      const F = this.freedPending;
+      this.freedPending = null;
+      setTimeout(() => this.mode === 'overworld' && this.overworld && this.ui.freed(F), 2300);
+    }
     // open Earth straight away: one tap from PLAY (back inside the dome if that is where you were)
     if (this.insideWorld) {
       // back inside the world you played in

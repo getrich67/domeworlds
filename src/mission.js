@@ -18,6 +18,7 @@ import { Twists } from './twists.js';
 import * as BFX from './bossfx.js';
 import { makeSpecial } from './special.js';
 import * as Vault from './vault.js';
+import { lastingPower, masteryLook } from './power.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
@@ -153,54 +154,13 @@ export class Mission {
     this.boltC = BOLT_C.clone();
     this.lanceC = LANCE_C.clone();
     this.spireC = SPIRE_C.clone();
-    const ark = app.save.ark;
-    this.base = {
-      maxHp: (this.heroDef.hp + ark.hp * 10) * (1 + (this.cpow.hp || 0)),
-      speed: this.heroDef.speed * (1 + (this.cpow.speed || 0)),
-      dmg: (1 + ark.power * 0.06) * (1 + (this.cpow.dmg || 0)),
-      pickR: 3.0 * (1 + ark.magnet * 0.12),
-      stepCd: 1, // (the Light Step's recharge, as a share of the usual: gifts shorten it)
-    };
-    // the luminary shards you have earned stay with you
-    if ((app.save.stars.ES || 0) > 0) this.base.dmg *= 1.1;
-    if ((app.save.stars.EM || 0) > 0) this.base.maxHp += 15;
-    // and the shards of the special places
-    if ((app.save.stars.CS || 0) > 0) this.base.speed *= 1.08;
-    if ((app.save.stars.SH || 0) > 0) this.base.maxHp += 20;
+    // everything the save carries into battle (the Ark, the costume, the shards, the sanctums, the
+    // Stars' gifts, the gifts of the stages won, the hero's mastery): power.js, shared with the card
+    const P = lastingPower(app.save, heroId);
+    this.base = P.base;
+    this.mastery = P.mastery;
     // an ascended form burns brighter: +10% power in its special stage
     if (this.def.form) this.base.dmg *= 1.1;
-    // and so do the gifts of the sanctums you have solved
-    const solved = app.save.solved || [];
-    if (solved.includes('earth:seed')) this.base.pickR *= 1.15;
-    if (solved.includes('earth:well')) this.base.speed *= 1.05;
-    if (solved.includes('mars:pyramid')) this.base.dmg *= 1.05;
-    // and the gifts of the stars whose last trial you have won, by the road chosen in each (added up)
-    let starDmg = 0, starHp = 0, starSpeed = 0, starMag = 0, starStep = 0;
-    for (const w of Object.keys(app.save.align || {})) {
-      if (!STAR[w]) continue;
-      const G = starGift(w, app.save.align[w].a);
-      starDmg += G.dmg || 0;
-      starHp += G.hp || 0;
-      starSpeed += G.speed || 0;
-      starMag += G.magnet || 0;
-      starStep += G.step || 0;
-    }
-    this.base.dmg *= 1 + starDmg;
-    this.base.maxHp *= 1 + starHp;
-    this.base.speed *= 1 + starSpeed;
-    this.base.pickR *= 1 + starMag; // (magnet: how far the light on the ground comes to the hero)
-    this.base.stepCd *= Math.max(0.5, 1 - starStep); // (step: how much sooner the Light Step is ready)
-    // and the small gifts of the suns and moons over the worlds whose trials you have won (Earth's two
-    // are above; the others say theirs in data.js: gift)
-    for (const id in MISSIONS) {
-      const g = MISSIONS[id].gift;
-      if (!g || !((app.save.stars[id] || 0) > 0)) continue;
-      this.base.dmg *= 1 + (g.dmg || 0);
-      this.base.speed *= 1 + (g.speed || 0);
-      this.base.pickR *= 1 + (g.magnet || 0);
-      this.base.stepCd *= 1 - (g.step || 0);
-      this.base.maxHp += g.hpAdd || 0;
-    }
     // (a moon that races: the hero is quicker in it too)
     if (this.def.heroSpeed) this.base.speed *= this.def.heroSpeed;
     // a star's trial: its own rule plays it (astral.js)
@@ -1088,6 +1048,8 @@ export class Mission {
 
   floater(x, y, z, v, crit) {
     if (this.floaters.length > 40) return;
+    // (Settings: damage numbers off hides the hits; a feat's word and the health you lose still show)
+    if (this.app.save.noNums && typeof v !== 'string' && crit !== 'hurt') return;
     if (!crit && Math.random() > (this.app.isMobile ? 0.3 : 0.6)) return;
     this.floaters.push({ x: x + rand(-0.3, 0.3), y, z, text: typeof v === 'string' ? v : (crit === 'hurt' ? '-' : '') + Math.max(1, Math.round(v)), crit, t: 0 }); // (a word, for a feat)
   }
@@ -5211,6 +5173,25 @@ export class Mission {
     }
   }
 
+  makeMasteryLook() {
+    const look = masteryLook((this.mastery || {}).lv || 1);
+    if (!look) return null;
+    const [at, , col] = look;
+    const mat = (o) => new THREE.MeshBasicMaterial({ color: glow(col, 1.25), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const g = new THREE.Group(), ring = new THREE.Group(), arcs = 2 + at / 5;
+    for (let i = 0; i < arcs; i++) ring.add(new THREE.Mesh(new THREE.RingGeometry(1.0, 1.24, 18, 1, (i * TAU) / arcs, ((TAU / arcs) * 0.72)).rotateX(-Math.PI / 2), mat(0.9)));
+    ring.position.y = 0.06;
+    g.add(ring);
+    let halo = null;
+    if (at >= 20) {
+      halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 40), mat(0.85));
+      halo.rotation.x = Math.PI / 2;
+      g.add(halo);
+    }
+    this.scene.add(g);
+    return { g, ring, halo };
+  }
+
   // God Mode: four weapons and four passives, every one at its highest level (evolved counts).
   // A golden aura for the rest of the run, +15% damage, a faster ultimate, and the voice.
   checkGodMode() {
@@ -5782,6 +5763,16 @@ export class Mission {
     this.updateSigil(dt);
     if (H.cheer) H.cheer = Math.min(1, H.cheer + dt * 3);
     Models.animateHero(H, this.clock, P.moving, dt, P.dead, this.blink > 0, P.lean || 0);
+    // the hero's mastery look: from level 5 a ring of light at their feet, cut into more arcs at each
+    // fifth level (bronze, silver, gold), and at 20 a radiant halo too; God Mode's own aura covers it
+    if (this.mLook === undefined) this.mLook = this.makeMasteryLook();
+    if (this.mLook) {
+      const L = this.mLook;
+      L.g.position.set(P.x, 0, P.z);
+      L.g.visible = !P.dead && !this.godAura;
+      L.ring.rotation.y = -this.clock * 0.5;
+      if (L.halo) L.halo.position.y = 2.05 + Math.sin(this.clock * 2.2) * 0.08;
+    }
     if (this.godAura) {
       // the God Mode aura follows the hero: a turning floor ring, a floating halo, a pillar of light
       const A = this.godAura;
@@ -6273,6 +6264,9 @@ export class Mission {
   dispose() {
     if (this.vault) this.vault.dispose();
     if (this.twist && this.twist.dispose) this.twist.dispose();
+    // (a stage left while a Star's Bargain was still offered, by quitting: its card goes with it)
+    const offer = document.getElementById('starOffer');
+    if (offer) offer.classList.remove('on');
     disposeTree(this.scene);
   }
 }

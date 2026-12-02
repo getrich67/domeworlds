@@ -1,7 +1,7 @@
 // The world map: floating worlds under a great glass dome.
 // A small light-ship flies the routes between worlds; the camera chases it.
 import * as THREE from 'three';
-import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY, SKIES, stageOpen } from './data.js';
+import { WORLDS, MISSIONS, FACTIONS, LIBERATED_BY, SKIES, COSMOS, stageOpen } from './data.js';
 import { GateRun, GATE } from './gate.js';
 
 const LAND_REWARD = 120; // crystals for the first landing in each dome
@@ -20,8 +20,9 @@ import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, 
 
 const ROUTES = [
   ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
-  ['mars', 'draco'], ['earth', 'venus'], ['maldek', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
-  ['pleiades', 'sirius'], ['saturn', 'draco'], ['sirius', 'nibiru'], ['lyra', 'nibiru'], ['venus', 'orion'],
+  ['mars', 'draco'], ['earth', 'venus'], ['saturn', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
+  ['pleiades', 'sirius'], ['saturn', 'draco'], ['sirius', 'nibiru'], ['orion', 'nibiru'], ['venus', 'pleiades'],
+  ['draco', 'orion'], ['maldek', 'pleiades'],
 ];
 
 // terrain colours per world: water, shore, land, high ground, peaks, sea level
@@ -887,7 +888,15 @@ export class Overworld {
           // (kept to a shimmer: seen from above, a strong band read as a white slab over the map)
           // (uLight: the light the worlds have won back, 0 to 1: the glass glows brighter and warmer)
           float a = f * (0.17 + uLight * 0.15) + g * (0.025 + uLight * 0.045 + sweep * 0.08 + uFlash * 0.4) + wave * 0.06;
-          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), max(uFlash, uLight * 0.3)) * (0.7 + f * 1.4 + wave * 0.8), a);
+          // the layers of the great map, drawn on the glass where they meet (the dome is squashed to
+          // 0.62 of a sphere, so vP.y * 0.62 is the height in the scene): ember below 3.5, where the
+          // lower dome ends and the astral sea begins; at 6.4, where the stars beyond the barrier begin
+          float hy = vP.y * 0.62;
+          float e1 = exp(-pow((hy - 3.5) * 5.0, 2.0)), e2 = exp(-pow((hy - 6.4) * 5.0, 2.0));
+          float run = 0.75 + 0.25 * sin(lon * 3.0 + uTime * 0.25);
+          // (each line in the colour of the layer it opens: violet into the astral sea, gold beyond)
+          vec3 band = (e1 * vec3(0.55, 0.3, 1.0) + e2 * vec3(1.0, 0.68, 0.22)) * (0.22 + f * 0.6) * run;
+          gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.92, 0.7), max(uFlash, uLight * 0.3)) * (0.7 + f * 1.4 + wave * 0.8) * a + band, 1.0);
         }`,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 36, 0, TAU, 0, Math.PI / 2), this.domeMat);
@@ -1158,7 +1167,7 @@ export class Overworld {
     const O = this.outerWorlds.find((q) => q.di === di && q.wi === wi);
     if (!O) return;
     const away = this.atDome === di;
-    this.app.ui.worldTitle({ name: O.name, tag: OUTER[di].dome + (away ? ' · you are here' : ' · seen from afar'), lore: O.teaser, next: true });
+    this.app.ui.worldTitle({ name: O.name, tag: OUTER[di].dome + (away ? ' · you are here' : ' · seen from afar'), lore: O.teaser, next: true, layer: 5 });
     this.app.ui.openOuterWorld(O, OUTER[di], {
       away, known: this.app.save.landed.includes(di), locked: !this.riftOpen(), charted: this.charted(di), label: this.travelLabel(di),
       onInside: () => this.enterWorld(`outer:${di}:${wi}`), onTravel: () => this.travelTo({ dome: di, world: wi }),
@@ -1711,7 +1720,8 @@ export class Overworld {
     const sealed = !w.open;
     const r = w.r;
     const pal = (PAL[w.id] || PAL.moon).map((c, i) => (i < 5 ? new THREE.Color(c) : c));
-    const seed = w.pos[0] * 3.1 + w.pos[2] * 1.7;
+    // (a world that moved keeps the land it had: its seed is the one its old place gave it)
+    const seed = w.seed ?? w.pos[0] * 3.1 + w.pos[2] * 1.7;
 
     const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
     let moon = null, crown = null;
@@ -2783,6 +2793,8 @@ export class Overworld {
       }
       this.landing = { first, reward: first ? LAND_REWARD : 0 };
       this.enterWorld(`outer:${T.dest}:${T.world}`);
+      // past the dome's glass for the first time: you rise into the last layer
+      setTimeout(() => this.app.mode === 'overworld' && this.app.ui.rise(5), 2600);
     }
   }
 
@@ -3155,7 +3167,7 @@ export class Overworld {
   inspectCore() {
     if (this.atDome !== null || this.trip || this.flight) return;
     this.sel = null;
-    this.app.ui.worldTitle({ name: 'The Central Sun', tag: 'The heart of every light in the dome', lore: 'Every world\'s sun draws its light from it. Inside, light is born.', open: true });
+    this.app.ui.worldTitle({ name: 'The Central Sun', tag: 'The heart of every light in the dome', lore: 'Every world\'s sun draws its light from it. Inside, light is born.', open: true, layer: 5 });
     this.app.ui.openSpecial('CS');
     this.app.sfx.play('rare');
   }
@@ -3251,13 +3263,20 @@ export class Overworld {
     const D = this.outer[i].D;
     const away = this.atDome === i;
     const viaRift = this.atDome === null && i === 0;
-    this.app.ui.worldTitle({ name: D.name, tag: away ? 'You are here · another dome' : 'Another dome · a future chapter', lore: D.sub, next: true });
+    this.app.ui.worldTitle({ name: D.name, tag: away ? 'You are here · another dome' : 'Another dome · a future chapter', lore: D.sub, next: true, layer: 5 });
     this.app.ui.openDome(D, {
       away, viaRift, T: OUTER[i], known: this.app.save.landed.includes(i), locked: !this.riftOpen(), charted: this.charted(i),
       signals: this.app.save.signals.filter((s) => s.startsWith(i + ':')).length,
       onTravel: () => this.travelTo({ dome: i }), onHome: () => this.travelTo({ home: true }),
     });
     this.app.sfx.play('seal');
+  }
+
+  // a world just freed: its shield flashes and a second solar flash carries its light over the dome
+  celebrate(id) {
+    const isl = this.island(id);
+    if (isl && isl.shield) isl.flashT = 0;
+    this.solarT = 0;
   }
 
   // cinematic close-up of a world, with its title card and panel
@@ -3272,6 +3291,9 @@ export class Overworld {
     if (changed) this.inspectYaw = this.findClearYaw(isl);
     if (changed || !this.app.ui.titleShown) this.app.ui.worldTitle(isl.w);
     this.app.ui.openWorld(id);
+    // the first open world of a higher layer of the great map: once the camera has flown in, you rise
+    const d = isl.w.open && (COSMOS[id] || {}).d;
+    if (d > (this.app.save.rose || 3)) setTimeout(() => this.app.mode === 'overworld' && this.sel === id && !this.inWorld && this.app.ui.rise(d), 1500);
     this.app.sfx.play(isl.w.open ? 'rare' : 'seal');
   }
 

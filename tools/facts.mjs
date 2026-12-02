@@ -15,11 +15,13 @@ const ITEMS = [
   { text: 'Accounts: sign in with a passkey or a code sent to your email, no password', status: 'live' },
   { text: 'Daily quests: three a day, each paying rubies', status: 'live' },
   { text: 'Ascension: ten harder levels on every stage you have won', status: 'live' },
-  { text: 'Inside the Star: the stars of Earth and Mars each hold three trials and a choice between light and shadow', status: 'live' },
 ];
 
 // how a world's name reads inside a sentence ("the sealed worlds: Saturn, the Maldek Belt…")
 const READS = { maldek: 'the Maldek Belt', pleiades: 'the Pleiades' };
+
+// "a, b and c"
+const listOf = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
 // what kind of stage each one is, in the roadmap's words
 function kind(m) {
@@ -36,20 +38,26 @@ function kind(m) {
 
 export async function writeFacts(root = ROOT, version = null) {
   const load = (f) => import(pathToFileURL(join(root, 'src', f)).href);
-  const { HEROES, MISSIONS, WORLDS, WEAPONS } = await load('data.js');
+  const { HEROES, MISSIONS, WORLDS, WEAPONS, STAR, COSMOS, DENSITY } = await load('data.js');
   const { OUTER } = await load('outer.js');
 
+  // how far along the road a world opens: Earth 0, then each world one step after the one it opens from
+  const depth = (id) => { const w = WORLDS.find((x) => x.id === id); return w && w.opensAfter ? depth(MISSIONS[w.opensAfter].world) + 1 : 0; };
   const facts = {
     game: 'Domeworlds',
     url: 'https://play.thelightworkers.co.uk/',
     // the worlds of our dome, in the map's order (the hollow realm's peoples, under the sea, are
     // part of Inner Earth and left out). open: reachable from the start
-    worlds: WORLDS.filter((w) => !w.under).map((w) => ({ id: w.id, name: READS[w.id] || w.name, open: !!w.open })),
+    // layer: which layer of the great map it is in (3, 4 or 5: layers says what each is called)
+    worlds: WORLDS.filter((w) => !w.under).map((w) => ({ id: w.id, name: READS[w.id] || w.name, open: !!w.open, layer: (COSMOS[w.id] || {}).d || null })),
+    layers: Object.fromEntries(Object.entries(DENSITY).map(([d, L]) => [d, { name: L.name, tag: L.tag }])),
     stages: Object.values(MISSIONS).map((m) => ({ id: m.id, name: m.name, world: m.world, kind: kind(m) })),
     heroes: Object.values(HEROES).map((h) => ({ id: h.id, name: h.name, title: h.title, lineage: h.lineage || null, legendary: h.tier === 'legend' })),
     weapons: Object.keys(WEAPONS).length,
     domes: OUTER.map((o) => o.dome.replace(/^The /, 'the ')),
-    items: ITEMS,
+    // (the Star line names every world whose star is open, from the data, so it never goes stale)
+    items: [...ITEMS, { text: `Inside the Star: the stars of ${listOf(Object.keys(STAR).sort((a, b) => depth(a) - depth(b)).map((k) => (k === 'moon' ? 'the Moon' : READS[k] || WORLDS.find((w) => w.id === k).name)))} each hold three trials and a choice between light and shadow`, status: 'live' },
+      { text: 'The great map in layers: 3D the lower dome, 4D the astral sea, 5D beyond the barrier', status: 'live' }],
   };
 
   // "updated" moves only when what the game offers changes (not on every release)
