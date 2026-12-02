@@ -1377,6 +1377,8 @@ export class Mission {
   gather() {
     const P = this.player;
     if (this.phase !== 'play' || P.dead || (this.gatherCd || 0) > 0 || this.app.paused || this.cine) return false;
+    // (on the beam into a star the same button leaps)
+    if (this.special && this.special.gather) return this.special.gather();
     this.gatherCd = GATHER_COOLDOWN;
     this.gatherMax = GATHER_COOLDOWN;
     let n = 0;
@@ -6017,7 +6019,7 @@ export class Mission {
     const cam = this.camera, P = this.player, B = this.boss;
     const rdt = this.realDt || 1 / 60;
     // (a star's trial may hold the camera its own way, until the end's own shot)
-    if (this.special && this.special.camera && !(this.cine && this.cine.kind === 'end') && this.special.camera(cam, rdt)) return;
+    if (this.special && this.special.camera && (!(this.cine && this.cine.kind === 'end') || this.special.endCamera) && this.special.camera(cam, rdt)) return;
     // look a little ahead of where the hero is running
     let tgtx = P.x + P.vx * 0.12, tgtz = P.z + P.vz * 0.1;
     // during the boss fight, frame both the hero and the boss

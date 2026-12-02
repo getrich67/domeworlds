@@ -121,7 +121,9 @@ const addSprite = (col, op, size, map = softDot()) => {
 };
 
 // ================================================================ the Ascent
-const ROAD_W = 13, LANE = 5.8, FAR = -78, NEAR = 10;
+// LAT: how fast the hero steers across the beam (the same for every hero: no weapons, no stats here);
+// SPEED: the run, from the foot of the beam to the star; a ring's BOOST; a LEAP's time in the air
+const ROAD_W = 13, LANE = 5.8, FAR = -96, NEAR = 10, LAT = 13, SPEED = [19, 30], BOOST = 1.4, LEAP_T = 0.85, LEAP_CD = 2.2;
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -132,15 +134,35 @@ class Ascent {
     m.arenaRoot.visible = false; // (the beam is the ground here)
     if (m.pool) m.pool.visible = false;
     this.items = [];
-    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16 };
-    this.speed = 15;
+    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22 };
+    this.speed = SPEED[0];
     this.ran = 0;
     this.light = 0;
+    this.vx = 0;
+    this.vz = 0;
+    this.leapT = 0;
+    this.boostT = 0;
+    this.chain = 0;
+    this.chainT = 0;
+    this.fov0 = m.camera.fov;
+    this.jumpLabel = 'LEAP'; // (the Gather button leaps on the beam)
+    this.endCamera = true; // (the Ascent ends in its own shot: running on into the star)
     this.build();
     const P = m.player;
     P.x = 0;
     P.z = 0;
     m.app.ui.banner('THE ASCENT', 'No weapons here: your light is your health · gather it, dodge the shadow', 3, true);
+  }
+
+  // LEAP (the Gather button): up over shards and the low barriers of shadow
+  gather() {
+    const m = this.m;
+    if (this.leapT > 0) return false;
+    this.leapT = LEAP_T;
+    m.gatherCd = m.gatherMax = LEAP_CD;
+    m.particles.burst(m.player.x, 0.3, m.player.z, this.col.getHex(), 16, 4, 0.1, 0.4, 1);
+    m.app.sfx.play('pickup');
+    return true;
   }
 
   build() {
@@ -215,6 +237,12 @@ class Ascent {
     this.ringGeo = new THREE.TorusGeometry(2.2, 0.12, 8, 48);
     this.wallMat = new THREE.MeshBasicMaterial({ color: 0x14060c, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
     this.wallEdge = new THREE.MeshBasicMaterial({ color: glow(SHADOW, 2.2), side: THREE.DoubleSide });
+    this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
+    g.add(this.shade);
+    this.barMat = new THREE.MeshStandardMaterial({ color: NIGHT, roughness: 0.2, metalness: 0.6, emissive: new THREE.Color(SHADOW).multiplyScalar(0.1) });
+    this.barGeo = new THREE.BoxGeometry(ROAD_W, 1.25, 0.35);
+    this.barTopGeo = new THREE.BoxGeometry(ROAD_W, 0.08, 0.42);
+    this.chevGeo = new THREE.ConeGeometry(0.32, 0.5, 3);
   }
 
   spawn(kind) {
@@ -230,7 +258,7 @@ class Ascent {
     } else if (kind === 'shard') {
       it.x = rand(-LANE, LANE);
       // (later on, half of them fall where the hero is: never sit still on the beam)
-      if (Math.random() < 0.15 + 0.3 * this.k()) it.x = clamp(m.player.x + rand(-1, 1), -LANE, LANE);
+      if (Math.random() < 0.25 + 0.35 * this.k()) it.x = clamp(m.player.x + rand(-1, 1), -LANE, LANE);
       const s = new THREE.Mesh(this.shardGeo, this.shardMat);
       s.position.y = 1.1;
       const h = addSprite(new THREE.Color(SHADOW), 0.45, 2.6);
@@ -269,6 +297,21 @@ class Ascent {
         g.add(p);
       }
       g.position.x = 0;
+    } else if (kind === 'bar') {
+      // a low barrier of shadow across the whole beam, light-chevrons over it: leap it
+      const H = 1.25;
+      const w = new THREE.Mesh(this.barGeo, this.barMat);
+      w.position.y = H / 2;
+      const top = new THREE.Mesh(this.barTopGeo, this.wallEdge);
+      top.position.y = H;
+      g.add(w, top);
+      for (let i = -2; i <= 2; i++) {
+        const c = new THREE.Mesh(this.chevGeo, this.moteMat);
+        c.position.set(i * 2.6, H + 0.75, 0);
+        g.add(c);
+      }
+      it.x = 0;
+      it.chevs = g.children.slice(2);
     }
     if (kind !== 'wall') g.position.x = it.x;
     g.position.z = it.z;
@@ -290,7 +333,7 @@ class Ascent {
       this.spawn('mote');
     }
     if ((T.shard -= dt) <= 0) {
-      T.shard = Math.max(0.42, 1.35 - k * 0.9) * rand(0.8, 1.2);
+      T.shard = Math.max(0.34, 1.15 - k * 0.85) * rand(0.8, 1.2);
       this.spawn('shard');
       if (k > 0.5 && Math.random() < 0.35) this.spawn('shard');
     }
@@ -302,29 +345,86 @@ class Ascent {
       T.wall = Math.max(6.5, 12 - k * 6);
       this.spawn('wall');
     }
+    // low barriers to leap (never right on a wall's heels)
+    if (m.t > 18 && (T.bar -= dt) <= 0) {
+      T.bar = Math.max(7, 12 - k * 5) * rand(0.85, 1.15);
+      if (T.wall < 1.6) T.wall += 2;
+      this.spawn('bar');
+    }
   }
 
-  // the hero keeps to the beam
-  pullPlayer(P) {
+  // on the beam the hero steers quicker than they run anywhere else (the same for every hero), and
+  // keeps to it
+  pullPlayer(P, dt) {
+    const m = this.m;
+    if (!(m.dashT > 0) && !P.dead && m.phase === 'play') {
+      P.x -= P.vx * dt;
+      P.z -= P.vz * dt;
+      const mv = m.app.input.move(m);
+      this.vx = damp(this.vx, (mv.x || 0) * LAT, 16, dt);
+      this.vz = damp(this.vz, (mv.z || 0) * 5, 10, dt);
+      P.x += this.vx * dt;
+      P.z += this.vz * dt;
+      P.vx = this.vx;
+      P.vz = this.vz;
+    }
     P.x = clamp(P.x, -LANE, LANE);
     P.z = clamp(P.z, -2.5, 2.5);
   }
 
   update(dt) {
     const m = this.m, P = m.player, k = this.k();
-    this.speed = 15 + k * 7;
-    const run = m.phase === 'play' ? this.speed * dt : this.speed * dt * 0.3;
+    this.boostT = Math.max(0, this.boostT - dt);
+    this.speed = lerp(SPEED[0], SPEED[1], k) * (this.boostT > 0 ? BOOST : 1);
+    // (won, the hero runs on into the star; lost, the beam slows to a stop)
+    const run = m.phase === 'play' || m.phase === 'won' ? this.speed * dt : this.speed * dt * Math.max(0, 0.3 - m.endT * 0.15);
     this.ran += run;
     this.uni.uTime.value = m.clock;
     this.uni.uRun.value = this.ran;
-    // the hero runs up the beam (always running, facing the star, leaning into the steering)
+    // the hero runs up the beam (always running, facing the star, leaning into the steering); a leap
+    // carries them up over the shadow
     if (!P.dead) {
       P.moving = 1;
-      P.yaw = angleLerp(P.yaw, Math.PI - clamp(P.vx * 0.06, -0.35, 0.35), 1 - Math.exp(-10 * dt));
+      P.yaw = angleLerp(P.yaw, Math.PI - clamp(P.vx * 0.04, -0.4, 0.4), 1 - Math.exp(-12 * dt));
+      if (m.hero) m.hero.cheer = 0;
+    }
+    if (this.leapT > 0) {
+      this.leapT = Math.max(0, this.leapT - dt);
+      const q = 1 - this.leapT / LEAP_T;
+      P.y = Math.sin(q * Math.PI) * 3.1;
+      if (this.leapT === 0) {
+        P.y = 0;
+        m.particles.burst(P.x, 0.2, P.z, this.col.getHex(), 12, 3, 0.1, 0.4, 0.5);
+      }
+    }
+    const air = (P.y || 0) > 1.0;
+    // (once the opening card has gone: what the hero can do on the beam)
+    if (!this.hinted && m.t > 3.4) {
+      this.hinted = true;
+      m.app.ui.banner('LEAP · STEP · RUSH', `${m.app.isMobile ? 'LEAP' : 'LEAP (E)'} over shards and barriers · Light Step breaks a shard · rings send you rushing`, 3.2);
+    }
+    // the hero's shadow on the beam (it shows how high a leap is)
+    this.shade.position.set(P.x, 0.04, P.z);
+    this.shade.scale.setScalar(Math.max(0.4, 1 - (P.y || 0) * 0.18));
+    this.shade.material.opacity = 0.5 - (P.y || 0) * 0.08;
+    // a trail of the star's light behind the hero, brighter at speed
+    this.trailT = (this.trailT || 0) - dt;
+    if (this.trailT <= 0 && !P.dead) {
+      this.trailT = this.boostT > 0 ? 0.02 : 0.04;
+      m.particles.burst(P.x + rand(-0.2, 0.2), (P.y || 0) + rand(0.4, 1.4), P.z + 0.5, this.col.getHex(), this.boostT > 0 ? 3 : 1, 0.6, 0.12, 0.45, -2);
+    }
+    // a chain of motes caught one after another
+    this.chainT = Math.max(0, this.chainT - dt);
+    if (this.chainT === 0) this.chain = 0;
+    // the view widens as the run quickens
+    const cam = m.camera, fov = this.fov0 + (this.speed - SPEED[0]) * 0.55 + (this.boostT > 0 ? 3 : 0);
+    if (Math.abs(cam.fov - fov) > 0.05) {
+      cam.fov = damp(cam.fov, fov, 3, dt);
+      cam.updateProjectionMatrix();
     }
     // the light fades as the hero climbs (more toward the top)
     if (m.phase === 'play' && !P.dead) {
-      m.hp -= m.stats.maxHp * (0.021 + 0.012 * k) * dt;
+      m.hp -= m.stats.maxHp * (0.026 + 0.012 * k) * dt;
       if (m.hp <= 0) {
         m.hp = 0;
         m.lastHit = { by: 'The climb', dmg: 0 };
@@ -337,32 +437,53 @@ class Ascent {
       it.g.position.z = it.z;
       if (it.mesh && it.spin) it.mesh.rotation.set(m.clock * it.spin, m.clock * it.spin * 0.7, 0);
       if (it.kind === 'ring') it.mesh.rotation.z = m.clock * 0.8;
+      if (it.chevs) for (let i = 0; i < it.chevs.length; i++) it.chevs[i].position.y = 2.0 + Math.sin(m.clock * 6 + i) * 0.15;
       if (it.hit || m.phase !== 'play' || P.dead) continue;
       const dz = Math.abs(it.z - P.z), dx = Math.abs(it.x - P.x);
-      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1) {
+      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1 && (P.y || 0) < 2) {
         it.hit = true;
         it.g.visible = false;
-        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.03);
+        // a chain of motes, one soon after another, gives more light the longer it runs
+        this.chain++;
+        this.chainT = 1.6;
+        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * (0.03 + Math.min(0.02, this.chain * 0.002)));
         this.light++;
-        m.particles.burst(P.x, 1.2, P.z, this.col.getHex(), 8, 3, 0.1, 0.4, 1);
+        m.particles.burst(P.x, 1.2 + (P.y || 0), P.z, this.col.getHex(), 8, 3, 0.1, 0.4, 1);
         m.app.sfx.play('pickup');
-      } else if (it.kind === 'shard' && dz < 0.9 && dx < 1.15) {
+        if (this.chain >= 5 && this.chain % 5 === 0) {
+          m.app.ui.multikill(`LIGHT CHAIN ×${this.chain}`, null, 1.1);
+          m.rings.spawn(P.x, P.z, 2.6, this.col.getHex(), 0.4);
+        }
+      } else if (it.kind === 'shard' && dz < 0.9 && dx < 1.15 && !air) {
         it.hit = true;
         it.g.visible = false;
         m.particles.burst(it.x, 1.1, P.z, SHADOW, 14, 5, 0.12, 0.5, 2);
         // (a Light Step breaks a shard unharmed)
         if (m.dashT > 0) m.app.sfx.play('zap');
-        else m.damagePlayer(m.stats.maxHp * 0.14, 'A shard of shadow');
+        else {
+          m.damagePlayer(m.stats.maxHp * 0.16, 'A shard of shadow');
+          this.chain = 0;
+        }
       } else if (it.kind === 'ring' && dz < 0.6) {
         it.hit = true;
         if (dx < 1.9) {
+          // a ring of light: light back, and a rush up the beam
           it.g.visible = false;
           m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.1);
           this.light += 3;
+          this.boostT = 2.2;
           m.particles.burst(P.x, 1.8, P.z, this.col.getHex(), 30, 6, 0.12, 0.6, 2);
           m.app.flash(0.15);
           m.app.sfx.play('rare');
+          m.app.ui.multikill('RUSH', null, 0.8);
         }
+      } else if (it.kind === 'bar' && dz < 0.5) {
+        it.hit = true;
+        if (!air && !(m.dashT > 0)) {
+          m.damagePlayer(m.stats.maxHp * 0.18, 'A barrier of shadow');
+          m.shake = Math.max(m.shake, 0.5);
+          this.chain = 0;
+        } else m.particles.burst(P.x, 0.6, P.z, this.col.getHex(), 10, 3, 0.1, 0.4, 1);
       } else if (it.kind === 'wall' && dz < 0.5) {
         it.hit = true;
         if (dx > 1.55 && !(m.dashT > 0)) {
@@ -372,7 +493,7 @@ class Ascent {
       }
     }
     for (const it of this.items) if (it.z > NEAR) it.done = true;
-    if (!this.keep) this.keep = new Set([this.moteGeo, this.shardGeo, this.ringGeo, this.moteMat, this.shardMat, this.ringMat, this.wallMat, this.wallEdge]);
+    if (!this.keep) this.keep = new Set([this.moteGeo, this.shardGeo, this.ringGeo, this.moteMat, this.shardMat, this.ringMat, this.wallMat, this.wallEdge, this.barGeo, this.barTopGeo, this.barMat, this.chevGeo]);
     for (const it of this.items) if (it.done) drop(this.g, it.g, this.keep);
     this.items = this.items.filter((x) => !x.done);
     // the streaks rush past
@@ -390,7 +511,7 @@ class Ascent {
     const near = k * k;
     this.star.position.z = lerp(-150, -60, near);
     this.star.position.y = lerp(9, 5, near);
-    const grow = 1 + near * 2.5 + (this.finale ? this.finale * 6 : 0);
+    const grow = 1 + near * 2.5 + (this.finale ? this.finale * 3.2 : 0);
     this.starCore.scale.setScalar(7 * grow);
     this.starRays.scale.setScalar(30 * grow);
     this.starHalo.scale.setScalar(50 * grow);
@@ -408,10 +529,14 @@ class Ascent {
     const tr = m.app.save.noShake ? 0 : Math.min(1.2, m.shake), amp = tr * tr, tt = m.clock * 24;
     m.shake = Math.max(0, m.shake - dt * 1.8);
     const up = cam.aspect < 0.9;
-    this.cx = damp(this.cx ?? 0, P.x * 0.55, 6, dt);
-    cam.position.set(this.cx + Math.sin(tt) * amp * 0.4, (up ? 4.6 : 3.4) + Math.sin(tt * 1.3) * amp * 0.3, P.z + (up ? 10.5 : 8.5));
+    this.cx = damp(this.cx ?? 0, P.x * 0.8, 8, dt);
+    this.cy = damp(this.cy ?? 0, (P.y || 0) * 0.45, 8, dt);
+    // won: the view rises behind the hero as they run on into the star's light
+    const e = m.phase === 'won' ? Math.min(1, (this.endK = (this.endK || 0) + dt * 0.45)) : 0, ee = e * e * (3 - 2 * e);
+    const sway = Math.sin(m.clock * 9) * 0.04 * (this.speed / SPEED[1]); // (the run's stride, felt in the view)
+    cam.position.set(this.cx + Math.sin(tt) * amp * 0.4, (up ? 4.6 : 3.4) + this.cy + sway + ee * 3 + Math.sin(tt * 1.3) * amp * 0.3, P.z + (up ? 10.5 : 8.5) + ee * 4);
     cam.up.set(0, 1, 0);
-    cam.lookAt(this.cx * 1.2, up ? 1.0 : 1.4, P.z - 14);
+    cam.lookAt(this.cx * 1.05, (up ? 1.0 : 1.4) + this.cy + ee * 4, P.z - 14 - ee * 20);
     return true;
   }
 
@@ -460,6 +585,16 @@ class Ascent {
     }
     mv.x = clamp((best - P.x) * 0.9, -1, 1);
     mv.z = 0;
+    // leap a barrier as it comes, or a shard right ahead that can no longer be stepped round
+    const soon = this.speed * 0.42;
+    for (const it of this.items) {
+      if (it.hit) continue;
+      const ahead = P.z - it.z;
+      if (ahead > 0 && ahead < soon && (it.kind === 'bar' || (it.kind === 'shard' && Math.abs(it.x - P.x) < 1.1 && ahead < soon * 0.6))) {
+        this.m.gather();
+        break;
+      }
+    }
   }
 
   dispose() {

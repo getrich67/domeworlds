@@ -546,7 +546,7 @@ export class UI {
     $('hUlt').style.setProperty('--c', m.heroDef.color);
     $('hDash').style.setProperty('--c', m.heroDef.color);
     $('hDashT').innerHTML = 'STEP' + (this.app.isMobile ? '<small>or 2× tap</small>' : '<small>Shift</small>');
-    $('hJumpT').innerHTML = 'GATHER' + (this.app.isMobile ? '' : '<small>E</small>');
+    $('hJumpT').innerHTML = ((m.special && m.special.jumpLabel) || 'GATHER') + (this.app.isMobile ? '' : '<small>E</small>'); // (on the beam into a star: LEAP)
     $('hJump').style.setProperty('--c', m.heroDef.color);
     $('hUltGlow').style.setProperty('--c', m.heroDef.color);
     $('hUltCue').style.setProperty('--c', m.heroDef.color);

@@ -1142,7 +1142,7 @@ export const MISSIONS = {
   // The star's own rule plays each one (astral.js); no swarm, no level-ups, no weapons in the first two.
   SE1: {
     id: 'SE1', world: 'earth', inStar: 'earth', num: 1, tier: 3, name: 'The Ascent', theme: 'astral', hpMul: 1,
-    brief: 'The light of Earth\'s three relics climbs to its star. Run up the beam after it, with no weapons: your light is your health. Gather it as you go, run through its rings, and keep clear of the shadow falling down the beam.',
+    brief: 'The light of Earth\'s three relics climbs to its star. Run up the beam after it, with no weapons: your light is your health. Gather it as you go, run through its rings for a rush, leap the barriers of shadow, and keep clear of its shards.',
     obj: { type: 'ascent', time: 90 }, goal: 'Run up the beam into the star: gather light, run through the rings, dodge the shadow',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
