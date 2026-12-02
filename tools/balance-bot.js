@@ -58,6 +58,25 @@ function steer(m, mv) {
       fz += (dz / d) * 6;
       if (d < 5.5 && PL.t > PL.warm + PL.dur - 0.4 && !(m.dashCd > 0)) m.dash();
     }
+    // the Magister: out of the circle where it will step through, and out of its gates' lanes
+    const ST = B.act && B.act.type === 'step' ? B.act : null;
+    if (ST && !ST.moved) {
+      const sx = P.x - ST.x, sz = P.z - ST.z, sd = Math.hypot(sx, sz) || 0.1;
+      if (sd < 5) {
+        fx += (sx / sd) * 6;
+        fz += (sz / sd) * 6;
+      }
+    }
+    for (const g of m.gateList || []) {
+      if (g.fired) continue;
+      const ax = Math.sin(g.face), az = Math.cos(g.face), px = P.x - g.x, pz = P.z - g.z;
+      const along = px * ax + pz * az, across = px * az - pz * ax;
+      if (along > -1 && along < 14 && Math.abs(across) < 1.6) {
+        const s = across >= 0 ? 1 : -1;
+        fx += az * s * 5;
+        fz += -ax * s * 5;
+      }
+    }
     // the Broker's Belt: out of its three lanes while they are still red
     const A = B.act && B.act.type === 'belt' ? B.act : null;
     if (A && A.t < A.warm + A.fire) {
@@ -73,6 +92,15 @@ function steer(m, mv) {
           fz += -ax * s * 7;
         }
       }
+    }
+  }
+  // a hunter's snare: keep off it
+  for (const S of m.snares || []) {
+    if (S.sprung) continue;
+    const sx = P.x - S.x, sz = P.z - S.z, sd = Math.hypot(sx, sz) || 0.1;
+    if (sd < 2.2) {
+      fx += (sx / sd) * 3;
+      fz += (sz / sd) * 3;
     }
   }
   // a binders' chain: keep off its line
@@ -164,7 +192,8 @@ function steer(m, mv) {
   let near = 99;
   for (const e of m.enemies) if (!e.dead && !e.under) near = Math.min(near, Math.hypot(e.x - P.x, e.z - P.z));
   const inHaz = m.twists.hazards.some((h) => Math.hypot(P.x - h.x, P.z - h.z) < h.r && h.t > h.delay - 0.35);
-  if ((near < 1.1 || inHaz) && !(m.dashCd > 0)) m.dash();
+  // (held in a snare: a Light Step breaks free)
+  if ((near < 1.1 || inHaz || m.rootT > 0) && !(m.dashCd > 0)) m.dash();
   if (m.pickups.length > 30 && !(m.gatherCd > 0)) m.gather();
 }
 

@@ -59,7 +59,8 @@ const GATE_STYLES = {
   venus: { ring: 'petal', metal: 0xc9973a, trim: 0xfff0c0, node: 0xffe7a0, sw: [0xffc44d, 0xfff8e0], base: 'clouds', stone: 0xf2ead8 },
   pleiades: { ring: 'crystal', metal: 0x3c62d8, trim: 0xbfd2ff, node: 0x9fc4ff, sw: [0x4d7dff, 0xe6f0ff], base: 'stars', stone: 0x5a6aa8 },
   sirius: { ring: 'twin', metal: 0xc6d8e8, trim: 0x7fd6ff, node: 0x7fd6ff, sw: [0x6fd8ff, 0xffffff], base: 'steps', stone: 0x8aa0b8 },
-  orion: { ring: 'arch', metal: 0x2a3270, trim: 0x9aa9f0, node: 0xaab8ff, sw: [0x4d5dff, 0xd8dcff], base: 'steps', stone: 0x3e4680 },
+  // (royal blue, not the Moon's silver-blue)
+  orion: { ring: 'arch', metal: 0x2a3270, trim: 0x9aa9f0, node: 0x5c8cff, sw: [0x4d5dff, 0xd8dcff], base: 'steps', stone: 0x3e4680 },
   draco: { ring: 'spiked', metal: 0x1f2a1f, trim: 0x4f9a46, node: 0x6dff7a, sw: [0x2aff5a, 0xd0ffd8], base: 'spikes', stone: 0x2a3a2a, open: true },
   lyra: { ring: 'lyre', metal: 0x5a3fb0, trim: 0xd9cbff, node: 0xd9cbff, sw: [0x9a6aff, 0xf0e8ff], base: 'steps', stone: 0x5a4a80 },
   nibiru: { ring: 'jagged', metal: 0x2a0a0a, trim: 0xa8452f, node: 0xff4a2a, sw: [0xff2a1a, 0xffc0a0], base: 'rocks', stone: 0x3a1a14, open: true },

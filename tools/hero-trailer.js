@@ -14,7 +14,7 @@
 // aside a little each frame (moving them all at once makes them jump).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function record(hero, stage, { name = hero, test = null, fov = 40, t0 = 40, pc = [0, 2], radius = 6.5 } = {}) {
+export async function record(hero, stage, { name = hero, test = null, fov = 40, t0 = 40, pc = [0, 2], radius = 6.5, frame = 1 } = {}) {
   const a = window.__dw.app;
   const D = await import('/src/data.js');
   a.loop = Object.getPrototypeOf(a).loop.bind(a);
@@ -184,6 +184,10 @@ export async function record(hero, stage, { name = hero, test = null, fov = 40, 
       else if (S.cam === 'burst') { an = yawS + off - 0.6 + k * 0.25; dist = 6.8 - k * 1.2; hgt = 3.2; look = 0.9; }
       else if (S.cam === 'side') { an = yawS + off + Math.PI / 2; dist = 6.6; hgt = 1.3; look = 1.1; }
       else { an = yaw0 + 2.2 + k * 1.1; dist = 4.6 - k * 0.5; hgt = 1.5 + k * 0.5; look = 1.05; }
+      // (a taller hero, like Rigel with his star over his head, needs the camera further back)
+      dist *= frame;
+      hgt *= frame;
+      look *= frame;
       cam.position.set(P.x + Math.sin(an) * dist, hgt, P.z + Math.cos(an) * dist);
       // (ahead: the camera looks past the hero, along the way they run)
       cam.lookAt(P.x - Math.sin(an) * ahead, look, P.z - Math.cos(an) * ahead);

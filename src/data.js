@@ -55,6 +55,16 @@ export const HEROES = {
     unlock: { mission: 'B3', text: 'Free the Maldek Belt' },
     price: 350,
   },
+  // the hero of World VI: freeing Orion frees him
+  rigel: {
+    id: 'rigel', name: 'Rigel', title: 'The Deserter', lineage: 'Orion hunter', color: '#7fa8ff',
+    desc: 'A hunter of the Orion Syndicate who would not hunt worlds. He lays traps of light where he runs and calls lightning down the line; he marks the strongest prey for the kill.',
+    hp: 110, speed: 7.4, start: { arc: 1, mine: 1 },
+    tier: 'legend', trait: { id: 'mark', name: 'Hunter\'s Mark', text: 'Every 6 s he marks the toughest foe near him: it takes 30% more' },
+    ult: 'volley', ultName: 'HUNTER\'S<br>VOLLEY', ultLabel: 'Hunter\'s Volley',
+    unlock: { mission: 'O3', text: 'Free Orion' },
+    price: 400,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -366,6 +376,12 @@ export const ENEMIES = {
   // burns and slows whoever crosses it
   shade: { name: 'Remnant Shade', hp: 16, speed: 3.35, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.07 },
   binder: { name: 'Remnant Binder', hp: 50, speed: 2.0, dmg: 8, xp: 5, r: 0.6, scale: 1.1, cry: 0.2 },
+  // the Orion Syndicate at home: hunters keep their distance and lay snares where the hero is heading
+  // (a snare holds the hero a moment; a Light Step breaks free); rift hounds run in packs out of the
+  // gates' rifts; each star-gate is held open by an anchor (they never move: break them one by one)
+  hunter: { name: 'Syndicate Hunter', hp: 24, speed: 2.9, dmg: 7, xp: 3, r: 0.5, scale: 1.05, cry: 0.12 },
+  hound: { name: 'Rift Hound', hp: 9, speed: 4.5, dmg: 5, xp: 1, r: 0.42, scale: 1, cry: 0.04, pack: 5 },
+  anchor: { name: 'Gate Anchor', hp: 560, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -383,6 +399,7 @@ export const BOSSES = {
   overseer: { name: 'THE OVERSEER', hp: 2200, flying: true, y: 3.2, r: 2.4, sub: 'The mind behind every Grey on the far side' },
   broker: { name: 'THE BROKER', hp: 2350, flying: true, y: 3.0, r: 2.4, sub: 'The Orion Syndicate\'s hand on Venus. Everything has a price' },
   engine: { name: 'THE MOURNING ENGINE', hp: 2450, flying: false, y: 0, r: 2.6, sub: 'The war machine that broke Maldek. It never stopped' },
+  magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
 };
 
 export const THEMES = {
@@ -469,6 +486,14 @@ export const THEMES = {
     ground: [0x4a4256, 0x7c7088], accent: 0xb59bff,
     hemi: [0xb8a8ff, 0x140c1c, 0.95], sun: [0xe8dcff, 1.25], decor: 'shardbelt', pad: 44, void: true,
     meteor: ['SHARDFALL', 'Pieces of the dead world are falling: dodge the red circles'],
+  },
+  // Orion: the Syndicate's docks, plates of indigo metal under the Belt's three blue suns, the towers of
+  // the gate-city round them
+  docks: {
+    sky: 0x04061a, fog: 0x0c1030, fogNear: 34, fogFar: 110,
+    ground: [0x3a4066, 0x5c6490], accent: 0x5c8cff,
+    hemi: [0xb0c4ff, 0x10142c, 1.0], sun: [0xdfe8ff, 1.35], decor: 'docks', pad: 45,
+    meteor: ['CARGO DROP', 'The cranes are dropping their loads: dodge the red circles'],
   },
 };
 
@@ -1026,6 +1051,74 @@ export const MISSIONS = {
       { t: 70, type: 'gemrain' },
     ],
   },
+  // ---- Orion: the home of the Orion Syndicate, its docks and its three star-gates (World VI)
+  O1: {
+    id: 'O1', world: 'orion', num: 1, tier: 8, name: 'The Syndicate Docks', theme: 'docks', hpMul: 1.95, requires: 'B3',
+    brief: 'You freed Venus from the Orion Syndicate. Now take the fight to its home: the docks where it ships what it takes from other worlds. Land, and hold.',
+    obj: { type: 'survive', time: 150, boss: 'mothership', bossName: 'A DRACO TRADE-SHIP', bossHp: 1.0, bossScale: 0.9,
+      bossSub: 'The Syndicate\'s partners have come to collect. Bring it down' },
+    goal: 'Survive 2:30, then bring down the Draco trade-ship',
+    elites: ['hunter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.15, mix: { hunter: 0.25, corsair: 0.3, hound: 0.06, swarmer: 0.39 } },
+      { t: 20, rate: 1.6, mix: { hunter: 0.22, corsair: 0.22, hound: 0.07, spitter: 0.12, drone: 0.17, warden: 0.04, swarmer: 0.16 } },
+      { t: 50, rate: 2.0, mix: { hunter: 0.2, corsair: 0.2, hound: 0.08, spitter: 0.12, exploder: 0.1, drone: 0.18, warden: 0.04, swarmer: 0.08 } },
+      { t: 85, rate: 2.35, mix: { hunter: 0.2, corsair: 0.18, hound: 0.08, spitter: 0.12, exploder: 0.1, guard: 0.1, warden: 0.04, drone: 0.18 } },
+      { t: 120, rate: 2.6, mix: { hunter: 0.18, corsair: 0.18, hound: 0.09, spitter: 0.12, exploder: 0.1, guard: 0.12, warden: 0.04, drone: 0.17 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-10, -26], [12, 26]]],
+    events: [
+      { t: 28, type: 'ring', enemy: 'corsair', count: 20 },
+      { t: 40, type: 'runner' },
+      { t: 55, type: 'meteors' },
+      { t: 70, type: 'pack', enemy: 'hunter', count: 6 },
+      { t: 92, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'hound', count: 20 },
+      { t: 118, type: 'meteors' },
+      { t: 132, type: 'pack', enemy: 'guard', count: 5 },
+    ],
+  },
+  O2: {
+    id: 'O2', world: 'orion', num: 2, tier: 9, name: 'The Three Gates', theme: 'docks', hpMul: 1.95, requires: 'O1',
+    brief: 'Three star-gates carry the Syndicate\'s trade: Alnitak, Alnilam and Mintaka, each held open by an anchor. Break the anchors one by one and the gates shut. Rift hounds pour through while a gate stands open.',
+    obj: { type: 'vents', kind: 'anchor', vents: [[0, 10], [-14, -8], [12, -20]], boss: 'magister', bossName: 'THE MAGISTER\'S ENVOY', bossHp: 0.55, bossScale: 0.8 },
+    goal: 'Break the three gate anchors, then drive off the Magister\'s envoy',
+    start: [0, 26], elites: ['hunter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { hunter: 0.35, corsair: 0.3, drone: 0.15, swarmer: 0.2 } },
+      { t: 25, rate: 1.65, mix: { hunter: 0.32, corsair: 0.22, drone: 0.14, spitter: 0.14, warden: 0.04, swarmer: 0.14 } },
+      { t: 60, rate: 2.1, mix: { hunter: 0.3, corsair: 0.2, drone: 0.14, spitter: 0.14, exploder: 0.08, warden: 0.04, guard: 0.1 } },
+      { t: 100, rate: 2.5, mix: { hunter: 0.28, corsair: 0.18, drone: 0.14, spitter: 0.14, exploder: 0.1, warden: 0.04, guard: 0.12 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'drone', count: 8 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'hunter', count: 18 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'guard', count: 6 },
+    ],
+  },
+  O3: {
+    id: 'O3', world: 'orion', num: 3, tier: 10, name: 'The Magister\'s Court', theme: 'docks', hpMul: 2.1, requires: 'O1',
+    brief: 'In Alnilam, the middle gate-city, the Magister holds court and sets the price of every world the Syndicate takes. Hold the court, then break the Magister, and the Syndicate falls with it.',
+    obj: { type: 'boss', at: 50, boss: 'magister', arrive: 'THE MAGISTER COMES IN', label: 'The Magister' }, goal: 'Hold the court, then break the Magister',
+    mini: { at: 22, kind: 'warlord' }, elites: ['hunter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { hunter: 0.3, corsair: 0.5, hound: 0.08, swarmer: 0.12 } },
+      { t: 20, rate: 2.2, mix: { hunter: 0.26, corsair: 0.36, hound: 0.1, spitter: 0.1, exploder: 0.06, warden: 0.04, guard: 0.08 } },
+      { t: 50, rate: 1.2, mix: { hunter: 0.3, corsair: 0.5, drone: 0.2 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'corsair', count: 22 },
+      { t: 34, type: 'pack', enemy: 'hunter', count: 6 },
+      { t: 40, type: 'runner' },
+      { t: 70, type: 'gemrain' },
+    ],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -1062,7 +1155,12 @@ export const WORLDS = [
   },
   { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [-4, 7.5, -14], r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
-  { id: 'orion', name: 'Orion', color: 0x5b6fd0, land: 0x9aa9f0, pos: [21, 6.2, -9], r: 2.9, lore: 'The hunter\'s belt of gates.' },
+  {
+    id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [21, 6.2, -9], r: 2.9,
+    opensAfter: 'B3', missions: ['O1', 'O2', 'O3'], sites: { O1: [0.66, 1.21], O2: [-0.88, 0.22], O3: [0.1, -0.1] },
+    lore: 'The hunter\'s belt of gates.',
+    teaser: 'The Syndicate\'s docks · three star-gates · the Magister',
+  },
   { id: 'draco', name: 'Draco', color: 0x2e6b33, land: 0x4f9a46, pos: [-21, 6.6, 6], r: 3.4, lore: 'Homeworld of the swarm.' },
   { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [-12, 8.2, -20], r: 2.4, lore: 'Cradle of the first travellers.' },
   {
@@ -1456,13 +1554,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'maldek';
+const NEWEST = 'orion';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -1514,6 +1612,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 4, day: '2026-12-02', items: [
+    { icon: '✦', go: 'world:orion', text: '<b>World VI: Orion.</b> Take the fight to the Orion Syndicate\'s home: its docks, its three star-gates and the Magister, the Broker\'s master. Free the Maldek Belt to reach it.' },
+    { icon: '⊙', text: '<b>New foes.</b> Syndicate Hunters lay snares where you are heading (a Light Step breaks free); Rift Hounds run in packs out of the open gates.' },
+    { icon: '➶', go: 'hero:rigel', text: '<b>Rigel, the Deserter.</b> A Syndicate hunter who would not hunt worlds: he marks the strongest prey, and his volley of light falls on everything near him.' },
+  ] },
   { n: 3, day: '2026-12-02', items: [
     { icon: '☼', go: 'quests', text: '<b>Daily quests.</b> Three small quests every day, each paying rubies, and 5 more for all three. An unfinished one waits for you tomorrow. Find them under Goals.' },
     { icon: '▲', text: '<b>Ascension.</b> Every stage you have won now climbs ten levels higher: each adds a twist, pays more crystals, and pays rubies the first time you win it. Choose the level on the stage\'s card.' },

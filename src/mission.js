@@ -5,6 +5,7 @@ import * as Mars from './mars.js';
 import * as Moon from './moon.js';
 import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
+import * as Orion from './orion.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -16,7 +17,7 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
-const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6, engine: 1.5 };
+const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6, engine: 1.5, magister: 1.5 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const ROSE_R = 7, ROSE_TIME = 4; // Vesper's Rose of Venus: its reach and how long it burns
 const TOWER_FIRST = 18, TOWER_GAP = 6; // the Sentinel towers: when the first wakes, the pause between them
@@ -30,6 +31,17 @@ const CHAIN_DMG = 7, CHAIN_SLOW = 0.65; // a binders' chain: what it burns each 
 // Maldek stages)
 const WAY_EVERY = 10, WAY_MAX = 2;
 const FLEET_N = 5; // Tarn's Remnant Fleet: how many ships answer
+// the Syndicate Hunters' snares: how long one holds the hero (a Light Step breaks free), what it
+// bites, how many lie out at most, how long one lies
+const SNARE_ROOT = 0.6, SNARE_DMG = 5, SNARE_MAX = 4, SNARE_LIFE = 10;
+// Rigel's Hunter's Mark: how often, how long, how far it looks, the extra damage; his volley's arrows
+const MARK_EVERY = 6, MARK_TIME = 4, MARK_R = 14, MARK_MUL = 1.3, VOLLEY_N = 24;
+// what a fixed foe (it never moves) is and does: the foes it calls while awake, its light, its words
+const FIXED = {
+  vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
+  relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
+  anchor: { calls: ['hound', 'hound', 'hunter'], col: 0x5c8cff, spark: 0xdfe8ff, burst: 0x8fb0ff, ring: 0xdfe8ff, y: 4.4, verb: 'BREAK THE ANCHORS', did: 'Broke', thing: 'gate anchors', one: 'A GATE SHUTS', next: 'The next gate opens: break its anchor', all: 'The gates are shut. The Magister sends word…' },
+};
 const TOWER_SHIELD = 0.65; // the damage a hero still takes standing in a tower's light
 const EVENING_R = 14, EVENING_EVERY = 5; // Vesper's Evening Star: how far it looks, how often it falls
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
@@ -321,6 +333,7 @@ export class Mission {
       walker: Moon.walkerGeo(), relay: Moon.relayGeo(),
       corsair: Venus.corsairGeo(), warden: Venus.wardenGeo(),
       shade: Maldek.shadeGeo(), binder: Maldek.binderGeo(),
+      hunter: Orion.hunterGeo(), hound: Orion.houndGeo(), anchor: Orion.anchorGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
@@ -610,6 +623,19 @@ export class Mission {
         return e;
       });
       this.ventsSealed = 0;
+      // Orion's star-gates: each stands behind its anchor, facing the middle; it shuts when the anchor
+      // breaks (see the render)
+      if (O.kind === 'anchor') {
+        this.starGates = this.vents.map((v) => {
+          const d = Math.hypot(v.x, v.z) || 1, gx = v.x + (v.x / d) * 5, gz = v.z + (v.z / d) * 5;
+          const g = Orion.makeStarGate(4.2);
+          g.group.position.set(gx, 0, gz);
+          g.group.rotation.y = Math.atan2(-gx, -gz);
+          sc.add(g.group);
+          this.obstacles.push({ x: gx, z: gz, r: 2.2 });
+          return { g, v, open: 0.35 };
+        });
+      }
     }
     if (O.type === 'run') {
       this.gateIdx = 0;
@@ -735,9 +761,9 @@ export class Mission {
     if (i >= 0) this.obstacles.splice(i, 1);
     this.ventsSealed++;
     const n = this.vents.length;
-    const relay = e.type === 'relay';
-    this.particles.burst(e.x, 2, e.z, relay ? 0x8ff6ff : 0xff9a3a, 60, 12, 0.3, 1, 6);
-    this.rings.spawn(e.x, e.z, 7, relay ? 0xbffaff : 0xffb070, 0.6);
+    const F = FIXED[e.type] || FIXED.vent;
+    this.particles.burst(e.x, 2, e.z, F.burst, 60, 12, 0.3, 1, 6);
+    this.rings.spawn(e.x, e.z, 7, F.ring, 0.6);
     this.shake = Math.max(this.shake, 0.7);
     this.app.flash(0.3);
     this.app.sfx.play('boom');
@@ -748,11 +774,9 @@ export class Mission {
       const g = 1 + this.t / 150;
       next.hp *= g;
       next.maxHp *= g;
-      this.rings.spawn(next.x, next.z, 5, relay ? 0x8ff6ff : 0xff7a1a, 0.8);
-      if (relay) this.app.ui.banner(`RELAY CUT ${this.ventsSealed}/${n}`, 'The next relay powers up', 2.2);
-      else this.app.ui.banner(`VENT SEALED ${this.ventsSealed}/${n}`, 'The next vent wakes higher up the slope', 2.2);
-    } else if (relay) this.app.ui.banner(`ALL ${n} RELAYS CUT`, 'The Overseer turns its mind to you…', 2.2);
-    else this.app.ui.banner(`ALL ${n} VENTS SEALED`, 'The mountain falls silent…', 2.2);
+      this.rings.spawn(next.x, next.z, 5, F.col, 0.8);
+      this.app.ui.banner(`${F.one} ${this.ventsSealed}/${n}`, F.next, 2.2);
+    } else this.app.ui.banner(`ALL ${n} ${F.thing.toUpperCase()} ${F.did.toUpperCase()}`.replace('GATE ANCHORS BROKE', 'GATES SHUT'), F.all, 2.2);
   }
 
   updateRun() {
@@ -968,6 +992,8 @@ export class Mission {
     this.updateFireRings(dt);
     if (this.towers) this.updateTowers(dt);
     if (this.binders) this.updateChain(dt);
+    if (this.snares) this.updateSnares(dt);
+    if (this.volley) this.updateVolley(dt);
     if (this.echoes) this.updateEchoes(dt);
     this.updateBeam(dt);
     for (const c of this.corpses) c.t += dt;
@@ -1070,7 +1096,8 @@ export class Mission {
       return;
     }
     const mv = this.app.input.move(this);
-    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (this.chainSlow > 0 ? CHAIN_SLOW : 1);
+    // (held in a hunter's snare: no running until it lets go, or a Light Step breaks free)
+    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (this.chainSlow > 0 ? CHAIN_SLOW : 1) * (this.rootT > 0 ? 0 : 1);
     if (this.powers.haste > 0 && Math.random() < 0.5) this.particles.burst(P.x - P.vx * 0.04, 0.9, P.z - P.vz * 0.04, 0x7fe8ff, 1, 0.6, 0.1, 0.35, 0.2);
     // snappy: up to speed almost at once and quick to stop (a hint of weight, no slide)
     const steer = Math.hypot(mv.x, mv.z) > 0.05, tx = mv.x * sp, tz = mv.z * sp;
@@ -1369,6 +1396,7 @@ export class Mission {
     this.dashT = DASH_TIME;
     this.dashMax = DASH_COOLDOWN;
     this.dashCd = DASH_COOLDOWN;
+    this.rootT = 0; // (a Light Step breaks a snare's hold)
     this.stepId = (this.stepId || 0) + 1;
     this.ghostT = 0;
     P.invuln = Math.max(P.invuln, DASH_TIME + 0.15);
@@ -2006,6 +2034,7 @@ export class Mission {
     else if (this.heroDef.ult === 'bastion') this.sunBastion();
     else if (this.heroDef.ult === 'rose') this.roseOfVenus();
     else if (this.heroDef.ult === 'fleet') this.remnantFleet();
+    else if (this.heroDef.ult === 'volley') this.huntersVolley();
     else this.solarFlash(false);
     return true;
   }
@@ -2152,6 +2181,83 @@ export class Mission {
     if (!live) this.fleet = null;
   }
 
+  // Rigel's Hunter's Volley: arrows of light fall over two seconds, each on a foe near him (a boss in
+  // reach takes a share of them); each strikes where its foe stands as it lands
+  huntersVolley() {
+    this.src = 'ult';
+    if (!this.arrowFx) this.arrowFx = Orion.makeArrows(this.scene, 32);
+    const P = this.player, B = this.boss;
+    const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < 18 * 18);
+    const bossIn = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 20 * 20;
+    this.volley = [];
+    for (let i = 0; i < VOLLEY_N; i++) {
+      const tgt = bossIn && (i % 4 === 0 || !near.length) ? B : near.length ? near[i % near.length] : null;
+      const x = tgt ? tgt.x : P.x + rand(-8, 8), z = tgt ? tgt.z : P.z + rand(-8, 8);
+      this.volley.push({ tgt, x, z, t: 0, delay: 0.35 + i * 0.07 });
+    }
+    this.app.flash(0.2);
+    this.app.ui.banner('HUNTER\'S VOLLEY', 'Arrows of light fall on your prey', 1.3);
+    this.app.sfx.play('flash');
+  }
+  updateVolley(dt) {
+    const B = this.boss;
+    for (const A of this.volley) {
+      A.t += dt;
+      // (it follows its foe until it lands)
+      if (A.tgt && !A.tgt.dead && A.t < A.delay) {
+        A.x = A.tgt.x;
+        A.z = A.tgt.z;
+      }
+      if (!A.done && A.t >= A.delay) {
+        A.done = true;
+        this.src = 'ult';
+        if (A.tgt === B && B && B.active && !B.dead) this.hitBoss(30);
+        for (const e of this.query(A.x, A.z, 1.6).slice()) if (!e.dead) this.hit(e, 55, 0, 0);
+        this.particles.burst(A.x, 0.4, A.z, Orion.STAR, 8, 4, 0.12, 0.35, 1);
+      }
+    }
+    if (this.arrowFx) this.arrowFx.update(this.volley);
+    if (this.volley.every((A) => A.done)) {
+      this.volley = null;
+      if (this.arrowFx) this.arrowFx.update([]);
+    }
+  }
+
+  // a Syndicate hunter's snare: iron jaws on the ground (four out at most: the oldest goes); a hero who
+  // steps in one is held a moment and bitten (a Light Step breaks free)
+  laySnare(x, z, by) {
+    const rr = Math.hypot(x, z);
+    if (rr > ARENA_R - 2) {
+      x *= (ARENA_R - 2) / rr;
+      z *= (ARENA_R - 2) / rr;
+    }
+    if (this.obstacles.some((o) => dist2(o.x, o.z, x, z) < (o.r + 1) * (o.r + 1))) return;
+    this.snares = this.snares || [];
+    if (this.snares.length >= SNARE_MAX) this.snares.shift();
+    this.snares.push({ x, z, t: 0, sprung: 0 });
+    if (by) this.particles.burst(by.x, 0.6, by.z, Orion.SNARE, 4, 2, 0.1, 0.35, 1);
+  }
+  updateSnares(dt) {
+    const P = this.player;
+    this.rootT = Math.max(0, (this.rootT || 0) - dt);
+    for (const S of this.snares) {
+      S.t += dt;
+      if (S.sprung) {
+        S.sprung += dt;
+        continue;
+      }
+      // (it arms after a moment: long enough to see it land and step aside)
+      if (S.t > 0.6 && !P.dead && this.phase === 'play' && !(P.invuln > 0) && dist2(P.x, P.z, S.x, S.z) < (Orion.SNARE_R + 0.3) ** 2) {
+        S.sprung = 0.001;
+        this.rootT = SNARE_ROOT;
+        this.damagePlayer(SNARE_DMG, 'A hunter\'s snare');
+        this.particles.burst(S.x, 0.4, S.z, Orion.SNARE, 14, 4, 0.12, 0.4, 2);
+        this.app.sfx.play('hit');
+      }
+    }
+    this.snares = this.snares.filter((S) => (S.sprung ? S.sprung < 0.4 : S.t < SNARE_LIFE));
+  }
+
   // the binders' chain: closer than its width to the line between the first two binders, it burns
   // and slows the hero (it only holds while they are near enough to each other, and have arrived)
   updateChain(dt) {
@@ -2250,6 +2356,28 @@ export class Mission {
   updateTrait(dt) {
     if (!this.trait || this.phase !== 'play' || this.player.dead) return;
     const P = this.player;
+    // Rigel's Hunter's Mark: every few seconds he marks the toughest foe near him (a boss in reach
+    // above all); it takes more from everything while marked
+    if (this.trait === 'mark') {
+      if (!this.markFx) this.markFx = Orion.makeMark(this.scene);
+      this.markT = Math.max(0, (this.markT || 0) - dt);
+      if (this.marked && (this.marked.dead || this.markT <= 0)) this.marked = null;
+      this.markCd = (this.markCd ?? 1.5) - dt;
+      if (this.markCd > 0) return;
+      const B = this.boss;
+      let best = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < MARK_R * MARK_R ? B : null;
+      if (!best) for (const e of this.query(P.x, P.z, MARK_R)) if (!e.dead && !e.under && !e.fixed && (!best || e.hp > best.hp)) best = e;
+      if (!best) {
+        this.markCd = 0.5;
+        return;
+      }
+      this.markCd = MARK_EVERY;
+      this.marked = best;
+      this.markT = MARK_TIME;
+      this.rings.spawn(best.x, best.z, 2.2, Orion.SNARE, 0.4);
+      this.app.sfx.play('zap');
+      return;
+    }
     // Tarn's Wayfinder: every few seconds another shard of Maldek joins the ring round him
     if (this.trait === 'wayfinder') {
       if (!this.wayFx) this.wayFx = Maldek.makeWayShards(this.scene, WAY_MAX);
@@ -2594,15 +2722,16 @@ export class Mission {
         // a magma vent: it never moves; awake, it breeds burrowers and spits embers
         if (!e.under && this.phase === 'play') {
           e.shootCd -= dt;
+          const F = FIXED[e.type] || FIXED.vent;
           if (e.shootCd <= 0) {
             e.shootCd = rand(8.5, 11);
-            for (const k of e.type === 'relay' ? ['walker', 'drone'] : ['burrower', 'mantling']) {
+            for (const k of F.calls) {
               const a = rand(0, TAU);
               this.spawn(k, e.x + Math.cos(a) * 2.8, e.z + Math.sin(a) * 2.8);
             }
-            this.particles.burst(e.x, e.type === 'relay' ? 4.2 : 2.4, e.z, e.type === 'relay' ? 0x8ff6ff : 0xff7a1a, 18, 6, 0.18, 0.8, 4);
+            this.particles.burst(e.x, F.y, e.z, F.col, 18, 6, 0.18, 0.8, 4);
           }
-          if (Math.random() < dt * 3) this.particles.burst(e.x + rand(-0.3, 0.3), e.type === 'relay' ? 4.2 : 2.4, e.z + rand(-0.3, 0.3), e.type === 'relay' ? 0xbffaff : 0xff9a3a, 2, 2, 0.1, 0.6, 3);
+          if (Math.random() < dt * 3) this.particles.burst(e.x + rand(-0.3, 0.3), F.y, e.z + rand(-0.3, 0.3), F.spark, 2, 2, 0.1, 0.6, 3);
         }
         continue;
       }
@@ -2751,6 +2880,20 @@ export class Mission {
           }
         }
         e.faded = !!e.fade;
+      } else if (e.type === 'hunter') {
+        // a Syndicate hunter keeps its distance, circling, and now and then lays a snare where the
+        // hero is heading
+        const want = d > 10 ? 1 : d < 7 ? -0.8 : 0;
+        const s = Math.sin(e.phase * 0.3) > 0 ? 1 : -1;
+        ux = dx * want - dz * 0.5 * s;
+        uz = dz * want + dx * 0.5 * s;
+        e.shootCd -= dt;
+        if (e.shootCd <= 0 && d < 16 && this.phase === 'play' && !e.raider) {
+          e.shootCd = rand(6, 8.5);
+          // (where the hero is heading; a hero standing still gets one a few steps off, to see and avoid)
+          const still = Math.hypot(P.vx, P.vz) < 1, a = rand(0, TAU);
+          this.laySnare(still ? P.x + Math.cos(a) * 2.6 : P.x + P.vx * 1.1 + rand(-1, 1), still ? P.z + Math.sin(a) * 2.6 : P.z + P.vz * 1.1 + rand(-1, 1), e);
+        }
       } else if (e.type === 'binder') {
         // a binder keeps its distance and circles the hero, its partner beside it: the chain between
         // them is a fence that turns round the fight
@@ -3003,6 +3146,7 @@ export class Mission {
     let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1);
     if (e.warded) d *= 0.5; // under a Syndicate warden's dome
     if (e.faded) d *= 0.5; // a Remnant shade in its fade
+    if (this.markT > 0 && this.marked === e) d *= MARK_MUL; // Rigel's Hunter's Mark
     if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
@@ -3050,11 +3194,11 @@ export class Mission {
     e.dead = true;
     if (this.special && this.special.onKill) this.special.onKill(e);
     this.note('e', e.type);
-    if ((e.type === 'vent' || e.type === 'relay') && this.phase === 'play') this.ventSealed(e);
+    if (FIXED[e.type] && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
-    const col = e.runner || e.elite ? 0xffc94d : e.type === 'corsair' || e.type === 'warden' ? 0xa898ff : e.type === 'shade' || e.type === 'binder' ? Maldek.GHOST : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
+    const col = e.runner || e.elite ? 0xffc94d : e.type === 'corsair' || e.type === 'warden' ? 0xa898ff : e.type === 'shade' || e.type === 'binder' ? Maldek.GHOST : e.type === 'hunter' || e.type === 'hound' || e.type === 'anchor' ? Orion.RIFT : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
     this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
     if (this.corpses.length < 90 && !e.fixed) {
@@ -3173,7 +3317,7 @@ export class Mission {
     this.app.sfx.announce('boss', mini ? 5 : 8);
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : Models.makeMothership();
+    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : Models.makeMothership();
     if (mini) m.group.scale.setScalar(0.72);
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
@@ -3257,6 +3401,7 @@ export class Mission {
     if (B.kind === 'overseer') return this.updateOverseer(B, dt);
     if (B.kind === 'broker') return this.updateBroker(B, dt);
     if (B.kind === 'engine') return this.updateEngine(B, dt);
+    if (B.kind === 'magister') return this.updateMagister(B, dt);
     B.y = B.hoverY + Math.sin(B.t * 1.3) * 0.3;
     const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
     const want = d > 8.5 ? 1 : d < 5.5 ? -0.6 : 0;
@@ -3785,6 +3930,109 @@ export class Mission {
       B.spawnCd = rage ? 8 : 10;
       for (let i = 0; i < 3; i++) this.spawn('shade', B.x + rand(-3, 3), B.z + rand(-3, 3));
       if (rage) this.spawn('binder', B.x + rand(-2, 2), B.z + rand(-2, 2));
+    }
+  }
+
+  // The Magister: it walks slowly toward the hero, glaive in hand. It opens small gates round the
+  // hero that fire through after a moment (a red lane shows each line first: step out of it); it
+  // steps through a gate to a marked spot in front of or beside the hero and strikes there (a red
+  // circle shows where: never behind, under the buttons on a phone); it scatters snares; it calls
+  // its hunters and hounds.
+  updateMagister(B, dt) {
+    const P = this.player;
+    if (!this.gateMarks) this.gateMarks = Orion.makeGateMarks(this.scene, 6);
+    const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz) || 1;
+    const rage = B.hp < B.max * 0.5;
+    B.y = 0;
+    // its gates round the hero: open, fire through, close
+    this.gateList = this.gateList || [];
+    for (const g of this.gateList) {
+      g.t += dt;
+      g.k = clamp(g.t / 0.3, 0, 1) * (g.t > g.warm + 0.5 ? clamp(1 - (g.t - g.warm - 0.5) / 0.3, 0, 1) : 1);
+      if (!g.fired && g.t >= g.warm) {
+        g.fired = true;
+        for (let k = -1; k <= 1; k++) {
+          const a = g.face + k * 0.1;
+          this.ebullets.push({ x: g.x, z: g.z, vx: Math.sin(a) * 11, vz: Math.cos(a) * 11, dmg: 10, life: 2.4 });
+        }
+        this.app.sfx.play('bossfire');
+      }
+    }
+    this.gateList = this.gateList.filter((g) => g.t < g.warm + 0.8);
+    const S = B.act && B.act.type === 'step' ? B.act : null;
+    if (S) {
+      S.t += dt;
+      if (!S.moved && S.t >= S.warm) {
+        S.moved = true;
+        B.x = S.x;
+        B.z = S.z;
+        if (dist2(P.x, P.z, S.x, S.z) < 3.5 * 3.5) this.damagePlayer(18, B.name);
+        this.rings.spawn(S.x, S.z, 3.5, Orion.BLUE, 0.5);
+        this.particles.burst(S.x, 1.5, S.z, Orion.STAR, 30, 8, 0.2, 0.7, 3);
+        this.shake = Math.max(this.shake, 0.5);
+        this.app.sfx.play('boom');
+      }
+      if (S.t >= S.warm + 0.35) B.act = null;
+      return;
+    }
+    const want = d > 8 ? 1 : d < 5 ? -0.6 : 0, spd = rage ? 2.4 : 1.8;
+    B.x += (dx / d) * want * spd * dt;
+    B.z += (dz / d) * want * spd * dt;
+    B.yaw = angleLerp(B.yaw, Math.atan2(dx, dz), 1 - Math.exp(-3 * dt));
+    const rr = Math.hypot(B.x, B.z);
+    if (rr > ARENA_R - 4) {
+      B.x *= (ARENA_R - 4) / rr;
+      B.z *= (ARENA_R - 4) / rr;
+    }
+    if (this.phase !== 'play' || B.guard > 0) return;
+    // the gates round the hero
+    B.volleyCd -= dt;
+    if (B.volleyCd <= 0) {
+      B.volleyCd = rage ? 3.4 : 4.6;
+      const n = rage ? 4 : 3, a0 = rand(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * TAU, gx = P.x + Math.sin(a) * 7, gz = P.z + Math.cos(a) * 7;
+        const face = Math.atan2(P.x - gx, P.z - gz);
+        this.gateList.push({ x: gx, z: gz, face, t: 0, warm: 1.1, k: 0, fired: false });
+        this.warn.lane(gx, gz, face, 14, 1.4, 1.1);
+      }
+      this.app.sfx.play('alarm');
+    }
+    // stepping through a gate to a spot in front of or beside the hero (the camera looks toward -z
+    // from behind the hero: in front is -z), inside the duel's ring when there is one
+    B.chargeCd -= dt;
+    if (B.chargeCd <= 0) {
+      B.chargeCd = rage ? 6.5 : 9;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      let x = P.x + side * rand(2.5, 4), z = P.z - rand(1, 3);
+      const D = this.duel && this.duel.on ? this.duel : null;
+      if (D) {
+        const ox = x - D.x, oz = z - D.z, od = Math.hypot(ox, oz), lim = D.r - 2.5;
+        if (od > lim) {
+          x = D.x + (ox / od) * lim;
+          z = D.z + (oz / od) * lim;
+        }
+      }
+      B.act = { type: 'step', t: 0, warm: 1.2, x, z, moved: false };
+      this.warn.cone(x, z, 0, 3.5, Math.PI, 1.2);
+      this.app.sfx.play('alarm');
+      return;
+    }
+    // snares round the hero
+    B.slamCd -= dt;
+    if (B.slamCd <= 0) {
+      B.slamCd = rage ? 6 : 8;
+      for (let i = 0; i < 3; i++) {
+        const a = rand(0, TAU), r = rand(2.5, 5);
+        this.laySnare(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, null);
+      }
+    }
+    // it calls its hunters and hounds (none come during a duel: spawn refuses them then)
+    B.spawnCd -= dt;
+    if (B.spawnCd <= 0) {
+      B.spawnCd = rage ? 8 : 10;
+      for (let i = 0; i < 2; i++) this.spawn('hunter', B.x + rand(-3, 3), B.z + rand(-3, 3));
+      for (let i = 0; i < 4; i++) this.spawn('hound', B.x + rand(-3, 3), B.z + rand(-3, 3));
     }
   }
 
@@ -4417,7 +4665,7 @@ export class Mission {
     }
     const crit = Math.random() < this.stats.crit;
     // once its armour is broken the exposed core takes extra damage
-    const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1);
+    const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1);
     B.hp -= d;
     this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + d;
     B.flash = 0.06;
@@ -4949,7 +5197,7 @@ export class Mission {
     if (B && !B.dead) return B.mini ? 'MINI-BOSS · ' + B.name : 'DEFEAT ' + (/^THE /.test(B.name) ? '' : 'THE ') + B.name;
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
-    if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `${o.kind === 'relay' ? 'CUT THE RELAYS' : 'SEAL THE VENTS'}  ${this.ventsSealed}/${this.vents.length}`;
+    if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `${(FIXED[o.kind] || FIXED.vent).verb}  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'towers') {
       if (this.finalSpawned) return 'FINISH IT';
       const T = this.towers.find((t) => t.awake && !t.lit);
@@ -5311,7 +5559,7 @@ export class Mission {
           : { label: `${o.label || 'The mothership'} had not come yet`, v: clamp(this.t / o.at, 0, 1) * 0.3 };
       } else if (o.type === 'vents') {
         const n = this.vents.length;
-        progress = { label: o.kind === 'relay' ? `Cut ${this.ventsSealed} of ${n} relays` : `Sealed ${this.ventsSealed} of ${n} vents`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
+        progress = { label: `${(FIXED[o.kind] || FIXED.vent).did} ${this.ventsSealed} of ${n} ${(FIXED[o.kind] || FIXED.vent).thing}`, v: (this.ventsSealed + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
       } else if (o.type === 'towers') {
         const n = this.towers.length;
         progress = { label: `Relit ${this.towersLit} of ${n} towers`, v: (this.towersLit + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
@@ -5453,6 +5701,24 @@ export class Mission {
       if (!this.chain) this.chain = Maldek.makeChain(this.scene);
       this.chain.update(this.chainOn ? this.binders[0] : null, this.chainOn ? this.binders[1] : null, this.clock);
     }
+    // Orion: the hunters' snares, the star-gates (they shut as their anchors break), Rigel's mark,
+    // the Magister's gates
+    if (this.snares && (this.snares.length || this.snareFx)) {
+      if (!this.snareFx) this.snareFx = Orion.makeSnares(this.scene, SNARE_MAX + 2);
+      this.snareFx.update(this.snares, this.clock);
+    }
+    if (this.starGates) {
+      for (const S of this.starGates) {
+        const want = S.v.dead ? 0 : S.v.under ? 0.35 : 1;
+        S.open += (want - S.open) * Math.min(1, dt * 2);
+        S.g.update(S.open, this.clock);
+      }
+    }
+    if (this.markFx) {
+      const M = this.markT > 0 && this.marked && !this.marked.dead ? this.marked : null;
+      this.markFx.update(!!M, M ? M.x : 0, M ? M.z : 0, M ? (M === this.boss ? M.r * 1.3 : (M.r || 0.5) * 1.8) : 1, this.clock);
+    }
+    if (this.gateMarks) this.gateMarks.update(this.gateList || [], this.clock);
     // the echoes of the second stage, and Tarn's shards and fleet
     if (this.echoes) this.echoFx.update(this.echoes, this.clock);
     if (this.wayFx) this.wayFx.update(this.wayShards || 0, P.x, P.z, this.clock);

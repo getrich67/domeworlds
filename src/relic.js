@@ -11,6 +11,8 @@
 //          star its meetings with the Sun draw in eight years), in rose
 //   Maldek: the broken world, an orb in six pieces drifting apart and back together, over a circle
 //          broken into eight pieces each held to a whole heart, in lavender
+//   Orion: a star-gate with the Belt's three stars in a row inside it, over the Belt and the
+//          hunter's bow, in royal blue
 //   any other world: a long crystal over the Seed of Life, in that world's own colour
 // Sealed, a relic sleeps (dim and slow); open, it wakes in its world's aura; won, its light turns
 // gold; chosen, it turns faster.
@@ -26,6 +28,9 @@ const THEMES = {
   // the Maldek Belt: the broken world, an orb in pieces that drift apart and come back together
   // (its shards still remember), over a circle broken into eight, in lavender
   maldek: { core: 'shards', sigil: 5, aura: 0xb59bff, edge: 0xeee6ff, base: 0x3a3050, metal: 0.55, stone: 0x6a6078, stone2: 0x4a4256 },
+  // Orion: a star-gate, the Belt's three stars in a row inside it, over the Belt and the hunter's
+  // bow, in royal blue
+  orion: { core: 'gate', sigil: 6, aura: 0x5c8cff, edge: 0xe6ecff, base: 0x2a3270, metal: 0.6, stone: 0x6a72a0, stone2: 0x4a5280 },
 };
 export function relicTheme(id, col) {
   if (THEMES[id]) return THEMES[id];
@@ -177,6 +182,19 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 5.5) {
+      // the Belt: three stars in a row on a line, the hunter's bow drawn over them, a ring round all
+      for (int i = -1; i <= 1; i++) {
+        vec2 c = vec2(float(i) * 0.3, -0.02 + float(i) * 0.05);
+        L += ring(length(p - c), 0.07, w) + ring(length(p - c), 0.13, w * 0.6) * 0.6;
+      }
+      L += seg(p, vec2(-0.62, -0.1), vec2(0.62, 0.08), w * 0.7);
+      // the bow: an arc above, its string and an arrow on it
+      float bd = length(p - vec2(0.0, -0.55));
+      L += ring(bd, 0.95, w) * step(0.25, p.y) * step(abs(p.x), 0.62);
+      L += seg(p, vec2(-0.6, 0.18), vec2(0.6, 0.18), w * 0.5) * 0.7;
+      L += seg(p, vec2(0.0, 0.18), vec2(0.0, 0.62), w * 0.6) * 0.8;
+      L += ring(r, 0.72, w) + ring(r, 0.18, w * 0.6) * 0.5;
     } else if (uKind > 4.5) {
       // the broken world: a circle in eight pieces drifting out from a whole heart and back, each
       // held to the heart by a line of light (its shards still remember)
@@ -363,6 +381,17 @@ export function makeRelic(theme, x, z, floorAt) {
     core.add(orb);
     spin.push([orb, 0.22]);
     shardsOf = orb.children;
+  } else if (T.core === 'gate') {
+    // a star-gate standing on its edge, the Belt's three stars in a row inside it
+    const gate = new THREE.Group();
+    gate.add(new THREE.Mesh(withEdges(new THREE.TorusGeometry(3.0, 0.42, 10, 40), false), relicMat));
+    for (let i = -1; i <= 1; i++) {
+      const s = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.5 - Math.abs(i) * 0.08, 0)), relicMat);
+      s.position.set(i * 1.25, i * 0.25, 0);
+      gate.add(s);
+    }
+    core.add(gate);
+    spin.push([gate, 0.3]);
   } else {
     const cr = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(2.4, 0).scale(1, 1.9, 1)), relicMat);
     core.add(cr);

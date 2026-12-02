@@ -8,6 +8,7 @@ import { decorMars, marsGround } from './mars.js';
 import { decorFarside, farsideGround } from './moon.js';
 import { decorCloudcity, cloudcityGround } from './venus.js';
 import { decorShardbelt, shardGround } from './maldek.js';
+import { decorDocks, docksGround } from './orion.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -82,6 +83,8 @@ export function groundDetail(decor) {
         v = cloudcityGround(n, m, x, y, S);
       } else if (decor === 'shardbelt') {
         v = shardGround(n, m, x, y, S);
+      } else if (decor === 'docks') {
+        v = docksGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -1376,8 +1379,124 @@ export function makeTarn(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, staff, lantern, anim } };
 }
 
+// Rigel, the Deserter: a hunter of the Orion Syndicate who would not hunt worlds. A long-coat of
+// midnight blue edged in silver, the hood down over his shoulders, a scarf, the Belt's three stars
+// as a brooch, a quiver of light arrows on his back and a longbow of blue crystal in his hand.
+export function makeRigel(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0x7fa8ff;
+  // (lighter than a hunter's coat would be, so he reads on the dark decks)
+  const C = { coat: P.suit ?? 0x4a5aa8, coat2: 0x34407e, silver: P.gold ?? 0xe0e6f6, plate: P.armor ?? 0xa8b4d8, hair: P.hair ?? 0x2a2438, skin: 0xe8d2c2, boot: 0x2c3150, scarf: 0x8a3a4a };
+  const M = legendMats(glowCol, P.gglow ?? 0xcfe0ff);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12, emissive: 0x1a2040 });
+  M.matte.emissive = new THREE.Color(0x1e2a50);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+  // the torso: a fitted coat over a silver chest-plate, the hood lying on the shoulders, a scarf
+  S.matte.push(paint(place(G.cap(0.14, 0.12, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.coat2));
+  S.matte.push(paint(place(G.cap(0.17, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.74]), C.coat2, C.coat, 1.0, 1.4));
+  S.metal.push(paint(place(G.cap(0.13, 0.14, 6, 14), [0, 1.28, 0.03], [0, 0, 0], [1, 1, 0.66]), C.plate, C.silver, 1.15, 1.4));
+  S.matte.push(paint(place(G.torus(0.15, 0.06, 6, 20), [0, 1.48, -0.02], [Math.PI / 2, 0, 0], [1, 1, 0.9]), C.coat)); // the hood, down
+  S.matte.push(paint(place(G.torus(0.11, 0.045, 6, 18), [0, 1.5, 0.01], [Math.PI / 2, 0, 0]), C.scarf)); // the scarf
+  S.matte.push(paint(place(G.box(0.08, 0.26, 0.03), [0.06, 1.33, 0.13], [0, 0, 0.15]), C.scarf));
+  S.metal.push(paint(place(G.torus(0.16, 0.02, 6, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), C.silver));
+  // the Belt's three stars as a brooch over his heart
+  for (let i = -1; i <= 1; i++) S.light.push(paint(place(G.oct(0.022), [-0.07 + i * 0.035, 1.33 + i * 0.008, 0.115]), 0xffffff));
+  // a pauldron of silver lames on the left, a strap across the chest to the quiver
+  for (let i = 0; i < 2; i++) S.metal.push(paint(place(new THREE.SphereGeometry(0.12 - i * 0.025, 16, 8, 0, TAU, 0, Math.PI / 2), [-(0.25 + i * 0.03), 1.42 - i * 0.05, 0], [0, 0, 0.5 + i * 0.2], [1.1, 0.7, 1]), i ? C.coat2 : C.plate, C.silver, 1.3, 1.5));
+  S.matte.push(paint(place(G.box(0.04, 0.5, 0.02), [0.02, 1.25, 0.115], [0, 0, -0.75]), 0x3a2a2a));
+  // neck, head, short dark hair, eyes of blue light, a thin scar of light on the brow
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.15, 20, 14), [0, 1.69, 0], [0, 0, 0], [0.92, 1.05, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.02, 8, 6), [sx * 0.055, 1.695, 0.142], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffffff));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.158, 20, 12, 0, TAU, 0, Math.PI * 0.45), [0, 1.71, -0.02], [-0.3, 0, 0]), C.hair));
+  S.matte.push(paint(place(G.sphere(0.12, 14, 10), [0, 1.66, -0.07], [0, 0, 0], [1.05, 1.0, 0.9]), C.hair));
+  kit(body, M, S);
+
+  // the coat's tails: plates behind and at the sides, parted at the front
+  const coat = limb(body, 0, 1.02, 0);
+  {
+    const K = { matte: [], light: [] };
+    const plate = (w, len, r0, flare, a, c1, c2) => {
+      const g = new THREE.PlaneGeometry(w, len, 1, 6);
+      g.translate(0, -len / 2, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = -p.getY(i) / len;
+        p.setX(i, p.getX(i) * (1 + k * 0.4));
+        p.setZ(i, r0 + flare * k * k + 0.02 * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      return paint(g, c1, c2, -len, 0);
+    };
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI * 0.36 + (i / 7) * Math.PI * 1.28;
+      K.matte.push(plate(0.16, 0.64, 0.15, 0.16, a, C.coat, C.coat2));
+      K.light.push(paint(place(G.box(0.18, 0.018, 0.018), [Math.sin(a) * 0.38, -0.6, Math.cos(a) * 0.38], [0, a, 0]), 0xcfe0ff));
+    }
+    kit(coat, M, K);
+  }
+  // legs: dark breeches, tall boots with silver cuffs
+  const legL = limb(body, -0.1, 0.92, 0), legR = limb(body, 0.1, 0.92, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.068, 0.36), [0, -0.24, 0]), C.coat2), paint(place(G.cyl(0.07, 0.056, 0.4, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.1, 0.07, 0.22), [0, -0.875, 0.04]), C.boot)],
+      metal: [paint(place(G.torus(0.072, 0.015, 4, 18), [0, -0.47, 0], [Math.PI / 2, 0, 0]), C.silver)],
+      light: [paint(place(G.torus(0.058, 0.008, 4, 18), [0, -0.84, 0.02], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // arms in the coat's sleeves, silver bracers
+  const armL = limb(body, -0.26, 1.4, 0), armR = limb(body, 0.26, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.052, 0.24), [0, -0.18, 0]), C.coat), paint(place(G.sphere(0.048, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [paint(place(G.cyl(0.06, 0.052, 0.16, 12), [0, -0.44, 0]), C.plate, C.silver, -0.52, -0.36)],
+      light: [paint(place(G.torus(0.056, 0.008, 4, 16), [0, -0.5, 0], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // the longbow of blue crystal in his left hand, its string of light
+  const bow = limb(armL, 0, -0.57, 0.04);
+  {
+    const K = { light: [], metal: [] };
+    const arc = new THREE.TorusGeometry(0.62, 0.025, 6, 30, Math.PI * 0.9);
+    K.light.push(paint(place(arc, [-0.45, 0, 0], [0, 0, -Math.PI * 0.45]), 0xffffff));
+    K.light.push(paint(place(G.box(0.006, 1.2, 0.006), [0.13, 0, 0]), 0xffffff));
+    K.metal.push(paint(place(G.cyl(0.03, 0.03, 0.2, 8), [0.16, 0, 0]), C.silver));
+    kit(bow, M, K);
+    bow.rotation.set(0, Math.PI / 2, 0.15);
+  }
+  // the quiver on his back, the light of the arrows in it
+  const quiver = limb(body, 0.1, 1.3, -0.17);
+  kit(quiver, M, {
+    matte: [paint(place(G.cyl(0.06, 0.05, 0.5, 10), [0, -0.05, 0], [0.15, 0, -0.3]), 0x3a2a2a)],
+    light: [0, 1, 2].map((i) => paint(place(G.cyl(0.008, 0.008, 0.25, 4), [-0.04 + i * 0.03, 0.28, 0.01 * i], [0.15, 0, -0.3]), 0xffffff)),
+  });
+  // a halo: the Belt's three stars in a row, turning slowly behind his head
+  const hs = [];
+  for (let i = -1; i <= 1; i++) hs.push(place(G.oct(0.04), [i * 0.16, i * 0.03, 0], [0, 0, 0], [1, 1.4, 1]));
+  hs.push(place(G.torus(0.24, 0.006, 4, 48), [0, 0, 0]));
+  const halo = new THREE.Mesh(fuse(hs.map((g) => paint(g, 0xffffff))), M.halo);
+  halo.position.set(0, 1.9, -0.2);
+  body.add(halo);
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    coat.rotation.x = run * 0.28 + Math.sin(t * 3) * 0.025;
+    halo.rotation.z = t * 0.35;
+    bow.rotation.z = 0.15 + Math.sin(t * 1.4) * 0.04;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, bow, quiver, anim } };
+}
+
 // every hero's model by id
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn };
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the
@@ -1844,6 +1963,7 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'farside') animated.push(decorFarside(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cloudcity') animated.push(decorCloudcity(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'shardbelt') animated.push(decorShardbelt(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'docks') animated.push(decorDocks(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);
