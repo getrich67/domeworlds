@@ -1597,7 +1597,9 @@ export class UI {
   // the layer as a pill on a world's card: tap it to read what the layer is
   layerHTML(w) {
     const d = this.layerOf(w);
-    return d ? `<button class="lchip l${d}" data-layer="${d}" title="${DENSITY[d].tag}">${d}D · ${DENSITY[d].name}</button>` : '';
+    // (the info mark is drawn, not a font character: sharp at any size, on every phone)
+    const info = '<svg class="lchip-i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><circle class="dot" cx="8" cy="4.9" r="1.15"/><path d="M8 7.5v4.1"/></svg>';
+    return d ? `<button class="lchip l${d}" data-layer="${d}" title="${DENSITY[d].tag}">${d}D · ${DENSITY[d].name}${info}</button>` : '';
   }
 
   bindLayer(root) {
@@ -1617,15 +1619,18 @@ export class UI {
       return `<li class="l${k} ${here ? 'here' : ''} ${reached ? 'reached' : ''}"><i></i><span><b>${k}D · ${R.name}</b> ${R.tag.split(' · ')[1]}</span><em>${here ? 'this world' : reached ? 'reached' : 'not yet'}</em></li>`;
     };
     el.innerHTML = `<div class="li-card l${d}">
+      <button class="li-x" aria-label="Close">✕</button>
       <div class="li-head"><b class="li-d">${d}D</b><div><strong>${L.name}</strong><small>${L.tag.split(' · ')[1]}</small></div></div>
       <p>${L.note}</p>
-      <ol class="li-ladder">${[5, 4, 3].map(rung).join('')}</ol>
-      <div class="li-close">Tap anywhere to close</div></div>`;
+      <ol class="li-ladder">${[5, 4, 3].map(rung).join('')}</ol></div>`;
     el.classList.add('on');
     clearTimeout(this.layerTimer);
     const close = () => { clearTimeout(this.layerTimer); el.classList.remove('on'); };
-    this.layerTimer = setTimeout(close, 12000);
-    el.onclick = close;
+    this.layerTimer = setTimeout(close, 15000);
+    // the ✕, or a tap outside the card, closes it (a tap on the card itself leaves it, to read)
+    el.onclick = (e) => {
+      if (e.target.closest('.li-x') || !e.target.closest('.li-card')) close();
+    };
   }
 
   // the first time the player rises into a higher layer (4D, then 5D): a veil of light sweeps up and

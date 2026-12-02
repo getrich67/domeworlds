@@ -1564,7 +1564,6 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .lchip.l5 { --lc: #ffe7a0; --lb: rgba(255, 210, 122, 0.13); --lr: rgba(255, 231, 160, 0.55); }
 .lchip.none { display: none; }
 button.lchip { cursor: pointer; margin: 6px 0 2px; color: var(--lc); background: var(--lb); border-color: var(--lr); -webkit-tap-highlight-color: transparent; }
-button.lchip::after { content: ' ⓘ'; font-size: 11px; letter-spacing: 0; opacity: 0.75; }
 button.lchip:active { transform: scale(0.96); }
 .sheet-head .lchip + p { margin-top: 4px; }
 .owtitle .lchip { background: rgba(2, 6, 16, 0.55); }
@@ -1639,7 +1638,7 @@ details.about > :last-child { margin-bottom: 10px; }
 
 /* the layer card: a tap on a world's layer pill */
 .layerinfo { position: fixed; inset: 0; z-index: 85; display: none; background: rgba(2, 5, 14, 0.62); }
-.layerinfo.on { display: block; animation: liFade 0.2s ease-out both; }
+.layerinfo.on { display: block; pointer-events: auto; animation: liFade 0.2s ease-out both; }
 @keyframes liFade { from { opacity: 0; } }
 @keyframes liIn { from { opacity: 0; transform: translate(-50%, 10px) scale(0.97); } }
 .li-card { position: absolute; left: 50%; top: calc(var(--safe-t) + 76px); transform: translateX(-50%); width: min(92vw, 380px); padding: 16px 18px 12px; border-radius: 20px; text-align: left;
@@ -1668,7 +1667,13 @@ details.about > :last-child { margin-bottom: 10px; }
 .li-ladder li.here i { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 0 12px var(--dc); }
 .li-ladder li em { flex: none; font-style: normal; font-size: 11px; letter-spacing: 0.04em; color: #7f8cab; }
 .li-ladder li.here em { color: var(--dc); font-weight: 700; }
-.li-close { margin-top: 10px; text-align: center; font-size: 11px; color: #6f7c9c; }
+#ui .li-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: #dbe5ff; font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+#ui .li-x:hover { background: rgba(255, 255, 255, 0.12); }
+#ui .li-x:active { transform: scale(0.94); }
+.li-head { padding-right: 44px; }
 @media (min-aspect-ratio: 1001/1000) { .li-card { top: auto; bottom: calc(var(--safe-b) + 120px); left: calc(var(--safe-l) + 28px); transform: none; } @keyframes liIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } } }
 /* (#ui button resets every button's font and colour: the layer pill takes its own back) */
 #ui button.lchip { font-size: 10.5px; font-weight: 800; line-height: 1.6; letter-spacing: 0.2em; color: var(--lc); }
+#ui button.lchip { display: inline-flex; align-items: center; gap: 7px; }
+.lchip-i { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0.9; }
+.lchip-i .dot { fill: currentColor; stroke: none; }
