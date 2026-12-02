@@ -1495,8 +1495,100 @@ export function makeRigel(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, bow, quiver, anim } };
 }
 
+// Vael, the Twin Watcher of Mars' sky: a tall figure in a long robe of rust and dust-grey, a deep hood
+// with two pale eyes of light, a staff topped with a crescent; Phobos and Deimos, two small moons,
+// circle Vael on a tilted orbit (the rust one quick and close, the pale one slow and wide)
+export function makeVael(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xff9a6a;
+  const C = { robe: P.suit ?? 0x8a3e2a, robe2: 0x5a2a1e, grey: P.armor ?? 0x9a9298, trim: P.gold ?? 0xe8d2b8, skin: 0xd8b8a0, boot: 0x3a2622, hood: 0x6a2e20 };
+  const M = legendMats(glowCol, P.gglow ?? 0xffe2c8);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, emissive: 0x2a1008 });
+  M.matte.emissive = new THREE.Color(0x2a1208);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+  // the torso in the robe, a dust-grey stole over the shoulders, a belt of pale cord
+  S.matte.push(paint(place(G.cap(0.15, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.82]), C.robe2));
+  S.matte.push(paint(place(G.cap(0.17, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.76]), C.robe2, C.robe, 1.0, 1.4));
+  S.matte.push(paint(place(G.torus(0.17, 0.07, 6, 20), [0, 1.44, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.grey));
+  S.metal.push(paint(place(G.torus(0.165, 0.018, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.trim));
+  // the two moons, small, as a clasp at the breast
+  S.light.push(paint(place(G.sphere(0.03, 8, 6), [-0.04, 1.32, 0.12]), 0xffffff));
+  S.light.push(paint(place(G.sphere(0.022, 8, 6), [0.035, 1.3, 0.12]), 0xffffff));
+  // neck, head in a deep hood, two pale eyes in its shadow
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.14, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.92, 1.05, 1]), C.skin));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.2, 18, 12, 0, TAU, 0, Math.PI * 0.62), [0, 1.7, -0.03], [-0.25, 0, 0], [1, 1.12, 1.05]), C.hood));
+  S.matte.push(paint(place(G.cone(0.1, 0.22, 8), [0, 1.86, -0.12], [-0.7, 0, 0]), C.hood));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.05, 1.69, 0.13], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffffff));
+  kit(body, M, S);
+  // the robe falls to the boots, wide at the hem
+  const robe = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU, g = new THREE.PlaneGeometry(0.2, 0.74, 1, 5);
+      g.translate(0, -0.37, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.74;
+        p.setX(j, p.getX(j) * (1 + k * 0.5));
+        p.setZ(j, 0.16 + 0.16 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.robe, C.robe2, -0.74, 0));
+      K.light.push(paint(place(G.box(0.2, 0.016, 0.016), [Math.sin(a) * 0.33, -0.7, Math.cos(a) * 0.33], [0, a, 0]), 0xffe2c8));
+    }
+    kit(robe, M, K);
+  }
+  // legs (boots under the robe)
+  const legL = limb(body, -0.09, 0.92, 0), legR = limb(body, 0.09, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.064, 0.36), [0, -0.24, 0]), C.robe2), paint(place(G.cyl(0.066, 0.056, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.1, 0.07, 0.21), [0, -0.875, 0.04]), C.boot)] });
+  // arms in wide sleeves, pale cuffs
+  const armL = limb(body, -0.25, 1.4, 0), armR = limb(body, 0.25, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.06, 0.24), [0, -0.18, 0]), C.robe), paint(place(G.cyl(0.085, 0.06, 0.18, 12), [0, -0.42, 0]), C.robe2), paint(place(G.sphere(0.046, 10, 8), [0, -0.57, 0]), C.skin)],
+      light: [paint(place(G.torus(0.07, 0.008, 4, 16), [0, -0.5, 0], [Math.PI / 2, 0, 0]), 0xffe2c8)],
+    });
+  }
+  // the staff in the right hand, a crescent of light at its head
+  const staff = limb(armR, 0, -0.57, 0.04);
+  kit(staff, M, {
+    metal: [paint(place(G.cyl(0.022, 0.026, 1.5, 8), [0, 0.15, 0]), C.grey, C.trim, -0.6, 0.9)],
+    light: [paint(place(new THREE.TorusGeometry(0.14, 0.018, 6, 24, Math.PI * 1.3), [0, 0.98, 0], [0, 0, Math.PI * 0.85]), 0xffffff)],
+  });
+  staff.rotation.set(0.1, 0, -0.1);
+  // the twin moons on their orbit round Vael
+  const orbit = new THREE.Group();
+  orbit.position.set(0, 1.35, 0);
+  orbit.rotation.set(0.35, 0, 0.2);
+  const phobos = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshLambertMaterial({ color: 0x9a6a58, emissive: 0x3a1408 }));
+  const deimos = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), new THREE.MeshLambertMaterial({ color: 0xd8d2dc, emissive: 0x24202c }));
+  const trail = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.004, 4, 48), M.halo);
+  trail.rotation.x = Math.PI / 2;
+  orbit.add(phobos, deimos, trail);
+  body.add(orbit);
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    robe.rotation.x = run * 0.22 + Math.sin(t * 2.6) * 0.02;
+    phobos.position.set(Math.cos(t * 3.2) * 0.42, 0, Math.sin(t * 3.2) * 0.42);
+    deimos.position.set(Math.cos(-t * 1.3 + 2) * 0.6, Math.sin(t * 1.3) * 0.06, Math.sin(-t * 1.3 + 2) * 0.6);
+    staff.rotation.z = -0.1 + Math.sin(t * 1.2) * 0.04;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: orbit, ring, coat: robe, bow: staff, anim } };
+}
+
 // every hero's model by id
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel };
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

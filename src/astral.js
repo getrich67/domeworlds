@@ -23,6 +23,73 @@ const SOUL = 0xfff1dc; // a lost soul's warm white
 
 const starOf = (m) => STAR[m.def.inStar] || STAR.earth;
 
+// Each star looks like its own world. Along its beam: Earth's tall obelisks of crystal light; Mars' red
+// canyon walls of broken rock. Round the floor of its Bargain: Earth's standing stones; Mars' hive spires.
+const SIDE_LEN = 120;
+function sideDecor(world, col) {
+  const out = [], mars = world === 'mars';
+  const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
+  const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group(), h = mars ? rand(5, 12) : rand(6, 11);
+      if (mars) {
+        // a slab of canyon wall, leaning out, its broken top lit by a thin seam of the far sun
+        const w = rand(3, 6);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, rand(2, 4)), body);
+        slab.position.y = h / 2 - 1;
+        slab.rotation.z = s * rand(0.05, 0.2);
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 0.08, 0.1), edge);
+        seam.position.set(0, h - 1.2, 1.2);
+        g.add(slab, seam);
+      } else {
+        // a four-sided obelisk of dark crystal, its edges and tip of the star's light
+        const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.9, h, 4), body);
+        ob.position.y = h / 2;
+        ob.rotation.y = Math.PI / 4;
+        const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), edge);
+        tip.position.y = h + 0.5;
+        g.add(ob, tip);
+      }
+      g.position.set(s * (ROAD_W / 2 + (mars ? rand(4, 7) : rand(3, 6))), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function ringDecor(world, col) {
+  const g = new THREE.Group(), mars = world === 'mars', n = mars ? 12 : 9;
+  const body = mars ? new THREE.MeshLambertMaterial({ color: 0x4a2a1e, emissive: 0x140604 }) : new THREE.MeshStandardMaterial({ color: 0x20262e, roughness: 0.6, metalness: 0.2 });
+  const lit = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xff8a40 : col, 1.8) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 41 + rand(-1, 1), h = mars ? rand(6, 10) : rand(5, 8);
+    const p = new THREE.Group();
+    if (mars) {
+      // a hive spire: curved segments of chitin, a glowing tip
+      for (let j = 0; j < 4; j++) {
+        const seg = new THREE.Mesh(new THREE.ConeGeometry(1.1 - j * 0.22, h / 3.2, 7), body);
+        seg.position.set(j * 0.35, j * h * 0.24 + h / 6, 0);
+        seg.rotation.z = -0.1 * j;
+        p.add(seg);
+      }
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lit);
+      tip.position.set(1.3, h * 0.92, 0);
+      p.add(tip);
+    } else {
+      // a standing stone, a band of light across it
+      const st = new THREE.Mesh(new THREE.BoxGeometry(1.6, h, 0.9), body);
+      st.position.y = h / 2;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 1.0), lit);
+      band.position.y = h * 0.7;
+      p.add(st, band);
+    }
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    p.rotation.y = -a;
+    g.add(p);
+  }
+  return g;
+}
+
 // take a group (and everything in it) off the scene for good (keep: shared geometries and materials)
 function drop(scene, g, keep = null) {
   if (!g) return;
@@ -240,6 +307,9 @@ class Ascent {
     this.ringGeo = new THREE.TorusGeometry(2.2, 0.12, 8, 48);
     this.wallMat = new THREE.MeshBasicMaterial({ color: 0x14060c, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
     this.wallEdge = new THREE.MeshBasicMaterial({ color: glow(SHADOW, 2.2), side: THREE.DoubleSide });
+    // along the beam, each star's own: Earth's crystal obelisks, Mars' red canyon walls
+    this.side = sideDecor(this.m.def.inStar, col);
+    for (const p of this.side) g.add(p);
     this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
     g.add(this.shade);
     this.barMat = new THREE.MeshStandardMaterial({ color: NIGHT, roughness: 0.2, metalness: 0.6, emissive: new THREE.Color(SHADOW).multiplyScalar(0.1) });
@@ -539,6 +609,11 @@ class Ascent {
       a[i * 3 + 2] = s.z;
     }
     this.streakGeo.attributes.position.needsUpdate = true;
+    // the star's own shapes along the beam
+    for (const p of this.side) {
+      p.position.z += run;
+      if (p.position.z > NEAR + 4) p.position.z -= SIDE_LEN;
+    }
     // the star draws near, and at the end floods the view
     const near = k * k;
     this.star.position.z = lerp(-150, -60, near);
@@ -1130,6 +1205,8 @@ class Bargain {
     this.figure.position.set(0, 0, -10);
     this.figure.scale.setScalar(1.3);
     g.add(this.figure);
+    // round the floor, each star's own: Earth's standing stones, Mars' hive spires
+    g.add(ringDecor(this.m.def.inStar, this.S.col));
   }
 
   director(dt) {

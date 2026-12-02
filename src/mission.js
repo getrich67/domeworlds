@@ -7,6 +7,8 @@ import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
 import * as Astral from './astral.js';
+import * as MarsSky from './marssky.js';
+import { makeTwist } from './marssky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -37,6 +39,8 @@ const FLEET_N = 5; // Tarn's Remnant Fleet: how many ships answer
 const SNARE_ROOT = 0.6, SNARE_DMG = 5, SNARE_MAX = 4, SNARE_LIFE = 10;
 // Rigel's Hunter's Mark: how often, how long, how far it looks, the extra damage; his volley's arrows
 const MARK_EVERY = 6, MARK_TIME = 4, MARK_R = 14, MARK_MUL = 1.3, VOLLEY_N = 24;
+// Vael: the twin moons' pulse (every, reach) and Moonfall's reach
+const TWIN_EVERY = 6, TWIN_R = 4, MOON_R = 5;
 // what a fixed foe (it never moves) is and does: the foes it calls while awake, its light, its words
 const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
@@ -361,6 +365,7 @@ export class Mission {
       shade: Maldek.shadeGeo(), binder: Maldek.binderGeo(),
       hunter: Orion.hunterGeo(), hound: Orion.houndGeo(), anchor: Orion.anchorGeo(),
       wraith: Astral.wraithGeo(), umbra: Astral.umbraGeo(),
+      cwisp: MarsSky.cwispGeo(), grunner: MarsSky.grunnerGeo(), dusker: MarsSky.duskerGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
@@ -571,6 +576,8 @@ export class Mission {
     this.buildObjective();
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
+    // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
+    this.twist = makeTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -1008,6 +1015,7 @@ export class Mission {
     if (this.fleet) this.updateFleet(dt);
     this.updateTrait(dt);
     if (this.special) this.special.update(dt);
+    if (this.twist) this.twist.update(dt);
     this.updateShots(dt);
     this.endShots();
     this.updateEBullets(dt);
@@ -1021,6 +1029,7 @@ export class Mission {
     if (this.binders) this.updateChain(dt);
     if (this.snares) this.updateSnares(dt);
     if (this.volley) this.updateVolley(dt);
+    if (this.moonfallList) this.updateMoonfall(dt);
     if (this.echoes) this.updateEchoes(dt);
     this.updateBeam(dt);
     for (const c of this.corpses) c.t += dt;
@@ -1068,7 +1077,7 @@ export class Mission {
   floater(x, y, z, v, crit) {
     if (this.floaters.length > 40) return;
     if (!crit && Math.random() > (this.app.isMobile ? 0.3 : 0.6)) return;
-    this.floaters.push({ x: x + rand(-0.3, 0.3), y, z, text: (crit === 'hurt' ? '-' : '') + Math.max(1, Math.round(v)), crit, t: 0 });
+    this.floaters.push({ x: x + rand(-0.3, 0.3), y, z, text: typeof v === 'string' ? v : (crit === 'hurt' ? '-' : '') + Math.max(1, Math.round(v)), crit, t: 0 }); // (a word, for a feat)
   }
 
   // ---------------------------------------------------------------- spatial grid
@@ -1176,6 +1185,7 @@ export class Mission {
     P.x += P.vx * dt;
     P.z += P.vz * dt;
     if (this.special && this.special.pullPlayer) this.special.pullPlayer(P, dt);
+    if (this.twist && this.twist.pullPlayer) this.twist.pullPlayer(P, dt);
     const r = Math.hypot(P.x, P.z);
     if (r > ARENA_R - 1) {
       P.x *= (ARENA_R - 1) / r;
@@ -1406,6 +1416,7 @@ export class Mission {
     this.particles.burst(P.x, 1.2, P.z, this.heroCol, 26, 3, 0.12, 0.6, 3);
     this.app.sfx.play(n ? 'rare' : 'pickup');
     if (this.special && this.special.onGather) this.special.onGather();
+    if (this.twist && this.twist.onGather) this.twist.onGather();
     return true;
   }
 
@@ -2066,6 +2077,7 @@ export class Mission {
     else if (this.heroDef.ult === 'rose') this.roseOfVenus();
     else if (this.heroDef.ult === 'fleet') this.remnantFleet();
     else if (this.heroDef.ult === 'volley') this.huntersVolley();
+    else if (this.heroDef.ult === 'moonfall') this.moonfall();
     else this.solarFlash(false);
     return true;
   }
@@ -2214,6 +2226,67 @@ export class Mission {
 
   // Rigel's Hunter's Volley: arrows of light fall over two seconds, each on a foe near him (a boss in
   // reach takes a share of them); each strikes where its foe stands as it lands
+  // Vael's Moonfall: Phobos and Deimos fall, one on the boss (or the thickest crowd), one on the next
+  // crowd; a red mark shows each a moment before
+  moonfall() {
+    const P = this.player, T = [], B = this.boss;
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 22 * 22) T.push({ x: B.x, z: B.z });
+    const crowd = (skip) => {
+      let best = null, bn = 0;
+      for (const e of this.enemies) {
+        if (e.dead || dist2(e.x, e.z, P.x, P.z) > 18 * 18 || (skip && dist2(e.x, e.z, skip.x, skip.z) < 7 * 7)) continue;
+        const n = this.query(e.x, e.z, 4).length;
+        if (n > bn) {
+          bn = n;
+          best = e;
+        }
+      }
+      return best ? { x: best.x, z: best.z } : null;
+    };
+    for (let i = T.length; i < 2; i++) T.push(crowd(T[0]) || { x: P.x + Math.cos(i * 2.4) * 6, z: P.z + Math.sin(i * 2.4) * 6 });
+    this.moonfallList = T.map((M, i) => {
+      const big = i === 0, mesh = new THREE.Mesh(new THREE.SphereGeometry(big ? 1.4 : 1.0, 16, 12), new THREE.MeshLambertMaterial({ color: big ? 0x8a6a5a : 0xb8b0b8, emissive: big ? 0x3a1408 : 0x201c28 }));
+      mesh.position.set(M.x, 30, M.z);
+      this.scene.add(mesh);
+      this.warn.cone(M.x, M.z, 0, MOON_R, Math.PI, 1.0 + i * 0.3);
+      return { ...M, t: -i * 0.3, mesh, big };
+    });
+    this.app.ui.banner('MOONFALL', 'Phobos and Deimos fall', 1.2);
+    this.app.sfx.play('alarm');
+  }
+
+  updateMoonfall(dt) {
+    for (const M of this.moonfallList) {
+      M.t += dt;
+      const k = clamp(M.t / 1.0, 0, 1);
+      M.mesh.position.y = 30 * (1 - k * k);
+      M.mesh.rotation.x += dt * 3;
+      if (k > 0 && Math.random() < 0.6) this.particles.burst(M.x, M.mesh.position.y + 1, M.z, M.big ? 0xff9a6a : 0xdcd6e8, 2, 1, 0.14, 0.4, 2);
+      if (k >= 1 && !M.hit) {
+        M.hit = true;
+        this.src = 'ult';
+        for (const e of this.query(M.x, M.z, MOON_R).slice()) {
+          if (e.dead) continue;
+          const dx = e.x - M.x, dz = e.z - M.z, d = Math.hypot(dx, dz) || 1;
+          this.hit(e, (M.big ? 160 : 120) * this.stats.dmg, (dx / d) * 10, (dz / d) * 10);
+        }
+        const B = this.boss;
+        if (B && B.active && !B.dead && dist2(B.x, B.z, M.x, M.z) < (MOON_R + B.r) ** 2) this.hitBoss((M.big ? 140 : 100) * this.stats.dmg);
+        this.src = null;
+        this.rings.spawn(M.x, M.z, MOON_R + 1, 0xff9a6a, 0.6);
+        this.particles.burst(M.x, 1, M.z, M.big ? 0xff9a6a : 0xdcd6e8, 50, 12, 0.22, 0.9, 5);
+        this.shake = Math.max(this.shake, 0.9);
+        this.app.flash(0.3);
+        this.app.sfx.play('boom');
+        this.scene.remove(M.mesh);
+        M.mesh.geometry.dispose();
+        M.mesh.material.dispose();
+      }
+    }
+    this.moonfallList = this.moonfallList.filter((M) => !M.hit);
+    if (!this.moonfallList.length) this.moonfallList = null;
+  }
+
   huntersVolley() {
     this.src = 'ult';
     if (!this.arrowFx) this.arrowFx = Orion.makeArrows(this.scene, 32);
@@ -2387,6 +2460,26 @@ export class Mission {
   updateTrait(dt) {
     if (!this.trait || this.phase !== 'play' || this.player.dead) return;
     const P = this.player;
+    // Vael's Twin Moons: every few seconds the two little moons pulse round Vael, burning and throwing
+    // back every foe close by (a boss in reach takes a little too)
+    if (this.trait === 'twins') {
+      this.twinT = (this.twinT ?? 3) - dt;
+      if (this.twinT > 0) return;
+      this.twinT = TWIN_EVERY;
+      this.src = 'trait';
+      for (const e of this.query(P.x, P.z, TWIN_R).slice()) {
+        if (e.dead || e.fixed) continue;
+        const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+        this.hit(e, 30 * this.stats.dmg, (dx / d) * 8, (dz / d) * 8);
+      }
+      const B = this.boss;
+      if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (TWIN_R + B.r) ** 2) this.hitBoss(16 * this.stats.dmg);
+      this.src = null;
+      this.rings.spawn(P.x, P.z, TWIN_R, 0xff9a6a, 0.45);
+      this.rings.spawn(P.x, P.z, TWIN_R * 0.7, 0xdcd6e8, 0.35);
+      this.app.sfx.play('zap');
+      return;
+    }
     // Rigel's Hunter's Mark: every few seconds he marks the toughest foe near him (a boss in reach
     // above all); it takes more from everything while marked
     if (this.trait === 'mark') {
@@ -2940,7 +3033,7 @@ export class Mission {
         const want = d > 10 ? 1 : d < 7 ? -0.7 : 0;
         ux = dx * want - dz * 0.55;
         uz = dz * want + dx * 0.55;
-      } else if (e.type === 'stalker') {
+      } else if (e.type === 'stalker' || e.type === 'dusker') { // (Deimos' dust-stalkers pounce like the hive's)
         // stalks close, rears up (the wind-up), then pounces through where you stand
         const J = e.leap;
         if (!J) {
@@ -3078,7 +3171,7 @@ export class Mission {
         }
       }
       // brutes wind up (they stop and glow red), then charge in a straight line
-      if (e.type === 'brute' && !e.raider && this.phase === 'play') {
+      if ((e.type === 'brute' || e.type === 'grunner') && !e.raider && this.phase === 'play') { // (Phobos' groove-runners charge like brutes)
         e.chargeCd -= dt;
         if (!e.charge && e.chargeCd <= 0 && d < 12 && d > 3) {
           e.charge = { t: 0, dx, dz };
@@ -3233,6 +3326,7 @@ export class Mission {
     if (e.dead) return;
     e.dead = true;
     if (this.special && this.special.onKill) this.special.onKill(e);
+    if (this.twist && this.twist.onKill) this.twist.onKill(e);
     this.note('e', e.type);
     if (FIXED[e.type] && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
@@ -6143,6 +6237,7 @@ export class Mission {
 
   dispose() {
     if (this.vault) this.vault.dispose();
+    if (this.twist && this.twist.dispose) this.twist.dispose();
     disposeTree(this.scene);
   }
 }

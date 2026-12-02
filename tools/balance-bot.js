@@ -226,7 +226,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   let death1 = null, hpLow = 1, steps = 0, cause = null;
   while (steps++ < maxT / dt) {
     // (a star's trial knows how it is played: its own steering, or the usual when it says so)
-    if (m.phase === 'play' && !(m.special && m.special.botSteer && m.special.botSteer(mv) !== false)) steer(m, mv);
+    if (m.phase === 'play' && !(m.twist && m.twist.botSteer && m.twist.botSteer(mv) !== false) && !(m.special && m.special.botSteer && m.special.botSteer(mv) !== false)) steer(m, mv);
     if (m.phase === 'play') a.paused = false;
     a.update(dt);
     hpLow = Math.min(hpLow, m.hp / m.stats.maxHp);

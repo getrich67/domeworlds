@@ -65,6 +65,15 @@ export const HEROES = {
     unlock: { mission: 'O3', text: 'Free Orion' },
     price: 400,
   },
+  vael: {
+    id: 'vael', name: 'Vael', title: 'The Twin Watcher', lineage: 'Watcher of Mars’ sky', color: '#ff9a6a',
+    desc: 'Born of Mars’ two moons, Phobos and Deimos: a watcher who has kept the red world’s sky since before the hive woke. Two small moons circle Vael, and at a call they fall.',
+    hp: 140, speed: 7.0, start: { halo: 1, wisp: 1 },
+    tier: 'legend', trait: { id: 'twins', name: 'Twin Moons', text: 'Every 6 s the twin moons pulse round Vael: every foe close by is burnt and thrown back' },
+    ult: 'moonfall', ultName: 'MOON<br>FALL', ultLabel: 'Moonfall',
+    unlock: { mission: 'MDE', text: 'Win the trials of Mars’ sun and moons' },
+    price: 400,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -393,6 +402,11 @@ export const ENEMIES = {
   // shadow drives into the floor of the star (the star's own rule sets their health)
   wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
   umbra: { name: 'Shadow Anchor', hp: 300, speed: 0, dmg: 0, xp: 0, r: 1.1, scale: 1, cry: 0 },
+  // Mars' sky: the far sun's coronal wisps (they burst into embers), Phobos' groove-runners (they
+  // charge in straight lines), Deimos' dust-stalkers (they wait in the dust, and pounce)
+  cwisp: { name: 'Coronal Wisp', hp: 16, speed: 2.4, dmg: 6, xp: 2, r: 0.5, scale: 1, cry: 0.08 },
+  grunner: { name: 'Groove Runner', hp: 14, speed: 3.4, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
+  dusker: { name: 'Dust Stalker', hp: 26, speed: 2.7, dmg: 9, xp: 3, r: 0.5, scale: 1, cry: 0.12 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -1191,37 +1205,37 @@ export const MISSIONS = {
   // ---- the suns and moons over Mars: one trial each (lum: which light in its sky), opened once Mars
   // is free; each gives a small gift (gift) in every battle
   MSN: {
-    id: 'MSN', world: 'mars', num: 1, tier: 6, trial: 'sun', lum: ['sun', 0], name: 'The Far Sun', theme: 'plasma_mars', hpMul: 1.6, requires: 'M3',
+    id: 'MSN', world: 'mars', num: 1, tier: 6, trial: 'sun', lum: ['sun', 0], twist: 'farsun', name: 'The Far Sun', theme: 'plasma_mars', hpMul: 1.6, requires: 'M3',
     brief: 'Mars\' sun is small and far, and its light is thin. Inside it the photons are few, far apart and quick to fade: run them down while its flares rake the floor.',
     obj: { type: 'photons', need: 30, near: 10, far: 20, life: 9, par: [140, 190] }, goal: 'Gather 30 of its photons before they fade · ★★★ under 2:20',
     shard: '+6% power in every battle', gift: { dmg: 0.06 }, elites: ['flamer', 'flare'],
     waves: [
-      { t: 0, rate: 1.2, mix: { flare: 0.45, swarmer: 0.35, flamer: 0.2 } },
-      { t: 40, rate: 1.8, mix: { flare: 0.4, swarmer: 0.25, flamer: 0.25, exploder: 0.1 } },
-      { t: 90, rate: 2.3, mix: { flare: 0.4, swarmer: 0.2, flamer: 0.3, exploder: 0.1 } },
+      { t: 0, rate: 1.2, mix: { cwisp: 0.55, swarmer: 0.37, flamer: 0.08 } },
+      { t: 40, rate: 1.8, mix: { cwisp: 0.55, swarmer: 0.23, flamer: 0.12, exploder: 0.1 } },
+      { t: 90, rate: 2.3, mix: { cwisp: 0.55, swarmer: 0.2, flamer: 0.15, exploder: 0.1 } },
     ],
     portals: [], events: [{ t: 50, type: 'gemrain' }],
   },
   MPH: {
-    id: 'MPH', world: 'mars', num: 2, tier: 6, trial: 'moon', lum: ['moon', 0], name: 'Mirror of Phobos', theme: 'moon_phobos', hpMul: 1.6, requires: 'M3',
+    id: 'MPH', world: 'mars', num: 2, tier: 6, trial: 'moon', lum: ['moon', 0], twist: 'phobos', name: 'Mirror of Phobos', theme: 'moon_phobos', hpMul: 1.6, requires: 'MSN',
     brief: 'Phobos races round Mars faster than Mars turns. Inside its mirror everything is quick: you, the swarm, and the reflection waiting for you.',
     obj: { type: 'boss', at: 45, boss: 'shadow', bossHp: 0.7, arrive: 'YOUR SHADOW WAKES IN', label: 'Your Shadow' }, goal: 'Hold out in the racing mirror, then defeat your quick Shadow',
     foeSpeed: 1.3, heroSpeed: 1.15, shard: '+5% move speed in every battle', gift: { speed: 0.05 }, elites: ['stalker', 'brute'],
     waves: [
-      { t: 0, rate: 1.4, mix: { mantling: 0.5, stalker: 0.2, swarmer: 0.3 } },
-      { t: 25, rate: 2.0, mix: { mantling: 0.45, stalker: 0.25, spitter: 0.15, swarmer: 0.15 } },
-      { t: 45, rate: 1.2, mix: { mantling: 0.6, swarmer: 0.4 } },
+      { t: 0, rate: 1.4, mix: { grunner: 0.45, mantling: 0.25, swarmer: 0.3 } },
+      { t: 25, rate: 2.0, mix: { grunner: 0.45, mantling: 0.2, spitter: 0.15, swarmer: 0.2 } },
+      { t: 45, rate: 1.2, mix: { grunner: 0.5, swarmer: 0.5 } },
     ],
     portals: [[[-22, 0], [22, 0]]], events: [],
   },
   MDE: {
-    id: 'MDE', world: 'mars', num: 3, tier: 6, trial: 'moon', lum: ['moon', 1], name: 'Mirror of Deimos', theme: 'moon_deimos', hpMul: 1.6, requires: 'M3',
+    id: 'MDE', world: 'mars', num: 3, tier: 6, trial: 'moon', lum: ['moon', 1], twist: 'deimos', name: 'Mirror of Deimos', theme: 'moon_deimos', hpMul: 1.6, requires: 'MPH',
     brief: 'Deimos is small and slow, and dim. In its mirror your reflection waits twice: once, half-formed, as a warning, and then whole.',
     obj: { type: 'boss', at: 65, boss: 'shadow', bossHp: 0.8, arrive: 'YOUR SHADOW WAKES IN', label: 'Your Shadow' }, goal: 'Break your half-formed reflection, then your whole Shadow',
     mini: { at: 25, kind: 'shadow' }, shard: '+12 health in every battle', gift: { hpAdd: 12 }, elites: ['brute', 'spitter'],
     waves: [
-      { t: 0, rate: 1.3, mix: { mantling: 0.5, spitter: 0.25, swarmer: 0.25 } },
-      { t: 30, rate: 1.9, mix: { mantling: 0.4, spitter: 0.25, burrower: 0.15, swarmer: 0.2 } },
+      { t: 0, rate: 1.3, mix: { mantling: 0.5, dusker: 0.15, swarmer: 0.35 } },
+      { t: 30, rate: 1.9, mix: { mantling: 0.4, dusker: 0.2, spitter: 0.2, swarmer: 0.2 } },
       { t: 65, rate: 1.1, mix: { mantling: 0.6, swarmer: 0.4 } },
     ],
     portals: [[[-22, 0], [22, 0]]], events: [],

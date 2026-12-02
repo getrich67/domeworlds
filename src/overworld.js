@@ -644,6 +644,96 @@ function underGlass(col, solPos, solR) {
   });
 }
 
+// Nibiru's shell: black glass tinted over the world, a hexagonal lattice of crimson veins on it, dark
+// storm bands rolling through, pulses of red racing out from its rift (a jagged crack of light), and a
+// slow heartbeat (Sol's beat quickens it). The same uniforms as every shell (time, flash, beat).
+function nibiruShell(uniforms) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.FrontSide, uniforms,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+    fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
+      // the distance to the nearest edge of a hexagonal cell (flat-topped hexes, side 1)
+      float hexEdge(vec2 p){
+        vec2 s = vec2(1.0, 1.7320508);
+        vec2 a = mod(p, s) - s * 0.5, b = mod(p - s * 0.5, s) - s * 0.5;
+        vec2 g = dot(a, a) < dot(b, b) ? a : b;
+        vec2 q = abs(g);
+        return 0.5 - max(dot(q, s * 0.5), q.x);
+      }
+      void main(){
+        vec3 p = normalize(vP);
+        float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.6);
+        float la = asin(clamp(p.y, -1.0, 1.0)), lo = atan(p.z, p.x);
+        // the lattice, finer toward the poles fading out
+        vec2 hp = vec2(lo * 4.2, la * 4.6);
+        float e = hexEdge(hp);
+        float w = max(fwidth(e) * 1.4, 0.01);
+        float vein = 1.0 - smoothstep(0.0, w, e);
+        float pole = 1.0 - smoothstep(0.82, 0.98, abs(p.y));
+        // the storms: dark bands rolling through the glass, the red of the deep showing between them
+        float storm = fbm(p * 2.6 + vec3(uTime * 0.05, -uTime * 0.03, uTime * 0.04));
+        float deep = smoothstep(0.45, 0.8, fbm(p * 5.0 - vec3(0.0, uTime * 0.06, 0.0)));
+        // the rift: a jagged crack of light round the shell, red pulses racing out from it along the veins
+        float rift = abs(p.y - 0.18 * sin(lo * 3.0 + 1.3) - 0.06 * sin(lo * 11.0) - 0.1);
+        float crack = exp(-pow(rift * 34.0, 2.0));
+        float wave = smoothstep(0.86, 1.0, sin(rift * 26.0 - uTime * 3.2));
+        float beat = 0.75 + 0.25 * pow(0.5 + 0.5 * sin(uTime * 2.4), 6.0) + uBeat * 0.6;
+        float sweep = (1.0 - smoothstep(0.0, 0.25, abs(p.y - (1.0 - uFlash * 2.2)))) * uFlash;
+        vec3 black = vec3(0.025, 0.004, 0.01);
+        vec3 red = vec3(1.0, 0.12, 0.08), hot = vec3(1.0, 0.55, 0.35);
+        float lines = vein * pole * (0.35 + wave * 1.6) * beat;
+        vec3 c = mix(black, red * 0.35, deep * (1.0 - storm) * 0.8) + red * lines * 1.4 + hot * crack * (1.2 + wave) * beat + hot * sweep * 1.5;
+        float a = clamp(0.22 + f * 0.55 + storm * 0.12 + lines * 0.5 + crack * 0.7 + sweep * 0.5, 0.0, 0.92);
+        gl_FragColor = vec4(c, a);
+      }`,
+  });
+}
+
+// Draco's shell: overlapping scales of black-green glass, venom-green light running along their edges,
+// a coil of brighter scales sliding round the shell, and a slit eye that opens slowly and closes again.
+function dracoShell(uniforms) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+    fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main(){
+        vec3 p = normalize(vP);
+        float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.7);
+        float la = asin(clamp(p.y, -1.0, 1.0)), lo = atan(p.z, p.x);
+        // scales: rows of overlapping arcs, each row offset by half a scale
+        vec2 q = vec2(lo * 7.0, la * 9.0);
+        float row = floor(q.y);
+        vec2 c = vec2(fract(q.x + row * 0.5) - 0.5, fract(q.y));
+        float d = length(vec2(c.x, c.y * 1.25));
+        float edge = smoothstep(0.42, 0.5, d) * (1.0 - smoothstep(0.5, 0.56, d));
+        float shade = 1.0 - c.y * 0.7; // each scale darker toward its overlapped edge
+        float pole = 1.0 - smoothstep(0.84, 0.98, abs(p.y));
+        // the coil: a band of brighter scales sliding round the shell
+        float coil = exp(-pow((sin(lo * 2.0 + la * 3.0 - uTime * 0.6) - p.y * 1.6) * 2.2, 2.0));
+        // venom light running along the edges
+        float run = smoothstep(0.8, 1.0, sin(lo * 5.0 - la * 4.0 + uTime * 2.2 + row * 0.7));
+        // the eye: a slit that opens slowly and closes again, on one side of the shell
+        float open = smoothstep(0.0, 1.0, sin(uTime * 0.35) * 0.5 + 0.5);
+        vec2 e = vec2(lo - 0.6, la - 0.05);
+        float eye = 1.0 - smoothstep(0.0, 0.03 + open * 0.07, abs(e.x) * 3.2) ;
+        eye *= 1.0 - smoothstep(0.18, 0.26, abs(e.y));
+        float lid = smoothstep(0.32, 0.2, length(vec2(e.x * 1.6, e.y)));
+        float beat = 0.8 + 0.2 * sin(uTime * 1.4) + uBeat * 0.6;
+        float sweep = (1.0 - smoothstep(0.0, 0.25, abs(p.y - (1.0 - uFlash * 2.2)))) * uFlash;
+        vec3 dark = vec3(0.01, 0.035, 0.02), scale = vec3(0.04, 0.14, 0.06), venom = vec3(0.35, 1.0, 0.45), gold = vec3(1.0, 0.82, 0.3);
+        vec3 col = mix(dark, scale, shade * (0.4 + coil * 0.6)) + venom * edge * pole * (0.35 + run * 1.2 + coil * 0.8) * beat;
+        col += gold * eye * open * 1.6 + venom * lid * open * 0.25 + venom * sweep * 1.4;
+        float a = clamp(0.24 + f * 0.5 + edge * pole * 0.35 + coil * 0.12 + eye * open * 0.8 + sweep * 0.5, 0.0, 0.92);
+        gl_FragColor = vec4(col, a);
+      }`,
+  });
+}
+
 export class Overworld {
   constructor(app) {
     this.app = app;
@@ -1751,6 +1841,12 @@ export class Overworld {
             }`,
         })
       );
+      // Nibiru, the wanderer: its own shell, black glass over a hexagonal grid of crimson veins; dark
+      // storms roll through it, pulses of red race out from its rift, and it beats like a heart
+      if (w.id === 'nibiru') shield.material = nibiruShell(shield.material.uniforms);
+      // Draco, the coiled one: a shell of black-green scales, venom light along their edges, a coil
+      // sliding round it, and a slit eye that opens now and then
+      if (w.id === 'draco') shield.material = dracoShell(shield.material.uniforms);
       g.add(shield);
     }
 
