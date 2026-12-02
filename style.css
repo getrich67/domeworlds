@@ -1474,3 +1474,41 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 /* Gather's label is longer than the old JUMP: a touch smaller, so it sits inside its ring */
 #hJumpT { font-size: 9.5px; letter-spacing: 0.04em; }
 .touch #hJumpT { font-size: 8.5px; }
+/* Inside the Star: the world card's line, the trials in the star card, and the shadow's offer */
+.starline { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; text-align: left; color: inherit; font: inherit;
+  background: linear-gradient(120deg, rgba(159, 232, 255, 0.12), rgba(10, 16, 40, 0.5)); border: 1px solid rgba(159, 232, 255, 0.28); }
+.starline i { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: rgba(159, 232, 255, 0.16); color: #c8f4ff; text-shadow: 0 0 8px #9fe8ff; }
+.starline div { flex: 1; }
+.starline b { display: block; font-size: 14px; }
+.starline small { font-size: 12px; color: #a9bed8; }
+.starline em { font-style: normal; color: #9fe8ff; font-size: 18px; }
+.starline.open { cursor: pointer; border-color: rgba(159, 232, 255, 0.6); box-shadow: 0 0 18px rgba(159, 232, 255, 0.18); }
+.starline.open:hover { transform: translateY(-1px); }
+.starline.light { border-color: rgba(255, 255, 255, 0.7); }
+.starline.shadow { border-color: rgba(255, 42, 72, 0.6); box-shadow: 0 0 18px rgba(255, 42, 72, 0.18); }
+.starcard .starin { width: 100%; margin-top: 12px; }
+.starcard.inside { background: linear-gradient(160deg, rgba(159, 232, 255, 0.16), rgba(8, 10, 30, 0.7) 50%); }
+.starcard .sbrief { min-height: 3.2em; }
+.pstage.trialrow.sel { border-color: rgba(159, 232, 255, 0.9); box-shadow: 0 0 14px rgba(159, 232, 255, 0.25); }
+.pstage.trialrow i { font-size: 11px; letter-spacing: 0.02em; }
+.fact.light { border-color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.08); }
+.fact.shadow { border-color: rgba(255, 42, 72, 0.55); background: rgba(255, 42, 72, 0.08); }
+.fact.shadow small { color: #ff8a9c; }
+.staroffer { position: absolute; inset: 0; z-index: 60; display: none; place-items: center; padding: 18px; background: radial-gradient(circle at 50% 40%, rgba(40, 6, 16, 0.55), rgba(0, 0, 0, 0.82)); }
+.staroffer.on { display: grid; animation: soIn 0.6s ease-out; }
+@keyframes soIn { from { opacity: 0; } to { opacity: 1; } }
+.so-card { width: min(460px, 100%); padding: 22px 20px 16px; border-radius: 20px; text-align: center; color: #f1e8f0;
+  background: linear-gradient(170deg, rgba(30, 8, 18, 0.95), rgba(6, 4, 12, 0.96)); border: 1px solid rgba(255, 42, 72, 0.45); box-shadow: 0 0 40px rgba(255, 42, 72, 0.25); }
+.so-sub { display: block; font-size: 11px; letter-spacing: 0.24em; color: #ff8a9c; text-transform: uppercase; }
+.so-name { margin: 8px 0 10px; font-size: 26px; letter-spacing: 0.08em; color: #fff; text-shadow: 0 0 18px rgba(255, 42, 72, 0.8); }
+.so-offer { margin: 0 0 16px; font-size: 15px; line-height: 1.5; font-style: italic; color: #e8d8e4; }
+.so-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.so-btn { padding: 12px 10px; border-radius: 14px; font: inherit; color: inherit; cursor: pointer; text-align: center; }
+.so-btn b { display: block; font-size: 15px; letter-spacing: 0.06em; }
+.so-btn small { display: block; margin-top: 4px; font-size: 11.5px; line-height: 1.35; opacity: 0.85; }
+.so-btn.light { background: linear-gradient(170deg, rgba(220, 245, 255, 0.22), rgba(30, 50, 80, 0.4)); border: 1px solid rgba(220, 245, 255, 0.7); }
+.so-btn.shadow { background: linear-gradient(170deg, rgba(255, 42, 72, 0.25), rgba(30, 4, 12, 0.6)); border: 1px solid rgba(255, 42, 72, 0.7); }
+.so-btn:hover { transform: translateY(-1px); }
+.so-note { margin: 12px 0 0; font-size: 11.5px; color: #b8a8b8; }
+@media (max-width: 420px) { .so-btns { grid-template-columns: 1fr; } .so-name { font-size: 22px; } }
+.wlabel.trial b { color: #e8faff; text-shadow: 0 0 10px #9fe8ff; }

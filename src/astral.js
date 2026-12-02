@@ -1,0 +1,1101 @@
+// Inside the Star: the three trials in a world's star (data.js: STAR, and SE1-SE3 for Earth). None
+// plays like a stage: no swarm to burn down, no level-ups. The mission asks its rule every frame, like
+// the special stages (special.js): update, director, check, text, progress, and some hooks of their own.
+//  - The Ascent: the hero runs up the beam of light into the star. No weapons: the hero's light is
+//    their health. It fades as they climb; motes of light and rings of light give it back, shards of
+//    shadow falling down the beam and walls of shadow across it take it away.
+//  - The Memory: the star remembers the world's darkest hour, drained to silver. Lost souls wander it
+//    and its wraiths hunt them. No weapons: the hero gathers the souls into a line behind them and
+//    leads them into the light; a Light Step or Gather breaks the wraiths. Each soul saved gives the
+//    memory some of its colour back.
+//  - The Bargain: the shadow the war left in the world offers its power. Refuse it, and break it on a
+//    floor of light while its dark spreads (the hero is weak in the dark, and it heals there); take
+//    it, and the hero, now of the shadow, faces the world's own light on a floor of dark while the
+//    light spreads. Break the anchors it drives into the floor to push its half back.
+import * as THREE from 'three';
+import { STAR, ENEMIES } from './data.js';
+import { TAU, clamp, rand, lerp, damp, glow, softDot, fmtTime, part, mergeParts, angleLerp } from './util.js';
+
+// the shadow's colour: a crimson edge on black glass (never gold, never a world's own aura)
+export const SHADOW = 0xff2a48;
+const NIGHT = 0x0c0812;
+const SOUL = 0xfff1dc; // a lost soul's warm white
+
+const starOf = (m) => STAR[m.def.inStar] || STAR.earth;
+
+// take a group (and everything in it) off the scene for good (keep: shared geometries and materials)
+function drop(scene, g, keep = null) {
+  if (!g) return;
+  scene.remove(g);
+  g.traverse((o) => {
+    if (o.geometry && !(keep && keep.has(o.geometry))) o.geometry.dispose();
+    if (o.material && !(keep && keep.has(o.material))) o.material.dispose();
+  });
+}
+
+const G = {
+  sphere: (r = 1, w = 12, h = 8) => new THREE.SphereGeometry(r, w, h),
+  cap: (r, l, cs = 3, rs = 8) => new THREE.CapsuleGeometry(r, l, cs, rs),
+  cone: (r, h, s = 6) => new THREE.ConeGeometry(r, h, s),
+  oct: (r) => new THREE.OctahedronGeometry(r, 0),
+  torus: (r, t, rs = 6, ts = 24) => new THREE.TorusGeometry(r, t, rs, ts),
+};
+
+// ---------------------------------------------------------------- foes
+// a Memory Wraith: a tall hooded shadow with no legs, a rag of dark trailing it, two crimson eyes
+export function wraithGeo() {
+  const body = mergeParts([
+    part(G.cone(0.42, 1.5, 8), 0x1a1424, [0, 0.85, 0], [Math.PI, 0, 0]), // the robe, wide at the top
+    part(G.sphere(0.3, 10, 8), 0x120e1a, [0, 1.72, 0.02], [0, 0, 0], [1, 1.15, 1]), // the hood
+    part(G.cone(0.16, 0.6, 5), 0x1a1424, [0.36, 1.25, 0.05], [0, 0, -1.2]), // reaching arms
+    part(G.cone(0.16, 0.6, 5), 0x1a1424, [-0.36, 1.25, 0.05], [0, 0, 1.2]),
+    part(G.cone(0.3, 0.7, 6), 0x0e0a14, [0, 0.4, -0.25], [-1.1, 0, 0]), // the trailing rag
+  ]);
+  const glowGeo = mergeParts([
+    part(G.sphere(0.05, 6, 5), glow(SHADOW, 3), [0.1, 1.74, 0.26]),
+    part(G.sphere(0.05, 6, 5), glow(SHADOW, 3), [-0.1, 1.74, 0.26]),
+  ]);
+  return { body, glow: glowGeo };
+}
+
+// a shadow's anchor: a spike of black glass driven into the floor, ringed with crimson (in the
+// light's road, the same spike in white)
+export function umbraGeo() {
+  const body = mergeParts([
+    part(G.cone(0.7, 3.2, 5), 0x1a1220, [0, 1.6, 0]),
+    part(G.cone(0.45, 1.6, 5), 0x1a1220, [0.6, 0.8, 0.2], [0, 0, -0.35]),
+    part(G.cone(0.4, 1.4, 5), 0x1a1220, [-0.55, 0.7, -0.25], [0.2, 0, 0.4]),
+  ]);
+  const glowGeo = mergeParts([
+    part(G.torus(1.0, 0.06, 4, 28), glow(SHADOW, 2.4), [0, 0.1, 0], [Math.PI / 2, 0, 0]),
+    part(G.oct(0.22), glow(SHADOW, 3), [0, 3.3, 0]),
+  ]);
+  return { body, glow: glowGeo };
+}
+
+export function makeAstral(m) {
+  const t = m.def.obj.type;
+  if (t === 'ascent') return new Ascent(m);
+  if (t === 'memory') return new Memory(m);
+  if (t === 'bargain') return new Bargain(m);
+  return null;
+}
+
+// the rays a star's light shines with (drawn once, tinted per use)
+let _rays = null;
+function raysTex() {
+  if (_rays) return _rays;
+  const S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), h = S / 2;
+  g.globalCompositeOperation = 'lighter';
+  const core = g.createRadialGradient(h, h, 0, h, h, h * 0.35);
+  core.addColorStop(0, 'rgba(255,255,255,1)');
+  core.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = core;
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU, len = h * (i % 2 ? 0.55 : 0.98), w = i % 2 ? 3 : 5;
+    g.save();
+    g.translate(h, h);
+    g.rotate(a);
+    const gr = g.createLinearGradient(0, 0, len, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(0, -w);
+    g.lineTo(len, 0);
+    g.lineTo(0, w);
+    g.fill();
+    g.restore();
+  }
+  _rays = new THREE.CanvasTexture(c);
+  _rays.colorSpace = THREE.SRGBColorSpace;
+  return _rays;
+}
+const addSprite = (col, op, size, map = softDot()) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  s.scale.setScalar(size);
+  return s;
+};
+
+// ================================================================ the Ascent
+const ROAD_W = 13, LANE = 5.8, FAR = -78, NEAR = 10;
+class Ascent {
+  constructor(m) {
+    this.m = m;
+    this.o = m.def.obj;
+    this.col = new THREE.Color(starOf(m).col);
+    m.silent = true;
+    m.noSpawn = true;
+    m.arenaRoot.visible = false; // (the beam is the ground here)
+    if (m.pool) m.pool.visible = false;
+    this.items = [];
+    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16 };
+    this.speed = 15;
+    this.ran = 0;
+    this.light = 0;
+    this.build();
+    const P = m.player;
+    P.x = 0;
+    P.z = 0;
+    m.app.ui.banner('THE ASCENT', 'Run up the beam into the star · gather its light, dodge the shadow', 3, true);
+  }
+
+  build() {
+    const m = this.m, sc = m.scene, col = this.col;
+    const g = (this.g = new THREE.Group());
+    sc.add(g);
+    sc.background = new THREE.Color(0x02030a);
+    sc.fog = new THREE.Fog(0x050816, 30, 92);
+    // the beam: a road of light running away into the star, chevrons of light flowing back past the hero
+    this.uni = { uTime: { value: 0 }, uRun: { value: 0 }, uC: { value: col.clone() } };
+    const roadMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: this.uni, fog: false,
+      vertexShader: 'varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vZ = w.z; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uTime; uniform float uRun; uniform vec3 uC; varying vec2 vUv; varying float vZ;
+        void main(){
+          float x = abs(vUv.x - 0.5) * 2.0;
+          float edge = smoothstep(0.86, 0.98, x) * (1.0 - smoothstep(0.98, 1.0, x));
+          float z = vZ + uRun;
+          float chev = smoothstep(0.82, 1.0, sin((z * 0.35 + x * 1.6) * 3.14159));
+          float lanes = smoothstep(0.96, 1.0, sin(x * 3.14159 * 3.0 + 1.57)) * 0.25;
+          float far = smoothstep(-150.0, -20.0, vZ);
+          vec3 c = uC * (0.1 + edge * 1.2 + chev * 0.38 + lanes * 0.7);
+          gl_FragColor = vec4(c, (0.5 + edge * 0.45) * (0.35 + 0.65 * far));
+        }`,
+    });
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 240, 1, 1).rotateX(-Math.PI / 2), roadMat);
+    road.position.set(0, 0.02, -100);
+    g.add(road);
+    // the tunnel of the beam: rings of light rushing past, and the dark of space beyond them
+    const tunMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: this.uni, fog: false,
+      vertexShader: 'varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vZ = w.z; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uTime; uniform float uRun; uniform vec3 uC; varying vec2 vUv; varying float vZ;
+        void main(){
+          float z = vZ + uRun;
+          float ring = smoothstep(0.93, 1.0, sin(z * 0.12));
+          float strands = smoothstep(0.9, 1.0, sin(vUv.x * 6.2832 * 18.0 + z * 0.05)) * 0.35;
+          float far = smoothstep(-160.0, -30.0, vZ) * (1.0 - smoothstep(-2.0, 8.0, vZ));
+          gl_FragColor = vec4(uC * (ring * 0.5 + strands * 0.7), (ring * 0.28 + strands * 0.3) * far);
+        }`,
+    });
+    const tun = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 200, 48, 1, true).rotateX(Math.PI / 2), tunMat);
+    tun.position.set(0, 3, -90);
+    g.add(tun);
+    // streaks of light rushing past
+    const N = 220, pos = new Float32Array(N * 3);
+    this.streaks = [];
+    for (let i = 0; i < N; i++) {
+      const a = rand(0, TAU), r = rand(7, 14);
+      this.streaks.push({ x: Math.cos(a) * r, y: 3 + Math.sin(a) * r * 0.8, z: rand(FAR - 60, NEAR), s: rand(0.7, 1.4) });
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.streakGeo = sg;
+    const pts = new THREE.Points(sg, new THREE.PointsMaterial({ color: glow(col.getHex(), 1.4), size: 0.22, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    pts.frustumCulled = false;
+    g.add(pts);
+    // the star ahead: it grows as the hero climbs
+    this.star = new THREE.Group();
+    this.star.position.set(0, 9, -150);
+    this.starCore = addSprite(glow(col.getHex(), 1.6), 1, 7);
+    this.starRays = addSprite(col.clone(), 0.6, 30, raysTex());
+    this.starHalo = addSprite(col.clone(), 0.3, 50);
+    this.star.add(this.starHalo, this.starRays, this.starCore);
+    g.add(this.star);
+    // the pools of things that come down the beam
+    this.moteMat = new THREE.MeshBasicMaterial({ color: glow(col.getHex(), 2.6) });
+    this.moteGeo = new THREE.IcosahedronGeometry(0.28, 1);
+    this.shardMat = new THREE.MeshStandardMaterial({ color: NIGHT, roughness: 0.15, metalness: 0.6, emissive: new THREE.Color(SHADOW).multiplyScalar(0.12) });
+    this.shardGeo = new THREE.OctahedronGeometry(0.75, 0).scale(0.8, 1.4, 0.8);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: glow(col.getHex(), 2.0), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.ringGeo = new THREE.TorusGeometry(2.2, 0.12, 8, 48);
+    this.wallMat = new THREE.MeshBasicMaterial({ color: 0x14060c, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    this.wallEdge = new THREE.MeshBasicMaterial({ color: glow(SHADOW, 2.2), side: THREE.DoubleSide });
+  }
+
+  spawn(kind) {
+    const m = this.m, g = new THREE.Group();
+    const it = { kind, x: 0, z: FAR, g, hit: false };
+    if (kind === 'mote') {
+      it.x = rand(-LANE, LANE);
+      const core = new THREE.Mesh(this.moteGeo, this.moteMat);
+      core.position.y = 1.0;
+      const h = addSprite(this.col.clone(), 0.7, 2.2);
+      h.position.y = 1.0;
+      g.add(core, h);
+    } else if (kind === 'shard') {
+      it.x = rand(-LANE, LANE);
+      // (later on, half of them fall where the hero is: never sit still on the beam)
+      if (Math.random() < 0.15 + 0.3 * this.k()) it.x = clamp(m.player.x + rand(-1, 1), -LANE, LANE);
+      const s = new THREE.Mesh(this.shardGeo, this.shardMat);
+      s.position.y = 1.1;
+      const h = addSprite(new THREE.Color(SHADOW), 0.45, 2.6);
+      h.position.y = 1.1;
+      g.add(s, h);
+      it.spin = rand(1.5, 3.5);
+      it.mesh = s;
+    } else if (kind === 'ring') {
+      it.x = rand(-LANE + 1.6, LANE - 1.6);
+      const r = new THREE.Mesh(this.ringGeo, this.ringMat);
+      r.position.y = 1.8;
+      g.add(r);
+      it.mesh = r;
+    } else if (kind === 'wall') {
+      // a wall of shadow across the whole beam, with one gap of light in it
+      it.x = rand(-LANE + 1.8, LANE - 1.8);
+      const gap = 3.4, H = 3.6;
+      const left = it.x - gap / 2 + ROAD_W / 2, right = ROAD_W / 2 - (it.x + gap / 2);
+      if (left > 0.05) {
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(left, H), this.wallMat);
+        w.position.set(-ROAD_W / 2 + left / 2, H / 2, 0);
+        g.add(w);
+      }
+      if (right > 0.05) {
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(right, H), this.wallMat);
+        w.position.set(ROAD_W / 2 - right / 2, H / 2, 0);
+        g.add(w);
+      }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W, 0.08, 0.08), this.wallEdge);
+      top.position.y = H;
+      g.add(top);
+      // the gap: two pillars of the star's light
+      for (const s of [-1, 1]) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, H, 0.12), this.moteMat);
+        p.position.set(it.x + (s * gap) / 2, H / 2, 0);
+        g.add(p);
+      }
+      g.position.x = 0;
+    }
+    if (kind !== 'wall') g.position.x = it.x;
+    g.position.z = it.z;
+    this.g.add(g);
+    this.items.push(it);
+  }
+
+  k() {
+    return clamp(this.m.t / this.o.time, 0, 1);
+  }
+
+  director(dt) {
+    const m = this.m;
+    if (m.phase !== 'play') return;
+    const k = this.k(), T = this.timers;
+    if (k >= 0.97) return; // (the star is close: nothing more comes down)
+    if ((T.mote -= dt) <= 0) {
+      T.mote = rand(0.55, 0.85);
+      this.spawn('mote');
+    }
+    if ((T.shard -= dt) <= 0) {
+      T.shard = Math.max(0.42, 1.35 - k * 0.9) * rand(0.8, 1.2);
+      this.spawn('shard');
+      if (k > 0.5 && Math.random() < 0.35) this.spawn('shard');
+    }
+    if ((T.ring -= dt) <= 0) {
+      T.ring = rand(5, 7);
+      this.spawn('ring');
+    }
+    if (m.t > 12 && (T.wall -= dt) <= 0) {
+      T.wall = Math.max(6.5, 12 - k * 6);
+      this.spawn('wall');
+    }
+  }
+
+  // the hero keeps to the beam
+  pullPlayer(P) {
+    P.x = clamp(P.x, -LANE, LANE);
+    P.z = clamp(P.z, -2.5, 2.5);
+  }
+
+  update(dt) {
+    const m = this.m, P = m.player, k = this.k();
+    this.speed = 15 + k * 7;
+    const run = m.phase === 'play' ? this.speed * dt : this.speed * dt * 0.3;
+    this.ran += run;
+    this.uni.uTime.value = m.clock;
+    this.uni.uRun.value = this.ran;
+    // the hero runs up the beam (always running, facing the star, leaning into the steering)
+    if (!P.dead) {
+      P.moving = 1;
+      P.yaw = angleLerp(P.yaw, Math.PI - clamp(P.vx * 0.06, -0.35, 0.35), 1 - Math.exp(-10 * dt));
+    }
+    // the light fades as the hero climbs (more toward the top)
+    if (m.phase === 'play' && !P.dead) {
+      m.hp -= m.stats.maxHp * (0.016 + 0.01 * k) * dt;
+      if (m.hp <= 0) {
+        m.hp = 0;
+        m.lastHit = { by: 'The climb', dmg: 0 };
+        m.lose('Your light ran out on the beam');
+      }
+    }
+    // what comes down the beam
+    for (const it of this.items) {
+      it.z += run;
+      it.g.position.z = it.z;
+      if (it.mesh && it.spin) it.mesh.rotation.set(m.clock * it.spin, m.clock * it.spin * 0.7, 0);
+      if (it.kind === 'ring') it.mesh.rotation.z = m.clock * 0.8;
+      if (it.hit || m.phase !== 'play' || P.dead) continue;
+      const dz = Math.abs(it.z - P.z), dx = Math.abs(it.x - P.x);
+      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1) {
+        it.hit = true;
+        it.g.visible = false;
+        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.035);
+        this.light++;
+        m.particles.burst(P.x, 1.2, P.z, this.col.getHex(), 8, 3, 0.1, 0.4, 1);
+        m.app.sfx.play('pickup');
+      } else if (it.kind === 'shard' && dz < 0.9 && dx < 1.15) {
+        it.hit = true;
+        it.g.visible = false;
+        m.particles.burst(it.x, 1.1, P.z, SHADOW, 14, 5, 0.12, 0.5, 2);
+        // (a Light Step breaks a shard unharmed)
+        if (m.dashT > 0) m.app.sfx.play('zap');
+        else m.damagePlayer(m.stats.maxHp * 0.11, 'A shard of shadow');
+      } else if (it.kind === 'ring' && dz < 0.6) {
+        it.hit = true;
+        if (dx < 1.9) {
+          it.g.visible = false;
+          m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.1);
+          this.light += 3;
+          m.particles.burst(P.x, 1.8, P.z, this.col.getHex(), 30, 6, 0.12, 0.6, 2);
+          m.app.flash(0.15);
+          m.app.sfx.play('rare');
+        }
+      } else if (it.kind === 'wall' && dz < 0.5) {
+        it.hit = true;
+        if (dx > 1.55 && !(m.dashT > 0)) {
+          m.damagePlayer(m.stats.maxHp * 0.2, 'A wall of shadow');
+          m.shake = Math.max(m.shake, 0.6);
+        }
+      }
+    }
+    for (const it of this.items) if (it.z > NEAR) it.done = true;
+    if (!this.keep) this.keep = new Set([this.moteGeo, this.shardGeo, this.ringGeo, this.moteMat, this.shardMat, this.ringMat, this.wallMat, this.wallEdge]);
+    for (const it of this.items) if (it.done) drop(this.g, it.g, this.keep);
+    this.items = this.items.filter((x) => !x.done);
+    // the streaks rush past
+    const a = this.streakGeo.attributes.position.array;
+    for (let i = 0; i < this.streaks.length; i++) {
+      const s = this.streaks[i];
+      s.z += run * s.s * 1.6;
+      if (s.z > NEAR) s.z -= NEAR - (FAR - 60);
+      a[i * 3] = s.x;
+      a[i * 3 + 1] = s.y;
+      a[i * 3 + 2] = s.z;
+    }
+    this.streakGeo.attributes.position.needsUpdate = true;
+    // the star draws near, and at the end floods the view
+    const near = k * k;
+    this.star.position.z = lerp(-150, -60, near);
+    this.star.position.y = lerp(9, 5, near);
+    const grow = 1 + near * 2.5 + (this.finale ? this.finale * 6 : 0);
+    this.starCore.scale.setScalar(7 * grow);
+    this.starRays.scale.setScalar(30 * grow);
+    this.starHalo.scale.setScalar(50 * grow);
+    this.starRays.material.rotation = m.clock * 0.1;
+    if (this.finale !== undefined) this.finale = Math.min(1, this.finale + dt * 0.6);
+  }
+
+  camera(cam, dt) {
+    const m = this.m, P = m.player;
+    if (m.cine && m.cine.kind === 'intro') {
+      m.cine = null;
+      m.app.ui.cine(false);
+    }
+    // low behind the hero, looking up the beam to the star
+    const tr = m.app.save.noShake ? 0 : Math.min(1.2, m.shake), amp = tr * tr, tt = m.clock * 24;
+    m.shake = Math.max(0, m.shake - dt * 1.8);
+    const up = cam.aspect < 0.9;
+    this.cx = damp(this.cx ?? 0, P.x * 0.55, 6, dt);
+    cam.position.set(this.cx + Math.sin(tt) * amp * 0.4, (up ? 4.6 : 3.4) + Math.sin(tt * 1.3) * amp * 0.3, P.z + (up ? 10.5 : 8.5));
+    cam.up.set(0, 1, 0);
+    cam.lookAt(this.cx * 1.2, up ? 1.0 : 1.4, P.z - 14);
+    return true;
+  }
+
+  check() {
+    const m = this.m;
+    if (m.phase !== 'play') return;
+    if (m.t >= this.o.time - 2.5 && this.finale === undefined) {
+      this.finale = 0;
+      m.app.ui.banner('THE STAR', 'Its light takes you in', 2, true);
+      m.app.sfx.play('portal');
+    }
+    if (m.t >= this.o.time) {
+      m.app.flash(1);
+      m.win();
+    }
+  }
+
+  text() {
+    return `RUN UP THE BEAM  ${fmtTime(Math.max(0, this.o.time - this.m.t))}`;
+  }
+
+  progress() {
+    return { label: `Climbed ${Math.round(this.k() * 100)}% of the way into the star`, v: this.k() };
+  }
+
+  // the balance bot: run toward the light, away from the shadow, through the gaps
+  botSteer(mv) {
+    const P = this.m.player;
+    let best = P.x, bs = -Infinity;
+    for (let cx = -LANE; cx <= LANE + 0.01; cx += 0.5) {
+      let s = -Math.abs(cx - P.x) * 0.15;
+      for (const it of this.items) {
+        if (it.hit) continue;
+        const ahead = P.z - it.z;
+        if (ahead < -0.5 || ahead > 26) continue;
+        const w = 1 - ahead / 30, d = Math.abs(cx - it.x);
+        if (it.kind === 'mote' && d < 1.0) s += 1 * w;
+        if (it.kind === 'ring' && d < 1.6) s += 3 * w;
+        if (it.kind === 'shard' && d < 1.5) s -= 7 * w;
+        if (it.kind === 'wall' && d > 1.3) s -= 12 * w;
+      }
+      if (s > bs) {
+        bs = s;
+        best = cx;
+      }
+    }
+    mv.x = clamp((best - P.x) * 0.9, -1, 1);
+    mv.z = 0;
+  }
+
+  dispose() {
+    drop(this.m.scene, this.g);
+  }
+}
+
+// ================================================================ the Memory
+const SOUL_R = 0.42;
+class Memory {
+  constructor(m) {
+    this.m = m;
+    this.o = m.def.obj;
+    this.need = this.o.need;
+    m.silent = true;
+    m.noSpawn = true;
+    this.souls = [];
+    this.line = [];
+    this.trail = [];
+    this.saved = 0;
+    this.lost = 0;
+    this.soulT = 0.5;
+    this.wraithT = 6;
+    this.deliverT = 0;
+    this.colourK = -1;
+    this.gate = { x: this.o.gate[0], z: this.o.gate[1] };
+    this.build();
+    this.grabColours();
+    this.applyColour(0);
+    m.app.ui.banner('THE MEMORY', `In ${starOf(m).memory}, only you are in colour · lead the lost souls into the light`, 3.2, true);
+  }
+
+  build() {
+    const m = this.m, sc = m.scene;
+    const g = (this.g = new THREE.Group());
+    sc.add(g);
+    // the light the souls go home into: a column of warm light over a ring on the ground
+    const gate = new THREE.Group();
+    gate.position.set(this.gate.x, 0, this.gate.z);
+    this.colMat = new THREE.MeshBasicMaterial({ color: glow(SOUL, 0.7), transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, 30, 32, 1, true).translate(0, 15, 0), this.colMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(SOUL, 2.2), transparent: true, opacity: 0.9, depthWrite: false }));
+    ring.position.y = 0.06;
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(SOUL, 0.6), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    disk.position.y = 0.05;
+    const gl = addSprite(new THREE.Color(SOUL), 0.5, 9);
+    gl.position.y = 2;
+    gate.add(col, ring, disk, gl);
+    g.add(gate);
+    this.gateG = gate;
+    // a lost soul: a figure of warm light, a little see-through, a glow round it
+    this.soulBody = new THREE.MeshBasicMaterial({ color: glow(SOUL, 1.5), transparent: true, opacity: 0.85, depthWrite: false });
+    this.soulGeo = mergeParts([
+      part(G.cap(0.2, 0.55, 3, 8), 0xffffff, [0, 0.75, 0]),
+      part(G.sphere(0.16, 10, 8), 0xffffff, [0, 1.38, 0]),
+    ]);
+    // the arrow at the hero's feet: to the light when souls follow, else to the nearest lost soul
+    const ag = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.6), new THREE.Vector2(0.36, 0), new THREE.Vector2(0.13, 0.07), new THREE.Vector2(0, -0.05), new THREE.Vector2(-0.13, 0.07), new THREE.Vector2(-0.36, 0)]));
+    ag.rotateX(Math.PI / 2);
+    this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: glow(SOUL, 2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.arrow.visible = false;
+    g.add(this.arrow);
+  }
+
+  // the memory's colours: kept as they are, then drained to silver (and brought back soul by soul)
+  grabColours() {
+    const m = this.m;
+    this.cols = [];
+    const grey = (r, g, b) => (r * 0.3 + g * 0.59 + b * 0.11) * 1.05;
+    m.arenaRoot.traverse((o) => {
+      if (!o.isMesh && !o.isPoints) return;
+      const ca = o.geometry && o.geometry.attributes.color;
+      if (ca && ca.count < 60000) {
+        const orig = ca.array.slice();
+        const sil = new Float32Array(orig.length);
+        for (let i = 0; i < orig.length; i += 3) {
+          // (a memory is dim: silver in the dark, not white)
+          const l = grey(orig[i], orig[i + 1], orig[i + 2]) * 0.72;
+          sil[i] = l * 0.86;
+          sil[i + 1] = l * 0.9;
+          sil[i + 2] = l * 1.02;
+        }
+        this.cols.push({ kind: 'attr', ca, orig, sil });
+      }
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mt of mats) {
+        if (!mt || !mt.color || mt.isShaderMaterial) continue;
+        const orig = mt.color.clone(), l = grey(orig.r, orig.g, orig.b) * 0.6;
+        this.cols.push({ kind: 'mat', mt, orig, sil: new THREE.Color(l * 0.86, l * 0.9, l * 1.02) });
+      }
+    });
+    const th = m.theme;
+    this.sky = { a: new THREE.Color(th.sky), b: new THREE.Color(0x02040c) };
+    this.lightA = { hemi: new THREE.Color(th.hemi[0]), sun: new THREE.Color(th.sun[0]) };
+    this.lightB = { hemi: new THREE.Color(0x7088d8), sun: new THREE.Color(0xa8c0ff) };
+  }
+
+  applyColour(k) {
+    if (Math.abs(k - this.colourK) < 0.001) return;
+    this.colourK = k;
+    const m = this.m, c = new THREE.Color();
+    for (const C of this.cols) {
+      if (C.kind === 'attr') {
+        const a = C.ca.array;
+        for (let i = 0; i < a.length; i++) a[i] = C.sil[i] + (C.orig[i] - C.sil[i]) * k;
+        C.ca.needsUpdate = true;
+      } else C.mt.color.copy(C.sil).lerp(C.orig, k);
+    }
+    m.scene.background.copy(this.sky.a).lerp(this.sky.b, k);
+    m.hemi.color.copy(c.copy(this.lightA.hemi).lerp(this.lightB.hemi, k));
+    m.sun.color.copy(c.copy(this.lightA.sun).lerp(this.lightB.sun, k));
+  }
+
+  addSoul() {
+    const m = this.m, P = m.player;
+    for (let tries = 0; tries < 30; tries++) {
+      const a = rand(0, TAU), r = rand(9, 30), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.hypot(x - P.x, z - P.z) < 9 || Math.hypot(x - this.gate.x, z - this.gate.z) < 8) continue;
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(this.soulGeo, this.soulBody));
+      const h = addSprite(new THREE.Color(SOUL), 0.55, 2.6);
+      h.position.y = 1.0;
+      g.add(h);
+      g.position.set(x, 0, z);
+      g.scale.setScalar(0.01);
+      this.g.add(g);
+      this.souls.push({ g, x, z, vx: 0, vz: 0, state: 'wander', t: 0, ph: rand(0, TAU) });
+      m.particles.burst(x, 1, z, SOUL, 10, 2, 0.1, 0.6, -0.5);
+      return;
+    }
+  }
+
+  director(dt) {
+    const m = this.m;
+    if (m.phase !== 'play') return;
+    const wandering = this.souls.filter((s) => s.state === 'wander').length;
+    if ((this.soulT -= dt) <= 0 && wandering < 5) {
+      this.soulT = rand(2.5, 4);
+      this.addSoul();
+    }
+    // the wraiths: more and more of them as the memory goes on (never a swarm: twelve at most)
+    if ((this.wraithT -= dt) <= 0) {
+      this.wraithT = Math.max(1.1, 3.4 - m.t / 60);
+      const n = m.enemies.filter((e) => !e.dead && e.type === 'wraith').length;
+      if (n < 6 + Math.floor(m.t / 30)) {
+        const e = m.spawn('wraith');
+        if (e) {
+          e.hp = e.maxHp = 1;
+          e.speed *= 1 + m.t / 300;
+        }
+      }
+    }
+  }
+
+  // the wraiths go for the nearest soul (in the line or wandering); with none near, for the hero
+  foeTarget(e) {
+    if (e.type !== 'wraith') return null;
+    let best = null, bd = 16 * 16;
+    for (const s of this.souls) {
+      if (s.state !== 'wander' && s.state !== 'line') continue;
+      const d = (s.x - e.x) ** 2 + (s.z - e.z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  // Gather in the memory: a ring of light that breaks every wraith near the hero
+  onGather() {
+    const m = this.m, P = m.player;
+    for (const e of m.enemies) {
+      if (e.dead || e.type !== 'wraith' || (e.x - P.x) ** 2 + (e.z - P.z) ** 2 > 7 * 7) continue;
+      m.particles.burst(e.x, 1.2, e.z, 0xffffff, 8, 3, 0.1, 0.5, 2);
+      m.kill(e, false);
+    }
+  }
+
+  // where the line's i-th soul walks: that far back along the path the hero ran
+  trailAt(dist) {
+    const T = this.trail, P = this.m.player;
+    let px = P.x, pz = P.z, acc = 0;
+    for (let i = T.length - 1; i >= 0; i--) {
+      const q = T[i], d = Math.hypot(q.x - px, q.z - pz);
+      if (acc + d >= dist) {
+        const k = (dist - acc) / (d || 1);
+        return { x: px + (q.x - px) * k, z: pz + (q.z - pz) * k };
+      }
+      acc += d;
+      px = q.x;
+      pz = q.z;
+    }
+    return { x: px, z: pz };
+  }
+
+  loseSoul(s) {
+    const m = this.m;
+    s.state = 'lost';
+    s.t = 0;
+    this.line = this.line.filter((x) => x !== s);
+    this.lost++;
+    m.particles.burst(s.x, 1, s.z, 0x2a1a30, 16, 3, 0.14, 0.7, 1.5);
+    m.particles.burst(s.x, 1.2, s.z, SHADOW, 6, 2, 0.08, 0.5, 1);
+    m.app.sfx.play('hurt');
+  }
+
+  update(dt) {
+    const m = this.m, P = m.player, t = m.clock;
+    // the hero's path, for the line to walk
+    const last = this.trail[this.trail.length - 1];
+    if (!last || Math.hypot(last.x - P.x, last.z - P.z) > 0.2) this.trail.push({ x: P.x, z: P.z });
+    if (this.trail.length > 400) this.trail.splice(0, this.trail.length - 400);
+    const wraiths = m.enemies.filter((e) => !e.dead && e.type === 'wraith');
+    for (const s of this.souls) {
+      s.t += dt;
+      if (s.state === 'wander') {
+        // drifting, lost, about where it woke
+        s.vx = damp(s.vx, Math.sin(t * 0.4 + s.ph) * 0.8, 1, dt);
+        s.vz = damp(s.vz, Math.cos(t * 0.33 + s.ph * 1.7) * 0.8, 1, dt);
+        s.x += s.vx * dt;
+        s.z += s.vz * dt;
+        const r = Math.hypot(s.x, s.z);
+        if (r > 33) {
+          s.x *= 33 / r;
+          s.z *= 33 / r;
+        }
+        if (m.phase === 'play' && !P.dead && (s.x - P.x) ** 2 + (s.z - P.z) ** 2 < 1.8 * 1.8) {
+          s.state = 'line';
+          this.line.push(s);
+          m.rings.spawn(s.x, s.z, 1.6, SOUL, 0.35);
+          m.app.sfx.play('crystal');
+        }
+      } else if (s.state === 'line') {
+        const i = this.line.indexOf(s), to = this.trailAt((i + 1) * 1.15);
+        s.x = damp(s.x, to.x, 8, dt);
+        s.z = damp(s.z, to.z, 8, dt);
+      } else if (s.state === 'in') {
+        // into the light: up the column, fading
+        s.x = damp(s.x, this.gate.x, 5, dt);
+        s.z = damp(s.z, this.gate.z, 5, dt);
+        if (s.t > 1.2) s.state = 'gone';
+      } else if (s.state === 'lost' && s.t > 0.6) s.state = 'gone';
+      // a wraith that reaches a soul takes it
+      if ((s.state === 'wander' || s.state === 'line') && m.phase === 'play') {
+        for (const e of wraiths) {
+          if ((e.x - s.x) ** 2 + (e.z - s.z) ** 2 < 0.85 * 0.85) {
+            this.loseSoul(s);
+            break;
+          }
+        }
+      }
+      const g = s.g;
+      g.position.set(s.x, s.state === 'in' ? s.t * 6 : Math.sin(t * 2 + s.ph) * 0.08, s.z);
+      const sc = s.state === 'in' ? Math.max(0.01, 1 - s.t / 1.2) : s.state === 'lost' ? Math.max(0.01, 1 - s.t / 0.6) : Math.min(1, s.t * 2);
+      g.scale.setScalar(sc);
+      g.rotation.y = Math.atan2(P.x - s.x, P.z - s.z);
+    }
+    if (!this.keep) this.keep = new Set([this.soulGeo, this.soulBody]);
+    for (const s of this.souls) if (s.state === 'gone') drop(this.g, s.g, this.keep);
+    this.souls = this.souls.filter((x) => x.state !== 'gone');
+    // at the light, the line goes home one soul at a time
+    const atGate = (P.x - this.gate.x) ** 2 + (P.z - this.gate.z) ** 2 < 3.4 * 3.4;
+    this.deliverT -= dt;
+    if (atGate && this.line.length && this.deliverT <= 0 && m.phase === 'play') {
+      this.deliverT = 0.22;
+      const s = this.line.shift();
+      s.state = 'in';
+      s.t = 0;
+      this.saved++;
+      m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.04);
+      m.particles.burst(this.gate.x, 1.5, this.gate.z, SOUL, 20, 5, 0.12, 0.7, 4);
+      m.rings.spawn(this.gate.x, this.gate.z, 4 + this.saved * 0.25, SOUL, 0.5);
+      m.app.sfx.play('rare');
+      if (this.saved % 4 === 0 && this.saved < this.need) m.app.ui.banner(`${this.saved} SOULS ARE FREE`, 'The memory remembers its colours', 1.8);
+    }
+    this.applyColour(clamp(this.saved / this.need, 0, 1));
+    this.colMat.opacity = 0.15 + Math.sin(t * 2) * 0.04 + (atGate ? 0.08 : 0);
+    // the arrow
+    let tgt = null;
+    if (this.line.length) tgt = this.gate;
+    else {
+      let bd = Infinity;
+      for (const s of this.souls) {
+        if (s.state !== 'wander') continue;
+        const d = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
+        if (d < bd) {
+          bd = d;
+          tgt = s;
+        }
+      }
+    }
+    const far = tgt && Math.hypot(tgt.x - P.x, tgt.z - P.z) > 4.5;
+    this.arrow.visible = !!far && m.phase === 'play' && !P.dead;
+    if (this.arrow.visible) {
+      const ang = Math.atan2(tgt.x - P.x, tgt.z - P.z);
+      this.arrow.position.set(P.x + Math.sin(ang) * 2.4, 0.12, P.z + Math.cos(ang) * 2.4);
+      this.arrow.rotation.y = ang;
+      this.arrow.scale.setScalar(1.1 + Math.sin(t * 6) * 0.12);
+      this.arrow.material.color.copy(glow(this.line.length ? SOUL : 0xbfd8ff, 2));
+    }
+  }
+
+  check() {
+    const m = this.m;
+    if (m.phase !== 'play') return;
+    if (this.saved >= this.need) {
+      m.app.flash(0.8);
+      m.win();
+    } else if (m.t >= this.o.time) {
+      m.lastHit = m.lastHit || { by: 'The memory', dmg: 0 };
+      m.lose('The memory faded before its souls were free');
+    }
+  }
+
+  // ★★★ with no more than two souls lost, ★★ with five
+  stars() {
+    return this.lost <= 2 ? 3 : this.lost <= 5 ? 2 : 1;
+  }
+
+  text() {
+    const left = Math.max(0, this.o.time - this.m.t);
+    return `LEAD THE SOULS INTO THE LIGHT  ${this.saved}/${this.need}` + (this.line.length ? `  · ${this.line.length} WITH YOU` : '') + `   ${fmtTime(left)}`;
+  }
+
+  progress() {
+    return { label: `Led ${this.saved} of ${this.need} souls into the light` + (this.lost ? ` · ${this.lost} taken` : ''), v: clamp(this.saved / this.need, 0, 1) };
+  }
+
+  // the balance bot: to the nearest lost soul (away from wraiths), home to the light with four or
+  // more in the line (or with the clock running out); a Light Step or Gather on wraiths close in
+  botSteer(mv) {
+    const m = this.m, P = m.player;
+    let tgt = null;
+    const wander = this.souls.filter((s) => s.state === 'wander');
+    if (this.line.length >= 4 || (this.line.length && (!wander.length || this.saved + this.line.length >= this.need))) tgt = this.gate;
+    else {
+      let bd = Infinity;
+      for (const s of wander) {
+        const d = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
+        if (d < bd) {
+          bd = d;
+          tgt = s;
+        }
+      }
+    }
+    let fx = 0, fz = 0;
+    if (tgt) {
+      const dx = tgt.x - P.x, dz = tgt.z - P.z, d = Math.hypot(dx, dz) || 1;
+      fx = dx / d;
+      fz = dz / d;
+    }
+    let close = 0;
+    for (const e of m.enemies) {
+      if (e.dead) continue;
+      const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 0.1;
+      if (d < 4) {
+        fx += (dx / d) * (4 - d) * 0.35;
+        fz += (dz / d) * (4 - d) * 0.35;
+        close++;
+      }
+    }
+    const l = Math.hypot(fx, fz) || 1;
+    mv.x = fx / l;
+    mv.z = fz / l;
+    if (close >= 3) m.gather();
+  }
+
+  dispose() {
+    drop(this.m.scene, this.g);
+  }
+}
+
+// ================================================================ the Bargain
+// road 'light' (refused): the shadow's dark spreads over a floor of light; the hero is strong in the
+// light. Road 'shadow' (taken): the world's light spreads over a floor of dark; the hero, now of the
+// shadow, is strong in the dark. Either way: "theirs" grows, the hero's own half is where to fight.
+const THEIRS_START = 0.22, THEIRS_MAX = 0.8, THEIRS_GROW = 0.012, ANCHOR_BACK = 0.12, WEAK = 0.35, REGEN = 0.005;
+class Bargain {
+  constructor(m) {
+    this.m = m;
+    this.o = m.def.obj;
+    this.S = starOf(m);
+    m.noSpawn = true;
+    this.state = 'wait';
+    this.road = null;
+    this.theirs = THEIRS_START;
+    this.ang = 0;
+    this.anchorT = 10;
+    this.broken = 0;
+    this.offerT = 1.6;
+    this.build();
+    // (no swarm here to grow on: the star's light fills the hero, as many levels as a stage would give)
+    for (let i = 0; i < (this.o.levels || 12); i++) {
+      m.applyUpgrade(m.autoChoose(m.rollChoices()));
+      m.level++;
+    }
+    m.choices = null;
+    m.hp = m.stats.maxHp;
+    m.app.ui.banner('THE BARGAIN', 'The star\'s light fills you · at its heart, something waits', 2.6, true);
+  }
+
+  build() {
+    const m = this.m, sc = m.scene, col = new THREE.Color(this.S.col);
+    const g = (this.g = new THREE.Group());
+    sc.add(g);
+    // the floor of the star: two halves, the hero's and theirs, a seam of fire between them
+    this.uni = { uTime: { value: 0 }, uTheirs: { value: this.theirs }, uAng: { value: 0 }, uRoad: { value: 0 }, uC: { value: col }, uS: { value: new THREE.Color(SHADOW) }, uK: { value: 0 } };
+    const floorMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: this.uni,
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform float uTheirs; uniform float uAng; uniform float uRoad; uniform vec3 uC; uniform vec3 uS; uniform float uK; varying vec2 vP;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){
+          float r = length(vP), a = atan(vP.x, -vP.y);
+          float d = abs(mod(a - uAng + 3.14159, 6.28318) - 3.14159);
+          float lim = uTheirs * 3.14159;
+          float theirs = 1.0 - smoothstep(lim - 0.04, lim + 0.04, d);
+          float seam = exp(-pow((d - lim) * 9.0, 2.0)) * step(0.5, r);
+          float veins = smoothstep(0.94, 1.0, sin(r * 0.9 + sin(a * 5.0 + uTime * 0.3) * 1.5 - uTime * 1.2));
+          // light: the star's own colour, soft; dark: black glass with crimson veins
+          vec3 lightC = uC * (0.16 + 0.06 * sin(r * 0.6 - uTime));
+          vec3 darkC = vec3(0.02, 0.01, 0.03) + uS * veins * 0.3;
+          float isDark = mix(theirs, 1.0 - theirs, uRoad);
+          vec3 c = mix(lightC, darkC, isDark) + uS * seam * 1.6;
+          float fade = 1.0 - smoothstep(35.0, 38.0, r);
+          gl_FragColor = vec4(c, (0.82 + seam * 0.18) * fade * uK);
+        }`,
+    });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(38, 96), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.04;
+    floor.renderOrder = 1;
+    g.add(floor);
+    // the star round the floor: its light far off on every side
+    const halo = addSprite(col.clone(), 0.25, 220);
+    halo.position.set(0, -40, -60);
+    g.add(halo);
+    const rays = addSprite(col.clone(), 0.35, 160, raysTex());
+    rays.position.set(0, 40, -140);
+    g.add(rays);
+    this.rays = rays;
+    // the shadow before the bargain: a figure of black glass across the floor
+    this.figure = new THREE.Group();
+    const fMat = new THREE.MeshStandardMaterial({ color: NIGHT, roughness: 0.12, metalness: 0.7, emissive: new THREE.Color(SHADOW).multiplyScalar(0.08) });
+    this.figure.add(new THREE.Mesh(mergeParts([
+      part(G.cone(0.9, 3.4, 8), 0xffffff, [0, 1.7, 0], [Math.PI, 0, 0]),
+      part(G.sphere(0.55, 12, 10), 0xffffff, [0, 3.6, 0]),
+      part(G.cone(0.3, 1.6, 6), 0xffffff, [0.85, 2.8, 0], [0, 0, -1.0]),
+      part(G.cone(0.3, 1.6, 6), 0xffffff, [-0.85, 2.8, 0], [0, 0, 1.0]),
+    ]), fMat));
+    const eyes = new THREE.MeshBasicMaterial({ color: glow(SHADOW, 3) });
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(G.sphere(0.08, 6, 5), eyes);
+      e.position.set(s * 0.18, 3.65, 0.48);
+      this.figure.add(e);
+    }
+    const fh = addSprite(new THREE.Color(SHADOW), 0.35, 7);
+    fh.position.y = 2.4;
+    this.figure.add(fh);
+    this.figure.position.set(0, 0, -10);
+    this.figure.scale.setScalar(1.3);
+    g.add(this.figure);
+  }
+
+  director(dt) {
+    const m = this.m;
+    if (m.phase !== 'play') return;
+    if (this.state === 'wait') {
+      if ((this.offerT -= dt) <= 0) this.offer();
+      return;
+    }
+    if (this.state !== 'fight') return;
+    if (this.spawnIn !== undefined && !m.boss) {
+      this.spawnIn -= dt;
+      if (this.spawnIn <= 0) {
+        this.spawnIn = undefined;
+        m.spawnBoss(this.o.boss);
+        this.skin(m.boss, this.road === 'light' ? 'shadow' : 'light');
+        this.ang = Math.atan2(m.boss.x, -m.boss.z);
+      }
+      return;
+    }
+    // its anchors: driven into its own half of the floor; each broken pushes its half back
+    if ((this.anchorT -= dt) <= 0) {
+      this.anchorT = 13;
+      const n = m.enemies.filter((e) => !e.dead && e.type === 'umbra').length;
+      for (let i = n; i < Math.min(3, n + 2); i++) {
+        const a = this.ang + rand(-0.8, 0.8) * this.theirs * Math.PI, r = rand(10, 26);
+        const e = m.spawn('umbra', Math.sin(a) * r, -Math.cos(a) * r);
+        if (!e) continue;
+        e.fixed = true;
+        e.quiet = true;
+        e.speed = 0;
+        e.hp = e.maxHp = 260 * m.tier.hp * (1 + m.t / 160);
+        m.rings.spawn(e.x, e.z, 3, SHADOW, 0.5);
+      }
+      m.app.ui.banner('ITS ANCHORS RISE', 'Break them to push its half of the floor back', 1.8);
+    }
+  }
+
+  // the offer: the shadow speaks, and the hero chooses (the balance bot chooses for itself)
+  offer() {
+    const m = this.m, S = this.S;
+    this.state = 'offer';
+    if (m.botRoad) return this.choose(m.botRoad);
+    m.app.sfx.play('portal');
+    m.app.paused = true;
+    m.app.ui.starOffer({
+      name: S.shadow.name, sub: S.shadow.sub, offer: S.shadow.offer, gifts: m.app.ui.starGiftText(),
+      onRefuse: () => this.choose('light'),
+      onTake: () => this.choose('shadow'),
+    });
+  }
+
+  choose(road) {
+    const m = this.m, S = this.S;
+    m.app.paused = false;
+    this.road = road;
+    m.starChoice = road;
+    this.uni.uRoad.value = road === 'shadow' ? 1 : 0;
+    this.state = 'fight';
+    this.figure.visible = false;
+    const foe = road === 'light' ? S.shadow : S.light;
+    // (the stage's boss, named for the road: a copy of the stage's own data, never the shared one)
+    m.def = { ...m.def, obj: { ...m.def.obj, bossName: foe.name, bossSub: foe.sub } };
+    if (road === 'shadow') {
+      m.setForm('eclipse');
+      m.app.ui.banner('YOU TAKE ITS POWER', 'Now the light of ' + this.worldName() + ' comes against you · fight in the dark', 2.6, true);
+    } else m.app.ui.banner('YOU REFUSE IT', 'Then break it · fight in the light, its dark makes you weak', 2.6, true);
+    m.app.flash(0.6);
+    this.spawnIn = 1.4; // (on game time, so the balance bot's fast runs keep the same beat)
+  }
+
+  worldName() {
+    const w = { earth: 'Earth' }[this.m.def.inStar];
+    return w || 'the world';
+  }
+
+  // the boss in black glass (the shadow) or white crystal (the world's light)
+  skin(B, look) {
+    if (!B) return;
+    const dark = look === 'shadow';
+    B.model.group.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const out = mats.map((mt) => {
+        if (!mt) return mt;
+        const c = mt.clone();
+        const bright = mt.isMeshBasicMaterial || mt.blending === THREE.AdditiveBlending;
+        if (c.color) c.color.set(bright ? (dark ? glow(SHADOW, 1.1) : glow(this.S.col, 1.3)) : dark ? NIGHT : 0xe8f4ff);
+        if (c.emissive) c.emissive.set(dark ? 0x1a0206 : 0x1a3040);
+        if (c.vertexColors && !bright) c.vertexColors = false;
+        if ('metalness' in c) c.metalness = dark ? 0.7 : 0.2;
+        if ('roughness' in c) c.roughness = dark ? 0.15 : 0.35;
+        c.needsUpdate = true;
+        return c;
+      });
+      o.material = Array.isArray(o.material) ? out : out[0];
+    });
+  }
+
+  // is the hero on their half of the floor?
+  onTheirs() {
+    const P = this.m.player, a = Math.atan2(P.x, -P.z);
+    const d = Math.abs(((a - this.ang + Math.PI * 3) % TAU) - Math.PI);
+    return d < this.theirs * Math.PI;
+  }
+
+  bossDmg(dmg) {
+    return this.state === 'fight' && this.onTheirs() ? dmg * WEAK : dmg;
+  }
+
+  onKill(e) {
+    const m = this.m;
+    if (e.type !== 'umbra' || this.state !== 'fight') return;
+    this.broken++;
+    this.theirs = Math.max(0.12, this.theirs - ANCHOR_BACK);
+    m.rings.spawn(e.x, e.z, 7, this.road === 'light' ? this.S.col : SHADOW, 0.6);
+    m.particles.burst(e.x, 2, e.z, SHADOW, 30, 8, 0.2, 0.8, 4);
+    m.shake = Math.max(m.shake, 0.5);
+    m.app.sfx.play('boom');
+  }
+
+  update(dt) {
+    const m = this.m, B = m.boss, t = m.clock;
+    this.uni.uTime.value = t;
+    this.uni.uK.value = Math.min(1, this.uni.uK.value + dt * 0.8);
+    this.rays.material.rotation = t * 0.03;
+    if (this.state === 'wait' || this.state === 'offer') {
+      this.figure.position.y = Math.sin(t * 1.4) * 0.2;
+      this.figure.rotation.y = Math.atan2(m.player.x - this.figure.position.x, m.player.z - this.figure.position.z);
+    }
+    if (this.state !== 'fight' || m.phase !== 'play') return;
+    // their half spreads, turning slowly toward the hero
+    this.theirs = Math.min(THEIRS_MAX, this.theirs + THEIRS_GROW * dt);
+    const P = m.player, toHero = Math.atan2(P.x, -P.z);
+    this.ang = angleLerp(this.ang, toHero, 1 - Math.exp(-0.05 * dt));
+    this.uni.uTheirs.value = this.theirs;
+    this.uni.uAng.value = this.ang;
+    // on their half, the boss mends
+    if (B && B.active && !B.dead && this.onTheirs()) B.hp = Math.min(B.max, B.hp + B.max * REGEN * dt);
+    this.weak = this.onTheirs();
+  }
+
+  check() {
+    const m = this.m;
+    if (m.phase === 'play' && this.state === 'fight' && m.boss && m.boss.dead && !m.boss.mini) m.win();
+  }
+
+  text() {
+    if (this.state !== 'fight') return 'THE SHADOW SPEAKS';
+    const where = this.road === 'light' ? 'LIGHT' : 'DARK';
+    return this.weak ? `YOU ARE WEAK HERE · GET BACK TO THE ${where}` : `FIGHT IN THE ${where}` + (this.broken ? `  · ${this.broken} ANCHORS BROKEN` : '');
+  }
+
+  progress() {
+    const B = this.m.boss;
+    if (!B) return { label: this.road ? 'Chose, but the fight had not begun' : 'Had not yet chosen', v: 0 };
+    return { label: `${B.name} ${B.dead ? 'broken' : Math.max(1, Math.round((B.hp / B.max) * 100)) + '% left'}`, v: 1 - B.hp / B.max };
+  }
+
+  // the balance bot: keep to its own half of the floor, near enough to the boss to hurt it
+  botSteer(mv) {
+    if (this.state !== 'fight' || !this.weak) return false;
+    const P = this.m.player;
+    // step out of their half, the short way round
+    const a = Math.atan2(P.x, -P.z), d = ((a - this.ang + Math.PI * 3) % TAU) - Math.PI, out = this.ang + Math.sign(d || 1) * (this.theirs * Math.PI + 0.4);
+    const r = Math.max(8, Math.hypot(P.x, P.z));
+    const tx = Math.sin(out) * r, tz = -Math.cos(out) * r, dx = tx - P.x, dz = tz - P.z, l = Math.hypot(dx, dz) || 1;
+    mv.x = dx / l;
+    mv.z = dz / l;
+    return true;
+  }
+
+  dispose() {
+    drop(this.m.scene, this.g);
+  }
+}

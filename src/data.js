@@ -382,6 +382,10 @@ export const ENEMIES = {
   hunter: { name: 'Syndicate Hunter', hp: 24, speed: 2.9, dmg: 7, xp: 3, r: 0.5, scale: 1.05, cry: 0.12 },
   hound: { name: 'Rift Hound', hp: 9, speed: 4.5, dmg: 5, xp: 1, r: 0.42, scale: 1, cry: 0.04, pack: 5 },
   anchor: { name: 'Gate Anchor', hp: 560, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
+  // Inside the Star: the shadows that hunt the lost souls of a world's memory, and the anchors its
+  // shadow drives into the floor of the star (the star's own rule sets their health)
+  wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
+  umbra: { name: 'Shadow Anchor', hp: 300, speed: 0, dmg: 0, xp: 0, r: 1.1, scale: 1, cry: 0 },
 };
 
 export const BOSS = { name: 'Draco Mothership', hp: 1450 };
@@ -481,6 +485,12 @@ export const THEMES = {
   // the Maldek Belt: a shard of the dead world adrift in the dark, violet dust over the void, its
   // broken core glowing far below (void: past the wall the rock breaks off and falls away; the stars
   // show)
+  // Inside the Star: the astral space in a world's star, a floor of light over the void
+  astral: {
+    sky: 0x02030a, fog: 0x060a1c, fogNear: 34, fogFar: 120,
+    ground: [0x161c3a, 0x2a3466], accent: 0x9fe8ff,
+    hemi: [0xa8c8ff, 0x0a0c1c, 0.95], sun: [0xe8f0ff, 1.15], decor: 'astral', void: true, pad: 52,
+  },
   shardbelt: {
     sky: 0x05030c, fog: 0x120c22, fogNear: 34, fogFar: 108,
     ground: [0x4a4256, 0x7c7088], accent: 0xb59bff,
@@ -496,6 +506,9 @@ export const THEMES = {
     meteor: ['CARGO DROP', 'The cranes are dropping their loads: dodge the red circles'],
   },
 };
+// a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
+// colour back as the lost souls are led out)
+THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, pad: 50 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
 // you fly over them. A mission site (rescue, lair) becomes a stage you can play; a sanctum is a
@@ -1119,6 +1132,28 @@ export const MISSIONS = {
       { t: 70, type: 'gemrain' },
     ],
   },
+  // ---- Inside the Star (Earth): open once every stage of Earth is won (see STAR). Three trials
+  // unlike any stage: run up the light into the star, lead the lost souls out of the world's
+  // memory, then face the shadow the war left in it, and choose (refuse its power, or take it).
+  // The star's own rule plays each one (astral.js); no swarm, no level-ups, no weapons in the first two.
+  SE1: {
+    id: 'SE1', world: 'earth', inStar: 'earth', num: 1, tier: 3, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'The light of Earth\'s three relics climbs to its star. Run up the beam after it: gather the light as you go, run through its rings, and keep clear of the shadow falling down the beam.',
+    obj: { type: 'ascent', time: 90 }, goal: 'Run up the beam into the star: gather light, run through the rings, dodge the shadow',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SE2: {
+    id: 'SE2', world: 'earth', inStar: 'earth', num: 2, tier: 3, name: 'The Memory', theme: 'memory_earth', hpMul: 1, requires: 'SE1',
+    brief: 'The star remembers the night the Draco landed at Giza. In the memory only you are in colour. Lost souls wander it, and its wraiths hunt them: gather the souls, lead them into the light, and the memory gets its colour back.',
+    obj: { type: 'memory', need: 12, time: 180, gate: [0, -8], keep: [[0, -8]] }, goal: 'Lead 12 lost souls into the light before the memory ends', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SE3: {
+    id: 'SE3', world: 'earth', inStar: 'earth', num: 3, tier: 3, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SE2',
+    brief: 'At the heart of the star waits the shadow the war left in Earth: the Draco\'s fear. It offers you its power. Refuse it and break it in the light, or take it, and face the light of Earth itself.',
+    obj: { type: 'bargain', boss: 'warlord', bossHp: 1.5, duel: false }, goal: 'Refuse the shadow and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -1637,7 +1672,37 @@ export const NEWS = [
   ] },
 ];
 // a stage can be played: the one before it is won (or a branch preview opens the newest chapter)
-export const stageOpen = (M, stars) => !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === NEWEST);
+export const stageOpen = (M, stars) => (M.inStar ? starOpen(M, stars) : !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === NEWEST));
+
+// Inside the Star: the light of a world's relics gathers in its star, and with it the world's soul:
+// its memory, and the shadow the war left in it. Once every stage of the world is won, the star opens
+// and its three trials can be played, one after another. The last ends in a choice: refuse the
+// shadow's power and break it (the star burns white), or take it and face the world's own light (the
+// star burns crimson). Each choice is kept (save.align) and gives its gift in every battle.
+// col: the star's light inside; shadow and light: who waits in the last trial on each road.
+export const STAR = {
+  earth: {
+    missions: ['SE1', 'SE2', 'SE3'], col: 0x9fe8ff,
+    memory: 'the night the Draco landed at Giza',
+    shadow: { name: 'THE DRACO\'S FEAR', sub: 'The shadow the war left in Earth', offer: 'I am the fear the Draco left in this world. Take me, and nothing will make you afraid again.' },
+    light: { name: 'THE LIGHT OF EARTH', sub: 'The light of Earth\'s relics, come to stop you' },
+  },
+};
+// the gift of a star, by the road chosen (added up over every star: 5% here, 8% there)
+export const STAR_GIFT = {
+  light: { dmg: 0.05, text: '+5% power in every battle', short: '+5% POWER' },
+  shadow: { dmg: 0.08, hp: -0.05, text: '+8% power in every battle, and 5% less health', short: '+8% POWER · −5% HEALTH' },
+};
+// a star's trial opens once every stage of its world is won, and the trial before it (a branch
+// preview opens them all, to be tried)
+export function worldStagesWon(id, stars) {
+  const w = WORLDS.find((x) => x.id === id);
+  return !!w && (w.missions || []).length > 0 && w.missions.every((m) => (stars[m] || 0) > 0);
+}
+export function starOpen(M, stars) {
+  if (PREVIEW) return true;
+  return worldStagesWon(M.inStar, stars) && (!M.requires || (stars[M.requires] || 0) > 0);
+}
 export function openWorlds(stars) {
   for (const w of WORLDS) {
     if (!w.opensAfter) continue;

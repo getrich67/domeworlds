@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, STAR_GIFT } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
 import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
+import * as Astral from './astral.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -164,6 +165,18 @@ export class Mission {
     if (solved.includes('earth:seed')) this.base.pickR *= 1.15;
     if (solved.includes('earth:well')) this.base.speed *= 1.05;
     if (solved.includes('mars:pyramid')) this.base.dmg *= 1.05;
+    // and the gifts of the stars whose last trial you have won, by the road chosen in each (added up)
+    let starDmg = 0, starHp = 0;
+    for (const w of Object.keys(app.save.align || {})) {
+      const G = STAR_GIFT[app.save.align[w].a];
+      if (!G || !STAR[w]) continue;
+      starDmg += G.dmg || 0;
+      starHp += G.hp || 0;
+    }
+    this.base.dmg *= 1 + starDmg;
+    this.base.maxHp *= 1 + starHp;
+    // a star's trial: its own rule plays it (astral.js)
+    this.inStar = this.def.inStar || null;
     // the Daily Challenge's two twists for today
     this.xpMul = 1;
     this.powerMul = 1;
@@ -287,7 +300,7 @@ export class Mission {
     sc.add(sun, sun.target);
     this.sun = sun;
     const O = this.def.obj, path = O.path || [];
-    const avoid = [...(this.def.portals || []).flat(), ...(O.vents || []), ...(O.towers || []), ...path, ...(this.def.start ? [this.def.start] : [])];
+    const avoid = [...(this.def.portals || []).flat(), ...(O.vents || []), ...(O.towers || []), ...(O.keep || []), ...path, ...(this.def.start ? [this.def.start] : [])];
     for (let i = 1; i < path.length; i++) for (const k of [0.33, 0.66]) avoid.push([path[i - 1][0] + (path[i][0] - path[i - 1][0]) * k, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * k]);
     if (this.def.start && path.length) avoid.push([(this.def.start[0] + path[0][0]) / 2, (this.def.start[1] + path[0][1]) / 2]);
     // the arena lives in a group of its own, so a portal can carry the stage into another realm
@@ -334,6 +347,7 @@ export class Mission {
       corsair: Venus.corsairGeo(), warden: Venus.wardenGeo(),
       shade: Maldek.shadeGeo(), binder: Maldek.binderGeo(),
       hunter: Orion.hunterGeo(), hound: Orion.houndGeo(), anchor: Orion.anchorGeo(),
+      wraith: Astral.wraithGeo(), umbra: Astral.umbraGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
@@ -1352,7 +1366,7 @@ export class Mission {
   // the ultimate on its own (a setting): when it is full and it counts — a crowd round you,
   // the boss near, or your light running low
   autoUlt() {
-    if (!this.app.save.autoUlt || this.ult < 1 || this.phase !== 'play' || this.cine) return;
+    if (!this.app.save.autoUlt || this.ult < 1 || this.phase !== 'play' || this.cine || this.silent) return;
     const P = this.player, B = this.boss;
     if (P.dead) return;
     const bossNear = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 14 * 14;
@@ -1376,6 +1390,7 @@ export class Mission {
     this.rings.spawn(P.x, P.z, 7, 0xffffff, 0.45);
     this.particles.burst(P.x, 1.2, P.z, this.heroCol, 26, 3, 0.12, 0.6, 3);
     this.app.sfx.play(n ? 'rare' : 'pickup');
+    if (this.special && this.special.onGather) this.special.onGather();
     return true;
   }
 
@@ -1500,7 +1515,8 @@ export class Mission {
   // ---------------------------------------------------------------- weapons
   updateWeapons(dt) {
     const P = this.player;
-    if (P.dead || this.phase === 'won') {
+    // (some of a star's trials are played without weapons: silent)
+    if (P.dead || this.phase === 'won' || this.silent) {
       for (const m of this.haloMeshes) m.visible = false;
       return;
     }
@@ -2466,6 +2482,8 @@ export class Mission {
 
   // ---------------------------------------------------------------- enemies
   director(dt) {
+    // (a star's trial brings its own foes, and no elites, events or power-ups)
+    if (this.special && this.special.director) return this.special.director(dt);
     const d = this.def, waves = this.wavesOverride || d.waves; // (another realm brings its own swarm)
     let w = waves[0];
     for (const x of waves) if (this.t >= x.t) w = x;
@@ -2720,7 +2738,8 @@ export class Mission {
       e.flash -= dt;
       if (e.fixed) {
         // a magma vent: it never moves; awake, it breeds burrowers and spits embers
-        if (!e.under && this.phase === 'play') {
+        // (a shadow's anchor in a star calls nothing: quiet)
+        if (!e.under && this.phase === 'play' && !e.quiet) {
           e.shootCd -= dt;
           const F = FIXED[e.type] || FIXED.vent;
           if (e.shootCd <= 0) {
@@ -2739,6 +2758,12 @@ export class Mission {
       if (e.raider && B) {
         tx = B.x;
         tz = B.z;
+      }
+      // (in a star's memory the wraiths hunt the lost souls, not the hero)
+      const FT = this.special && this.special.foeTarget && this.special.foeTarget(e);
+      if (FT) {
+        tx = FT.x;
+        tz = FT.z;
       }
       let dx = tx - e.x, dz = tz - e.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -4659,6 +4684,8 @@ export class Mission {
   hitBoss(dmg) {
     const B = this.boss;
     if (!B || !B.active || B.dead) return;
+    // (in a star's last trial, the hero's blows are weak where the floor is not theirs)
+    if (this.special && this.special.bossDmg) dmg = this.special.bossDmg(dmg);
     if (B.guard > 0) {
       B.flash = 0.03; // changing phase: nothing gets through
       return;
@@ -5548,8 +5575,9 @@ export class Mission {
       const ratio = Math.min(hpR, objR);
       const par = this.def.obj.par;
       const Tw = this.twists, rescue = this.def.obj.type === 'rescue';
-      const stars = !won ? 0 : rescue ? 1 + (Tw.rescued > this.def.obj.need ? 1 : 0) + (Tw.rescued >= Tw.podTotal ? 1 : 0)
+      let stars = !won ? 0 : rescue ? 1 + (Tw.rescued > this.def.obj.need ? 1 : 0) + (Tw.rescued >= Tw.podTotal ? 1 : 0)
         : par ? (this.t <= par[0] ? 3 : this.t <= par[1] ? 2 : 1) : 1 + (ratio >= 0.5 ? 1 : 0) + (ratio >= 0.85 ? 1 : 0);
+      if (won && this.special && this.special.stars) stars = this.special.stars();
       this.crystalsGot += this.chestsPending * 12; // chests picked up after the end
       const o = this.def.obj;
       let progress;
@@ -5593,7 +5621,7 @@ export class Mission {
         recap: !won && this.lastHit ? { last: this.lastHit, most: Object.entries(this.takenBy).sort((a, b) => b[1] - a[1])[0] } : null,
         syn: [...this.syn],
         hpRatio: hpR, progress, tip: tips[Math.floor(Math.random() * tips.length)],
-        bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id, asc: this.asc || 0,
+        bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id, asc: this.asc || 0, align: this.starChoice || null,
         score: this.score(), day: this.def.day || '', mods: this.def.mods || [], curses: this.def.curses || [],
       };
     }
@@ -5988,6 +6016,8 @@ export class Mission {
   updateCamera() {
     const cam = this.camera, P = this.player, B = this.boss;
     const rdt = this.realDt || 1 / 60;
+    // (a star's trial may hold the camera its own way, until the end's own shot)
+    if (this.special && this.special.camera && !(this.cine && this.cine.kind === 'end') && this.special.camera(cam, rdt)) return;
     // look a little ahead of where the hero is running
     let tgtx = P.x + P.vx * 0.12, tgtz = P.z + P.vz * 0.1;
     // during the boss fight, frame both the hero and the boss

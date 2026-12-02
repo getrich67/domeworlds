@@ -1,6 +1,6 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES, QUESTS, ASC_MAX } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES, QUESTS, ASC_MAX, STAR } from './data.js';
 import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
@@ -21,6 +21,7 @@ const fresh = () => ({
   trials: {}, // a locked hero's free trial run: the day each hero was last tried (one a day)
   newsSeen: 0, // the last What's new shown (NEWS n)
   asc: {}, // Ascension: the highest level won on each stage
+  align: {}, // Inside the Star: the road chosen in each star's last trial ({ a: 'light' or 'shadow', at })
   // daily quests: the day they were given, the three (id, progress, done; a hero or world when the
   // quest names one), the all-three bonus paid, the day of the last swap, the day they were seen
   quests: { day: '', list: [], all: false, swap: '', seen: '' },
@@ -134,6 +135,13 @@ export function sanitize(d) {
   f.asc = {};
   if (d.asc && typeof d.asc === 'object' && !Array.isArray(d.asc)) {
     for (const [k, v] of Object.entries(d.asc)) if (MISSIONS[k] && !MISSIONS[k].mode) f.asc[k] = int(v, 0, ASC_MAX);
+  }
+  // Inside the Star: the road chosen in each star's last trial (light or shadow), and when
+  f.align = {};
+  if (d.align && typeof d.align === 'object' && !Array.isArray(d.align)) {
+    for (const [w, v] of Object.entries(d.align)) {
+      if (STAR[w] && v && (v.a === 'light' || v.a === 'shadow')) f.align[w] = { a: v.a, at: int(v.at, 0, 1e15) };
+    }
   }
   // daily quests: only quests the game knows, each once, progress kept in range
   const dq = d.quests && typeof d.quests === 'object' ? d.quests : {};
@@ -280,6 +288,9 @@ export function merge(a, b) {
   out.newsSeen = Math.max(a.newsSeen || 0, b.newsSeen || 0);
   out.asc = { ...a.asc };
   for (const [k, v] of Object.entries(b.asc || {})) out.asc[k] = Math.max(out.asc[k] || 0, v);
+  // a star's road: the one chosen last, on whichever device
+  out.align = { ...(a.align || {}) };
+  for (const [w, v] of Object.entries(b.align || {})) if (!out.align[w] || v.at > out.align[w].at) out.align[w] = v;
   // daily quests: the newer day's set; on the same day, the one further along
   const qp = (x) => (x.quests.list || []).reduce((s, q) => s + (q.done ? 1000 : 0) + q.p, 0);
   const qa = a.quests, qb = b.quests;
@@ -307,7 +318,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved', 'asc'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'signals', 'explored', 'found', 'solved', 'asc', 'align'];
 
 function checksum(s) {
   let h = 2166136261;

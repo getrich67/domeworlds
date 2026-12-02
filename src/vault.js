@@ -36,7 +36,7 @@ function prizes(lv) {
 // every stage has one (not the Daily, Endless, the Boss Rush or the Crystal Vault, which are
 // challenges rather than stages, nor the first battle's surge)
 export function eligible(m) {
-  return !m.def.mode && !m.opts.surge && !m.opts.trialHero; // (a trial run pays crystals only)
+  return !m.def.mode && !m.def.inStar && !m.opts.surge && !m.opts.trialHero; // (a trial run pays crystals only; a star's trials have none)
 }
 
 export class AstralVault {

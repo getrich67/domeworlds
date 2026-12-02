@@ -3,7 +3,7 @@
 // pole in the middle, Antarctica as the ice wall round the rim. Other places are generated from
 // their own palette and named regions. Drag to pan, wheel or pinch to zoom; zoom out to leave.
 import * as THREE from 'three';
-import { WORLDS, MISSIONS, FACTIONS, HIDDEN, RUBY } from './data.js';
+import { WORLDS, MISSIONS, FACTIONS, HIDDEN, RUBY, STAR, worldStagesWon, stageOpen } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor, softDot } from './util.js';
 import { makeLightShip } from './ships.js';
 import { outerInfo } from './outer.js';
@@ -11,6 +11,7 @@ import { crystalCluster, crystalMaterial } from './crystal.js';
 import { heartbeat } from './solheart.js';
 import { makeLightPath } from './lightpath.js';
 import { makeRelic, relicTheme } from './relic.js';
+import { buildStarInside, INSIDE_CAM } from './starinside.js';
 import { noiseTexture } from './innermap.js';
 
 const W = 800; // the map is W × W world units
@@ -1027,7 +1028,7 @@ export class WorldMap {
   // and its card lists the world's relics, how many are won, and its gift
   openStar() {
     const L = this.link;
-    if (!L || this.launching || this.heartDive) return;
+    if (!L || this.launching || this.heartDive || this.inside || this.starDive) return;
     // (on an upright phone the card covers the lower part of the screen: the star hangs higher)
     const back = (L.pos.y / Math.tan(clamp(this.tilt, 0.35, 1.5))) * (this.vh > this.vw ? 0.45 : 1);
     this.focusTarget.set(L.pos.x - Math.sin(this.yaw) * back, 0, L.pos.z - Math.cos(this.yaw) * back);
@@ -1049,7 +1050,89 @@ export class WorldMap {
       gift: { rubies: RUBY.worldStar, blue: RUBY.worldStarBlue },
       onPick: (i) => this.relicTap(L.entries[i]),
       onClaim: () => this.claimStar(),
+      inside: this.starInfo(),
+      onEnter: () => this.enterStar(),
     });
+  }
+
+  // ---------------------------------------------------------------- inside the star
+  // what the star holds: its three trials and their state, the road chosen in it (null: a star
+  // whose trials have not come yet)
+  starInfo() {
+    const ST = STAR[this.id];
+    if (!ST) return null;
+    const S = this.app.save, open = worldStagesWon(this.id, S.stars);
+    return {
+      open: open || stageOpen(MISSIONS[ST.missions[0]], S.stars),
+      road: (S.align && S.align[this.id] && S.align[this.id].a) || null,
+      trials: ST.missions.map((mid) => {
+        const M = MISSIONS[mid], won = (S.stars[mid] || 0) > 0;
+        return { mid, name: M.name, goal: M.goal, brief: M.brief, stars: S.stars[mid] || 0, state: won ? 'won' : stageOpen(M, S.stars) ? 'open' : 'locked' };
+      }),
+    };
+  }
+
+  // into the star: the view flies at it, a warp, and we are inside (instant: straight in, as when a
+  // trial ends)
+  enterStar(instant = false) {
+    const L = this.link, info = this.starInfo();
+    if (!L || !info || !info.open || this.inside || this.starDive || this.launching || this.heartDive) return;
+    this.app.ui.hide('owSheet');
+    if (instant) return this.showInside();
+    this.starDive = { t: 0, from: this.camera.position.clone() };
+    this.app.sfx.play('portal');
+  }
+
+  showInside() {
+    const L = this.link, ST = STAR[this.id];
+    this.starDive = null;
+    this.inside = buildStarInside(L.pos, ST.col);
+    this.scene.add(this.inside.g);
+    this.inside.g.updateMatrixWorld(true); // (the trials' places, for their names, before the first frame)
+    L.g.visible = false;
+    this.insideSel = this.insideSel ?? 0;
+    const info = this.starInfo();
+    // (the first trial not yet won is the one chosen)
+    const firstOpen = info.trials.findIndex((t) => t.state === 'open');
+    this.insideSel = firstOpen >= 0 ? firstOpen : 0;
+    this.insideLabels = info.trials.map((T, i) => {
+      const p = this.inside.spot(i);
+      const el = this.label(T.name, p.x, p.z, 'trial', p.y + 6, { trial: i });
+      return el;
+    });
+    this.app.ui.hideWorldTitle && this.app.ui.hideWorldTitle();
+    this.insideCard();
+  }
+
+  insideCard() {
+    const info = this.starInfo();
+    this.app.ui.openStarInside({
+      world: this.w, star: STAR[this.id], info, sel: this.insideSel,
+      onPick: (i) => {
+        this.insideSel = i;
+        this.insideCard();
+      },
+      onPlay: (mid) => this.app.startMission(mid),
+      onLeave: () => this.leaveStar(),
+    });
+  }
+
+  leaveStar() {
+    if (!this.inside) return;
+    const L = this.link;
+    this.scene.remove(this.inside.g);
+    this.inside.g.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    this.inside = null;
+    for (const el of this.insideLabels || []) el.remove();
+    this.labels = this.labels.filter((x) => x.kind !== 'trial');
+    this.insideLabels = null;
+    if (L) L.g.visible = true;
+    this.app.ui.warp();
+    this.app.ui.hide('owSheet');
+    this.showStarCard();
   }
   // the star's gift: once a world, when every stage of it is won
   claimStar() {
@@ -1251,7 +1334,10 @@ export class WorldMap {
       el.onclick = (ev) => {
         ev.stopPropagation();
         if (info.heart) this.diveHeart();
-        else if (info.signal) this.tapSignal();
+        else if (info.trial !== undefined) {
+          this.insideSel = info.trial;
+          this.insideCard();
+        } else if (info.signal) this.tapSignal();
         else if (info.hiddenSite) this.openHidden(info.hiddenSite);
         else if (info.mid) {
           this.app.selMission = info.mid;
@@ -1816,6 +1902,17 @@ export class WorldMap {
     }
     // the world's star, then a relic itself (what the finger is on, however the view is tilted)
     const ray = this.raycaster.ray;
+    // (inside the star: a trial's crystal)
+    if (this.inside) {
+      const i = this.inside.nodes.findIndex((N, k) => ray.distanceToPoint(this.inside.spot(k)) < 6);
+      if (i >= 0) {
+        this.insideSel = i;
+        this.insideCard();
+        this.app.sfx.play('pickup');
+      }
+      return;
+    }
+    if (this.starDive) return;
     if (this.link && ray.distanceToPoint(this.link.pos) < 16) {
       this.openStar();
       return;
@@ -1986,6 +2083,34 @@ export class WorldMap {
         setTimeout(() => this.ow.enterHeart(), 0);
       }
     }
+    // diving into the world's star: straight at it, a warp, and we are inside
+    if (this.starDive && this.link) {
+      const D = this.starDive, core = this.link.pos;
+      D.t += dt;
+      const k = Math.min(1, D.t / 1.2), e = k * k * (3 - 2 * k);
+      cam.position.lerpVectors(D.from, core, e * 0.94);
+      cam.lookAt(core);
+      if (D.t > 0.75 && !D.warped) {
+        D.warped = true;
+        this.app.ui.warp();
+        this.app.sfx.play('warp');
+      }
+      if (D.t > 1.25 && !D.done) {
+        D.done = true;
+        setTimeout(() => this.starDive && this.showInside(), 0);
+      }
+    }
+    // inside it: the view holds before the three trials, drifting a little
+    if (this.inside && this.link) {
+      const c = this.link.pos;
+      // (the card covers the right of a wide screen, the bottom of an upright one: the camera stands
+      // back and to the side, so the trials sit clear of it)
+      const wide = this.vw > this.vh;
+      cam.position.set(c.x + INSIDE_CAM.x + (wide ? 11 : 0) + Math.sin(t * 0.12) * 2, c.y + INSIDE_CAM.y + (wide ? 0 : -9) + Math.sin(t * 0.17), c.z + INSIDE_CAM.z + (wide ? 26 : 34));
+      cam.lookAt(c.x + (wide ? 11 : 0), c.y + (wide ? 1 : -9), c.z);
+      cam.updateMatrixWorld(); // (the trials' names follow this frame's view, not the last one's)
+      this.inside.update(t, this.starInfo().trials.map((x) => x.state), this.insideSel);
+    }
     this.updateLabels();
   }
 
@@ -1994,7 +2119,8 @@ export class WorldMap {
     const big = this.h < 260;
     for (const L of this.labels) {
       v.copy(L.p).project(this.camera);
-      const vis = this.active && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      // (inside the star only its trials are named; outside it, they are not there)
+      const vis = this.active && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && (this.inside ? L.kind === 'trial' : L.kind !== 'trial');
       L.el.style.display = vis ? 'block' : 'none';
       if (vis) {
         L.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;

@@ -1,4 +1,4 @@
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, STAR_GIFT, worldStagesWon } from './data.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
@@ -1554,6 +1554,7 @@ export class UI {
             <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Free ' + w.name + ' to open its ' + (M.trial === 'sun' ? 'sun' : 'moon')}</small></span>
             <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
         }).join('')}</div>` : ''}
+        ${this.starHTML(w)}
         ${this.modesHTML(w)}
         ${this.gridHTML(w)}
         <div class="label">Difficulty${selA ? ' <small>(Ascension plays on Normal)</small>' : ''}</div>
@@ -1564,6 +1565,16 @@ export class UI {
         <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
+      // into the world's star (from the planet: into the world first)
+      if ($('owStar')) $('owStar').onclick = () => {
+        const ow = app.overworld;
+        if (!ow) return;
+        if (ow.inWorld && ow.worldMap && ow.worldMap.id === id) ow.worldMap.enterStar();
+        else {
+          ow.enterWorld(id);
+          setTimeout(() => app.overworld?.worldMap?.id === id && app.overworld.worldMap.enterStar(), 1800);
+        }
+      };
       sheet.querySelectorAll('.mrow[data-m]').forEach((b) => (b.onclick = () => {
         app.selMission = b.dataset.m;
         this.openWorld(id);
@@ -2963,8 +2974,17 @@ export class UI {
 
   // A world's star: every relic of the world and its state, how many of its stages are won, and
   // the star's gift (once a world, when every stage is won). A relic in the list flies you to it.
-  openStar({ world, rows, won, total, complete, claimed, gift, onPick, onClaim }) {
+  openStar({ world, rows, won, total, complete, claimed, gift, onPick, onClaim, inside, onEnter }) {
     const sheet = $('owSheet');
+    // inside the star: its three trials (open once every stage is won), and the road chosen there
+    const IN = inside;
+    const road = IN && IN.road ? `<div class="fact ${IN.road}"><small>✦ THE ROAD CHOSEN</small><span>${IN.road === 'light' ? 'You refused its shadow: the star burns white' : 'You took its shadow: the star burns crimson'} · ${STAR_GIFT[IN.road].text}.</span></div>` : '';
+    const insideHTML = !IN
+      ? total ? `<div class="fact"><small>✦ INSIDE THE STAR</small><span>The way into this star opens in a later chapter: three trials, unlike any stage.</span></div>` : ''
+      : IN.open
+        ? `<div class="pc-sec"><small>INSIDE THE STAR</small>${IN.trials.map((T, i) => `<div class="pstage trialrow star-${T.state === 'won' ? 'won' : T.state === 'open' ? 'awake' : 'asleep'}"><i>${['I', 'II', 'III'][i]}</i><div><b>${T.name}</b><small>${T.state === 'won' ? 'Won ' + '★'.repeat(T.stars) : T.state === 'open' ? 'Open' : 'After the one before'}</small></div></div>`).join('')}</div>
+          ${road}<button class="btn primary big starin" id="starIn">✦ Enter the Star</button>`
+        : `<div class="fact"><small>✦ INSIDE THE STAR</small><span>Win every stage of ${world.name} and the way into its star opens: three trials, unlike any stage, and a choice at the end.</span></div>`;
     $('owHint').classList.add('hidden');
     const STATE = { asleep: 'Asleep', waiting: 'Waiting', awake: 'Awake', won: 'Won' };
     const giftTxt = `♦ ${gift.rubies} and ${gift.blue} blue rub${gift.blue === 1 ? 'y' : 'ies'}`;
@@ -2985,20 +3005,105 @@ export class UI {
           <div><small>STAGES WON</small><b>${total ? `${won} of ${total}` : 'None yet'}</b></div>
         </div>
         ${total ? `<div class="starbar"><i style="width:${Math.round((won / total) * 100)}%"></i></div>` : ''}
+        ${IN && IN.open ? insideHTML : ''}
         <div class="pc-sec"><small>ITS RELICS</small>${rows.map((r, i) => `<button class="pstage star-${r.state}" data-i="${i}"><i>${r.icon}</i><div><b></b><small>${STATE[r.state]}${r.sub ? ' · ' + r.sub : ''}</small></div><em>›</em></button>`).join('')}</div>
         ${giftHTML}
+        ${IN && IN.open ? '' : insideHTML}
       </div>`;
     sheet.querySelector('h3').textContent = 'The Star of ' + world.name;
-    sheet.querySelectorAll('.pstage').forEach((b) => {
+    sheet.querySelectorAll('.pstage[data-i]:not(.trialrow)').forEach((b) => {
       b.querySelector('b').textContent = rows[+b.dataset.i].name;
       b.onclick = () => onPick(+b.dataset.i);
     });
     if ($('starGift')) $('starGift').onclick = onClaim;
+    if ($('starIn')) $('starIn').onclick = () => onEnter && onEnter();
     $('owClose').onclick = () => {
       this.hide('owSheet');
       $('owHint').classList.remove('hidden');
     };
     this.show('owSheet');
+  }
+
+  // the world card's line about its star: open (and how far in), shut until its stages are won, or
+  // for a later chapter
+  starHTML(w) {
+    if (!(w.missions || []).length) return '';
+    const ST = STAR[w.id], S = this.app.save;
+    if (!ST) return `<div class="starline"><i>✦</i><div><b>The Star of ${w.name}</b><small>Its way in opens in a later chapter</small></div></div>`;
+    const won = ST.missions.filter((m) => (S.stars[m] || 0) > 0).length;
+    const road = S.align && S.align[w.id] && S.align[w.id].a;
+    if (!worldStagesWon(w.id, S.stars) && !stageOpen(MISSIONS[ST.missions[0]], S.stars)) {
+      return `<div class="starline"><i>✦</i><div><b>The Star of ${w.name}</b><small>Win every stage here and its star opens: three trials inside</small></div></div>`;
+    }
+    return `<button class="starline open ${road || ''}" id="owStar"><i>✦</i><div><b>Enter the Star of ${w.name}</b><small>${won === ST.missions.length ? (road === 'light' ? 'Burns white · ' : road === 'shadow' ? 'Burns crimson · ' : '') + 'all three trials won' : `${won} of 3 trials won · next: ${MISSIONS[ST.missions[won]].name}`}</small></div><em>›</em></button>`;
+  }
+
+  starGiftText() {
+    return { light: STAR_GIFT.light.text, shadow: STAR_GIFT.shadow.text };
+  }
+
+  // inside a star: its three trials, the one chosen told in full, and its Play
+  openStarInside({ world, star, info, sel, onPick, onPlay, onLeave }) {
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    const T = info.trials[sel] || info.trials[0];
+    const N = ['I', 'II', 'III'];
+    const last = sel === info.trials.length - 1;
+    sheet.innerHTML = `
+      <div class="placecard starcard inside">
+        <div class="pc-top"><small>INSIDE THE STAR OF ${world.name.toUpperCase()}</small><button class="icon-btn x" id="owClose" title="Leave the star">✕</button></div>
+        <h3></h3>
+        <p class="sbrief"></p>
+        <div class="pc-sec">${info.trials.map((x, i) => `<button class="pstage trialrow ${i === sel ? 'sel' : ''} star-${x.state === 'won' ? 'won' : x.state === 'open' ? 'awake' : 'asleep'}" data-i="${i}" ${x.state === 'locked' && i !== sel ? '' : ''}><i>${N[i]}</i><div><b></b><small>${x.state === 'won' ? 'Won ' + '★'.repeat(x.stars) : x.state === 'open' ? 'Open' : 'Win the one before first'}</small></div><em>›</em></button>`).join('')}</div>
+        ${last ? `<div class="fact"><small>✦ THE CHOICE</small><span>Refuse the shadow: ${STAR_GIFT.light.text}. Take it: ${STAR_GIFT.shadow.text}. Either way you must win the fight that follows. You can come back and choose again.</span></div>` : ''}
+        ${info.road ? `<div class="fact ${info.road}"><small>✦ THE ROAD CHOSEN</small><span>${info.road === 'light' ? 'You refused its shadow: the star burns white' : 'You took its shadow: the star burns crimson'}.</span></div>` : ''}
+        <div class="sheet-btns stack">
+          <button class="btn primary big" id="starPlay" ${T.state === 'locked' ? 'disabled' : ''}>${T.state === 'locked' ? '🔒 ' : '✦ '}${T.state === 'won' ? 'Play again' : 'Play'}: ${T.name.replace(/^The /, '')}</button>
+          <button class="btn ghost" id="starLeave">Leave the star</button>
+        </div>
+      </div>`;
+    sheet.querySelector('h3').textContent = `${N[sel]} · ${T.name}`;
+    sheet.querySelector('.sbrief').textContent = T.state === 'locked' ? `${T.goal}. Win ${info.trials[sel - 1].name} first.` : T.brief;
+    sheet.querySelectorAll('.trialrow[data-i]').forEach((b) => {
+      b.querySelector('b').textContent = info.trials[+b.dataset.i].name;
+      b.onclick = () => onPick(+b.dataset.i);
+    });
+    $('starPlay').onclick = () => T.state !== 'locked' && onPlay(T.mid);
+    $('starLeave').onclick = $('owClose').onclick = () => onLeave();
+    this.show('owSheet');
+  }
+
+  // the shadow speaks (mid-battle, the game held): refuse it, or take its power
+  starOffer({ name, sub, offer, gifts, onRefuse, onTake }) {
+    let el = $('starOffer');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'starOffer';
+      el.className = 'staroffer';
+      $('ui').appendChild(el);
+    }
+    el.innerHTML = `<div class="so-card">
+      <small class="so-sub"></small>
+      <h2 class="so-name"></h2>
+      <p class="so-offer"></p>
+      <div class="so-btns">
+        <button class="so-btn light" id="soRefuse"><b>Refuse it</b><small></small></button>
+        <button class="so-btn shadow" id="soTake"><b>Take its power</b><small></small></button>
+      </div>
+      <p class="so-note">Either way, a fight follows. Win it, and the road you chose is kept.</p>
+    </div>`;
+    el.querySelector('.so-sub').textContent = sub;
+    el.querySelector('.so-name').textContent = name;
+    el.querySelector('.so-offer').textContent = '“' + offer + '”';
+    el.querySelector('#soRefuse small').textContent = 'Break it in the light · ' + gifts.light;
+    el.querySelector('#soTake small').textContent = 'Face the light of this world in the dark · ' + gifts.shadow;
+    el.classList.add('on');
+    const done = (fn) => () => {
+      el.classList.remove('on');
+      fn();
+    };
+    $('soRefuse').onclick = done(onRefuse);
+    $('soTake').onclick = done(onTake);
   }
 
   // the travel button: shut until Earth's chapter is won; the first crossing is guarded

@@ -18,7 +18,7 @@ import * as Goals from './goals.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, STAR_GIFT } from './data.js';
 import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
@@ -553,6 +553,11 @@ class App {
       opts.diff = 0; // the same for everyone
       Tel.ev('daily');
     }
+    // (a star's trials play one way only: no difficulty, no Ascension)
+    if (MISSIONS[id].inStar) {
+      opts.diff = 0;
+      opts.asc = 0;
+    }
     // Ascension: a stage already won, played at the level chosen on its card (always on Normal)
     if (opts.asc === undefined && !MISSIONS[id].mode && !opts.trialHero) opts.asc = Math.min((this.selAsc || {})[id] || 0, this.ascOpen(id));
     if (opts.asc) {
@@ -603,7 +608,7 @@ class App {
   // the highest Ascension open on a stage: the one after the highest won, once the stage is won
   ascOpen(id) {
     const M = MISSIONS[id];
-    if (!M || M.mode || M.trial || M.special || M.hidden || !((this.save.stars[id] || 0) > 0)) return 0;
+    if (!M || M.mode || M.trial || M.special || M.hidden || M.inStar || !((this.save.stars[id] || 0) > 0)) return 0;
     return Math.min(ASC_MAX, (this.save.asc[id] || 0) + 1);
   }
 
@@ -825,6 +830,9 @@ class App {
     if (firstClear && r.id === LIBERATED_BY.maldek) Tel.ev('free5'); // (and who lay Maldek to rest)
     if (firstClear && r.id === LIBERATED_BY.orion) Tel.ev('free6'); // (and who free Orion)
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
+    // a star's last trial won: the road chosen there is kept (the latest, if it is played again)
+    const starRoad = r.won && M.inStar && (r.align === 'light' || r.align === 'shadow') ? r.align : null;
+    if (starRoad) S.align = { ...(S.align || {}), [M.inStar]: { a: starRoad, at: Date.now() } };
     if (M.mode === 'vault') S.vaultDay = today();
     // rubies: earned only by playing (see RUBY in data.js): a little for every run, won or lost,
     // more for firsts, the day's first win, and the odd drop in battle
@@ -882,8 +890,10 @@ class App {
     const unlocked = S.heroes.filter((id) => !heroesBefore.includes(id)).map((id) => HEROES[id]);
     S.lastSeen = Date.now();
     Save.save();
-    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode && !MISSIONS[k].special);
-    const next = MISSIONS[r.id].trial || MISSIONS[r.id].hidden || MISSIONS[r.id].special || M.mode ? undefined : order[order.indexOf(r.id) + 1];
+    const order = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].trial && !MISSIONS[k].hidden && !MISSIONS[k].mode && !MISSIONS[k].special && !MISSIONS[k].inStar);
+    // (inside a star: its next trial, once this one is won; after the last, back to the star)
+    const starNext = M.inStar && STAR[M.inStar] ? STAR[M.inStar].missions[STAR[M.inStar].missions.indexOf(r.id) + 1] : undefined;
+    const next = M.inStar ? starNext : MISSIONS[r.id].trial || MISSIONS[r.id].hidden || MISSIONS[r.id].special || M.mode ? undefined : order[order.indexOf(r.id) + 1];
     let actions = [];
     if (daily) actions = [
       { label: 'Play again', primary: true, fn: () => this.startMission('DAILY') },
@@ -904,11 +914,17 @@ class App {
     } else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
     if (!daily && !endless) {
       if (r.won && !M.mode) actions.push({ label: '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
-      if (r.won && !next) actions.push({ label: 'World map', primary: !(r.asc && r.asc < ASC_MAX), fn: () => this.goOverworld() });
+      // (a star's trial goes back into the star)
+      const mapLabel = M.inStar ? '✦ The star' : 'World map';
+      if (r.won && !next) actions.push({ label: mapLabel, primary: !(r.asc && r.asc < ASC_MAX), fn: () => this.goOverworld() });
       actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
-      if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
+      if (!(r.won && !next)) actions.push({ label: mapLabel, fn: () => this.goOverworld() });
     }
     const badges = [];
+    if (starRoad) {
+      const wn = (WORLDS.find((w) => w.id === M.inStar) || { name: '' }).name.toUpperCase();
+      badges.push(`THE STAR OF ${wn} BURNS ${starRoad === 'light' ? 'WHITE' : 'CRIMSON'} · ${STAR_GIFT[starRoad].short}`);
+    }
     if (daily && daily.better) badges.push('NEW BEST TODAY');
     if (endless && Math.floor(r.time) > endless.prev && endless.prev > 0) badges.push('NEW LONGEST HOLD-OUT');
     if (endless && (r.curses || []).length) badges.push(`${r.curses.length} ${r.curses.length === 1 ? 'CURSE' : 'CURSES'} · +${Math.round(endless.bonus * 100)}% ◆`);
@@ -1073,11 +1089,12 @@ class App {
     else if (firstClear && MISSIONS[r.id].special) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].hidden) setTimeout(() => this.ui.toast(`✦ <b>${MISSIONS[r.id].name}</b> is cleared. The grid grows brighter.`, 4.5), 600);
-    else if (firstClear && MISSIONS[r.id].num === 1 && !MISSIONS[r.id].trial) setTimeout(() => this.ui.toast('The grid lights up: <b>two roads</b> open from here. Choose your way.', 4.5), 600);
+    else if (firstClear && MISSIONS[r.id].num === 1 && !MISSIONS[r.id].trial && !MISSIONS[r.id].inStar) setTimeout(() => this.ui.toast('The grid lights up: <b>two roads</b> open from here. Choose your way.', 4.5), 600);
   }
 
   goOverworld(boot = false) {
     const lastSpecial = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].special;
+    const lastStar = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].inStar;
     if (this.mission) {
       this.mission.dispose();
       this.mission = null;
@@ -1098,7 +1115,10 @@ class App {
       const w = this.insideWorld;
       if (this.insideDome) this.overworld.enterDome(true);
       this.overworld.enterWorld(w, true);
-      if (w !== 'sol' && !String(w).startsWith('outer:')) this.ui.openWorld(w);
+      // (back from a star's trial: inside the star again)
+      const WM = this.overworld.worldMap;
+      if (lastStar && WM && WM.id === lastStar && WM.enterStar) WM.enterStar(true);
+      else if (w !== 'sol' && !String(w).startsWith('outer:')) this.ui.openWorld(w);
     } else if (lastSpecial === 'sun' && this.awayDome == null && !this.insideDome) {
       // back from the central sun: its card again
       this.overworld.inspectCore();

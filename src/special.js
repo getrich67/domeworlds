@@ -11,12 +11,15 @@
 import * as THREE from 'three';
 import { ENEMIES, MISSIONS } from './data.js';
 import { TAU, clamp, rand, glow, softDot, fmtTime } from './util.js';
+import { makeAstral } from './astral.js';
 
 export function makeSpecial(m) {
   const t = m.def.obj.type;
   if (t === 'cycle') return new LightCycle(m);
   if (t === 'horizon') return new Horizon(m);
   if (t === 'photons') return new PhotonStorm(m);
+  // (a star's three trials: astral.js)
+  if (t === 'ascent' || t === 'memory' || t === 'bargain') return makeAstral(m);
   return null;
 }
 
