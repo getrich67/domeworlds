@@ -1677,3 +1677,6 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui button.lchip { display: inline-flex; align-items: center; gap: 7px; }
 .lchip-i { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0.9; }
 .lchip-i .dot { fill: currentColor; stroke: none; }
+/* (on a phone the card's ✕ is larger, and sits half a pixel higher: centred in a grid, 1px of
+   bottom padding lifts it by 0.5px) */
+@media (max-aspect-ratio: 1/1) { #ui .li-x { font-size: 21px; padding: 0 0 1px; } }
