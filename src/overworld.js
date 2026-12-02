@@ -1090,7 +1090,8 @@ export class Overworld {
   }
 
   // ------------------------------------------------------------ the worlds of the other domes
-  buildDomeWorlds(D, g, di) {
+  // (g: where the worlds are built; dome: the dome's own group, which their labels follow)
+  buildDomeWorlds(D, g, di, dome = g) {
     const T = OUTER[di];
     const pal = T.pal.map((c, i) => (i < 5 ? new THREE.Color(c) : c));
     const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
@@ -1111,7 +1112,7 @@ export class Overworld {
       pick.userData.outer = [di, wi];
       g.add(pick);
       const [name, teaser] = T.worlds[wi];
-      this.outerWorlds.push({ di, wi, name, teaser, col: D.col, pick, anchor: new THREE.Vector3(x, y + r * 0.6 + 1, z), g });
+      this.outerWorlds.push({ di, wi, name, teaser, col: D.col, pick, anchor: new THREE.Vector3(x, y + r * 0.6 + 1, z), g: dome });
     });
   }
 
@@ -1341,13 +1342,16 @@ export class Overworld {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(D.r, 0.5, 6, 64), new THREE.MeshBasicMaterial({ color: glow(D.col, 2), fog: false }));
       rim.rotation.x = Math.PI / 2;
       g.add(rim);
-      // five real worlds inside, themed to this dome
-      this.buildDomeWorlds(D, g, this.outer.length);
+      // five real worlds inside, themed to this dome (in a group of their own, which rests when the
+      // view is so far out they are only specks: see farDetail)
+      const wg = new THREE.Group();
+      g.add(wg);
+      this.buildDomeWorlds(D, wg, this.outer.length, g);
       g.lookAt(0, D.pos.y, 0);
       sc.add(g);
       // the side facing home, for hovering and for the rift mouth
       const toHome = new THREE.Vector3(-D.pos.x, 0, -D.pos.z).normalize();
-      this.outer.push({ g, mat, D, sol, toHome });
+      this.outer.push({ g, wg, mat, D, sol, toHome });
       this.universeObjs.push(g);
     }
     // the middle of everything: where the universe view looks
@@ -2920,6 +2924,28 @@ export class Overworld {
     this.scene.add(g);
   }
 
+  // Far out (the Source, every universe) the worlds are specks a few pixels wide, yet each was still
+  // drawn in full, rock by rock: some 270,000 triangles nobody could see. On a phone that slowed
+  // the view until it lowered its own sharpness. So each dome is judged by its size on the screen:
+  // once it is under about 28 pixels across its middle (a world inside is a tenth of its dome, so
+  // three pixels or less), its worlds rest; the dome, its glass, Sol and the threads stay. A dome
+  // close to the camera keeps its worlds while the far ones rest. (A little gap between resting
+  // and coming back, so a pinch held near the edge does not flicker.)
+  farDetail() {
+    const free = this.domeView === null && !this.sel && !this.trip && !this.flight && !this.inWorld && !this.inside;
+    const cam = this.camera, k = (this.app.h || window.innerHeight) / 2 / Math.tan((cam.fov * Math.PI) / 360);
+    const R = this.farRest || (this.farRest = {});
+    const judge = (key, pos, r) => {
+      const px = (r * k) / Math.max(1, cam.position.distanceTo(pos)), was = !!R[key];
+      R[key] = free && px < (was ? 32 : 28);
+      return R[key] !== was;
+    };
+    if (judge('home', this._home0 || (this._home0 = new THREE.Vector3()), 34)) for (const isl of this.islands) isl.g.visible = !R.home;
+    this.outer.forEach((o, i) => {
+      if (judge(i, o.D.pos, o.D.r)) o.wg.visible = !R[i];
+    });
+  }
+
   updateCosmos(dt, t) {
     const K = this.cosmos;
     if (!K.label) {
@@ -3998,6 +4024,7 @@ export class Overworld {
     this.updateSourceView(dt, t, beat);
     this._dp = this._dp || new THREE.Vector3();
     this.updateCosmos(dt, t);
+    this.farDetail();
     this.seaMat.uniforms.uTime.value = t;
     this.domeMat.uniforms.uTime.value = t;
     this.skyMat.uniforms.uTime.value = t;
