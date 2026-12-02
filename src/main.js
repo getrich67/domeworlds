@@ -1103,6 +1103,7 @@ class App {
   goOverworld(boot = false) {
     const lastSpecial = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].special;
     const lastStar = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].inStar;
+    const lastM = this.mission && MISSIONS[this.mission.id];
     if (this.mission) {
       this.mission.dispose();
       this.mission = null;
@@ -1137,20 +1138,30 @@ class App {
       this.overworld.enterDome(true);
       this.overworld.inner.select('earth');
     } else {
-      const home = this.overworld.shipAt;
-      this.overworld.select(home);
-      this.ui.openWorld(home);
+      const ow = this.overworld, home = ow.shipAt;
+      // back where the stage was entered: a sun's or moon's trial, on any world, returns to that
+      // light with its card open (the ship may wait at another world: it never flew there)
+      const back = () => {
+        if (lastM && lastM.lum) {
+          const pk = (ow.lumPicks || []).find((p) => p.userData.world === lastM.world && p.userData.kind === lastM.lum[0] && p.userData.i === lastM.lum[1]);
+          if (pk) return ow.inspectLum(pk.userData);
+        } else if (lastM && lastM.trial === 'sun') return ow.inspectSun();
+        else if (lastM && lastM.trial === 'moon') return ow.select('moon');
+        ow.select(home);
+        this.ui.openWorld(home);
+      };
       // the first time the worlds are seen (after the first battle): the story's beginning first
       if (!this.save.prologue && !params.has('noprologue')) {
-        const ow = this.overworld;
+        ow.select(home);
+        this.ui.openWorld(home);
         ow.enterPrologue(() => {
           if (this.overworld !== ow) return;
-          ow.select(home);
-          this.ui.openWorld(home);
+          back();
           this.afterMap(boot);
         });
         return;
       }
+      back();
     }
     this.afterMap(boot);
   }
