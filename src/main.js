@@ -28,6 +28,16 @@ const params = new URLSearchParams(location.search);
 if (PORTAL) document.body.classList.add('portal', 'portal-' + PORTAL);
 // the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
 const today = () => new Date().toLocaleDateString('en-CA');
+// A phone on Auto earns High: a minute of battle held at 60 fps on Medium, at full sharpness, and it
+// steps up at the next quiet moment (on the map, never mid-fight). If High then slows, it drops back
+// to Medium at once. This device remembers both: a phone that held High through a battle starts on
+// it next time; one that was too slow for it twice never climbs again.
+const PH = 'dw.qhigh';
+const phoneGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const phoneSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: this visit only */ } };
+const phoneSlow = () => +(phoneGet(PH + '.slow') || 0);
+const phoneStart = () => (phoneGet(PH) === 'ok' && phoneSlow() < 2 ? 'high' : 'medium');
+
 const QUALITY = {
   high: { bloom: true, dpr: 2, label: 'High' },
   medium: { bloom: true, dpr: 1.5, label: 'Medium' },
@@ -106,11 +116,12 @@ class App {
 
     const q = params.get('q') || this.save.quality;
     this.autoQuality = !QUALITY[q];
-    this.quality = QUALITY[q] ? q : this.isMobile ? 'medium' : 'high';
+    this.quality = QUALITY[q] ? q : this.isMobile ? phoneStart() : 'high';
     this.perfT = 0;
     this.perfN = 0;
     this.perfSum = 0;
     this.dprScale = 1; // the adaptive resolution (phones)
+    this.highWins = this.highGood = 0; // (smooth stretches in battle toward High, and on it: phones)
 
     this.mode = 'boot';
     this.mission = null;
@@ -240,7 +251,7 @@ class App {
     this.autoQuality = next === 'auto';
     this.save.quality = next;
     Save.save();
-    this.setQuality(next === 'auto' ? (this.isMobile ? 'medium' : 'high') : next);
+    this.setQuality(next === 'auto' ? (this.isMobile ? phoneStart() : 'high') : next);
   }
   qualityLabel() {
     return this.autoQuality ? 'Auto (' + QUALITY[this.quality].label + ')' : QUALITY[this.quality].label;
@@ -250,6 +261,12 @@ class App {
   // lowest resolution is still slow does the glow switch off. Computers step the level down.
   perf(dt) {
     if (!this.autoQuality || (this.mode === 'mission' && this.paused) || document.hidden) return;
+    // (a phone that earned High in battle takes it here, away from the fight)
+    if (this.wantHigh && this.mode !== 'mission') {
+      this.wantHigh = false;
+      this.dprScale = 1;
+      this.setQuality('high');
+    }
     this.perfSum += dt;
     this.perfN++;
     this.perfT += dt;
@@ -258,10 +275,16 @@ class App {
       if (this.isMobile) {
         if (fps < 50) {
           this.goodWins = 0;
+          this.highWins = this.highGood = 0;
           // slow again soon after climbing: that step was too far, so wait longer before the next
           // climb (each bounce doubles the wait), so the sharpness does not keep stepping up and down
           if (performance.now() - (this.climbedAt || -1e9) < 6000) this.bounces = Math.min(4, (this.bounces || 0) + 1);
-          if (this.dprScale > 0.62) {
+          if (this.quality === 'high') {
+            // High was too much after all (a hot phone, a heavy moment): Medium at once, remembered
+            this.setQuality('medium');
+            phoneSet(PH, 'no');
+            phoneSet(PH + '.slow', String(phoneSlow() + 1));
+          } else if (this.dprScale > 0.62) {
             this.dprScale = Math.max(0.6, this.dprScale - 0.12);
             this.resize();
           } else if (this.quality !== 'low') {
@@ -278,7 +301,21 @@ class App {
             this.dprScale = Math.min(1, this.dprScale + 0.08);
             this.resize();
           }
-        } else this.goodWins = 0;
+        } else {
+          this.goodWins = 0;
+          // full sharpness and smooth in battle: a minute of it on Medium earns High (taken on the
+          // map); a minute of it on High tells this device to start on High next time
+          if (fps > 57 && this.mode === 'mission' && this.dprScale >= 1) {
+            if (this.quality === 'medium' && phoneSlow() < 2 && ++this.highWins >= 40) {
+              this.highWins = 0;
+              this.wantHigh = true;
+            }
+            if (this.quality === 'high' && ++this.highGood >= 40) {
+              this.highGood = 0;
+              phoneSet(PH, 'ok');
+            }
+          }
+        }
       } else if (fps < 38) {
         this.fastWins = 0;
         this.slowAt = this.slowAt || {};
