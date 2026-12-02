@@ -1872,11 +1872,9 @@ export class WorldMap {
   zoomBy(f, cx, cy) {
     const h0 = this.hTarget;
     this.hTarget *= f;
-    if (this.hTarget > H_MAX * 1.08) {
-      this.hTarget = H_MAX;
-      this.ow.exitWorld();
-      return;
-    }
+    // zoomed out to the edge, the map stays (a wheel spun a little too far used to throw the player
+    // out of the world): the way out is the Leave button, and a note shows it
+    if (this.hTarget > H_MAX * 1.02 && f > 1) this.app.ui.nudgeLeave();
     // a scan cannot see close up: to land, you have to travel there
     const lo = this.scan ? 170 : H_MIN;
     if (this.scan && this.hTarget < lo && !this.warnedNear) {
