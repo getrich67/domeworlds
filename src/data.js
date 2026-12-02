@@ -190,6 +190,11 @@ export const GOALS = [
   G('hour', 'An Hour of Light', 'Fight for an hour in all', 'time', 3600, { rubies: 10 }),
   G('cry5k', 'Treasury', 'Earn 5,000 crystals', 'crystals', 5000, { rubies: 5 }),
   G('cry50k', 'Crystal Throne', 'Earn 50,000 crystals', 'crystals', 50000, { rubies: 25 }),
+  // Ascension (ascMax: the highest level won on any stage; asc3: stages won at Ascension 3 or more)
+  G('asc1', 'The Climb', 'Win an Ascension', 'ascMax', 1, { rubies: 3 }),
+  G('asc5', 'Halfway Up', 'Win Ascension 5 on a stage', 'ascMax', 5, { rubies: 8 }),
+  G('asc10', 'The Peak', 'Win Ascension 10 on a stage', 'ascMax', 10, { rubies: 20 }),
+  G('asc3x10', 'Ascendant', 'Win Ascension 3 on 10 stages', 'asc3', 10, { crystals: 600 }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -1459,6 +1464,28 @@ export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', 
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
 const NEWEST = 'maldek';
 
+// Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
+// all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
+// (hp, dmg, spawn: the foes' health, hits and numbers; speed: their pace; elite: how often golden
+// elites come, as a share of the usual wait; maxHp: the hero's health; boss: the bosses' health).
+// Crystals grow by a fifth a level; the first win at each level pays rubies (ASC_RUBY).
+export const ASC_MAX = 10;
+export const ASCENSION = [
+  // (gentle at the foot, steep at the top: measured with tools/balance-bot.js, the first levels for a
+  // player with a typical Ark, the last for one whose Ark is full)
+  { lv: 1, icon: '▲', name: 'Tougher foes', desc: 'Foes have 15% more health', hp: 1.15 },
+  { lv: 2, icon: '✦', name: 'Golden hunt', desc: 'Golden elites come more often', elite: 0.7 },
+  { lv: 3, icon: '✹', name: 'Heavy blows', desc: 'Foes hit 15% harder', dmg: 1.15 },
+  { lv: 4, icon: '»', name: 'Quickened', desc: 'Foes move 6% faster', speed: 1.06 },
+  { lv: 5, icon: '⁂', name: 'The horde', desc: '20% more foes', spawn: 1.2 },
+  { lv: 6, icon: '▲', name: 'Giants', desc: 'Foes have 25% more health', hp: 1.25 },
+  { lv: 7, icon: '♥', name: 'Thin light', desc: 'You have 15% less health', maxHp: 0.85 },
+  { lv: 8, icon: '☠', name: 'Iron guardians', desc: 'Bosses have 35% more health', boss: 1.35 },
+  { lv: 9, icon: '»', name: 'Relentless', desc: 'Foes move 6% faster', speed: 1.06 },
+  { lv: 10, icon: '✧', name: 'Last light', desc: 'Foes hit 25% harder', dmg: 1.25 },
+];
+export const ascRuby = (lv) => (lv <= 4 ? 2 : lv <= 7 ? 3 : 5);
+
 // Daily quests (see quests.js): three a day, from this list. k: what a run counts toward it (best:
 // the best in one run, not the sum); n: how many; ruby: what it pays. {hero} and {world} are chosen
 // when the quest is given (a hero the player has, a world that is open). All three done pays
@@ -1489,6 +1516,7 @@ export const QUESTS = [
 export const NEWS = [
   { n: 3, day: '2026-12-02', items: [
     { icon: '☼', go: 'quests', text: '<b>Daily quests.</b> Three small quests every day, each paying rubies, and 5 more for all three. An unfinished one waits for you tomorrow. Find them under Goals.' },
+    { icon: '▲', text: '<b>Ascension.</b> Every stage you have won now climbs ten levels higher: each adds a twist, pays more crystals, and pays rubies the first time you win it. Choose the level on the stage\'s card.' },
   ] },
   { n: 2, day: '2026-12-01', items: [
     { icon: '☄', go: 'world:maldek', text: '<b>World V: the Maldek Belt.</b> The shards of a world that died in a war with Mars, where its dead still fight. Free Venus to reach it.' },

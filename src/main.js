@@ -18,7 +18,7 @@ import * as Goals from './goals.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby } from './data.js';
 import * as Store from './store.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
@@ -553,6 +553,12 @@ class App {
       opts.diff = 0; // the same for everyone
       Tel.ev('daily');
     }
+    // Ascension: a stage already won, played at the level chosen on its card (always on Normal)
+    if (opts.asc === undefined && !MISSIONS[id].mode && !opts.trialHero) opts.asc = Math.min((this.selAsc || {})[id] || 0, this.ascOpen(id));
+    if (opts.asc) {
+      opts.diff = 0;
+      Tel.ev('asc'); // (counted: players who play an Ascension)
+    }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
     Tel.ev('run');
     if (MISSIONS[id].world === 'venus') Tel.ev('venus'); // (counted: players who reach World IV)
@@ -593,6 +599,13 @@ class App {
   }
 
   // from the world map: cinematic dive, then start
+  // the highest Ascension open on a stage: the one after the highest won, once the stage is won
+  ascOpen(id) {
+    const M = MISSIONS[id];
+    if (!M || M.mode || M.trial || M.special || !((this.save.stars[id] || 0) > 0)) return 0;
+    return Math.min(ASC_MAX, (this.save.asc[id] || 0) + 1);
+  }
+
   launchMission(id) {
     if (this.overworld && !this.overworld.launching) this.overworld.launch(id, () => this.startMission(id));
     else if (!this.overworld) this.startMission(id);
@@ -833,6 +846,15 @@ class App {
     if (r.won && !M.mode && r.diff === 1) claim('hard:' + r.id, RUBY.hard);
     if (r.won && !M.mode && r.diff === 2) claim('night:' + r.id, RUBY.nightmare);
     if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
+    // Ascension: the highest level won on the stage rises; the first win at each level pays rubies
+    let ascUp = 0;
+    if (r.won && !M.mode && r.asc) {
+      if (r.asc > (S.asc[r.id] || 0)) {
+        S.asc[r.id] = r.asc;
+        ascUp = r.asc;
+      }
+      claim('asc:' + r.id + ':' + r.asc, ascRuby(r.asc));
+    }
     // seven days in a row on the Daily pays rubies (every seventh day of the streak)
     if (daily && daily.streak % 7 === 0) claim('streak:' + daily.day.slice(2).replace(/-/g, ''), RUBY.streak7);
     // daily quests: what this run counts toward today's three (each pays rubies, all three a bonus)
@@ -871,10 +893,16 @@ class App {
       { label: 'Again', primary: true, fn: () => this.startMission('ENDLESS') },
       { label: 'World map', fn: () => this.goOverworld() },
     ];
-    else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
+    // (an Ascension won: the next level is the natural next step)
+    else if (r.won && r.asc && r.asc < ASC_MAX) {
+      actions.push({ label: `Ascension ${r.asc + 1} →`, primary: true, fn: () => {
+        this.selAsc = { ...(this.selAsc || {}), [r.id]: r.asc + 1 };
+        this.startMission(r.id);
+      } });
+    } else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
     if (!daily && !endless) {
       if (r.won && !M.mode) actions.push({ label: '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
-      if (r.won && !next) actions.push({ label: 'World map', primary: true, fn: () => this.goOverworld() });
+      if (r.won && !next) actions.push({ label: 'World map', primary: !(r.asc && r.asc < ASC_MAX), fn: () => this.goOverworld() });
       actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
       if (!(r.won && !next)) actions.push({ label: 'World map', fn: () => this.goOverworld() });
     }
@@ -883,7 +911,8 @@ class App {
     if (endless && Math.floor(r.time) > endless.prev && endless.prev > 0) badges.push('NEW LONGEST HOLD-OUT');
     if (endless && (r.curses || []).length) badges.push(`${r.curses.length} ${r.curses.length === 1 ? 'CURSE' : 'CURSES'} · +${Math.round(endless.bonus * 100)}% ◆`);
     if (daily && daily.streak > 1) badges.push(`🔥 ${daily.streak}-DAY STREAK`);
-    if (firstClear) badges.push('FIRST CLEAR');
+    if (firstClear) badges.push('FIRST CLEAR · ASCENSION 1 OPENS');
+    if (ascUp) badges.push(`ASCENSION ${ascUp} CLEARED${ascUp < ASC_MAX ? ` · ${ascUp + 1} OPENS` : ' · THE PEAK'}`);
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
     if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
     if (r.godMode) badges.push('GOD MODE');

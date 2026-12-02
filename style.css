@@ -312,6 +312,18 @@ body.portal #owHome, body.portal #owSave, body.portal #owBoards, body.portal .bt
 .dpill small { color: #58e6ff; font-weight: 800; }
 .dpill.sel { border-color: var(--c); color: #fff; background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 35%, transparent); }
 .dpill.locked { opacity: 0.45; }
+.dpills.dimmed { opacity: 0.45; }
+/* Ascension: its levels in a row (won ones marked), the chosen level's twists, the badge on a stage */
+.apills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.apill { min-width: 30px; padding: 6px 8px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); font-size: 12px; font-weight: 800; color: #c3d3ec; }
+.apill.won { color: #e8d9ff; border-color: rgba(196, 160, 255, 0.45); }
+.apill.sel { color: #fff; border-color: #c4a0ff; background: rgba(196, 160, 255, 0.2); box-shadow: 0 0 14px rgba(196, 160, 255, 0.4); }
+.apill.lock { opacity: 0.45; font-weight: 700; }
+.atwists { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.atwists span { padding: 3px 8px; border-radius: 999px; background: rgba(196, 160, 255, 0.1); border: 1px solid rgba(196, 160, 255, 0.25); font-size: 11px; color: #e8d9ff; }
+.atwists span i { font-style: normal; margin-right: 4px; color: #c4a0ff; }
+.atwists small { flex-basis: 100%; color: #9fb3d8; font-size: 11px; }
+.ascb { font-style: normal; margin-left: 6px; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #1a1030; background: #c4a0ff; vertical-align: middle; }
 .heroes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .hcard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 14px; text-align: left; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); position: relative; }
 .hcard i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); margin-bottom: 4px; }

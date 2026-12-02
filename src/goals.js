@@ -19,6 +19,8 @@ export function value(g, S) {
     case 'found': return S.found.length;
     case 'solved': return S.solved.length;
     case 'heroes': return S.heroes.length;
+    case 'ascMax': return Math.max(0, ...Object.values(S.asc || {}));
+    case 'asc3': return Object.values(S.asc || {}).filter((v) => v >= 3).length;
     default: return L[g.k] || 0;
   }
 }

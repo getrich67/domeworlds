@@ -12,7 +12,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // lines the data cannot say by itself (features still being tried, and so on): kept by hand here.
 // status 'test' shows as "In testing" on the roadmap, anything else as "Live".
 const ITEMS = [
-  { text: 'Accounts with passkeys: no password, no email', status: 'test' },
+  { text: 'Accounts: sign in with a passkey or a code sent to your email, no password', status: 'live' },
+  { text: 'Daily quests: three a day, each paying rubies', status: 'live' },
+  { text: 'Ascension: ten harder levels on every stage you have won', status: 'live' },
 ];
 
 // how a world's name reads inside a sentence ("the sealed worlds: Saturn, the Maldek Belt…")

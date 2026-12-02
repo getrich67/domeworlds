@@ -1,4 +1,4 @@
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby } from './data.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
@@ -1529,9 +1529,16 @@ export class UI {
         return `<button class="mrow ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
           <span class="mnum">${M.num}</span>
           <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear ' + MISSIONS[M.requires].name + ' first'}</small></span>
-          <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
+          <span class="mstars">${open ? stars(st) : '🔒'}${S.asc[mid] ? `<i class="ascb" title="Ascension ${S.asc[mid]} won">A${S.asc[mid]}</i>` : ''}</span></button>`;
       }).join('');
       const heroes = this.heroCardsHTML();
+      // Ascension: once the stage is won, its levels (the next one open), the chosen level's twists
+      const ao = app.ascOpen(app.selMission), aBest = S.asc[app.selMission] || 0;
+      const selA = Math.min((app.selAsc || {})[app.selMission] || 0, ao);
+      const ascHTML = !ao ? '' : `<div class="label">Ascension <small>${aBest ? `best ${aBest} of ${ASC_MAX}` : 'the stage is won: climb higher'}</small></div>
+        <div class="apills"><button class="apill ${selA ? '' : 'sel'}" data-a="0">Off</button>${Array.from({ length: ao }, (_, i) => `<button class="apill ${selA === i + 1 ? 'sel' : ''} ${i + 1 <= aBest ? 'won' : ''}" data-a="${i + 1}">${i + 1}</button>`).join('')}${ao < ASC_MAX ? `<span class="apill lock">🔒 ${ao + 1}${ao + 1 < ASC_MAX ? '–' + ASC_MAX : ''}</span>` : ''}</div>
+        ${selA ? `<div class="atwists">${ASCENSION.slice(0, selA).map((A) => `<span title="${A.desc}"><i>${A.icon}</i>${A.name}</span>`).join('')}
+          <small>Adds: ${ASCENSION[selA - 1].desc} · plays on Normal · ◆ ×${(1 + 0.2 * selA).toFixed(1)}${aBest < selA ? ` · first win +${ascRuby(selA)} ♦` : ''}</small></div>` : ''}`;
       const md = app.maxDiff(app.selMission);
       if ((app.selDiff || 0) > md) app.selDiff = md;
       const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');
@@ -1549,8 +1556,9 @@ export class UI {
         }).join('')}</div>` : ''}
         ${this.modesHTML(w)}
         ${this.gridHTML(w)}
-        <div class="label">Difficulty</div>
-        <div class="dpills">${diffs}</div>
+        <div class="label">Difficulty${selA ? ' <small>(Ascension plays on Normal)</small>' : ''}</div>
+        <div class="dpills ${selA ? 'dimmed' : ''}">${diffs}</div>
+        ${ascHTML}
         <div class="label">Hero</div>
         <div class="heroes">${heroes}</div>
         <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
@@ -1572,6 +1580,12 @@ export class UI {
       }));
       sheet.querySelectorAll('.dpill').forEach((b) => (b.onclick = () => {
         app.selDiff = +b.dataset.d;
+        // (choosing a difficulty turns Ascension off: they don't stack)
+        app.selAsc = { ...(app.selAsc || {}), [app.selMission]: 0 };
+        this.openWorld(id);
+      }));
+      sheet.querySelectorAll('.apill[data-a]').forEach((b) => (b.onclick = () => {
+        app.selAsc = { ...(app.selAsc || {}), [app.selMission]: +b.dataset.a };
         this.openWorld(id);
       }));
       sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
@@ -186,6 +186,22 @@ export class Mission {
         this.xpMul = 2;
       }
       if (mods.includes('surge')) this.powerMul = 0.5;
+    }
+    // Ascension: every twist of the chosen level and of the levels below it
+    this.asc = opts.asc || 0;
+    this.ascBoss = 1;
+    if (this.asc > 0) {
+      const D = (this.diff = { ...this.diff });
+      for (const A of ASCENSION.slice(0, this.asc)) {
+        if (A.hp) D.hp *= A.hp;
+        if (A.dmg) D.dmg *= A.dmg;
+        if (A.spawn) D.spawn *= A.spawn;
+        if (A.speed) this.foeSpeed *= A.speed;
+        if (A.elite) D.elite = Math.max(12, Math.round(D.elite * A.elite));
+        if (A.maxHp) this.base.maxHp *= A.maxHp;
+        if (A.boss) this.ascBoss *= A.boss;
+      }
+      D.cry = (D.cry || 1) * (1 + 0.2 * this.asc);
     }
     // run modifiers: rerolls / banishes / luck / combo / crits / chests
     this.rerolls = 2 + (ark.reroll || 0);
@@ -3162,7 +3178,7 @@ export class Mission {
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
     // in an endless run each guardian is a third tougher than the one before
-    const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : this.def.obj.bossHp || 1) * (1 + this.t / 400) * (1 + 0.35 * Math.max(0, this.endlessN - 1));
+    const hp = D.hp * this.def.hpMul * this.diff.hp * (mini ? 0.4 : this.def.obj.bossHp || 1) * (1 + this.t / 400) * (1 + 0.35 * Math.max(0, this.endlessN - 1)) * (this.ascBoss || 1);
     const P = this.player;
     const a = Math.random() * TAU;
     this.boss = {
@@ -5329,7 +5345,7 @@ export class Mission {
         recap: !won && this.lastHit ? { last: this.lastHit, most: Object.entries(this.takenBy).sort((a, b) => b[1] - a[1])[0] } : null,
         syn: [...this.syn],
         hpRatio: hpR, progress, tip: tips[Math.floor(Math.random() * tips.length)],
-        bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id,
+        bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id, asc: this.asc || 0,
         score: this.score(), day: this.def.day || '', mods: this.def.mods || [], curses: this.def.curses || [],
       };
     }

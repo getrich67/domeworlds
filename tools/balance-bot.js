@@ -11,6 +11,8 @@
 const PROFILES = {
   fresh: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 },
   typical: { hp: 3, power: 3, magnet: 2, reroll: 1, luck: 1 },
+  // (a player who has climbed Ascensions a while: the Ark full)
+  veteran: { hp: 5, power: 5, magnet: 5, reroll: 3, luck: 3 },
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -167,7 +169,7 @@ function steer(m, mv) {
 }
 
 // one run: { stage, hero, won, t, death1 (when the first death came, if one did), level, kills, hpLow }
-export async function run(stage, hero, { profile = 'typical', diff = 0, maxT = 420, dt = 1 / 30 } = {}) {
+export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0, maxT = 420, dt = 1 / 30 } = {}) {
   const a = window.__dw.app, S = a.save;
   const keep = { ark: { ...S.ark }, hero: S.hero, heroes: [...S.heroes], autoPick: S.autoPick, autoUlt: S.autoUlt, stars: { ...S.stars } };
   S.ark = { ...PROFILES[profile] };
@@ -177,7 +179,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, maxT = 4
   S.autoUlt = true;
   a.selDiff = diff;
   a.loop = Object.getPrototypeOf(a).loop.bind(a);
-  a.startMission(stage, { diff });
+  a.startMission(stage, { diff, asc });
   await sleep(600);
   a.loop = () => {};
   const m = a.mission, P = m.player, mv = { x: 0, z: 0 };
