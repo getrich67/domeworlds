@@ -1279,7 +1279,39 @@ export class UI {
     $('owHint').classList.remove('hidden'); // the hint comes back however the card was closed
   }
 
-  // the hero cards on a world's card (and a special place's)
+  // the hero on a world's card (and a special place's): one row, your hero and "Change ›"; the full
+  // grid of heroes opens under it on Change and folds away again once one is picked (or on Done).
+  // (the grid of eight took a whole screen of the card on a phone, every time)
+  heroPickHTML() {
+    const S = this.app.save, h = HEROES[S.hero] || Object.values(HEROES)[0], cos = COSTUMES[S.costume[h.id]];
+    if (this.heroGrid) return `<div class="label hlabel">Hero <button class="hchange" id="heroDone">Done ▴</button></div><div class="heroes">${this.heroCardsHTML()}</div>`;
+    const more = Object.keys(HEROES).length - 1;
+    return `<div class="label">Hero</div>
+      <div class="heropick ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${(cos || h).color}"><i></i>
+        <span><b>${h.name}</b><small>${cos ? '✦ ' + cos.name : h.trait ? '✦ ' + h.trait.name : h.title}</small></span>
+        <button class="btn ghost hchange" id="heroChange" title="${more} other heroes">Change ›</button></div>`;
+  }
+
+  // its buttons: rerender draws the card again (the world's, or the special place's)
+  bindHeroPick(sheet, rerender) {
+    const app = this.app;
+    if ($('heroChange')) $('heroChange').onclick = () => {
+      this.heroGrid = true;
+      rerender();
+    };
+    if ($('heroDone')) $('heroDone').onclick = () => {
+      this.heroGrid = false;
+      rerender();
+    };
+    sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
+      if (!app.save.heroes.includes(b.dataset.h)) return this.openHeroPreview(b.dataset.h, rerender);
+      app.selectHero(b.dataset.h);
+      this.heroGrid = false;
+      rerender();
+    }));
+  }
+
+  // the hero cards (the grid under "Change")
   heroCardsHTML() {
     const S = this.app.save;
     return Object.values(HEROES).map((h) => {
@@ -1324,7 +1356,7 @@ export class UI {
         </div>
         <div class="specstars">${open ? stars(st) : `🔒 Win <b>${req.name}</b> to open it`}</div>
       </div>
-      ${open ? `<div class="label">Difficulty</div><div class="dpills">${diffs}</div><div class="label">Hero</div><div class="heroes">${this.heroCardsHTML()}</div>` : ''}
+      ${open ? `<div class="label">Difficulty</div><div class="dpills">${diffs}</div>${this.heroPickHTML()}` : ''}
       <div class="sheet-btns stack">${open ? `<button class="btn primary big" id="owSpec">${place.go}</button>` : ''}${open && st ? '<button class="btn ghost" id="owSpecBoard">🏆 Fastest</button>' : ''}${sun && app.overworld && !app.overworld.inHeart ? '<button class="btn ghost" id="owCore">⤵ Inside the sun</button>' : ''}</div>`;
     if ($('owSpec')) $('owSpec').onclick = () => {
       this.keepNick && this.keepNick();
@@ -1336,11 +1368,7 @@ export class UI {
       this.openSpecial(mid);
     }));
     if ($('owCore')) $('owCore').onclick = () => app.overworld?.enterCore();
-    sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
-      if (!S.heroes.includes(b.dataset.h)) return this.openHeroPreview(b.dataset.h, () => this.openSpecial(mid));
-      app.selectHero(b.dataset.h);
-      this.openSpecial(mid);
-    }));
+    this.bindHeroPick(sheet, () => this.openSpecial(mid));
     $('owClose').onclick = () => {
       this.hide('owSheet');
       this.hideWorldTitle();
@@ -1607,7 +1635,10 @@ export class UI {
           <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear ' + MISSIONS[M.requires].name + ' first'}</small></span>
           <span class="mstars">${open ? stars(st) : '🔒'}${S.asc[mid] ? `<i class="ascb" title="Ascension ${S.asc[mid]} won">A${S.asc[mid]}</i>` : ''}</span></button>`;
       }).join('');
-      const heroes = this.heroCardsHTML();
+      // (another world's card starts with the hero row folded)
+      if (this.heroGridFor !== id) this.heroGrid = false;
+      this.heroGridFor = id;
+      const heroes = this.heroPickHTML();
       // Ascension: once the stage is won, its levels (the next one open), the chosen level's twists
       const ao = app.ascOpen(app.selMission), aBest = S.asc[app.selMission] || 0;
       const selA = Math.min((app.selAsc || {})[app.selMission] || 0, ao);
@@ -1627,7 +1658,7 @@ export class UI {
           const icon = M.trial === 'sun' ? '☀' : '☾';
           return `<button class="mrow trial ${M.trial} ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
             <span class="mnum">${icon}</span>
-            <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Free ' + w.name + ' to open its ' + (M.trial === 'sun' ? 'sun' : 'moon')}</small></span>
+            <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : (MISSIONS[M.requires] || {}).lum ? 'Win ' + MISSIONS[M.requires].name + ' first' : 'Free ' + w.name + ' to open its ' + (M.trial === 'sun' ? 'sun' : 'moon')}</small></span>
             <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
         }).join('')}</div>` : ''}
         ${this.starHTML(w)}
@@ -1636,8 +1667,7 @@ export class UI {
         <div class="label">Difficulty${selA ? ' <small>(Ascension plays on Normal)</small>' : ''}</div>
         <div class="dpills ${selA ? 'dimmed' : ''}">${diffs}</div>
         ${ascHTML}
-        <div class="label">Hero</div>
-        <div class="heroes">${heroes}</div>
+        ${heroes}
         <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big" id="owPlay">PLAY</button></div>`;
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
@@ -1675,11 +1705,7 @@ export class UI {
         app.selAsc = { ...(app.selAsc || {}), [app.selMission]: +b.dataset.a };
         this.openWorld(id);
       }));
-      sheet.querySelectorAll('.hcard').forEach((b) => (b.onclick = () => {
-        if (!app.save.heroes.includes(b.dataset.h)) return this.openHeroPreview(b.dataset.h, () => this.openWorld(id));
-        app.selectHero(b.dataset.h);
-        this.openWorld(id);
-      }));
+      this.bindHeroPick(sheet, () => this.openWorld(id));
       $('owPlay').onclick = () => {
         this.keepNick();
         app.launchMission(app.selMission);

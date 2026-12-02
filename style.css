@@ -333,6 +333,16 @@ body.portal #owHome, body.portal #owSave, body.portal #owBoards, body.portal .bt
 .hcard .lin::before { content: '✧ '; font-style: normal; }
 .hcard.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
 .hcard.locked { opacity: 0.55; }
+/* the hero row on a card: your hero, and Change › (the grid opens under it) */
+.heropick { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 12px; border-radius: 14px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.heropick > i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.heropick > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.heropick b { font-size: 15px; }
+.heropick small { font-size: 11px; color: #9fb3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heropick.legend b { background: linear-gradient(90deg, #fff3c4, var(--c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.heropick .hchange { flex: none; padding: 8px 12px; font-size: 13px; border-radius: 10px; white-space: nowrap; }
+.hlabel { display: flex; align-items: center; justify-content: space-between; }
+.hlabel .hchange { font: inherit; font-size: 11px; letter-spacing: 0.08em; color: #9fdcff; background: none; border: 0; padding: 2px 4px; cursor: pointer; }
 .sheet-btns { display: flex; gap: 10px; margin-top: 12px; position: sticky; bottom: 0; padding-top: 10px; background: linear-gradient(rgba(8, 14, 34, 0), rgba(8, 14, 34, 0.97) 35%); }
 @media (max-height: 720px) and (max-aspect-ratio: 1/1) {
   .sheet { max-height: 70%; padding-top: 12px; }
