@@ -602,7 +602,7 @@ class App {
   // the highest Ascension open on a stage: the one after the highest won, once the stage is won
   ascOpen(id) {
     const M = MISSIONS[id];
-    if (!M || M.mode || M.trial || M.special || !((this.save.stars[id] || 0) > 0)) return 0;
+    if (!M || M.mode || M.trial || M.special || M.hidden || !((this.save.stars[id] || 0) > 0)) return 0;
     return Math.min(ASC_MAX, (this.save.asc[id] || 0) + 1);
   }
 
@@ -911,7 +911,8 @@ class App {
     if (endless && Math.floor(r.time) > endless.prev && endless.prev > 0) badges.push('NEW LONGEST HOLD-OUT');
     if (endless && (r.curses || []).length) badges.push(`${r.curses.length} ${r.curses.length === 1 ? 'CURSE' : 'CURSES'} · +${Math.round(endless.bonus * 100)}% ◆`);
     if (daily && daily.streak > 1) badges.push(`🔥 ${daily.streak}-DAY STREAK`);
-    if (firstClear) badges.push('FIRST CLEAR · ASCENSION 1 OPENS');
+    // (Ascension opens only on journey stages: not on trials, special stages or hidden ones)
+    if (firstClear) badges.push(this.ascOpen(r.id) ? 'FIRST CLEAR · ASCENSION 1 OPENS' : 'FIRST CLEAR');
     if (ascUp) badges.push(`ASCENSION ${ascUp} CLEARED${ascUp < ASC_MAX ? ` · ${ascUp + 1} OPENS` : ' · THE PEAK'}`);
     if (r.won && r.stars === 3 && !M.mode) badges.push('★★★ PERFECT');
     if (r.won && this.mission && !this.mission.hurtCount) badges.push('FLAWLESS');
