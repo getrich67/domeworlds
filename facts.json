@@ -218,6 +218,24 @@
       "name": "The Mourning Engine",
       "world": "maldek",
       "kind": "stage"
+    },
+    {
+      "id": "O1",
+      "name": "The Syndicate Docks",
+      "world": "orion",
+      "kind": "stage"
+    },
+    {
+      "id": "O2",
+      "name": "The Three Gates",
+      "world": "orion",
+      "kind": "stage"
+    },
+    {
+      "id": "O3",
+      "name": "The Magister's Court",
+      "world": "orion",
+      "kind": "stage"
     }
   ],
   "heroes": [
@@ -262,6 +280,13 @@
       "title": "The Last Navigator",
       "lineage": "Maldekian navigator",
       "legendary": true
+    },
+    {
+      "id": "rigel",
+      "name": "Rigel",
+      "title": "The Deserter",
+      "lineage": "Orion hunter",
+      "legendary": true
     }
   ],
   "weapons": 12,
@@ -286,6 +311,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-02T00:48:00.269Z",
-  "version": "e4f153224e"
+  "updated": "2026-12-02T01:29:26.566Z",
+  "version": "05751b58ec"
 }
