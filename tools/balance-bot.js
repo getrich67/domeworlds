@@ -205,6 +205,10 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   // (no star's gift in a measured run; in a star's last trial the bot takes the road it is given)
   S.align = {};
   a.botRoad = road;
+  // (the controls card of a new save opens on a timer and holds the game: a run that met it stood
+  // still for good, and counted as lost at 0:00)
+  keep.ctlSeen = S.ctlSeen;
+  S.ctlSeen = 99;
   if (!S.heroes.includes(hero)) S.heroes.push(hero);
   S.hero = hero;
   S.autoPick = true;
@@ -223,6 +227,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   while (steps++ < maxT / dt) {
     // (a star's trial knows how it is played: its own steering, or the usual when it says so)
     if (m.phase === 'play' && !(m.special && m.special.botSteer && m.special.botSteer(mv) !== false)) steer(m, mv);
+    if (m.phase === 'play') a.paused = false;
     a.update(dt);
     hpLow = Math.min(hpLow, m.hp / m.stats.maxHp);
     if (m.done || a.resultsShown) {
@@ -246,6 +251,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   a.ui.hide('results');
   Object.assign(S, { ark: keep.ark, hero: keep.hero, heroes: keep.heroes, autoPick: keep.autoPick, autoUlt: keep.autoUlt, stars: keep.stars, align: keep.align });
   a.botRoad = null;
+  S.ctlSeen = keep.ctlSeen;
   return out;
 }
 

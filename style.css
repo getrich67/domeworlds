@@ -1495,7 +1495,7 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .fact.shadow { border-color: rgba(255, 42, 72, 0.55); background: rgba(255, 42, 72, 0.08); }
 .fact.shadow small { color: #ff8a9c; }
 .staroffer { position: absolute; inset: 0; z-index: 60; display: none; place-items: center; padding: 18px; background: radial-gradient(circle at 50% 40%, rgba(40, 6, 16, 0.55), rgba(0, 0, 0, 0.82)); }
-.staroffer.on { display: grid; animation: soIn 0.6s ease-out; }
+.staroffer.on { display: grid; pointer-events: auto; animation: soIn 0.6s ease-out; }
 @keyframes soIn { from { opacity: 0; } to { opacity: 1; } }
 .so-card { width: min(460px, 100%); padding: 22px 20px 16px; border-radius: 20px; text-align: center; color: #f1e8f0;
   background: linear-gradient(170deg, rgba(30, 8, 18, 0.95), rgba(6, 4, 12, 0.96)); border: 1px solid rgba(255, 42, 72, 0.45); box-shadow: 0 0 40px rgba(255, 42, 72, 0.25); }
@@ -1512,3 +1512,18 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .so-note { margin: 12px 0 0; font-size: 11.5px; color: #b8a8b8; }
 @media (max-width: 420px) { .so-btns { grid-template-columns: 1fr; } .so-name { font-size: 22px; } }
 .wlabel.trial b { color: #e8faff; text-shadow: 0 0 10px #9fe8ff; }
+/* (inside a star on a phone: the card stays low, so the trials above it can be seen) */
+@media (max-width: 560px) {
+  .starcard.inside { padding: 12px 12px 10px; }
+  .starcard.inside h3 { font-size: 19px; margin: 2px 0 4px; }
+  .starcard.inside .sbrief { font-size: 12px; line-height: 1.35; min-height: 0; }
+  .starcard.inside .pc-sec { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .starcard.inside .pc-sec > small { display: none; }
+  .starcard.inside .pstage.trialrow { flex-direction: column; gap: 3px; margin-top: 6px; padding: 7px 4px; text-align: center; }
+  .starcard.inside .pstage.trialrow b { font-size: 12px; }
+  .starcard.inside .pstage.trialrow small { font-size: 10.5px; }
+  .starcard.inside .pstage.trialrow em { display: none; }
+  .starcard.inside .fact { display: none; }
+  .starcard.inside .sheet-btns { margin-top: 8px; }
+  .starcard.inside .sheet-btns .btn { padding: 10px 14px; }
+}

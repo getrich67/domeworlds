@@ -3553,7 +3553,7 @@ export class Overworld {
 
   // how far along the journey is: every stage won, every far dome landed in
   journey() {
-    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial && !MISSIONS[id].hidden && !MISSIONS[id].mode && !MISSIONS[id].special);
+    const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial && !MISSIONS[id].hidden && !MISSIONS[id].mode && !MISSIONS[id].special && !MISSIONS[id].inStar); // (a star's trials are a road of their own: they never shut what was open)
     const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
     return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done: won === ids.length && S.landed.length >= OUTER.length };
   }

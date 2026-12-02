@@ -1508,6 +1508,7 @@ export class UI {
           <b>${w.next ? 'NEXT CHAPTER' : 'SEALED'}</b>
           ${req}
           ${w.teaser ? `<div class="teaser"><small>WHAT AWAITS</small><span>${w.teaser}</span></div>` : ''}
+          <div class="teaser"><small>✦ ITS STAR</small><span>${STAR[w.id] ? `Free ${w.name} and win every stage, and the way into its star opens: three trials inside, and a choice` : `Over every world shines a star. ${w.name}'s holds three trials, and opens in a later chapter, once ${w.name} is free`}</span></div>
         </div>
         ${w.id === 'moon' ? this.lumRowHTML('EM') : ''}
         <div class="sheet-btns stack">${w.id === 'moon' && (S.stars[MISSIONS.EM.requires] || 0) > 0 ? '<button class="btn primary big" id="owLum">☾ Enter the Mirror</button>' : ''}${w.id === 'inner' ? '<button class="btn primary" id="owBelow">◐ Look beneath</button>' : ''}${app.overworld?.inWorld ? '' : `<button class="btn ${w.id === 'moon' ? '' : 'primary'} big" id="owInside">⤵ Go inside ${w.name}</button>`}</div>`;
@@ -2980,7 +2981,7 @@ export class UI {
     const IN = inside;
     const road = IN && IN.road ? `<div class="fact ${IN.road}"><small>✦ THE ROAD CHOSEN</small><span>${IN.road === 'light' ? 'You refused its shadow: the star burns white' : 'You took its shadow: the star burns crimson'} · ${STAR_GIFT[IN.road].text}.</span></div>` : '';
     const insideHTML = !IN
-      ? total ? `<div class="fact"><small>✦ INSIDE THE STAR</small><span>The way into this star opens in a later chapter: three trials, unlike any stage.</span></div>` : ''
+      ? `<div class="fact"><small>✦ INSIDE THE STAR</small><span>${total ? 'The way into this star opens in a later chapter: three trials, unlike any stage.' : `Its way in is sealed. When ${world.name}'s chapter comes, its stages come first, then three trials inside this star.`}</span></div>`
       : IN.open
         ? `<div class="pc-sec"><small>INSIDE THE STAR</small>${IN.trials.map((T, i) => `<div class="pstage trialrow star-${T.state === 'won' ? 'won' : T.state === 'open' ? 'awake' : 'asleep'}"><i>${['I', 'II', 'III'][i]}</i><div><b>${T.name}</b><small>${T.state === 'won' ? 'Won ' + '★'.repeat(T.stars) : T.state === 'open' ? 'Open' : 'After the one before'}</small></div></div>`).join('')}</div>
           ${road}<button class="btn primary big starin" id="starIn">✦ Enter the Star</button>`

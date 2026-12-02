@@ -775,6 +775,12 @@ class Memory {
     }
   }
 
+  // a revive after the memory faded gives it back half a minute (else the clock ends it at once)
+  onRevive() {
+    const m = this.m;
+    if (m.t >= this.o.time - 5) this.o = { ...this.o, time: m.t + 30 };
+  }
+
   // ★★★ with no more than two souls lost, ★★ with five
   stars() {
     return this.lost <= 2 ? 3 : this.lost <= 5 ? 2 : 1;

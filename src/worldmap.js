@@ -270,6 +270,7 @@ const PLACES = {
 const SOL_PAL = [0xff9a3a, 0x3a2a3a, 0x241a28, 0x3c2c44, 0xffb070, 0.66];
 
 const _starGold = new THREE.Color(0xffd27a);
+const _starWhite = new THREE.Color(0xeef8ff), _starCrimson = new THREE.Color(0xff2a48);
 
 // the rays a world's star shines with: long and short spikes of light round a bright middle, drawn
 // once in white (each star tints its own)
@@ -1181,8 +1182,10 @@ export class WorldMap {
       sum += b.r.level;
     }
     const on = sum / L.beams.length, beat = 0.85 + 0.15 * Math.sin(t * 2.2);
-    // (every stage of the world won: the star turns gold)
-    const col = this.worldWon() ? _starGold : L.col;
+    // (every stage of the world won: the star turns gold; its last trial won, it burns with the road
+    // chosen inside it: white, or crimson)
+    const road = this.app.save.align && this.app.save.align[this.id] && this.app.save.align[this.id].a;
+    const col = road === 'light' ? _starWhite : road === 'shadow' ? _starCrimson : this.worldWon() ? _starGold : L.col;
     // (it always shines; the more of its relics are awake, the brighter)
     L.coreMat.color.copy(col).multiplyScalar(1.6 + 1.8 * on * beat);
     L.ringMat.color.copy(col);
