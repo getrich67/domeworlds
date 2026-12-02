@@ -1500,11 +1500,11 @@ export function makeRigel(cos = null) {
 // circle Vael on a tilted orbit (the rust one quick and close, the pale one slow and wide)
 export function makeVael(cos = null) {
   const P = (cos && cos.pal) || {};
-  const glowCol = P.glow ?? 0xff9a6a;
-  const C = { robe: P.suit ?? 0x8a3e2a, robe2: 0x5a2a1e, grey: P.armor ?? 0x9a9298, trim: P.gold ?? 0xe8d2b8, skin: 0xd8b8a0, boot: 0x3a2622, hood: 0x6a2e20 };
-  const M = legendMats(glowCol, P.gglow ?? 0xffe2c8);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, emissive: 0x2a1008 });
-  M.matte.emissive = new THREE.Color(0x2a1208);
+  const glowCol = P.glow ?? 0x9fd8ff;
+  const C = { robe: P.suit ?? 0xc8d2ea, robe2: 0x34406e, grey: P.armor ?? 0xe8ecf6, trim: P.gold ?? 0xffffff, skin: 0xd8c0b0, boot: 0x1e2440, hood: 0x2a3462 };
+  const M = legendMats(glowCol, P.gglow ?? 0xe8f4ff);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, emissive: 0x16203e });
+  M.matte.emissive = new THREE.Color(0x18224a);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1522,6 +1522,13 @@ export function makeVael(cos = null) {
   S.matte.push(paint(place(new THREE.SphereGeometry(0.2, 18, 12, 0, TAU, 0, Math.PI * 0.62), [0, 1.7, -0.03], [-0.25, 0, 0], [1, 1.12, 1.05]), C.hood));
   S.matte.push(paint(place(G.cone(0.1, 0.22, 8), [0, 1.86, -0.12], [-0.7, 0, 0]), C.hood));
   for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.05, 1.69, 0.13], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffffff));
+  // seams of moonlight down the front of the robe, small stars along them
+  for (const sx of [-1, 1]) {
+    S.light.push(paint(place(G.box(0.012, 0.46, 0.012), [sx * 0.07, 1.2, 0.125], [0, 0, sx * 0.08]), 0xffffff));
+    for (let i = 0; i < 3; i++) S.light.push(paint(place(G.oct(0.016), [sx * (0.075 + i * 0.006), 1.36 - i * 0.14, 0.13]), 0xffffff));
+  }
+  // crescent plates floating at the shoulders
+  for (const sx of [-1, 1]) S.light.push(paint(place(new THREE.TorusGeometry(0.11, 0.016, 5, 20, Math.PI * 1.2), [sx * 0.27, 1.5, 0], [Math.PI / 2, 0, sx > 0 ? -0.6 : Math.PI + 0.6]), 0xffffff));
   kit(body, M, S);
   // the robe falls to the boots, wide at the hem
   const robe = limb(body, 0, 1.0, 0);
@@ -1567,10 +1574,21 @@ export function makeVael(cos = null) {
   orbit.rotation.set(0.35, 0, 0.2);
   const phobos = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshLambertMaterial({ color: 0x9a6a58, emissive: 0x3a1408 }));
   const deimos = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), new THREE.MeshLambertMaterial({ color: 0xd8d2dc, emissive: 0x24202c }));
-  const trail = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.004, 4, 48), M.halo);
+  const trail = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.004, 4, 48), M.halo);
   trail.rotation.x = Math.PI / 2;
-  orbit.add(phobos, deimos, trail);
+  const trail2 = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.003, 4, 56), M.halo);
+  trail2.rotation.set(Math.PI / 2, 0.25, 0);
+  // each moon glows in its own light (Phobos rust, Deimos pale)
+  const moonGlow = (col, r) => new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: glow(col, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  phobos.add(moonGlow(0xff8a5a, 0.13));
+  deimos.add(moonGlow(0xcfe4ff, 0.1));
+  orbit.add(phobos, deimos, trail, trail2);
   body.add(orbit);
+  // a crescent crown of light floating over the hood
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.014, 6, 28, Math.PI * 1.25), M.halo);
+  crown.position.set(0, 2.0, -0.04);
+  crown.rotation.set(0, 0, Math.PI * 0.875);
+  body.add(crown);
   const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
   group.add(crystal);
   const ring = footRing(glowCol);
@@ -1583,6 +1601,8 @@ export function makeVael(cos = null) {
     phobos.position.set(Math.cos(t * 3.2) * 0.42, 0, Math.sin(t * 3.2) * 0.42);
     deimos.position.set(Math.cos(-t * 1.3 + 2) * 0.6, Math.sin(t * 1.3) * 0.06, Math.sin(-t * 1.3 + 2) * 0.6);
     staff.rotation.z = -0.1 + Math.sin(t * 1.2) * 0.04;
+    crown.position.y = 2.0 + Math.sin(t * 1.6) * 0.03;
+    crown.rotation.y = Math.sin(t * 0.7) * 0.3;
   };
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: orbit, ring, coat: robe, bow: staff, anim } };
 }

@@ -2475,7 +2475,7 @@ export class Mission {
       const B = this.boss;
       if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (TWIN_R + B.r) ** 2) this.hitBoss(16 * this.stats.dmg);
       this.src = null;
-      this.rings.spawn(P.x, P.z, TWIN_R, 0xff9a6a, 0.45);
+      this.rings.spawn(P.x, P.z, TWIN_R, 0x9fd8ff, 0.45);
       this.rings.spawn(P.x, P.z, TWIN_R * 0.7, 0xdcd6e8, 0.35);
       this.app.sfx.play('zap');
       return;
