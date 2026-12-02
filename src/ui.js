@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const $ = (id) => document.getElementById(id);
+// a star's world as its name reads: "the Star of Mars", but "the Star of the Moon"
+const starOfName = (w) => (w.id === 'moon' ? 'the Moon' : w.name);
 
 // the results emblem: a gilded medallion (an engraved rim of fine ticks, a glass orb, a crisp
 // eight-pointed star), gold on a win, rose on a fall
@@ -3114,7 +3116,7 @@ export class UI {
         ${giftHTML}
         ${IN && IN.open ? '' : insideHTML}
       </div>`;
-    sheet.querySelector('h3').textContent = 'The Star of ' + world.name;
+    sheet.querySelector('h3').textContent = 'The Star of ' + starOfName(world);
     sheet.querySelectorAll('.pstage[data-i]:not(.trialrow)').forEach((b) => {
       b.querySelector('b').textContent = rows[+b.dataset.i].name;
       b.onclick = () => onPick(+b.dataset.i);
@@ -3133,13 +3135,13 @@ export class UI {
   starHTML(w) {
     if (!(w.missions || []).length) return '';
     const ST = STAR[w.id], S = this.app.save;
-    if (!ST) return `<div class="starline"><i>✦</i><div><b>The Star of ${w.name}</b><small>Its way in opens in a later chapter</small></div></div>`;
+    if (!ST) return `<div class="starline"><i>✦</i><div><b>The Star of ${starOfName(w)}</b><small>Its way in opens in a later chapter</small></div></div>`;
     const won = ST.missions.filter((m) => (S.stars[m] || 0) > 0).length;
     const road = S.align && S.align[w.id] && S.align[w.id].a;
     if (!worldStagesWon(w.id, S.stars) && !stageOpen(MISSIONS[ST.missions[0]], S.stars)) {
-      return `<div class="starline"><i>✦</i><div><b>The Star of ${w.name}</b><small>Win every stage here and its star opens: three trials inside</small></div></div>`;
+      return `<div class="starline"><i>✦</i><div><b>The Star of ${starOfName(w)}</b><small>Win every stage here and its star opens: three trials inside</small></div></div>`;
     }
-    return `<button class="starline open ${road || ''}" id="owStar"><i>✦</i><div><b>Enter the Star of ${w.name}</b><small>${won === ST.missions.length ? (road === 'light' ? 'Burns white · ' : road === 'shadow' ? 'Burns crimson · ' : '') + 'all three trials won' : `${won} of 3 trials won · next: ${MISSIONS[ST.missions.find((m) => !((S.stars[m] || 0) > 0))].name}`}</small></div><em>›</em></button>`;
+    return `<button class="starline open ${road || ''}" id="owStar"><i>✦</i><div><b>Enter the Star of ${starOfName(w)}</b><small>${won === ST.missions.length ? (road === 'light' ? 'Burns white · ' : road === 'shadow' ? 'Burns crimson · ' : '') + 'all three trials won' : `${won} of 3 trials won · next: ${MISSIONS[ST.missions.find((m) => !((S.stars[m] || 0) > 0))].name}`}</small></div><em>›</em></button>`;
   }
 
   starGiftText(world) {
@@ -3155,7 +3157,7 @@ export class UI {
     const last = sel === info.trials.length - 1;
     sheet.innerHTML = `
       <div class="placecard starcard inside">
-        <div class="pc-top"><small>INSIDE THE STAR OF ${world.name.toUpperCase()}</small><button class="icon-btn x" id="owClose" title="Leave the star">✕</button></div>
+        <div class="pc-top"><small>INSIDE THE STAR OF ${starOfName(world).toUpperCase()}</small><button class="icon-btn x" id="owClose" title="Leave the star">✕</button></div>
         <h3></h3>
         <p class="sbrief"></p>
         <div class="pc-sec">${info.trials.map((x, i) => `<button class="pstage trialrow ${i === sel ? 'sel' : ''} star-${x.state === 'won' ? 'won' : x.state === 'open' ? 'awake' : 'asleep'}" data-i="${i}" ${x.state === 'locked' && i !== sel ? '' : ''}><i>${N[i]}</i><div><b></b><small>${x.state === 'won' ? 'Won ' + '★'.repeat(x.stars) : x.state === 'open' ? 'Open' : 'Win the one before first'}</small></div><em>›</em></button>`).join('')}</div>

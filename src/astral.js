@@ -24,9 +24,12 @@ const SOUL = 0xfff1dc; // a lost soul's warm white
 const starOf = (m) => STAR[m.def.inStar] || STAR.earth;
 
 // Each star looks like its own world. Along its beam: Earth's tall obelisks of crystal light; Mars' red
-// canyon walls of broken rock. Round the floor of its Bargain: Earth's standing stones; Mars' hive spires.
-const SIDE_LEN = 120;
+// canyon walls of broken rock; the Moon's pale boulders and the Greys' thin relay masts, a cold light
+// blinking at each tip. Round the floor of its Bargain: Earth's standing stones; Mars' hive spires; the
+// low domes of the Greys' bases, a seam of cold light round each.
+const SIDE_LEN = 120, GREY_LIGHT = 0x8ff6ff;
 function sideDecor(world, col) {
+  if (world === 'moon') return moonSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -57,7 +60,67 @@ function sideDecor(world, col) {
   }
   return out;
 }
+function moonSide() {
+  const out = [];
+  const rock = new THREE.MeshStandardMaterial({ color: 0x8a8e98, roughness: 0.95, flatShading: true });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x4a4e5a, roughness: 0.4, metalness: 0.6 });
+  const lit = new THREE.MeshBasicMaterial({ color: glow(GREY_LIGHT, 2.2) });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (s > 0 ? 1 : 0)) % 3 === 0) {
+        // a Grey relay mast: a thin pole, two cross-bars, a cold light at its tip
+        const h = rand(8, 12);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, h, 6), metal);
+        pole.position.y = h / 2;
+        g.add(pole);
+        for (const y of [h * 0.55, h * 0.8]) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), metal);
+          bar.position.y = y;
+          g.add(bar);
+        }
+        const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), lit);
+        tip.position.y = h + 0.3;
+        g.add(tip);
+      } else {
+        // a pale boulder of the far side, half sunk in the dust
+        const r = rand(1.2, 2.6);
+        const b = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rock);
+        b.position.y = r * 0.35;
+        b.rotation.set(rand(0, TAU), rand(0, TAU), 0);
+        b.scale.set(1, rand(0.6, 0.9), 1);
+        g.add(b);
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(3, 7)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function moonRing() {
+  const g = new THREE.Group(), n = 10;
+  const shell = new THREE.MeshStandardMaterial({ color: 0x9aa0ac, roughness: 0.35, metalness: 0.5 });
+  const lit = new THREE.MeshBasicMaterial({ color: glow(GREY_LIGHT, 1.8) });
+  for (let i = 0; i < n; i++) {
+    // a low dome of a Grey base, a seam of cold light round its foot, a thin mast on top
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), R = rand(2.4, 3.6);
+    const p = new THREE.Group();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 8, 0, TAU, 0, Math.PI / 2), shell);
+    dome.scale.y = 0.7;
+    const seam = new THREE.Mesh(new THREE.TorusGeometry(R * 1.01, 0.08, 4, 32).rotateX(Math.PI / 2), lit);
+    seam.position.y = 0.15;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, R * 1.4, 5), shell);
+    mast.position.y = R * 0.7 + R * 0.7;
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), lit);
+    tip.position.y = R * 0.7 + R * 1.45;
+    p.add(dome, seam, mast, tip);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  return g;
+}
 function ringDecor(world, col) {
+  if (world === 'moon') return moonRing();
   const g = new THREE.Group(), mars = world === 'mars', n = mars ? 12 : 9;
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x4a2a1e, emissive: 0x140604 }) : new THREE.MeshStandardMaterial({ color: 0x20262e, roughness: 0.6, metalness: 0.2 });
   const lit = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xff8a40 : col, 1.8) });
@@ -190,7 +253,8 @@ const addSprite = (col, op, size, map = softDot()) => {
 // ================================================================ the Ascent
 // LAT: how fast the hero steers across the beam (the same for every hero: no weapons, no stats here);
 // SPEED: the run, from the foot of the beam to the star; a ring's BOOST; a LEAP's time in the air
-const ROAD_W = 13, LANE = 5.8, FAR = -96, NEAR = 10, LAT = 13, SPEED = [19, 30], BOOST = 1.4, LEAP_T = 0.85, LEAP_CD = 2.2, STORM_WIND = 6;
+const ROAD_W = 13, LANE = 5.8, FAR = -96, NEAR = 10, LAT = 13, SPEED = [19, 30], BOOST = 1.4, LEAP_T = 0.85, LEAP_CD = 2.2, STORM_WIND = 6, ECL_T = 5;
+const SILVER = 0xe8eeff; // (a mote in Earth's shadow)
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -212,6 +276,9 @@ class Ascent {
     this.chain = 0;
     this.chainT = 0;
     this.fov0 = m.camera.fov;
+    // (on the Moon's beam the hero weighs almost nothing: a leap floats longer and higher)
+    this.leapMax = this.o.lowg ? 1.35 : LEAP_T;
+    this.leapH = this.o.lowg ? 3.8 : 3.1;
     this.jumpLabel = 'LEAP'; // (the Gather button leaps on the beam)
     this.endCamera = true; // (the Ascent ends in its own shot: running on into the star)
     this.build();
@@ -225,7 +292,7 @@ class Ascent {
   gather() {
     const m = this.m;
     if (this.leapT > 0) return false;
-    this.leapT = LEAP_T;
+    this.leapT = this.leapMax;
     m.gatherCd = m.gatherMax = LEAP_CD;
     m.particles.burst(m.player.x, 0.3, m.player.z, this.col.getHex(), 16, 4, 0.1, 0.4, 1);
     m.app.sfx.play('pickup');
@@ -436,6 +503,32 @@ class Ascent {
         m.app.sfx.play('alarm');
       }
     }
+    // Earth's shadow (the Star of the Moon): now and then Earth turns its night to the Moon and the beam
+    // goes dark for five seconds; its motes shine silver then, worth double, and four or more caught in
+    // one shadow make a FULL MOON
+    if (this.o.eclipse && k < 0.92 && !(this.eclT > 0)) {
+      this.eclIn = (this.eclIn ?? 13) - dt;
+      if (this.eclIn <= 0) {
+        this.eclIn = rand(12, 16);
+        this.eclT = ECL_T;
+        this.eclMotes = 0;
+        m.app.ui.banner('EARTH\'S SHADOW', 'Earth turns its night to the Moon · the beam goes dark · its motes shine silver: worth double', 1.8);
+        m.app.sfx.play('alarm');
+      }
+    }
+  }
+
+  // the end of Earth's shadow: a FULL MOON for four or more silver motes caught in it
+  endEclipse() {
+    const m = this.m, P = m.player, n = this.eclMotes || 0;
+    if (n < 4 || m.phase !== 'play' || P.dead) return;
+    m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.06);
+    this.light += 3;
+    m.app.ui.multikill(`FULL MOON ×${n}`, null, 1.3);
+    m.rings.spawn(P.x, P.z, 3.4, SILVER, 0.5);
+    m.particles.burst(P.x, 1.6, P.z, SILVER, 34, 6, 0.12, 0.6, 2);
+    m.app.flash(0.2);
+    m.app.sfx.play('rare');
   }
 
   // on the beam the hero steers quicker than they run anywhere else (the same for every hero), and
@@ -476,8 +569,8 @@ class Ascent {
     }
     if (this.leapT > 0) {
       this.leapT = Math.max(0, this.leapT - dt);
-      const q = 1 - this.leapT / LEAP_T;
-      P.y = Math.sin(q * Math.PI) * 3.1;
+      const q = 1 - this.leapT / this.leapMax;
+      P.y = Math.sin(q * Math.PI) * this.leapH;
       if (this.leapT === 0) {
         P.y = 0;
         m.particles.burst(P.x, 0.2, P.z, this.col.getHex(), 12, 3, 0.1, 0.4, 0.5);
@@ -487,7 +580,7 @@ class Ascent {
     // (once the opening card has gone: what the hero can do on the beam)
     if (!this.hinted && m.t > 3.4) {
       this.hinted = true;
-      m.app.ui.banner('LEAP · STEP · RUSH', `${m.app.isMobile ? 'LEAP' : 'LEAP (E)'} over shards and barriers · Light Step breaks a shard · rings send you rushing`, 3.2);
+      m.app.ui.banner('LEAP · STEP · RUSH', `${m.app.isMobile ? 'LEAP' : 'LEAP (E)'} over shards and barriers${this.o.lowg ? ' (here your leaps float)' : ''} · Light Step breaks a shard · rings send you rushing`, 3.2);
     }
     // the hero's shadow on the beam (it shows how high a leap is)
     this.shade.position.set(P.x, 0.04, P.z);
@@ -526,15 +619,19 @@ class Ascent {
       if (it.chevs) for (let i = 0; i < it.chevs.length; i++) it.chevs[i].position.y = 2.0 + Math.sin(m.clock * 6 + i) * 0.15;
       if (it.hit || m.phase !== 'play' || P.dead) continue;
       const dz = Math.abs(it.z - P.z), dx = Math.abs(it.x - P.x);
-      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1 && (P.y || 0) < 2) {
+      // (on the Moon's beam a floating leap still catches the motes it passes)
+      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1 && (P.y || 0) < (this.o.lowg ? 3.4 : 2)) {
         it.hit = true;
         it.g.visible = false;
-        // a chain of motes, one soon after another, gives more light the longer it runs
+        // a chain of motes, one soon after another, gives more light the longer it runs (in Earth's
+        // shadow a mote shines silver: double)
+        const silver = this.eclT > 0;
         this.chain++;
         this.chainT = 1.6;
-        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * (0.03 + Math.min(0.02, this.chain * 0.002)));
-        this.light++;
-        m.particles.burst(P.x, 1.2 + (P.y || 0), P.z, this.col.getHex(), 8, 3, 0.1, 0.4, 1);
+        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * (0.03 + Math.min(0.02, this.chain * 0.002)) * (silver ? 2 : 1));
+        this.light += silver ? 2 : 1;
+        if (silver) this.eclMotes = (this.eclMotes || 0) + 1;
+        m.particles.burst(P.x, 1.2 + (P.y || 0), P.z, silver ? SILVER : this.col.getHex(), silver ? 14 : 8, 3, 0.1, 0.4, 1);
         m.app.sfx.play('pickup');
         if (this.chain >= 5 && this.chain % 5 === 0) {
           m.app.ui.multikill(`LIGHT CHAIN ×${this.chain}`, null, 1.1);
@@ -593,6 +690,24 @@ class Ascent {
       m.scene.background.copy(F.color);
       this.streakMat.color.copy(this.streakCol).lerp(this.dustCol, storm);
       if (storm > 0.2 && Math.random() < storm * 0.8) m.particles.burst(P.x - this.wind * rand(4, 8), rand(0.5, 4), P.z - rand(2, 14), 0xc06a3a, 2, 2, 0.14, 0.6, 0);
+    }
+    // Earth's shadow: the beam, its tunnel and the far view go dark; the motes turn silver
+    const ecl = this.eclT > 0 ? Math.min(1, this.eclT, ECL_T - this.eclT) : 0;
+    if (this.eclT > 0) {
+      this.eclT -= dt;
+      if (this.eclT <= 0) this.endEclipse();
+    }
+    if (this.o.eclipse) {
+      const F = m.scene.fog;
+      F.near = lerp(30, 9, ecl);
+      F.far = lerp(92, 46, ecl);
+      F.color.setRGB(lerp(0.02, 0.004, ecl), lerp(0.03, 0.006, ecl), lerp(0.09, 0.02, ecl));
+      m.scene.background.copy(F.color);
+      this.uni.uC.value.copy(this.col).multiplyScalar(1 - 0.72 * ecl);
+      this._moteC = this._moteC || glow(this.col.getHex(), 2.6);
+      this._silverC = this._silverC || glow(SILVER, 3.2);
+      this.moteMat.color.copy(this._moteC).lerp(this._silverC, ecl);
+      this.streakMat.opacity = 0.8 * (1 - 0.6 * ecl);
     }
     // the streaks rush past
     const a = this.streakGeo.attributes.position.array;
@@ -729,6 +844,7 @@ class Memory {
     this.colourK = -1;
     this.gate = { x: this.o.gate[0], z: this.o.gate[1] };
     this.build();
+    if (this.o.relays) this.buildRelays();
     this.grabColours();
     this.applyColour(0);
     m.app.ui.banner('THE MEMORY', `In ${starOf(m).memory}, only you are in colour · lead the lost souls into the light`, 3.2, true);
@@ -764,6 +880,62 @@ class Memory {
     this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: glow(SOUL, 2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     this.arrow.visible = false;
     g.add(this.arrow);
+  }
+
+  // the Overseer's relay masts (the Star of the Moon): in the memory's silver they alone keep their cold
+  // light. Each one standing makes the wraiths an eighth quicker; a Light Step through one cuts it
+  buildRelays() {
+    const metal = new THREE.MeshStandardMaterial({ color: 0x5a5e6a, roughness: 0.4, metalness: 0.6 });
+    const lit = new THREE.MeshBasicMaterial({ color: glow(GREY_LIGHT, 2.4) });
+    this.relays = this.o.relays.map(([x, z]) => {
+      const g = new THREE.Group(), h = 9;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, h, 6), metal);
+      pole.position.y = h / 2;
+      g.add(pole);
+      for (const y of [h * 0.5, h * 0.72, h * 0.9]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6 - y * 0.14, 0.1, 0.1), metal);
+        bar.position.y = y;
+        g.add(bar);
+      }
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), lit);
+      tip.position.y = h + 0.4;
+      const halo = addSprite(new THREE.Color(GREY_LIGHT), 0.6, 4.5);
+      halo.position.y = h + 0.4;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(GREY_LIGHT, 1.6), transparent: true, opacity: 0.7, depthWrite: false }));
+      ring.position.y = 0.06;
+      g.add(tip, halo, ring);
+      g.position.set(x, 0, z);
+      this.g.add(g);
+      return { x, z, g, tip, halo, ring, alive: true, fall: 0, side: 1 };
+    });
+  }
+
+  relaysUp() {
+    return (this.relays || []).filter((r) => r.alive).length;
+  }
+
+  cutRelay(r) {
+    const m = this.m;
+    r.alive = false;
+    r.side = Math.random() < 0.5 ? -1 : 1;
+    r.halo.visible = r.ring.visible = r.tip.visible = false;
+    m.particles.burst(r.x, 5, r.z, GREY_LIGHT, 30, 8, 0.14, 0.7, 3);
+    m.particles.burst(r.x, 9, r.z, 0xffffff, 12, 5, 0.1, 0.5, 2);
+    m.rings.spawn(r.x, r.z, 5, GREY_LIGHT, 0.6);
+    m.shake = Math.max(m.shake, 0.4);
+    m.app.sfx.play('boom');
+    const up = this.relaysUp();
+    if (up) {
+      m.app.ui.multikill('RELAY CUT', null, 1.1);
+      m.app.ui.banner(`${up} ${up > 1 ? 'MASTS STILL STAND' : 'MAST STILL STANDS'}`, 'Each one standing makes the wraiths quicker', 1.6);
+    } else {
+      // the last one: the voice is gone, and the hero's light comes back
+      m.app.ui.banner('THE RELAYS FALL SILENT', 'The Overseer\'s voice is gone · the wraiths slow', 2.2, true);
+      m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.15);
+      m.gatherCd = 0;
+      m.app.flash(0.3);
+      m.app.sfx.play('rare');
+    }
   }
 
   // the memory's colours: kept as they are, then drained to silver (and brought back soul by soul)
@@ -869,6 +1041,7 @@ class Memory {
         if (e) {
           e.hp = e.maxHp = 1;
           e.speed *= 1.05 + m.t / 300;
+          e.spd0 = e.speed; // (its own pace; the relays still standing quicken it, see update)
         }
       }
     }
@@ -950,6 +1123,27 @@ class Memory {
       }
     }
     const wraiths = m.enemies.filter((e) => !e.dead && e.type === 'wraith');
+    // the relay masts: each one standing quickens every wraith; a Light Step through one cuts it, and it
+    // topples
+    if (this.relays) {
+      const f = 1 + 0.12 * this.relaysUp();
+      for (const e of wraiths) if (e.spd0) e.speed = e.spd0 * f;
+      for (const r of this.relays) {
+        if (r.alive) {
+          r.halo.material.opacity = Math.sin(t * 5 + r.x) > 0.55 ? 0.75 : 0.25;
+          r.ring.material.opacity = 0.5 + Math.sin(t * 2 + r.z) * 0.2;
+          if (m.phase === 'play' && !P.dead && m.dashT > 0 && (P.x - r.x) ** 2 + (P.z - r.z) ** 2 < 2.3 * 2.3) this.cutRelay(r);
+        } else if (r.fall < 1) {
+          r.fall = Math.min(1, r.fall + dt * 1.1);
+          r.g.rotation.z = r.fall * r.fall * 1.45 * r.side;
+          r.g.position.y = -r.fall * 0.3;
+        }
+      }
+      if (!this.relayHint && m.t > 8.5 && this.relaysUp()) {
+        this.relayHint = true;
+        m.app.ui.banner('THE OVERSEER\'S RELAYS', 'Each mast standing makes the wraiths quicker · Light Step through one to cut it', 3);
+      }
+    }
     for (const s of this.souls) {
       s.t += dt;
       if (s.state === 'wander') {
@@ -1064,7 +1258,8 @@ class Memory {
 
   text() {
     const left = Math.max(0, this.o.time - this.m.t);
-    return `LEAD THE SOULS INTO THE LIGHT  ${this.saved}/${this.need}` + (this.line.length ? `  · ${this.line.length} WITH YOU` : '') + `   ${fmtTime(left)}`;
+    const up = this.relaysUp();
+    return `LEAD THE SOULS INTO THE LIGHT  ${this.saved}/${this.need}` + (this.line.length ? `  · ${this.line.length} WITH YOU` : '') + (up ? `  · ${up} MAST${up > 1 ? 'S' : ''}` : '') + `   ${fmtTime(left)}`;
   }
 
   progress() {
@@ -1077,7 +1272,12 @@ class Memory {
     const m = this.m, P = m.player;
     let tgt = null;
     const wander = this.souls.filter((s) => s.state === 'wander');
-    if (this.line.length >= 4 || (this.line.length && (!wander.length || this.saved + this.line.length >= this.need))) tgt = this.gate;
+    // (with no souls in the line, a relay mast still standing is cut first, as a player would)
+    const mast = !this.line.length && (this.relays || []).find((r) => r.alive);
+    if (mast) {
+      tgt = mast;
+      if ((mast.x - P.x) ** 2 + (mast.z - P.z) ** 2 < 3.5 * 3.5) m.dash();
+    } else if (this.line.length >= 4 || (this.line.length && (!wander.length || this.saved + this.line.length >= this.need))) tgt = this.gate;
     else {
       let bd = Infinity;
       for (const s of wander) {

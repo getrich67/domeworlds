@@ -221,6 +221,9 @@ export const GOALS = [
   G('starM1', 'Through the Dust', 'Win The Ascent, inside the Star of Mars', 'mission', 1, { rubies: 8 }, { m: 'SM1' }),
   G('starM2', 'Out of the Hive', 'Win The Memory, inside the Star of Mars', 'mission', 1, { rubies: 10 }, { m: 'SM2' }),
   G('starM3', 'The Hunger Broken', 'Win The Bargain inside the Star of Mars, on either road', 'mission', 1, { rubies: 15 }, { m: 'SM3' }),
+  G('starL1', 'Moonwalk', 'Win The Ascent, inside the Star of the Moon', 'mission', 1, { rubies: 9 }, { m: 'SL1' }),
+  G('starL2', 'The Voice Cut', 'Win The Memory, inside the Star of the Moon', 'mission', 1, { rubies: 11 }, { m: 'SL2' }),
+  G('starL3', 'The Cold Broken', 'Win The Bargain inside the Star of the Moon, on either road', 'mission', 1, { rubies: 16 }, { m: 'SL3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -536,6 +539,8 @@ THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [
 THEMES.moon_phobos = { ...THEMES.moon, ground: [0x5a4a48, 0xb8a8a0], accent: 0xffc8b0, hemi: [0xffd8c8, 0x1a1010, 0.95], silver: 0xd8c0b8 };
 THEMES.moon_deimos = { ...THEMES.moon, sky: 0x030409, fog: 0x080c18, ground: [0x3a4050, 0x7c8498], hemi: [0xa8b4d0, 0x0a0e1a, 0.8], sun: [0xc0cce0, 0.95] };
 THEMES.memory_mars = { ...THEMES.cydonia, sky: 0x07060a, fog: 0x141216, hemi: [0xb0a8b8, 0x161214, 0.85], sun: [0xd8d0d8, 1.0], memory: true, memoryOf: 'cydonia', pad: 46 };
+// (the far side is dark already: its memory is lit a little more than the others, so its silver can be read)
+THEMES.memory_moon = { ...THEMES.farside, sky: 0x04050a, fog: 0x10121a, hemi: [0xc4cadc, 0x1c1e26, 1.15], sun: [0xe0e6f2, 1.3], memory: true, memoryOf: 'farside', pad: 44 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
 // you fly over them. A mission site (rescue, lair) becomes a stage you can play; a sanctum is a
@@ -1202,6 +1207,30 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'queen', bossHp: 5.2, duel: false, levels: 12 }, goal: 'Refuse the hunger and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (the Moon): its light is the Earth's, given back. Its twists: on its beam the
+  // hero weighs almost nothing (leaps float) and Earth's night turns to it now and then (the beam goes
+  // dark, and its motes shine silver, worth double); its memory hears the Overseer through three relay
+  // masts (each one standing makes the wraiths quicker: a Light Step through a mast cuts it); at its
+  // heart waits the Overseer's cold
+  SL1: {
+    id: 'SL1', world: 'moon', inStar: 'moon', num: 1, tier: 7, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'The Moon\'s light is the Earth\'s, given back. Run up its pale beam with no weapons: your light is your health. Here you weigh almost nothing, and your leaps float. When Earth turns its night to the Moon the beam goes dark: catch the motes then, they shine silver and give double.',
+    obj: { type: 'ascent', time: 90, lowg: true, eclipse: true }, goal: 'Run up the pale beam, through Earth\'s shadow, into the star',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SL2: {
+    id: 'SL2', world: 'moon', inStar: 'moon', num: 2, tier: 7, name: 'The Memory', theme: 'memory_moon', hpMul: 1, requires: 'SL1',
+    brief: 'The star remembers the night the Greys raised their bases on the far side. Three relay masts carry the Overseer\'s voice through the memory, and every wraith hears it: while a mast stands, they are quicker. Light Step through a mast to cut it. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 12, time: 200, gate: [0, -8], keep: [[0, -8], [-17, 9], [17, 9], [0, 24]], relays: [[-17, 9], [17, 9], [0, 24]] },
+    goal: 'Lead 12 lost souls into the light · cut the relay masts that drive the wraiths', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SL3: {
+    id: 'SL3', world: 'moon', inStar: 'moon', num: 3, tier: 7, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SL2',
+    brief: 'At the heart of the star waits the shadow the war left in the Moon: the Overseer\'s cold, the will that thought for every Grey at once. Refuse it and break it in the light, or take its power, and face the light of the Moon itself.',
+    obj: { type: 'bargain', boss: 'overseer', bossHp: 4.6, duel: false, levels: 12 }, goal: 'Refuse the cold and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
   // ---- the suns and moons over Mars: one trial each (lum: which light in its sky), opened once Mars
   // is free; each gives a small gift (gift) in every battle
   MSN: {
@@ -1767,6 +1796,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 7, day: '2026-12-02', items: [
+    { icon: '✦', go: 'world:moon', text: '<b>The Star of the Moon.</b> Win every stage of the Moon and its star opens: run up its pale beam where your leaps float and Earth\'s shadow darkens the way, cut the Overseer\'s relays inside a memory of the far side, and face the Overseer\'s cold.' },
+    { icon: '☾', text: '<b>The Moon\'s gift is speed.</b> Refuse the cold for +5% speed in every battle, or take it for +8%, at a little health.' },
+    { icon: '◐', go: 'hero:vael', text: '<b>Vael, stronger.</b> Two wisps from the start, and the Twin Moons pulse more often, keeping foes in reach of Vael\'s halo.' },
+  ] },
   { n: 6, day: '2026-12-02', items: [
     { icon: '✦', go: 'world:mars', text: '<b>The Star of Mars.</b> Win every stage of Mars and its star opens: run up its beam through dust storms, lead the souls of Cydonia out before the burrowing wraiths take them, and face the hive\'s hunger.' },
     { icon: '☯', text: '<b>Every star its own gift.</b> The Star of Earth gives power, the Star of Mars health. The light\'s gift is pure; the shadow\'s is bigger, with a cost.' },
@@ -1823,6 +1857,12 @@ export const STAR = {
     shadow: { name: 'THE HIVE\'S HUNGER', sub: 'The shadow the war left in Mars', offer: 'I am the hunger the hive left in this world. Take me, and you will never be weak again.' },
     light: { name: 'THE LIGHT OF MARS', sub: 'The light of the red world\'s relics, come to stop you' },
   },
+  moon: {
+    missions: ['SL1', 'SL2', 'SL3'], col: 0xd6e0ff,
+    memory: 'the night the Greys raised their bases on the far side',
+    shadow: { name: 'THE OVERSEER\'S COLD', sub: 'The shadow the war left in the Moon', offer: 'I am the cold the Overseer left in this world. Take me, and nothing will ever reach you again.' },
+    light: { name: 'THE LIGHT OF THE MOON', sub: 'The light the Moon gives back to Earth, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -1830,6 +1870,7 @@ export const STAR = {
 export const STAR_GIFTS = {
   earth: { light: { dmg: 0.05 }, shadow: { dmg: 0.08, hp: -0.05 } },
   mars: { light: { hp: 0.08 }, shadow: { hp: 0.14, dmg: -0.03 } },
+  moon: { light: { speed: 0.05 }, shadow: { speed: 0.08, hp: -0.04 } },
 };
 const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed' };
 export function starGift(world, road) {

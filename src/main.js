@@ -934,7 +934,7 @@ class App {
     }
     const badges = [];
     if (starRoad) {
-      const wn = (WORLDS.find((w) => w.id === M.inStar) || { name: '' }).name.toUpperCase();
+      const wn = M.inStar === 'moon' ? 'THE MOON' : (WORLDS.find((w) => w.id === M.inStar) || { name: '' }).name.toUpperCase();
       badges.push(`THE STAR OF ${wn} BURNS ${starRoad === 'light' ? 'WHITE' : 'CRIMSON'} · ${starGift(M.inStar, starRoad).short}`);
     }
     if (daily && daily.better) badges.push('NEW BEST TODAY');
