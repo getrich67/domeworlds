@@ -274,6 +274,24 @@
       "kind": "star"
     },
     {
+      "id": "SL1",
+      "name": "The Ascent",
+      "world": "moon",
+      "kind": "star"
+    },
+    {
+      "id": "SL2",
+      "name": "The Memory",
+      "world": "moon",
+      "kind": "star"
+    },
+    {
+      "id": "SL3",
+      "name": "The Bargain",
+      "world": "moon",
+      "kind": "star"
+    },
+    {
       "id": "MSN",
       "name": "The Far Sun",
       "world": "mars",
@@ -376,6 +394,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-02T14:50:44.696Z",
-  "version": "c002efdc1d"
+  "updated": "2026-12-02T16:26:32.305Z",
+  "version": "40561c3dde"
 }
