@@ -274,10 +274,18 @@
   ],
   "items": [
     {
-      "text": "Accounts with passkeys: no password, no email",
-      "status": "test"
+      "text": "Accounts: sign in with a passkey or a code sent to your email, no password",
+      "status": "live"
+    },
+    {
+      "text": "Daily quests: three a day, each paying rubies",
+      "status": "live"
+    },
+    {
+      "text": "Ascension: ten harder levels on every stage you have won",
+      "status": "live"
     }
   ],
-  "updated": "2026-12-01T23:45:27.934Z",
-  "version": "e2000a30f1"
+  "updated": "2026-12-02T00:48:00.269Z",
+  "version": "e4f153224e"
 }
