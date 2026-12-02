@@ -745,12 +745,9 @@ export class InnerMap {
       }
     }
     this.hTarget = this.hTarget * f;
-    // zoom far enough out and you leave the dome
-    if (this.hTarget > H_MAX * 1.08) {
-      this.hTarget = H_MAX;
-      this.ow.exitDome();
-      return;
-    }
+    // zoomed out to the edge, the dome stays (it used to throw the player out at a wheel spun too far):
+    // the way out is the Leave button, and a note shows it
+    if (this.hTarget > H_MAX * 1.02 && f > 1) this.app.ui.nudgeLeave();
     this.hTarget = clamp(this.hTarget, H_MIN, H_MAX);
   }
 

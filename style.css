@@ -84,6 +84,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .ultcue small { font-size: 11px; letter-spacing: 0.06em; color: #cfe0ff; }
 @keyframes ultcue { 50% { box-shadow: 0 0 40px var(--c, var(--cyan)); } }
 @keyframes ultpulse { 50% { transform: scale(1.08); } }
+/* the Leave button, pointed at when a map is zoomed out to its edge */
+.nudge { animation: leaveNudge 0.55s ease-in-out 3; }
+@keyframes leaveNudge { 50% { transform: scale(1.08); box-shadow: 0 0 24px rgba(111, 231, 255, 0.75); border-color: rgba(111, 231, 255, 0.9); } }
 .hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px rgba(255, 40, 70, 0.7); }
 .hurt.on { animation: hurt 0.45s ease-out; }
 @keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }

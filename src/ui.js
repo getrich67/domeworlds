@@ -1506,6 +1506,18 @@ export class UI {
     $('camN').title = on ? 'Back to the centre' : 'Face north';
   }
 
+  // zoomed out to the edge of a world's map (or the dome's): the way out is the Leave button. A note
+  // says so (not more than once in a few seconds), and the button gives a small pulse
+  nudgeLeave() {
+    const b = $('owDome'), now = performance.now();
+    if (!b || b.classList.contains('hidden') || now - (this._nudgeAt || 0) < 3500) return;
+    this._nudgeAt = now;
+    this.toast(`To go back out, tap <b>${b.textContent.replace(/^[⤴⤵]\s*/, '')}</b>`, 2.6);
+    b.classList.remove('nudge');
+    void b.offsetWidth; // (so the pulse plays again)
+    b.classList.add('nudge');
+  }
+
   // the Enter / Leave the dome button and the hint under it
   domeButton(inside, world, heart) {
     const awayNow = this.app.overworld && this.app.overworld.atDome !== null && this.app.overworld.atDome !== undefined;
@@ -1527,7 +1539,7 @@ export class UI {
     $('owMap2d').textContent = '2D map';
     if (world) {
       $('owDome').textContent = '⤴ Leave ' + world;
-      this.hint('Drag to explore · right-drag, two fingers or the buttons to turn and tilt · zoom out to leave', 'Drag to explore · pinch to zoom');
+      this.hint('Drag to explore · right-drag, two fingers or the buttons to turn and tilt · Leave to go back out', 'Drag to explore · pinch to zoom');
       return;
     }
     $('owDome').textContent = inside ? '⤴ Leave the dome' : '⤵ Enter the dome';
