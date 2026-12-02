@@ -1638,6 +1638,7 @@ details.about > :last-child { margin-bottom: 10px; }
 
 /* the layer card: a tap on a world's layer pill */
 .layerinfo { position: fixed; inset: 0; z-index: 85; display: none; background: rgba(2, 5, 14, 0.62); }
+@media (min-aspect-ratio: 1001/1000) { .layerinfo { background: rgba(2, 5, 14, 0.32); } }
 .layerinfo.on { display: block; pointer-events: auto; animation: liFade 0.2s ease-out both; }
 @keyframes liFade { from { opacity: 0; } }
 @keyframes liIn { from { opacity: 0; transform: translate(-50%, 10px) scale(0.97); } }
@@ -1672,6 +1673,9 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui .li-x:active { transform: scale(0.94); }
 .li-head { padding-right: 44px; }
 @media (min-aspect-ratio: 1001/1000) { .li-card { top: auto; bottom: calc(var(--safe-b) + 120px); left: calc(var(--safe-l) + 28px); transform: none; } @keyframes liIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } } }
+/* beside the pill (wide screens): placed by ui.layerInfo, a little pointer on its right edge at the pill */
+.li-card.beside { bottom: auto; transform: none; }
+.li-card.beside::after { content: ''; position: absolute; right: -8px; top: calc(var(--ay, 40px) - 8px); width: 14px; height: 14px; background: rgb(14, 21, 46); border-top: 1px solid var(--lr); border-right: 1px solid var(--lr); transform: rotate(45deg); }
 /* (#ui button resets every button's font and colour: the layer pill takes its own back) */
 #ui button.lchip { font-size: 10.5px; font-weight: 800; line-height: 1.6; letter-spacing: 0.2em; color: var(--lc); }
 #ui button.lchip { display: inline-flex; align-items: center; gap: 7px; }

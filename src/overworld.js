@@ -18,6 +18,9 @@ import { SunCore } from './suncore.js';
 import { OUTER, outerInfo } from './outer.js';
 import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum, softDot, bakeStatic } from './util.js';
 
+// the journey's stages as they stood on 2026-12-02, before World VII (see journey())
+const JOURNEY_1 = ['E1', 'E2', 'E3', 'M1', 'M2', 'M3', 'L1', 'L2', 'L3', 'V1', 'V2', 'V3', 'B1', 'B2', 'B3', 'O1', 'O2', 'O3'];
+
 const ROUTES = [
   ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
   ['mars', 'draco'], ['earth', 'venus'], ['saturn', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
@@ -957,6 +960,8 @@ export class Overworld {
     }
     this.buildSunLinks();
     this.initLight();
+    // (every time the map opens: a save that has finished the journey keeps the way home open for good)
+    this.journey();
   }
 
   // ------------------------------------------------------------ the light of the dome
@@ -3805,7 +3810,18 @@ export class Overworld {
   journey() {
     const S = this.app.save, ids = Object.keys(MISSIONS).filter((id) => !MISSIONS[id].trial && !MISSIONS[id].hidden && !MISSIONS[id].mode && !MISSIONS[id].special && !MISSIONS[id].inStar); // (a star's trials are a road of their own: they never shut what was open)
     const won = ids.filter((id) => (S.stars[id] || 0) > 0).length;
-    return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done: won === ids.length && S.landed.length >= OUTER.length };
+    // (once open, the way home stays open: new chapters add stages, and must not shut it again for a
+    // player who had already finished, or who has already gone home. JOURNEY_1 is the road as it
+    // stood before Saturn: a save that has won all of it, with every far dome landed, had the way
+    // open, and keeps it whatever is added after)
+    const landedAll = S.landed.length >= OUTER.length;
+    let done = (won === ids.length || JOURNEY_1.every((id) => (S.stars[id] || 0) > 0)) && landedAll;
+    if (done && !S.wayOpen) {
+      S.wayOpen = true;
+      this.app.saveNow();
+    }
+    done = done || !!S.wayOpen || !!S.homecoming;
+    return { won, stages: ids.length, landed: S.landed.length, domes: OUTER.length, done };
   }
 
   // the last stage: the Source, outside this universe. Preview shows it before the journey is done.

@@ -12,6 +12,7 @@ const fresh = () => ({
   muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, noNums: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, ctlSeen: 0, tipsDone: {}, showFps: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
+  wayOpen: false, // the way home to the Source has opened once (it stays open as chapters are added)
   prologue: false, // the story's beginning has been seen (the first time the worlds are shown)
   mastery: {}, // each hero's experience from their own runs (power.js: their mastery level)
   rose: 3, // the highest layer of the great map the player has risen into (3D, 4D, 5D: data.js DENSITY)
@@ -121,6 +122,7 @@ export function sanitize(d) {
   const domes = (a) => (Array.isArray(a) ? [...new Set(a.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 4))] : []);
   f.charted = domes(d.charted);
   f.homecoming = !!d.homecoming;
+  f.wayOpen = !!d.wayOpen;
   f.prologue = !!d.prologue;
   f.rose = Math.min(5, Math.max(3, Math.floor(+d.rose) || 3));
   f.signals = Array.isArray(d.signals) ? [...new Set(d.signals.filter((x) => typeof x === 'string' && /^[0-4]:[0-4]$/.test(x)))] : [];
@@ -248,6 +250,7 @@ export function merge(a, b) {
   out.heroes = [...new Set([...a.heroes, ...b.heroes])];
   out.charted = [...new Set([...a.charted, ...b.charted])];
   out.homecoming = a.homecoming || b.homecoming;
+  out.wayOpen = a.wayOpen || b.wayOpen;
   out.prologue = a.prologue || b.prologue;
   out.rose = Math.max(a.rose || 3, b.rose || 3);
   out.signals = [...new Set([...a.signals, ...b.signals])];
@@ -331,7 +334,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align'];
 
 function checksum(s) {
   let h = 2166136261;

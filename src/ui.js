@@ -9,7 +9,7 @@ import * as Save from './save.js';
 import { lastingPower, masteryOf, masteryLook, MASTERY } from './power.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
-import { fmtNum, fmtInt, fmtTime } from './util.js';
+import { fmtNum, fmtInt, fmtTime, clamp } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // a star's world as its name reads: "the Star of Mars", but "the Star of the Moon"
@@ -1605,13 +1605,13 @@ export class UI {
   bindLayer(root) {
     root.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
-      this.layerInfo(+b.dataset.layer);
+      this.layerInfo(+b.dataset.layer, b);
     }));
   }
 
   // what a layer is, as a small card: its number large in the layer's colour, its name, what it
   // holds, and the ladder of all three (this world's layer marked, the ones you have risen into lit)
-  layerInfo(d) {
+  layerInfo(d, anchor = null) {
     const L = DENSITY[d], el = $('layerInfo'), rose = this.app.save.rose || 3;
     if (!L) return;
     const rung = (k) => {
@@ -1624,6 +1624,18 @@ export class UI {
       <p>${L.note}</p>
       <ol class="li-ladder">${[5, 4, 3].map(rung).join('')}</ol></div>`;
     el.classList.add('on');
+    // on a wide screen it opens beside the pill that was tapped: left of the world's card, level with
+    // the pill, pointing at it (on a phone it keeps its place at the top)
+    const card = el.querySelector('.li-card');
+    if (anchor && matchMedia('(min-aspect-ratio: 1001/1000)').matches) {
+      const r = anchor.getBoundingClientRect(), side = ($('owSheet').getBoundingClientRect().left || r.left) - 14;
+      const W = card.offsetWidth, H = card.offsetHeight;
+      const top = clamp(r.top + r.height / 2 - 34, 12, innerHeight - H - 12);
+      card.classList.add('beside');
+      card.style.left = Math.max(12, side - W) + 'px';
+      card.style.top = top + 'px';
+      card.style.setProperty('--ay', clamp(r.top + r.height / 2 - top, 18, H - 18) + 'px');
+    }
     clearTimeout(this.layerTimer);
     const close = () => { clearTimeout(this.layerTimer); el.classList.remove('on'); };
     this.layerTimer = setTimeout(close, 15000);
