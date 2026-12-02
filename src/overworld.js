@@ -1941,7 +1941,7 @@ export class Overworld {
       U.uSunK.value[i] = clamp(0.55 + size * 0.45, 0.6, 1.25);
       if (earth) U.uSunC.value[i].setRGB(1.0, 0.8, 0.48);
       else U.uSunC.value[i].set(col).lerp(new THREE.Color(0xffcc7a), 0.3);
-      return { g: grp, rays, S };
+      return { g: grp, rays, S, rad: d, col };
     });
     if (earth && suns[0]) {
       const pick = new THREE.Mesh(new THREE.SphereGeometry(disc * 2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1957,7 +1957,7 @@ export class Overworld {
       g.add(grp);
       U.uMoonK.value[i] = clamp(0.5 + size * 0.5, 0.5, 1.1);
       U.uMoonC.value[i].set(col).lerp(new THREE.Color(0x8cb8ff), 0.45);
-      return { g: grp, M, phase: rand(0, TAU) };
+      return { g: grp, M, phase: rand(0, TAU), rad: disc * 1.1 * Math.max(0.45, size), col: 0xbfd8ff };
     });
     // every sun and moon over another world can be tapped: its card, and its trial once there is one
     // (Earth's Sun has its own pick above; Earth's Moon is a world of its own)
@@ -3045,7 +3045,50 @@ export class Overworld {
     if (this.sel !== 'earth') this.inspect('earth');
     this.app.ui.worldTitle({ name: 'Sun', tag: "Earth's luminary", lore: 'The lamp of the day. It dances with the Moon over the land; rings of fire burn at its heart.', open: true });
     this.app.ui.openLuminary('ES');
+    this.markLum('earth', 'sun', 0);
     this.app.sfx.play('rare');
+  }
+
+  // the tapped sun or moon wears the same seal a picked world wears, turning over it, and pulses
+  markLum(world, kind, i) {
+    const L = this.island(world).lum, B = L && L[kind === 'sun' ? 'suns' : 'moons'][i];
+    this.clearLum();
+    if (!B) return;
+    this.ensureLumMark();
+    // (Earth's Sun is as big as the Moon; the lights over the other worlds are small, so their seal is wider than they are)
+    const size = world === 'earth' ? B.rad * 2.8 : Math.max(B.rad * 5, L.r * 0.34);
+    this.lumSel = { world, g: B.g, size, lift: B.rad + size * 0.42, dist: size * 2.4 + (world === 'earth' ? 5.5 : 3.8) };
+    this.lumMark.material.color.copy(glow(B.col ?? 0xffc35c, 1.6));
+    // and the camera flies in to it, as it does to the Moon: a close shot from a clear side
+    // (Earth's Sun is seen from as high as the Moon is; the lights over other worlds a little lower)
+    const pos = B.g.getWorldPosition(new THREE.Vector3());
+    this.inspectYaw = this.findClearYaw(this.island(world), { pos, dist: this.lumSel.dist, pitches: world === 'earth' ? [0.95, 1.1, 1.25] : [0.45, 0.65, 0.85] });
+  }
+
+  clearLum() {
+    if (this.lumSel) this.lumSel.g.scale.setScalar(1);
+    this.lumSel = null;
+  }
+
+  ensureLumMark() {
+    if (this.lumMark) return;
+    this.lumMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sealTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.lumMark.renderOrder = 6;
+    this.lumMark.visible = false;
+    this.scene.add(this.lumMark);
+  }
+
+  // the Moon is Earth's other luminary: picked, it wears the seal too, even once it is free
+  // (a sealed Moon has the rune of its own seal there already)
+  moonMark() {
+    const isl = this.sel && !this.lumSel ? this.island(this.sel) : null;
+    if (!isl || !isl.w.onEarth || isl.seal) return null;
+    this.ensureLumMark();
+    if (!this._moonMark || this._moonMark.world !== isl.w.id) {
+      this._moonMark = { world: isl.w.id, g: isl.g, size: isl.w.r * 1.15, lift: isl.w.r * 1.75 + 0.6, still: true };
+    }
+    this.lumMark.material.color.copy(glow(0x7fc4ff, 2.2));
+    return this._moonMark;
   }
 
   // a sun or moon over another world: its card, with its trial (once the world has one)
@@ -3054,6 +3097,7 @@ export class Overworld {
     if (this.sel !== d.world) this.inspect(d.world);
     const mid = Object.keys(MISSIONS).find((k) => MISSIONS[k].world === d.world && MISSIONS[k].lum && MISSIONS[k].lum[0] === d.kind && MISSIONS[k].lum[1] === d.i);
     this.app.ui.openLuminaryOf({ world: d.world, kind: d.kind, name: d.name, mid });
+    this.markLum(d.world, d.kind, d.i);
     this.app.sfx.play('rare');
   }
 
@@ -3170,6 +3214,7 @@ export class Overworld {
   inspect(id) {
     const isl = this.island(id);
     const changed = this.sel !== id;
+    this.clearLum();
     this.sel = id;
     this.domeView = null;
     this.focusTarget.copy(isl.base);
@@ -3181,12 +3226,13 @@ export class Overworld {
   }
 
   // pick a camera angle where no other world blocks the view of this one
-  findClearYaw(isl) {
-    const target = isl.base;
-    const dist = (isl.w.r * 2.6 + 6.5) * (this.portrait ? 1.25 : 1);
+  // (at: one of its suns or moons, framed close up instead: { pos, dist, pitches })
+  findClearYaw(isl, at = null) {
+    const target = at ? at.pos : isl.base;
+    const dist = (at ? at.dist : isl.w.r * 2.6 + 6.5) * (this.portrait ? 1.25 : 1);
     const cam = new THREE.Vector3(), seg = new THREE.Vector3(), rel = new THREE.Vector3();
     // worlds of the hollow realm are seen from low angles, so the camera stays under the sea
-    const pitches = isl.w.under ? [0.1, 0.22, 0.34] : isl.w.onEarth ? [0.95, 1.1, 1.25] : [0.5, 0.7, 0.9];
+    const pitches = at ? at.pitches : isl.w.under ? [0.1, 0.22, 0.34] : isl.w.onEarth ? [0.95, 1.1, 1.25] : [0.5, 0.7, 0.9];
     let best = this.yaw, bestPitch = pitches[0], bestScore = Infinity;
     for (let j = 0; j < 24 * 3; j++) {
       const i = j % 24, pitch = pitches[Math.floor(j / 24)];
@@ -3277,6 +3323,7 @@ export class Overworld {
     }
     // leaving a world of the hollow realm keeps the view below the sea
     if (this.sel && this.island(this.sel).w.under) this.pitchTarget = -0.28;
+    this.clearLum();
     this.sel = null;
     this.domeView = this.atDome; // while away, keep looking at the dome you are in
     this.focusTarget.set(0, 3, 0);
@@ -3556,8 +3603,10 @@ export class Overworld {
     if (pinHit) {
       const { id, mission } = pinHit.object.userData;
       this.app.selMission = mission;
-      if (this.sel === id) this.app.ui.openWorld(id);
-      else this.goTo(id);
+      if (this.sel === id) {
+        this.clearLum();
+        this.app.ui.openWorld(id);
+      } else this.goTo(id);
       this.app.sfx.play('click');
       return;
     }
@@ -3978,7 +4027,8 @@ export class Overworld {
         } else u.uFlash.value = 0;
       }
       if (isl.seal) {
-        const on = this.sel === isl.w.id ? 0.8 : 0;
+        // (while one of its suns or moons is picked, the seal stands over that light instead)
+        const on = this.sel === isl.w.id && !(this.lumSel && this.lumSel.world === isl.w.id) ? 0.8 : 0;
         isl.seal.material.opacity = damp(isl.seal.material.opacity, on, 4, dt);
         isl.seal.material.rotation += dt * 0.3;
         isl.seal.scale.setScalar(isl.w.r * (1.0 + Math.sin(t * 2) * 0.04));
@@ -4000,6 +4050,20 @@ export class Overworld {
         p.g.scale.setScalar(damp(p.g.scale.x, sc, 6, dt));
         p.ring.scale.setScalar(1 + ((t * 0.8 + p.g.position.z) % 1) * (chosen ? 1.6 : 0.6));
         p.ringMat.opacity = 0.9 * (1 - ((t * 0.8 + p.g.position.z) % 1));
+      }
+    }
+    const moonS = this.moonMark();
+    if (this.lumMark) {
+      const S = this.lumSel || moonS, m = this.lumMark;
+      const on = !!S && this.sel === S.world && !this.inWorld && !this.inside && !this.launching && !this.trip && this.atDome === null;
+      m.material.opacity = damp(m.material.opacity, on ? 0.85 : 0, 5, dt);
+      m.visible = m.material.opacity > 0.01;
+      if (S) {
+        S.g.getWorldPosition(m.position);
+        m.position.y += S.lift;
+        m.material.rotation += dt * 0.3;
+        m.scale.setScalar(S.size * (1 + Math.sin(t * 2) * 0.04));
+        if (!S.still) S.g.scale.setScalar(on ? 1 + Math.sin(t * 4) * 0.06 : 1);
       }
     }
     this.updateLight(dt);
@@ -4099,10 +4163,17 @@ export class Overworld {
       if (vel.lengthSq() > 1e-6) this.yaw = angleLerp(this.yaw, back, 1 - Math.exp(-dt * 1.6));
       this.pitchTarget = 0.42;
     } else if (this.sel) {
-      const isl = this.island(this.sel);
-      this.focusTarget.copy(isl.g.position);
-      // a closer, lower hero shot that slowly orbits the world
-      distGoal = isl.w.r * 2.6 + 6.5;
+      const isl = this.island(this.sel), LS = this.lumSel && this.lumSel.world === this.sel ? this.lumSel : null;
+      if (LS) {
+        // one of its suns or moons picked: a close shot of that light, its seal in the frame
+        LS.g.getWorldPosition(this.focusTarget);
+        this.focusTarget.y += LS.lift * 0.35;
+        distGoal = LS.dist;
+      } else {
+        this.focusTarget.copy(isl.g.position);
+        // a closer, lower hero shot that slowly orbits the world
+        distGoal = isl.w.r * 2.6 + 6.5;
+      }
       if (!this.dragging) this.pitchTarget = damp(this.pitchTarget, this.inspectPitch || 0.5, 2, dt);
       if (this.dragging || Math.abs(this.yawVel) > 0.05) this.inspectYaw = this.yaw;
       else if (this.inspectYaw !== undefined) this.yaw = angleLerp(this.yaw, this.inspectYaw + Math.sin(t * 0.15) * 0.22, 1 - Math.exp(-dt * 1.8));
