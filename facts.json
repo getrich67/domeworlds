@@ -292,6 +292,30 @@
       "kind": "star"
     },
     {
+      "id": "SV1",
+      "name": "The Ascent",
+      "world": "venus",
+      "kind": "star"
+    },
+    {
+      "id": "SV2",
+      "name": "The Memory",
+      "world": "venus",
+      "kind": "star"
+    },
+    {
+      "id": "SV3",
+      "name": "The Bargain",
+      "world": "venus",
+      "kind": "star"
+    },
+    {
+      "id": "VSN",
+      "name": "The Veiled Sun",
+      "world": "venus",
+      "kind": "trial"
+    },
+    {
       "id": "MSN",
       "name": "The Far Sun",
       "world": "mars",
@@ -394,6 +418,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-02T16:26:32.305Z",
-  "version": "bdf07b3580"
+  "updated": "2026-12-02T17:16:37.176Z",
+  "version": "0cea670c9f"
 }
