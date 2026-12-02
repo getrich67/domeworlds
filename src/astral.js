@@ -31,6 +31,7 @@ const SIDE_LEN = 120, GREY_LIGHT = 0x8ff6ff;
 function sideDecor(world, col) {
   if (world === 'moon') return moonSide();
   if (world === 'venus') return venusSide();
+  if (world === 'maldek') return maldekSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -178,9 +179,65 @@ function venusRing() {
   }
   return g;
 }
+// Maldek: shards of the broken world hanging beside the beam, tilted, violet light in their cracks, and the
+// ribs of its ghost fleet's hulls; round its Bargain, broken pillars and the curved ribs of a wreck
+const M_VIOLET = 0xb59bff;
+function maldekSide() {
+  const out = [];
+  const rock = new THREE.MeshStandardMaterial({ color: 0x4a4256, roughness: 0.9, flatShading: true });
+  const crack = new THREE.MeshBasicMaterial({ color: glow(M_VIOLET, 2) });
+  const ghost = new THREE.MeshBasicMaterial({ color: glow(M_VIOLET, 0.7), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (s > 0 ? 1 : 0)) % 4 === 0) {
+        // the ribs of a ghost ship's hull, curving up out of the dark
+        for (let j = 0; j < 4; j++) {
+          const rib = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 4, 16, Math.PI * 0.8), ghost);
+          rib.rotation.set(0, Math.PI / 2, Math.PI * 0.1);
+          rib.position.set(0, 1, j * 1.6 - 2.4);
+          g.add(rib);
+        }
+      } else {
+        // a shard of Maldek hanging in the air, a seam of violet light down its broken face
+        const r = rand(1.2, 2.4);
+        const sh = new THREE.Mesh(new THREE.OctahedronGeometry(r, 0).scale(1, rand(1.3, 2), 0.7), rock);
+        sh.rotation.set(rand(-0.6, 0.6), rand(0, TAU), rand(-0.6, 0.6));
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.08, r * 2.2, 0.08), crack);
+        seam.rotation.copy(sh.rotation);
+        g.add(sh, seam);
+        g.position.y = rand(1, 5);
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(4, 8)), g.position.y, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function maldekRing() {
+  const g = new THREE.Group(), n = 11;
+  const stone = new THREE.MeshStandardMaterial({ color: 0x5a5266, roughness: 0.85, flatShading: true });
+  const lit = new THREE.MeshBasicMaterial({ color: glow(M_VIOLET, 1.8) });
+  for (let i = 0; i < n; i++) {
+    // a broken pillar of the dead world, snapped off at a slant, violet light where it broke
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(3, 8);
+    const p = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, h, 7), stone);
+    col.position.y = h / 2;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.12, 7), lit);
+    top.position.y = h;
+    top.rotation.z = rand(-0.4, 0.4);
+    p.add(col, top);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    p.rotation.z = rand(-0.12, 0.12);
+    g.add(p);
+  }
+  return g;
+}
 function ringDecor(world, col) {
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
+  if (world === 'maldek') return maldekRing();
   const g = new THREE.Group(), mars = world === 'mars', n = mars ? 12 : 9;
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x4a2a1e, emissive: 0x140604 }) : new THREE.MeshStandardMaterial({ color: 0x20262e, roughness: 0.6, metalness: 0.2 });
   const lit = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xff8a40 : col, 1.8) });
@@ -318,6 +375,8 @@ const SILVER = 0xe8eeff; // (a mote in Earth's shadow)
 // (Venus' beam: an updraft lifts the hero RIDE_H high for RIDE_T seconds, over everything; a bank of
 // golden haze closes the view for HAZE_T)
 const RIDE_T = 2.4, RIDE_H = 4.4, HAZE_T = 4.5, HAZE_C = 0xffcf7a;
+// (Maldek's beam: gaps of void across it to leap, pieces of the world tumbling across it)
+const GAP_D = 1.6, DEBRIS_C = 0xb59bff;
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -328,7 +387,7 @@ class Ascent {
     m.arenaRoot.visible = false; // (the beam is the ground here)
     if (m.pool) m.pool.visible = false;
     this.items = [];
-    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22, updraft: 7 };
+    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22, updraft: 7, gap: 10, debris: 8 };
     this.speed = SPEED[0];
     this.ran = 0;
     this.light = 0;
@@ -500,6 +559,40 @@ class Ascent {
         g.add(p);
       }
       g.position.x = 0;
+    } else if (kind === 'gap') {
+      // a gap of void across the whole beam (Maldek): the beam broken off, violet light along its edges
+      if (!this.gapMat) {
+        this.gapMat = new THREE.MeshBasicMaterial({ color: 0x020104, depthWrite: true });
+        this.gapEdge = new THREE.MeshBasicMaterial({ color: glow(DEBRIS_C, 2.2) });
+        this.gapGeo = new THREE.PlaneGeometry(ROAD_W + 0.2, GAP_D).rotateX(-Math.PI / 2);
+        this.gapEdgeGeo = new THREE.BoxGeometry(ROAD_W, 0.06, 0.08);
+      }
+      const hole = new THREE.Mesh(this.gapGeo, this.gapMat);
+      hole.position.y = 0.04;
+      hole.renderOrder = 2;
+      g.add(hole);
+      for (const s of [-1, 1]) {
+        const e = new THREE.Mesh(this.gapEdgeGeo, this.gapEdge);
+        e.position.set(0, 0.06, (s * GAP_D) / 2);
+        g.add(e);
+      }
+      it.x = 0;
+    } else if (kind === 'debris') {
+      // a piece of the dead world tumbling across the beam from one side to the other
+      if (!this.debrisMat) {
+        this.debrisMat = new THREE.MeshStandardMaterial({ color: 0x4a4256, roughness: 0.85, flatShading: true, emissive: new THREE.Color(DEBRIS_C).multiplyScalar(0.12) });
+        this.debrisGeo = new THREE.DodecahedronGeometry(0.95, 0);
+      }
+      const rk = new THREE.Mesh(this.debrisGeo, this.debrisMat);
+      rk.position.y = 1.0;
+      const h = addSprite(new THREE.Color(DEBRIS_C), 0.35, 2.6);
+      h.position.y = 1.0;
+      g.add(rk, h);
+      it.dir = Math.random() < 0.5 ? -1 : 1;
+      it.x = -it.dir * (LANE + 2);
+      it.vx = it.dir * rand(3.2, 4.6);
+      it.mesh = rk;
+      it.spin = rand(2, 4);
     } else if (kind === 'updraft') {
       // an updraft of warm cloud (Venus): a column of golden light rising off the beam, puffs climbing it
       it.x = rand(-LANE + 1.6, LANE - 1.6);
@@ -567,8 +660,8 @@ class Ascent {
       T.wall = Math.max(6.5, 12 - k * 6);
       this.spawn('wall');
     }
-    // low barriers to leap (never right on a wall's heels)
-    if (m.t > 18 && (T.bar -= dt) <= 0) {
+    // low barriers to leap (never right on a wall's heels; on Maldek's broken beam its gaps take their place)
+    if (!this.o.broken && m.t > 18 && (T.bar -= dt) <= 0) {
       T.bar = Math.max(7, 12 - k * 5) * rand(0.85, 1.15);
       if (T.wall < 1.6) T.wall += 2;
       this.spawn('bar');
@@ -584,6 +677,17 @@ class Ascent {
         m.app.ui.banner('DUST STORM', `The wind blows ${this.wind > 0 ? 'right' : 'left'} across the beam · steer against it`, 1.8);
         m.app.sfx.play('alarm');
       }
+    }
+    // Maldek's beam: gaps of void to leap (never on a wall's or a barrier's heels), and pieces of the
+    // world tumbling across it
+    if (this.o.broken && m.t > 8 && (T.gap -= dt) <= 0) {
+      T.gap = Math.max(6.5, 10 - k * 3) * rand(0.85, 1.15);
+      if (T.wall > 1.4) this.spawn('gap');
+      else T.gap = 1.4;
+    }
+    if (this.o.debris && m.t > 5 && (T.debris -= dt) <= 0) {
+      T.debris = Math.max(3.5, 6.5 - k * 2.5) * rand(0.8, 1.2);
+      this.spawn('debris');
     }
     // Venus' beam: updrafts of warm cloud now and then (never on a wall's heels), and banks of golden
     // haze rolling down it that hide what comes until it is close
@@ -735,6 +839,12 @@ class Ascent {
       if (it.kind === 'ring') it.mesh.rotation.z = m.clock * 0.8;
       if (it.chevs) for (let i = 0; i < it.chevs.length; i++) it.chevs[i].position.y = 2.0 + Math.sin(m.clock * 6 + i) * 0.15;
       if (it.puffs) for (let i = 0; i < it.puffs.length; i++) it.puffs[i].position.y = ((m.clock * 3 + i * 2.2) % 8.8) + 0.3;
+      // (a tumbling piece of the dead world crosses the beam as it comes down it)
+      if (it.kind === 'debris') {
+        it.x += it.vx * dt;
+        it.g.position.x = it.x;
+        if (Math.abs(it.x) > LANE + 3) it.done = true;
+      }
       // an updraft: run into its column and it lifts you
       if (it.kind === 'updraft' && !it.hit && m.phase === 'play' && !P.dead && Math.abs(it.z - P.z) < 0.8 && Math.abs(it.x - P.x) < 1.7 && !(this.rideT > 0)) {
         it.hit = true;
@@ -795,6 +905,37 @@ class Ascent {
           m.shake = Math.max(m.shake, 0.5);
           this.chain = 0;
         } else m.particles.burst(P.x, 0.6, P.z, this.col.getHex(), 10, 3, 0.1, 0.4, 1);
+      } else if (it.kind === 'gap' && dz < 0.5) {
+        // a gap of void: over it in the air, or into the void (it hurts, and the run stumbles); three
+        // cleared one after another, UNBROKEN
+        it.hit = true;
+        if (!air && !(this.rideT > 0)) {
+          m.damagePlayer(m.stats.maxHp * 0.2, 'The void of a broken beam');
+          m.shake = Math.max(m.shake, 0.6);
+          m.particles.burst(P.x, 0.2, P.z, DEBRIS_C, 16, 4, 0.12, 0.5, -2);
+          this.chain = 0;
+          this.gapRun = 0;
+        } else {
+          // (cleared: the void gives a little light back)
+          m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.02);
+          this.gapRun = (this.gapRun || 0) + 1;
+          if (this.gapRun % 3 === 0) {
+            m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.05);
+            this.light += 2;
+            m.app.ui.multikill(`UNBROKEN ×${this.gapRun}`, null, 1.1);
+            m.rings.spawn(P.x, P.z, 3, DEBRIS_C, 0.4);
+          }
+        }
+      } else if (it.kind === 'debris' && dz < 1.0 && dx < 1.35 && !air && !(this.rideT > 0)) {
+        it.hit = true;
+        it.g.visible = false;
+        m.particles.burst(it.x, 1.0, P.z, DEBRIS_C, 18, 5, 0.12, 0.5, 2);
+        if (m.dashT > 0) m.app.sfx.play('zap');
+        else {
+          m.damagePlayer(m.stats.maxHp * 0.11, 'A piece of the dead world');
+          m.shake = Math.max(m.shake, 0.5);
+          this.chain = 0;
+        }
       } else if (it.kind === 'wall' && dz < 0.5) {
         it.hit = true;
         if (dx > 1.55 && !(m.dashT > 0) && !(this.rideT > 0)) {
@@ -806,6 +947,8 @@ class Ascent {
     for (const it of this.items) if (it.z > NEAR) it.done = true;
     if (!this.keep) this.keep = new Set([this.moteGeo, this.shardGeo, this.ringGeo, this.moteMat, this.shardMat, this.ringMat, this.wallMat, this.wallEdge, this.barGeo, this.barTopGeo, this.barMat, this.chevGeo]);
     if (this.draftMat && !this.keep.has(this.draftMat)) for (const x of [this.draftMat, this.draftGeo, this.draftRingGeo]) this.keep.add(x);
+    if (this.gapMat && !this.keep.has(this.gapMat)) for (const x of [this.gapMat, this.gapEdge, this.gapGeo, this.gapEdgeGeo]) this.keep.add(x);
+    if (this.debrisMat && !this.keep.has(this.debrisMat)) for (const x of [this.debrisMat, this.debrisGeo]) this.keep.add(x);
     for (const it of this.items) if (it.done) drop(this.g, it.g, this.keep);
     this.items = this.items.filter((x) => !x.done);
     // a dust storm: the view closes in, red dust blows across, the streaks go with the wind
@@ -939,6 +1082,7 @@ class Ascent {
         if (it.kind === 'mote' && d < 1.0) s += 1 * w;
         if (it.kind === 'ring' && d < 1.6) s += 3 * w;
         if (it.kind === 'updraft' && d < 1.5) s += 4 * w;
+        if (it.kind === 'debris' && Math.abs(it.x + it.vx * Math.max(0, ahead / this.speed) - cx) < 1.6) s -= 8 * w;
         if (it.kind === 'shard' && d < 1.5) s -= 7 * w;
         if (it.kind === 'wall' && d > 1.3) s -= 12 * w;
       }
@@ -954,7 +1098,7 @@ class Ascent {
     for (const it of this.items) {
       if (it.hit) continue;
       const ahead = P.z - it.z;
-      if (ahead > 0 && ahead < soon && (it.kind === 'bar' || (it.kind === 'shard' && Math.abs(it.x - P.x) < 1.1 && ahead < soon * 0.6))) {
+      if (ahead > 0 && ahead < soon && (it.kind === 'bar' || it.kind === 'gap' || (it.kind === 'shard' && Math.abs(it.x - P.x) < 1.1 && ahead < soon * 0.6))) {
         this.m.gather();
         break;
       }
@@ -967,7 +1111,7 @@ class Ascent {
 }
 
 // ================================================================ the Memory
-const SOUL_R = 0.42, GATHER_CD = 9;
+const SOUL_R = 0.42, GATHER_CD = 9, QUAKE_WARN = 2.4, QUAKE_OPEN = 2.0;
 class Memory {
   constructor(m) {
     this.m = m;
@@ -1054,6 +1198,76 @@ class Memory {
 
   relaysUp() {
     return (this.relays || []).filter((r) => r.alive).length;
+  }
+
+  // Maldek's memory: the night it broke, again and again. A crack glows across the floor (through the
+  // line of souls, or near the hero) for QUAKE_WARN seconds, then opens for QUAKE_OPEN: every soul on it
+  // as it opens falls into the void (and every wraith: THE VOID TAKES THEM). Three souls or more in the
+  // line and none lost to it: ALL SAFE
+  crackDist(C, x, z) {
+    return Math.abs((x - C.cx) * C.uz - (z - C.cz) * C.ux);
+  }
+
+  updateQuakes(dt, wraiths) {
+    const m = this.m, P = m.player, live = (s) => s.state === 'wander' || s.state === 'line' || s.state === 'bound';
+    if (m.phase === 'play' && !this.crack) {
+      this.quakeIn = (this.quakeIn ?? 14) - dt;
+      if (this.quakeIn <= 0) {
+        this.quakeIn = rand(18, 22);
+        const c = this.line.length ? this.line[Math.floor(this.line.length / 2)] : P, a = rand(0, Math.PI);
+        const cx = c.x + rand(-1.5, 1.5), cz = c.z + rand(-1.5, 1.5);
+        const mat = new THREE.MeshBasicMaterial({ color: glow(M_VIOLET, 2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(80, 1).rotateX(-Math.PI / 2), mat);
+        mesh.position.set(cx, 0.07, cz);
+        mesh.rotation.y = -a;
+        mesh.renderOrder = 2;
+        this.g.add(mesh);
+        this.crack = { cx, cz, ux: Math.cos(a), uz: Math.sin(a), t: 0, mesh, mat, inLine: this.line.length, lostBefore: this.lost };
+        m.app.ui.banner('THE GROUND CRACKS', 'Lead your souls off the glowing crack before it opens', 1.6);
+        m.app.sfx.play('alarm');
+      }
+    }
+    const C = this.crack;
+    if (!C) return;
+    C.t += dt;
+    if (C.t < QUAKE_WARN) {
+      C.mat.opacity = 0.35 + 0.4 * Math.abs(Math.sin(C.t * 8));
+      C.mesh.scale.z = 0.5 + (C.t / QUAKE_WARN) * 0.6;
+      return;
+    }
+    if (C.t < QUAKE_WARN + QUAKE_OPEN) {
+      if (!C.opened) {
+        C.opened = true;
+        C.mat.color.set(0x05020a);
+        C.mat.blending = THREE.NormalBlending;
+        C.mat.opacity = 0.95;
+        C.mat.needsUpdate = true;
+        C.mesh.scale.z = 2.2;
+        m.shake = Math.max(m.shake, 0.7);
+        m.app.sfx.play('boom');
+        for (const s of this.souls) if (live(s) && this.crackDist(C, s.x, s.z) < 1.2) this.loseSoul(s);
+        let fell = 0;
+        for (const e of wraiths) {
+          if (e.dead || this.crackDist(C, e.x, e.z) > 1.3) continue;
+          m.particles.burst(e.x, 0.4, e.z, M_VIOLET, 8, 3, 0.1, 0.5, -2);
+          m.kill(e, false);
+          fell++;
+        }
+        if (!P.dead && this.crackDist(C, P.x, P.z) < 1.2) m.damagePlayer(m.stats.maxHp * 0.1, 'The breaking ground');
+        if (fell >= 3) m.app.ui.multikill(`THE VOID TAKES ${fell}`, null, 1.1);
+        if (C.inLine >= 3 && this.lost === C.lostBefore && m.phase === 'play') {
+          m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.06);
+          m.app.ui.banner('ALL SAFE', 'Not one soul lost to the breaking ground', 1.6);
+          m.rings.spawn(P.x, P.z, 4, SOUL, 0.45);
+          m.app.sfx.play('rare');
+        }
+      }
+      return;
+    }
+    this.g.remove(C.mesh);
+    C.mesh.geometry.dispose();
+    C.mat.dispose();
+    this.crack = null;
   }
 
   cutRelay(r) {
@@ -1304,6 +1518,7 @@ class Memory {
         m.app.ui.banner('THE OVERSEER\'S RELAYS', 'Each mast standing makes the wraiths quicker · Light Step through one to cut it', 3);
       }
     }
+    if (this.o.quakes) this.updateQuakes(dt, wraiths);
     if (this.o.chains && !this.chainHint && m.t > 8.5 && this.souls.some((s) => s.state === 'bound')) {
       this.chainHint = true;
       m.app.ui.banner('CHAINED SOULS', 'The Syndicate\'s chains hold some of them · Light Step through the chains: a freed soul counts twice', 3);
@@ -1452,6 +1667,14 @@ class Memory {
   botSteer(mv) {
     const m = this.m, P = m.player;
     let tgt = null;
+    // (a glowing or open crack: off it first, at right angles, as a player would)
+    const C = this.crack;
+    if (C && this.crackDist(C, P.x, P.z) < 3.5) {
+      const side = (P.x - C.cx) * C.uz - (P.z - C.cz) * C.ux >= 0 ? 1 : -1;
+      mv.x = C.uz * side;
+      mv.z = -C.ux * side;
+      return;
+    }
     // (a chained soul is gone to like any other, and freed with a Light Step once close)
     const wander = this.souls.filter((s) => s.state === 'wander' || s.state === 'bound');
     // (with no souls in the line, a relay mast still standing is cut first, as a player would)

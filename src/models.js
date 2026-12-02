@@ -2064,7 +2064,7 @@ export function buildArena(scene, th, R, avoid = []) {
     animated.push(nightLamps(scene, R, obstacles, avoid));
     animated.push(searchlights(scene, R));
   }
-  if (th.decor === 'plasma') animated.push(decorPlasma(scene, R));
+  if (th.decor === 'plasma') animated.push(decorPlasma(scene, R, th));
   if (th.decor === 'blacksun') animated.push(decorBlackSun(scene, R));
   if (th.decor === 'ice') animated.push(decorIce(scene, R, obstacles, avoid));
   if (th.decor === 'atlantis') animated.push(decorAtlantis(scene, R, obstacles, avoid));
@@ -2186,12 +2186,16 @@ function decorGiza(scene, R, obs, avoid) {
 // The floor boils: bright granules with dark lanes between them, slowly churning (one shader
 // over the ground). Loops of plasma arch out of the floor round the edge and pour light along
 // themselves, and photons rise from the surface everywhere.
-function decorPlasma(scene, R) {
+// (each sun its own plasma: the theme's plasma.lane (the cool lanes), .hot (the granules) and .loop (the
+// arches) as plain RGB; without them, the usual red and orange)
+function decorPlasma(scene, R, th = {}) {
+  const PL = th.plasma || {}, v3 = (a, d) => new THREE.Vector3(...(a || d));
+  const lane = v3(PL.lane, [0.45, 0.06, 0.01]), hot = v3(PL.hot, [1.0, 0.5, 0.1]), loopC = v3(PL.loop, [1.0, 0.4, 0.08]);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uR: { value: R } },
+    uniforms: { uTime: { value: 0 }, uR: { value: R }, uLane: { value: lane }, uHot: { value: hot } },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uTime; uniform float uR; varying vec2 vP;
+    fragmentShader: `uniform float uTime; uniform float uR; uniform vec3 uLane; uniform vec3 uHot; varying vec2 vP;
       vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
       // cells: the distance to the nearest and second-nearest moving seed
       vec2 cells(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0;
@@ -2210,7 +2214,7 @@ function decorPlasma(scene, R) {
         // hot granules rising (gold to white at their hearts), cooler plasma sinking in the red lanes,
         // and a slow shimmer of heat over it all
         float shimmer = 0.85 + 0.15 * sin(vP.x * 0.7 + uTime * 1.3) * sin(vP.y * 0.6 - uTime * 1.1);
-        vec3 col = mix(vec3(0.45, 0.06, 0.01), vec3(1.0, 0.5, 0.1), k) + vec3(1.0, 0.92, 0.7) * pow(k, 5.0) * 0.9;
+        vec3 col = mix(uLane, uHot, k) + vec3(1.0, 0.92, 0.7) * pow(k, 5.0) * 0.9;
         float edge = 1.0 - smoothstep(uR - 2.0, uR + 1.0, r);
         gl_FragColor = vec4(col * shimmer * 0.62, edge * (0.5 + k * 0.32));
       }`,
@@ -2222,12 +2226,12 @@ function decorPlasma(scene, R) {
   // loops of plasma: arches of light rising out of the floor round the edge, light running along them
   const loopMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uLoop: { value: loopC } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uTime; varying vec2 vUv;
+    fragmentShader: `uniform float uTime; uniform vec3 uLoop; varying vec2 vUv;
       void main(){ float flow = 0.55 + 0.45 * sin(vUv.x * 40.0 - uTime * 5.0);
         float ends = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
-        vec3 c = mix(vec3(1.0, 0.4, 0.08), vec3(1.0, 0.92, 0.7), flow);
+        vec3 c = mix(uLoop, vec3(1.0, 0.92, 0.7), flow);
         gl_FragColor = vec4(c * 1.4, (0.35 + flow * 0.45) * ends); }`,
   });
   for (let i = 0; i < 7; i++) {

@@ -227,6 +227,9 @@ export const GOALS = [
   G('starV1', 'Through the Haze', 'Win The Ascent, inside the Star of Venus', 'mission', 1, { rubies: 10 }, { m: 'SV1' }),
   G('starV2', 'The Chains Broken', 'Win The Memory, inside the Star of Venus', 'mission', 1, { rubies: 12 }, { m: 'SV2' }),
   G('starV3', 'The Greed Broken', 'Win The Bargain inside the Star of Venus, on either road', 'mission', 1, { rubies: 17 }, { m: 'SV3' }),
+  G('starB1', 'Over the Break', 'Win The Ascent, inside the Star of Maldek', 'mission', 1, { rubies: 11 }, { m: 'SB1' }),
+  G('starB2', 'The Ground Held', 'Win The Memory, inside the Star of Maldek', 'mission', 1, { rubies: 13 }, { m: 'SB2' }),
+  G('starB3', 'The Grief Broken', 'Win The Bargain inside the Star of Maldek, on either road', 'mission', 1, { rubies: 18 }, { m: 'SB3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -411,6 +414,8 @@ export const ENEMIES = {
   // Mars' sky: the far sun's coronal wisps (they burst into embers), Phobos' groove-runners (they
   // charge in straight lines), Deimos' dust-stalkers (they wait in the dust, and pounce)
   cwisp: { name: 'Coronal Wisp', hp: 16, speed: 2.4, dmg: 6, xp: 2, r: 0.5, scale: 1, cry: 0.08 },
+  // (Maldek's sun: a burning shard of the dead world that rolls at you)
+  cinder: { name: 'Cinder of Maldek', hp: 18, speed: 3.0, dmg: 7, xp: 2, r: 0.55, scale: 1, cry: 0.08 },
   // (Venus' sun: a moth of golden haze that nests in the clouds' shade)
   vmoth: { name: 'Veil Moth', hp: 22, speed: 2.7, dmg: 7, xp: 2, r: 0.55, scale: 1, cry: 0.08 },
   grunner: { name: 'Groove Runner', hp: 14, speed: 3.4, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
@@ -540,8 +545,11 @@ export const THEMES = {
 THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, memoryOf: 'giza', pad: 50 };
 // inside Mars' sun (small, far and cooler than Earth's) and its two moons (silver mirrors, Phobos with
 // a rust tint and Deimos dim)
+// (Maldek's sun: a warm gold over violet, shards of the dead world burning in it)
+THEMES.plasma_maldek = { ...THEMES.plasma, sky: 0x120818, fog: 0x2a1430, ground: [0x3a1c30, 0x7a4058], accent: 0xffd38a, hemi: [0xffd8c8, 0x2a1020, 1.0], sun: [0xffe4c8, 1.2], plasma: { lane: [0.3, 0.05, 0.34], hot: [1.0, 0.72, 0.38], loop: [0.75, 0.5, 1.0] } };
+THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi: [0xc0b8cc, 0x18141e, 1.05], sun: [0xe0d8e8, 1.2], memory: true, memoryOf: 'shardbelt', pad: 44 };
 // (Venus' sun: a great hazy gold behind its clouds, bright and close)
-THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3] };
+THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
 THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
 THEMES.moon_phobos = { ...THEMES.moon, ground: [0x5a4a48, 0xb8a8a0], accent: 0xffc8b0, hemi: [0xffd8c8, 0x1a1010, 0.95], silver: 0xd8c0b8 };
@@ -1239,6 +1247,40 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'overseer', bossHp: 4.6, duel: false, levels: 12 }, goal: 'Refuse the cold and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (Maldek): the world that broke. Its beam is broken too: gaps of void across it to
+  // leap, and pieces of the dead world tumbling across it; its memory is the night it broke, the ground
+  // cracking open under the souls; at its heart waits the Engine's grief
+  SB1: {
+    id: 'SB1', world: 'maldek', inStar: 'maldek', num: 1, tier: 9, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Maldek\'s light climbs to its star along a beam as broken as the world. Run up it with no weapons: your light is your health. Gaps of void cut across the beam: leap them. Pieces of the dead world tumble across it: let them pass.',
+    obj: { type: 'ascent', time: 85, broken: true, debris: true }, goal: 'Run up the broken beam, over the void and past the falling world',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SB2: {
+    id: 'SB2', world: 'maldek', inStar: 'maldek', num: 2, tier: 9, name: 'The Memory', theme: 'memory_maldek', hpMul: 1, requires: 'SB1',
+    brief: 'The star remembers the night Maldek broke. The ground keeps cracking open: when a crack glows, lead your line of souls off it before it opens, or the void takes them. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 12, time: 195, gate: [0, -8], keep: [[0, -8]], quakes: true }, goal: 'Lead 12 lost souls into the light · keep them off the cracks', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SB3: {
+    id: 'SB3', world: 'maldek', inStar: 'maldek', num: 3, tier: 9, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SB2',
+    brief: 'At the heart of the star waits the shadow the war left in Maldek: the Engine\'s grief, that fed on every death. Refuse it and break it in the light, or take its power, and face the light of Maldek itself.',
+    obj: { type: 'bargain', boss: 'engine', bossHp: 4.4, duel: false, levels: 13 }, goal: 'Refuse the grief and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Maldek's one sun: the witness of the breaking (opened once Maldek is at rest)
+  BSN: {
+    id: 'BSN', world: 'maldek', num: 1, tier: 9, trial: 'sun', lum: ['sun', 0], twist: 'witness', name: 'The Witness Sun', theme: 'plasma_maldek', hpMul: 1.75, requires: 'B3',
+    brief: 'Maldek\'s sun watched the world break, and its shards still fall into it. Where a shard lands it burns on for a while: fight in its light and your power burns brighter. The cinders of Maldek roll at you out of the fire.',
+    obj: { type: 'survive', time: 140, boss: 'praetor', bossName: 'THE LAST WITNESS', bossHp: 0.75, bossScale: 1.0 }, goal: 'Survive 2:20 in the shardfall, then break the Last Witness',
+    shard: '+8% faster Light Step in every battle', gift: { step: 0.08 }, elites: ['shade', 'brute'],
+    waves: [
+      { t: 0, rate: 1.0, mix: { cinder: 0.4, swarmer: 0.45, shade: 0.15 } },
+      { t: 45, rate: 1.5, mix: { cinder: 0.4, swarmer: 0.3, shade: 0.15, splitter: 0.15 } },
+      { t: 95, rate: 1.9, mix: { cinder: 0.45, swarmer: 0.25, shade: 0.15, splitter: 0.15 } },
+    ],
+    portals: [], events: [],
+  },
   // ---- Inside the Star (Venus): golden clouds and the Syndicate's chains. Its beam runs through banks
   // of golden haze that hide what comes, and updrafts of warm cloud that lift the hero over everything;
   // its memory keeps some souls in the Syndicate's chains (a Light Step frees one: it counts twice); at
@@ -1336,7 +1378,7 @@ export const WORLDS = [
   {
     id: 'maldek', name: 'Maldek Belt', tag: 'World V · The Shattered Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6,
     // (the sites stand on the ring of shards: see the Belt in overworld.js)
-    opensAfter: 'V3', missions: ['B1', 'B2', 'B3'], sites: { B1: [2.2, 0], B2: [-1.43, 1.67], B3: [-0.31, -2.18] },
+    opensAfter: 'V3', missions: ['B1', 'B2', 'B3'], trials: ['BSN'], sites: { B1: [2.2, 0], B2: [-1.43, 1.67], B3: [-0.31, -2.18] },
     lore: 'The shattered world. Its shards still remember.',
     teaser: 'Ghost fleets · the echoes of the dead · the Mourning Engine',
   },
@@ -1740,6 +1782,7 @@ export const LUM_INFO = {
   'mars:Sun': { fact: 'From Mars the Sun looks only about two-thirds as wide as it does from Earth.', dome: 'Here Mars’ sun is a small, far lamp: its light is thin, and every photon of it is precious.' },
   'mars:Phobos': { fact: 'Phobos circles Mars about three times a day, and is slowly spiralling in toward it.', dome: 'Here Phobos is a racing mirror: everything in its light moves faster than it should.' },
   'mars:Deimos': { fact: 'Deimos is only about 12 km across: from the ground on Mars it looks like a bright star.', dome: 'Here Deimos is a slow, dim mirror, where a reflection forms twice before it is whole.' },
+  'maldek:Sun': { fact: 'From the asteroid belt the Sun gives only about an eighth as much light as it does at Earth.', dome: 'Here Maldek’s sun is the last witness of the world it watched break: shards of Maldek still fall into it, and burn.' },
   'venus:Sun': { fact: 'Seen from Venus, the Sun rises in the west and sets in the east.', dome: 'Here Venus’ sun is a great lamp behind golden silk: its heat never lets go, and only the shade of its drifting clouds is cool.' },
   'saturn:Titan': { fact: 'Titan is the only moon known to have a thick atmosphere.' },
   'saturn:Enceladus': { fact: 'Enceladus sprays water ice into space from geysers near its south pole.' },
@@ -1839,6 +1882,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 9, day: '2026-12-02', items: [
+    { icon: '✦', go: 'world:maldek', text: '<b>The Star of Maldek.</b> Lay Maldek to rest and its star opens: leap the gaps of its broken beam, lead the souls off the cracks as the world breaks again in its memory, and face the Engine\'s grief. Its gift: a Light Step that is ready sooner.' },
+    { icon: '☀', go: 'world:maldek', text: '<b>The Witness Sun.</b> Maldek\'s sun has a trial of its own: shards of the dead world still fall into it. Fight in the light of a fallen shard, and your power burns brighter.' },
+  ] },
   { n: 8, day: '2026-12-02', items: [
     { icon: '✦', go: 'world:venus', text: '<b>The Star of Venus.</b> Win every stage of Venus and its star opens: ride the updrafts of its golden clouds up the beam, free the chained souls of the cloud cities, and face the Broker\'s greed. Its gift: a longer magnet reach.' },
     { icon: '☀', go: 'world:venus', text: '<b>The Veiled Sun.</b> Venus\' sun has a trial of its own: keep to the shade of its drifting clouds while the heat builds, beware the veil moths that nest there, and strike when the veil parts.' },
@@ -1910,6 +1957,12 @@ export const STAR = {
     shadow: { name: 'THE OVERSEER\'S COLD', sub: 'The shadow the war left in the Moon', offer: 'I am the cold the Overseer left in this world. Take me, and nothing will ever reach you again.' },
     light: { name: 'THE LIGHT OF THE MOON', sub: 'The light the Moon gives back to Earth, come to stop you' },
   },
+  maldek: {
+    missions: ['SB1', 'SB2', 'SB3'], col: 0xc8a8ff,
+    memory: 'the night Maldek broke',
+    shadow: { name: 'THE ENGINE\'S GRIEF', sub: 'The shadow the war left in Maldek', offer: 'I am the grief the Engine fed on in this world. Take me, and nothing you lose will ever hurt you again.' },
+    light: { name: 'THE LIGHT OF MALDEK', sub: 'The light of the shattered world\'s relics, come to stop you' },
+  },
   venus: {
     missions: ['SV1', 'SV2', 'SV3'], col: 0xffd98a,
     memory: 'the day the Syndicate took the cloud cities',
@@ -1925,8 +1978,9 @@ export const STAR_GIFTS = {
   mars: { light: { hp: 0.08 }, shadow: { hp: 0.14, dmg: -0.03 } },
   moon: { light: { speed: 0.05 }, shadow: { speed: 0.08, hp: -0.04 } },
   venus: { light: { magnet: 0.2 }, shadow: { magnet: 0.32, speed: -0.03 } },
+  maldek: { light: { step: 0.12 }, shadow: { step: 0.2, hp: -0.04 } },
 };
-const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range' };
+const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step' };
 export function starGift(world, road) {
   const G = (STAR_GIFTS[world] || STAR_GIFTS.earth)[road === 'shadow' ? 'shadow' : 'light'];
   const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);
