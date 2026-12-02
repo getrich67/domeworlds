@@ -1351,7 +1351,7 @@ export class UI {
 
   // a luminary's card (Earth's Sun or the Moon): what it is, and the way into its trial
   lumRowHTML(mid) {
-    const S = this.app.save, M = MISSIONS[mid], open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
+    const S = this.app.save, M = MISSIONS[mid], open = stageOpen(M, S.stars), st = S.stars[mid] || 0;
     return `<div class="label">Luminary trial</div><div class="missions trials"><button class="mrow trial ${M.trial} ${open ? 'sel' : 'locked'}" data-m="${mid}" ${open ? '' : 'disabled'}>
       <span class="mnum">${M.trial === 'sun' ? '☀' : '☾'}</span>
       <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Win ' + MISSIONS[M.requires].name + ' on ' + ((WORLDS.find((w) => w.id === MISSIONS[M.requires].world) || {}).name || 'Earth') + ' to open it'}</small></span>
@@ -1384,7 +1384,7 @@ export class UI {
   // trial: open once the world is free, or one to come in a later chapter
   openLuminaryOf({ world, kind, name, mid }) {
     const app = this.app, S = app.save, W = WORLDS.find((w) => w.id === world) || { name: world }, sun = kind === 'sun';
-    const M = mid && MISSIONS[mid], open = !!M && (!M.requires || (S.stars[M.requires] || 0) > 0);
+    const M = mid && MISSIONS[mid], open = !!M && stageOpen(M, S.stars);
     if (M) app.selMission = mid;
     const I = lumInfo(world, name, kind);
     const sheet = $('owSheet');
@@ -1623,7 +1623,7 @@ export class UI {
         ${this.rulerHTML(w)}${this.factHTML(w)}
         <div class="missions">${rows}</div>
         ${(w.trials || []).length ? `<div class="label">Luminaries</div><div class="missions trials">${w.trials.map((mid) => {
-          const M = MISSIONS[mid], open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
+          const M = MISSIONS[mid], open = stageOpen(M, S.stars), st = S.stars[mid] || 0;
           const icon = M.trial === 'sun' ? '☀' : '☾';
           return `<button class="mrow trial ${M.trial} ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
             <span class="mnum">${icon}</span>

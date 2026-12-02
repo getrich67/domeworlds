@@ -1802,7 +1802,7 @@ export const NEWS = [
   ] },
 ];
 // a stage can be played: the one before it is won (or a branch preview opens the newest chapter)
-export const stageOpen = (M, stars) => (M.inStar ? starOpen(M, stars) : !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && M.world === NEWEST));
+export const stageOpen = (M, stars) => (M.inStar ? starOpen(M, stars) : !M.requires || (stars[M.requires] || 0) > 0 || (PREVIEW && (M.world === NEWEST || !!M.lum))); // (a branch preview opens the newest chapter and the suns' and moons' trials, to be tried)
 
 // Inside the Star: the light of a world's relics gathers in its star, and with it the world's soul:
 // its memory, and the shadow the war left in it. Once every stage of the world is won, the star opens
