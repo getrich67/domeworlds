@@ -1394,7 +1394,7 @@ export class UI {
       ${I.fact ? `<div class="fact"><small>REAL FACT</small><span>${I.fact}</span></div>` : ''}
       <div class="fact dome"><small>✦ IN THE DOME</small><span>${I.dome}</span></div>
       ${M ? this.lumRowHTML(mid) : `<div class="fact"><small>${sun ? '☀' : '☾'} ITS TRIAL</small><span>Its trial opens in a later chapter, once ${W.name} is free.</span></div>`}
-      <div class="sheet-btns">${open ? `<button class="btn primary big" id="owLum">${sun ? '☀ Enter ' + (name === 'Sun' ? 'the Sun' : name) : '☾ Enter the mirror of ' + name}</button>` : ''}</div>`;
+      <div class="sheet-btns">${open ? `<button class="btn primary big" id="owLum">${sun ? '☀ Enter ' + (name === 'Sun' ? 'the Sun' : name) : '☾ Enter ' + name}</button>` : ''}</div>`;
     sheet.querySelector('h3').textContent = name === 'Sun' ? `${W.name}’s Sun` : name;
     if ($('owLum')) $('owLum').onclick = () => app.launchMission(mid);
     $('owClose').onclick = () => {
