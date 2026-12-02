@@ -2213,13 +2213,16 @@ export class Overworld {
         return md[(pz * N + px) * 4] / 255;
       };
     }
-    const top = earthM ? new THREE.RingGeometry(0.001, r, 144, 44) : new THREE.RingGeometry(0.001, r, 72, 18);
     const fq = 0.55 * clamp(2.4 / r, 1, 2.6), hMax = 0.75 * clamp(r / 3.2, 0.4, 1), rock = new THREE.Color(0x6e6a72);
+    const c = new THREE.Color();
+    const sea = pal[5];
+    // the land, cut fine for a close look, and again coarse for far off: the same heights and colours
+    // from the same noise, so from afar one cannot tell them apart (see the LOD below)
+    const landGeo = (seg, rings) => {
+    const top = new THREE.RingGeometry(0.001, r, seg, rings);
     top.rotateX(-Math.PI / 2);
     const pos = top.attributes.position;
     const cols = new Float32Array(pos.count * 3);
-    const c = new THREE.Color();
-    const sea = pal[5];
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const d = Math.hypot(x, z) / r;
@@ -2251,9 +2254,16 @@ export class Overworld {
     }
     top.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     top.computeVertexNormals();
-    const topMesh = new THREE.Mesh(top, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true }));
-    topMesh.position.set(p.x, p.y, p.z);
-    g.add(topMesh);
+    return top;
+    };
+    // (a world fills about 30 pixels across at r x 33 from the camera: past that, the coarse land;
+    // the domes view and every view further out drew some 100,000 triangles of land nobody saw)
+    const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
+    const land = new THREE.LOD();
+    land.addLevel(new THREE.Mesh(earthM ? landGeo(144, 44) : landGeo(72, 18), landMat), 0);
+    land.addLevel(new THREE.Mesh(earthM ? landGeo(48, 12) : landGeo(24, 6), landMat), r * 33);
+    land.position.set(p.x, p.y, p.z);
+    g.add(land);
     // glossy water sheet
     if (sea > 0.33) {
       const water = new THREE.Mesh(
@@ -2285,15 +2295,21 @@ export class Overworld {
     const um = new THREE.Mesh(under, rockMat);
     um.position.set(p.x, p.y - 0.53 - r * 0.675, p.z);
     g.add(um);
-    // crystal veins glowing under the rock
+    // crystal veins glowing under the rock (small: far off they rest, three draws fewer a world)
     const cm = crystalMaterial(w.open ? 0x6fe7ff : 0x9a7bff, 1.2);
+    const veins = new THREE.Group();
     for (let i = 0; i < 3; i++) {
       const a = rand(0, TAU);
       const s = new THREE.Mesh(crystalCluster(seed + i, 4, r * 0.3), cm);
-      s.position.set(p.x + Math.cos(a) * r * 0.5, p.y - 0.55 - rand(0, r * 0.45), p.z + Math.sin(a) * r * 0.5);
+      s.position.set(Math.cos(a) * r * 0.5, -0.55 - rand(0, r * 0.45), Math.sin(a) * r * 0.5);
       s.rotation.set(Math.PI + rand(-0.4, 0.4), rand(0, TAU), 0); // hanging from the rock
-      g.add(s);
+      veins.add(s);
     }
+    const vl = new THREE.LOD();
+    vl.position.set(p.x, p.y, p.z);
+    vl.addLevel(veins, 0);
+    vl.addLevel(new THREE.Object3D(), r * 25);
+    g.add(vl);
   }
 
   roughen(geo, amt, seed, c1, c2) {
