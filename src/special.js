@@ -364,11 +364,11 @@ class PhotonStorm {
     if (!slot) return;
     // born within reach: near enough to be seen, never right under the hero
     for (let tries = 0; tries < 30; tries++) {
-      const a = rand(0, TAU), d = rand(7, 15), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
+      const a = rand(0, TAU), d = rand(this.o.near ?? 7, this.o.far ?? 15), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
       if (Math.hypot(x, z) > 32) continue;
       slot.g.visible = true;
       slot.g.position.set(x, 0, z);
-      this.photons.push({ s: slot, x, z, t: 0, life: 15, vx: rand(-0.6, 0.6), vz: rand(-0.6, 0.6) });
+      this.photons.push({ s: slot, x, z, t: 0, life: this.o.life ?? 15, vx: rand(-0.6, 0.6), vz: rand(-0.6, 0.6) }); // (a far sun's photons are fewer, further, and fade sooner)
       return;
     }
   }
@@ -486,6 +486,24 @@ class PhotonStorm {
       this.arrow.rotation.y = ang;
       this.arrow.scale.setScalar(1 + Math.sin(m.clock * 6) * 0.1);
     }
+  }
+
+  // the balance bot: run to the nearest photon, unless foes or a flare's lane are close (then the
+  // usual steering, which dodges both)
+  botSteer(mv) {
+    const m = this.m, P = m.player;
+    let best = null, bd = Infinity;
+    for (const p of this.photons) {
+      const d = Math.hypot(p.x - P.x, p.z - P.z);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    if (!best || this.flares.some((F) => !F.fired) || m.query(P.x, P.z, 2.6).length) return false;
+    mv.x = (best.x - P.x) / (bd || 1);
+    mv.z = (best.z - P.z) / (bd || 1);
+    return true;
   }
 
   check() {

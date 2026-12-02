@@ -3,7 +3,7 @@ import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { MUSIC } from './audio.js';
@@ -469,7 +469,10 @@ export class UI {
     // stays in view, its main button in reach); anything you tapped to read (a place, a signal, the
     // Sun, the Heart) opens in full
     const key = (el.querySelector('.sheet-head h3, .placecard h3') || {}).textContent || '';
-    if (fresh || key !== el.dataset.key) this.sheetMini(!!this.foldNext && matchMedia('(max-aspect-ratio: 1/1)').matches);
+    // (once the player has folded or opened a card themself, every card keeps the way they left it,
+    // on this device, until they change it again)
+    const pref = this.foldPref();
+    if (fresh || key !== el.dataset.key) this.sheetMini(pref !== null ? pref : !!this.foldNext && matchMedia('(max-aspect-ratio: 1/1)').matches);
     this.foldNext = false;
     el.dataset.key = key;
     if (fresh) el.scrollTop = 0;
@@ -489,7 +492,7 @@ export class UI {
       g.onpointerup = (e) => {
         const dy = y0 === null ? 0 : e.clientY - y0;
         y0 = null;
-        this.sheetMini(Math.abs(dy) < 10 ? !el.classList.contains('mini') : dy > 0);
+        this.sheetMini(Math.abs(dy) < 10 ? !el.classList.contains('mini') : dy > 0, true);
       };
     }
     // the minimise button, beside ✕ (a world's card has a title bar; a place's or a star's card has
@@ -503,22 +506,38 @@ export class UI {
       mb.setAttribute('aria-label', 'Minimise');
       mb.onclick = (e) => {
         e.stopPropagation();
-        this.sheetMini(!el.classList.contains('mini'));
+        this.sheetMini(!el.classList.contains('mini'), true);
       };
       x.replaceWith(grp);
       grp.append(mb, x);
       // folded, the whole title bar opens it again (on a place's or a star's card, its title too)
       const opener = head.classList.contains('pc-top') ? head.closest('.placecard') : head;
       opener.onclick = (e) => {
-        if (el.classList.contains('mini') && !e.target.closest('.x') && !e.target.closest('.sheet-btns')) this.sheetMini(false);
+        if (el.classList.contains('mini') && !e.target.closest('.x') && !e.target.closest('.sheet-btns')) this.sheetMini(false, true);
       };
     }
     this.sheetMini(el.classList.contains('mini'));
   }
 
-  sheetMini(on) {
+  // the way the player last left a card, folded or open (null: they have not chosen yet)
+  foldPref() {
+    try {
+      const v = localStorage.getItem('dw.fold');
+      return v === '1' ? true : v === '0' ? false : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // user: the player folded or opened it themself (kept for every card after)
+  sheetMini(on, user = false) {
     const el = $('owSheet');
     if (on && !el.querySelector('.sheet-head .x, .placecard .pc-top .x')) on = false; // a card with no title bar cannot fold
+    if (user) {
+      try {
+        localStorage.setItem('dw.fold', on ? '1' : '0');
+      } catch (e) { /* storage blocked: this visit only */ }
+    }
     el.classList.toggle('mini', on);
     document.body.classList.toggle('sheet-mini', on);
     const mb = el.querySelector('.minbtn');
@@ -1335,7 +1354,7 @@ export class UI {
     const S = this.app.save, M = MISSIONS[mid], open = !M.requires || (S.stars[M.requires] || 0) > 0, st = S.stars[mid] || 0;
     return `<div class="label">Luminary trial</div><div class="missions trials"><button class="mrow trial ${M.trial} ${open ? 'sel' : 'locked'}" data-m="${mid}" ${open ? '' : 'disabled'}>
       <span class="mnum">${M.trial === 'sun' ? '☀' : '☾'}</span>
-      <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Win ' + MISSIONS[M.requires].name + ' on Earth to open it'}</small></span>
+      <span class="minfo"><b>${M.name}</b><small>${open ? (st ? 'Shard earned: ' : 'Shard: ') + M.shard : 'Win ' + MISSIONS[M.requires].name + ' on ' + ((WORLDS.find((w) => w.id === MISSIONS[M.requires].world) || {}).name || 'Earth') + ' to open it'}</small></span>
       <span class="mstars">${open ? stars(st) : '🔒'}</span></button></div>`;
   }
 
@@ -1348,8 +1367,35 @@ export class UI {
     sheet.innerHTML = `
       <div class="sheet-head"><div><h3>${sun ? 'Sun' : 'Moon'}</h3><p>${sun ? "Earth's lamp of the day. It dances with the Moon over the land, and rings of fire burn at its heart." : 'The lamp of the night: cold plasma that mirrors the Earth.'}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
       <div class="fact"><small>REAL FACT</small><span>${sun ? 'Sunlight takes about 8 minutes and 20 seconds to reach Earth.' : 'The Moon always shows Earth the same face.'}</span></div>
+      <div class="fact dome"><small>✦ IN THE DOME</small><span>${lumInfo('earth', sun ? 'Sun' : 'Moon', M.trial).dome}</span></div>
       ${this.lumRowHTML(mid)}
       <div class="sheet-btns">${open ? `<button class="btn primary big" id="owLum">${sun ? '☀ Enter the Sun' : '☾ Enter the Mirror'}</button>` : ''}</div>`;
+    if ($('owLum')) $('owLum').onclick = () => app.launchMission(mid);
+    $('owClose').onclick = () => {
+      this.hide('owSheet');
+      this.hideWorldTitle();
+      $('owHint').classList.remove('hidden');
+      app.overworld?.select(null);
+    };
+    this.show('owSheet');
+  }
+
+  // a sun or moon over another world: what it is (a real fact, and what it is in this story), and its
+  // trial: open once the world is free, or one to come in a later chapter
+  openLuminaryOf({ world, kind, name, mid }) {
+    const app = this.app, S = app.save, W = WORLDS.find((w) => w.id === world) || { name: world }, sun = kind === 'sun';
+    const M = mid && MISSIONS[mid], open = !!M && (!M.requires || (S.stars[M.requires] || 0) > 0);
+    if (M) app.selMission = mid;
+    const I = lumInfo(world, name, kind);
+    const sheet = $('owSheet');
+    $('owHint').classList.add('hidden');
+    sheet.innerHTML = `
+      <div class="sheet-head"><div><h3></h3><p>${sun ? 'A sun' : 'A moon'} over ${W.name}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+      ${I.fact ? `<div class="fact"><small>REAL FACT</small><span>${I.fact}</span></div>` : ''}
+      <div class="fact dome"><small>✦ IN THE DOME</small><span>${I.dome}</span></div>
+      ${M ? this.lumRowHTML(mid) : `<div class="fact"><small>${sun ? '☀' : '☾'} ITS TRIAL</small><span>Its trial opens in a later chapter, once ${W.name} is free.</span></div>`}
+      <div class="sheet-btns">${open ? `<button class="btn primary big" id="owLum">${sun ? '☀ Enter ' + (name === 'Sun' ? 'the Sun' : name) : '☾ Enter the mirror of ' + name}</button>` : ''}</div>`;
+    sheet.querySelector('h3').textContent = name === 'Sun' ? `${W.name}’s Sun` : name;
     if ($('owLum')) $('owLum').onclick = () => app.launchMission(mid);
     $('owClose').onclick = () => {
       this.hide('owSheet');
@@ -2758,7 +2804,9 @@ export class UI {
   // who holds this world (and whether you have freed it)
   // a real fact about the world, under who holds it
   factHTML(w) {
-    return (w.fact ? `<div class="fact"><small>REAL FACT</small><span>${w.fact}</span></div>` : '') + this.skyHTML(w);
+    // the real fact, then what the world is in this story (never mixed: one is science, one is lore)
+    return (w.fact ? `<div class="fact"><small>REAL FACT</small><span>${w.fact}</span></div>` : '')
+      + (w.dome ? `<div class="fact dome"><small>✦ IN THE DOME</small><span>${w.dome}</span></div>` : '') + this.skyHTML(w);
   }
 
   // the world's own sky: how many suns and moons, in a line

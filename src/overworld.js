@@ -1863,6 +1863,19 @@ export class Overworld {
       U.uMoonC.value[i].set(col).lerp(new THREE.Color(0x8cb8ff), 0.45);
       return { g: grp, M, phase: rand(0, TAU) };
     });
+    // every sun and moon over another world can be tapped: its card, and its trial once there is one
+    // (Earth's Sun has its own pick above; Earth's Moon is a world of its own)
+    if (!earth) {
+      for (const [kind, list] of [['sun', suns], ['moon', moons]]) {
+        list.forEach((L, i) => {
+          const B = L.S || L.M, size = B.size ?? 1;
+          const pick = new THREE.Mesh(new THREE.SphereGeometry(Math.max(disc * 2.6 * size, r * 0.14), 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+          pick.userData = { lum: true, world: w.id, kind, i, name: B.name || (kind === 'sun' ? 'Sun' : 'Moon') };
+          L.g.add(pick);
+          (this.lumPicks = this.lumPicks || []).push(pick);
+        });
+      }
+    }
     if (earth) {
       // the Moon (a world of its own) lights Earth's land too
       U.uMoonK.value[0] = 1;
@@ -2939,6 +2952,15 @@ export class Overworld {
     this.app.sfx.play('rare');
   }
 
+  // a sun or moon over another world: its card, with its trial (once the world has one)
+  inspectLum(d) {
+    if (this.atDome !== null || this.trip) return;
+    if (this.sel !== d.world) this.inspect(d.world);
+    const mid = Object.keys(MISSIONS).find((k) => MISSIONS[k].world === d.world && MISSIONS[k].lum && MISSIONS[k].lum[0] === d.kind && MISSIONS[k].lum[1] === d.i);
+    this.app.ui.openLuminaryOf({ world: d.world, kind: d.kind, name: d.name, mid });
+    this.app.sfx.play('rare');
+  }
+
   // the dome's own sun: its card, with its special stage and the way inside it
   inspectCore() {
     if (this.atDome !== null || this.trip || this.flight) return;
@@ -3128,7 +3150,11 @@ export class Overworld {
     const isl = this.island(this.sel || 'earth');
     const pin = isl.pins.find((p) => p.mid === mid);
     const T = MISSIONS[mid] && MISSIONS[mid].trial;
-    const pos = MISSIONS[mid] && MISSIONS[mid].special === 'sun' ? this.core.getWorldPosition(new THREE.Vector3())
+    // (a sun's or moon's trial over another world: the view flies into that light)
+    const LM = MISSIONS[mid] && MISSIONS[mid].lum, li = LM && this.island(MISSIONS[mid].world).lum;
+    const lumG = li && (li[LM[0] === 'sun' ? 'suns' : 'moons'][LM[1]] || {}).g;
+    const pos = lumG ? lumG.getWorldPosition(new THREE.Vector3())
+      : MISSIONS[mid] && MISSIONS[mid].special === 'sun' ? this.core.getWorldPosition(new THREE.Vector3())
       : T === 'sun' && isl.lum ? isl.lum.sun.getWorldPosition(new THREE.Vector3())
       : T === 'moon' ? this.island('moon').g.position.clone().setY(this.island('moon').g.position.y + 1)
       : pin ? pin.gem.getWorldPosition(new THREE.Vector3()) : isl.g.position.clone();
@@ -3456,6 +3482,13 @@ export class Overworld {
           return;
         }
       }
+    }
+    // a sun or moon over another world: its card (tested before the worlds: it hangs in front of them)
+    const lps = (this.lumPicks || []).filter((p) => !this.seaBlocks(this.island(p.userData.world).g.position));
+    const lh = lps.length ? this.raycaster.intersectObjects(lps, false)[0] : null;
+    if (lh) {
+      this.inspectLum(lh.object.userData);
+      return;
     }
     // the sea is solid: from above you can only tap upper worlds, from below only the hollow realm
     const picks = this.pickables.filter((p) => !this.seaBlocks(this.island(p.userData.id).g.position));

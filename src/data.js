@@ -516,6 +516,11 @@ export const THEMES = {
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
 // colour back as the lost souls are led out)
 THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, memoryOf: 'giza', pad: 50 };
+// inside Mars' sun (small, far and cooler than Earth's) and its two moons (silver mirrors, Phobos with
+// a rust tint and Deimos dim)
+THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
+THEMES.moon_phobos = { ...THEMES.moon, ground: [0x5a4a48, 0xb8a8a0], accent: 0xffc8b0, hemi: [0xffd8c8, 0x1a1010, 0.95], silver: 0xd8c0b8 };
+THEMES.moon_deimos = { ...THEMES.moon, sky: 0x030409, fog: 0x080c18, ground: [0x3a4050, 0x7c8498], hemi: [0xa8b4d0, 0x0a0e1a, 0.8], sun: [0xc0cce0, 0.95] };
 THEMES.memory_mars = { ...THEMES.cydonia, sky: 0x07060a, fog: 0x141216, hemi: [0xb0a8b8, 0x161214, 0.85], sun: [0xd8d0d8, 1.0], memory: true, memoryOf: 'cydonia', pad: 46 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
@@ -1183,6 +1188,44 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'queen', bossHp: 5.2, duel: false, levels: 12 }, goal: 'Refuse the hunger and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- the suns and moons over Mars: one trial each (lum: which light in its sky), opened once Mars
+  // is free; each gives a small gift (gift) in every battle
+  MSN: {
+    id: 'MSN', world: 'mars', num: 1, tier: 6, trial: 'sun', lum: ['sun', 0], name: 'The Far Sun', theme: 'plasma_mars', hpMul: 1.6, requires: 'M3',
+    brief: 'Mars\' sun is small and far, and its light is thin. Inside it the photons are few, far apart and quick to fade: run them down while its flares rake the floor.',
+    obj: { type: 'photons', need: 30, near: 10, far: 20, life: 9, par: [140, 190] }, goal: 'Gather 30 of its photons before they fade · ★★★ under 2:20',
+    shard: '+6% power in every battle', gift: { dmg: 0.06 }, elites: ['flamer', 'flare'],
+    waves: [
+      { t: 0, rate: 1.2, mix: { flare: 0.45, swarmer: 0.35, flamer: 0.2 } },
+      { t: 40, rate: 1.8, mix: { flare: 0.4, swarmer: 0.25, flamer: 0.25, exploder: 0.1 } },
+      { t: 90, rate: 2.3, mix: { flare: 0.4, swarmer: 0.2, flamer: 0.3, exploder: 0.1 } },
+    ],
+    portals: [], events: [{ t: 50, type: 'gemrain' }],
+  },
+  MPH: {
+    id: 'MPH', world: 'mars', num: 2, tier: 6, trial: 'moon', lum: ['moon', 0], name: 'Mirror of Phobos', theme: 'moon_phobos', hpMul: 1.6, requires: 'M3',
+    brief: 'Phobos races round Mars faster than Mars turns. Inside its mirror everything is quick: you, the swarm, and the reflection waiting for you.',
+    obj: { type: 'boss', at: 45, boss: 'shadow', bossHp: 0.7, arrive: 'YOUR SHADOW WAKES IN', label: 'Your Shadow' }, goal: 'Hold out in the racing mirror, then defeat your quick Shadow',
+    foeSpeed: 1.3, heroSpeed: 1.15, shard: '+5% move speed in every battle', gift: { speed: 0.05 }, elites: ['stalker', 'brute'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { mantling: 0.5, stalker: 0.2, swarmer: 0.3 } },
+      { t: 25, rate: 2.0, mix: { mantling: 0.45, stalker: 0.25, spitter: 0.15, swarmer: 0.15 } },
+      { t: 45, rate: 1.2, mix: { mantling: 0.6, swarmer: 0.4 } },
+    ],
+    portals: [[[-22, 0], [22, 0]]], events: [],
+  },
+  MDE: {
+    id: 'MDE', world: 'mars', num: 3, tier: 6, trial: 'moon', lum: ['moon', 1], name: 'Mirror of Deimos', theme: 'moon_deimos', hpMul: 1.6, requires: 'M3',
+    brief: 'Deimos is small and slow, and dim. In its mirror your reflection waits twice: once, half-formed, as a warning, and then whole.',
+    obj: { type: 'boss', at: 65, boss: 'shadow', bossHp: 0.8, arrive: 'YOUR SHADOW WAKES IN', label: 'Your Shadow' }, goal: 'Break your half-formed reflection, then your whole Shadow',
+    mini: { at: 25, kind: 'shadow' }, shard: '+12 health in every battle', gift: { hpAdd: 12 }, elites: ['brute', 'spitter'],
+    waves: [
+      { t: 0, rate: 1.3, mix: { mantling: 0.5, spitter: 0.25, swarmer: 0.25 } },
+      { t: 30, rate: 1.9, mix: { mantling: 0.4, spitter: 0.25, burrower: 0.15, swarmer: 0.2 } },
+      { t: 65, rate: 1.1, mix: { mantling: 0.6, swarmer: 0.4 } },
+    ],
+    portals: [[[-22, 0], [22, 0]]], events: [],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -1194,7 +1237,7 @@ export const WORLDS = [
   },
   {
     id: 'mars', name: 'Mars', tag: 'World II · The Red Gate', color: 0xb9502c, land: 0xe08a52, pos: [-10, 4.6, 7], r: 3.2, next: true,
-    opensAfter: 'E3', missions: ['M1', 'M2', 'M3'], sites: { M1: [-1.3, -0.9], M2: [1.3, -0.5], M3: [0.1, 1.3] },
+    opensAfter: 'E3', missions: ['M1', 'M2', 'M3'], trials: ['MSN', 'MPH', 'MDE'], sites: { M1: [-1.3, -0.9], M2: [1.3, -0.5], M3: [0.1, 1.3] },
     lore: 'The Face of Cydonia looks up from the red dust. The Mantid hive lies under it.',
     teaser: 'Mantid hives · the Face of Cydonia · red dust storms',
   },
@@ -1586,6 +1629,40 @@ export const FACTS = {
   "inner": "Earth’s inner core is about 5,200 °C, close to the temperature of the Sun’s surface."
 };
 for (const w of WORLDS) w.fact = FACTS[w.id];
+// what each world is in this story (the dome's own lore), shown beside the real fact and never as one
+export const DOME_LORE = {
+  earth: 'Here the Earth is the floor of the great dome: a living land under a sky of glass, its Sun and Moon circling above it in a figure of eight.',
+  moon: 'Here the Moon is no rock: it is a lamp of cold plasma, a living mirror of the Earth below. Its light is the Earth’s, given back.',
+  mars: 'Here Mars is a red island in the dome’s sky, its two little moons racing round it. Under its dust the hive still sleeps, and its pyramids keep doors no hive has opened.',
+  venus: 'Here Venus floats in a sea of golden cloud. Its cities stand on the cloud itself, and its one great sun burns behind it like a lamp behind silk.',
+  saturn: 'Here Saturn’s rings are the benches of the Galactic Council: every power of the dome keeps a seat there, friend or foe.',
+  maldek: 'Here Maldek still drifts in pieces where it broke. Its shards remember it whole, and its dead fight on in a war that ended long ago.',
+  pleiades: 'Here the Seven Sisters are a cluster of crystal isles, their light so clear that it rings when it touches the dome.',
+  sirius: 'Here Sirius is two lights, a bright one and a faint one, turning round each other like dancers who never let go.',
+  orion: 'Here Orion is the hunter’s belt of gates: three suns in a row, and under them the docks where the Syndicate ships what it takes.',
+  draco: 'Here Draco coils at the edge of the dome, its scales a land of their own: older than every other world, and hungry.',
+  lyra: 'Here Lyra is the harbour of the first travellers: the oldest light in the dome set out from its shores.',
+  nibiru: 'Here Nibiru is the wanderer: a red world on a long road of its own through the dome, opening a rift wherever it stops.',
+  inner: 'Here the Earth is hollow at its heart: under the North Pole a vortex leads down to a sun of its own, and the peoples who live by its light.',
+};
+for (const w of WORLDS) w.dome = DOME_LORE[w.id];
+// the suns and moons over the worlds, by 'world:name': a real fact where there is one, and what each is in
+// this story (any other light falls back to a line of its own kind)
+export const LUM_INFO = {
+  'earth:Sun': { dome: 'Here the Sun is a lamp of warm plasma, close and small, dancing with the Moon over the land.' },
+  'earth:Moon': { dome: 'Here the Moon is no rock: it is a lamp of cold plasma, a living mirror of the Earth below. Its light is the Earth’s, given back.' },
+  'mars:Sun': { fact: 'From Mars the Sun looks only about two-thirds as wide as it does from Earth.', dome: 'Here Mars’ sun is a small, far lamp: its light is thin, and every photon of it is precious.' },
+  'mars:Phobos': { fact: 'Phobos circles Mars about three times a day, and is slowly spiralling in toward it.', dome: 'Here Phobos is a racing mirror: everything in its light moves faster than it should.' },
+  'mars:Deimos': { fact: 'Deimos is only about 12 km across: from the ground on Mars it looks like a bright star.', dome: 'Here Deimos is a slow, dim mirror, where a reflection forms twice before it is whole.' },
+  'venus:Sun': { fact: 'Seen from Venus, the Sun rises in the west and sets in the east.' },
+  'saturn:Titan': { fact: 'Titan is the only moon known to have a thick atmosphere.' },
+  'saturn:Enceladus': { fact: 'Enceladus sprays water ice into space from geysers near its south pole.' },
+};
+export function lumInfo(world, name, kind) {
+  const I = LUM_INFO[world + ':' + name] || {};
+  const W = WORLDS.find((w) => w.id === world) || { name: world };
+  return { fact: I.fact || '', dome: I.dome || (kind === 'sun' ? `Here ${name} is a lamp of warm plasma in ${W.name}’s sky.` : `Here ${name} is a lamp of cold plasma: a small mirror of ${W.name}.`) };
+}
 
 // Who holds each world. The poster names some powers and places; the rest is ours.
 // Every faction here is fictional.

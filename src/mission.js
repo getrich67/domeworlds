@@ -177,6 +177,17 @@ export class Mission {
     this.base.dmg *= 1 + starDmg;
     this.base.maxHp *= 1 + starHp;
     this.base.speed *= 1 + starSpeed;
+    // and the small gifts of the suns and moons over the worlds whose trials you have won (Earth's two
+    // are above; the others say theirs in data.js: gift)
+    for (const id in MISSIONS) {
+      const g = MISSIONS[id].gift;
+      if (!g || !((app.save.stars[id] || 0) > 0)) continue;
+      this.base.dmg *= 1 + (g.dmg || 0);
+      this.base.speed *= 1 + (g.speed || 0);
+      this.base.maxHp += g.hpAdd || 0;
+    }
+    // (a moon that races: the hero is quicker in it too)
+    if (this.def.heroSpeed) this.base.speed *= this.def.heroSpeed;
     // a star's trial: its own rule plays it (astral.js)
     this.inStar = this.def.inStar || null;
     // the Daily Challenge's two twists for today
@@ -185,7 +196,7 @@ export class Mission {
     this.endlessN = 0;
     const mods = this.def.mods || [];
     // Endless: the curses chosen before the run
-    this.foeSpeed = 1;
+    this.foeSpeed = this.def.foeSpeed || 1; // (a moon that races: everything in it is quicker)
     const curses = this.def.curses || [];
     if (curses.length) {
       const D = (this.diff = { ...this.diff });
