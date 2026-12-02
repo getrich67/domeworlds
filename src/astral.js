@@ -376,7 +376,7 @@ const SILVER = 0xe8eeff; // (a mote in Earth's shadow)
 // golden haze closes the view for HAZE_T)
 const RIDE_T = 2.4, RIDE_H = 4.4, HAZE_T = 4.5, HAZE_C = 0xffcf7a;
 // (Maldek's beam: gaps of void across it to leap, pieces of the world tumbling across it)
-const GAP_D = 1.6, DEBRIS_C = 0xb59bff;
+const GAP_D = 3.0, DEBRIS_C = 0xb59bff;
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -561,21 +561,32 @@ class Ascent {
       g.position.x = 0;
     } else if (kind === 'gap') {
       // a gap of void across the whole beam (Maldek): the beam broken off, violet light along its edges
+      // (the hole is drawn after the beam's own see-through light, or the beam shows through it and the
+      // gap reads as two thin lines)
       if (!this.gapMat) {
-        this.gapMat = new THREE.MeshBasicMaterial({ color: 0x020104, depthWrite: true });
-        this.gapEdge = new THREE.MeshBasicMaterial({ color: glow(DEBRIS_C, 2.2) });
+        this.gapMat = new THREE.MeshBasicMaterial({ color: 0x020104, transparent: true, opacity: 0.97, depthWrite: false });
+        this.gapEdge = new THREE.MeshBasicMaterial({ color: glow(DEBRIS_C, 1.3) });
         this.gapGeo = new THREE.PlaneGeometry(ROAD_W + 0.2, GAP_D).rotateX(-Math.PI / 2);
-        this.gapEdgeGeo = new THREE.BoxGeometry(ROAD_W, 0.06, 0.08);
+        this.gapEdgeGeo = new THREE.BoxGeometry(ROAD_W, 0.08, 0.14);
       }
       const hole = new THREE.Mesh(this.gapGeo, this.gapMat);
-      hole.position.y = 0.04;
-      hole.renderOrder = 2;
+      hole.position.y = 0.05;
+      hole.renderOrder = 3;
       g.add(hole);
       for (const s of [-1, 1]) {
         const e = new THREE.Mesh(this.gapEdgeGeo, this.gapEdge);
         e.position.set(0, 0.06, (s * GAP_D) / 2);
         g.add(e);
       }
+      // chevrons of light over it, as over a barrier: leap here (on the dark beam the hole alone reads
+      // too little)
+      const c0 = g.children.length;
+      for (let i = -2; i <= 2; i++) {
+        const c = new THREE.Mesh(this.chevGeo, this.moteMat);
+        c.position.set(i * 2.6, 1.4, 0);
+        g.add(c);
+      }
+      it.chevs = g.children.slice(c0);
       it.x = 0;
     } else if (kind === 'debris') {
       // a piece of the dead world tumbling across the beam from one side to the other
@@ -1238,11 +1249,21 @@ class Memory {
     if (C.t < QUAKE_WARN + QUAKE_OPEN) {
       if (!C.opened) {
         C.opened = true;
+        // open: a black chasm with its edges burning violet (dark alone, it vanished on the dark floor)
         C.mat.color.set(0x05020a);
         C.mat.blending = THREE.NormalBlending;
         C.mat.opacity = 0.95;
         C.mat.needsUpdate = true;
         C.mesh.scale.z = 2.2;
+        C.edgeMat = new THREE.MeshBasicMaterial({ color: glow(M_VIOLET, 2.2), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+        C.edges = [-1, 1].map((s) => {
+          const e = new THREE.Mesh(new THREE.PlaneGeometry(80, 0.3).rotateX(-Math.PI / 2), C.edgeMat);
+          e.position.set(C.cx - C.uz * s * 1.15, 0.09, C.cz + C.ux * s * 1.15);
+          e.rotation.y = C.mesh.rotation.y;
+          e.renderOrder = 3;
+          this.g.add(e);
+          return e;
+        });
         m.shake = Math.max(m.shake, 0.7);
         m.app.sfx.play('boom');
         for (const s of this.souls) if (live(s) && this.crackDist(C, s.x, s.z) < 1.2) this.loseSoul(s);
@@ -1267,6 +1288,11 @@ class Memory {
     this.g.remove(C.mesh);
     C.mesh.geometry.dispose();
     C.mat.dispose();
+    for (const e of C.edges || []) {
+      this.g.remove(e);
+      e.geometry.dispose();
+    }
+    if (C.edgeMat) C.edgeMat.dispose();
     this.crack = null;
   }
 
