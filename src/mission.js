@@ -9,6 +9,7 @@ import * as Orion from './orion.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
 import { makeTwist } from './marssky.js';
+import * as VenusSky from './venussky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -172,17 +173,19 @@ export class Mission {
     if (solved.includes('earth:well')) this.base.speed *= 1.05;
     if (solved.includes('mars:pyramid')) this.base.dmg *= 1.05;
     // and the gifts of the stars whose last trial you have won, by the road chosen in each (added up)
-    let starDmg = 0, starHp = 0, starSpeed = 0;
+    let starDmg = 0, starHp = 0, starSpeed = 0, starMag = 0;
     for (const w of Object.keys(app.save.align || {})) {
       if (!STAR[w]) continue;
       const G = starGift(w, app.save.align[w].a);
       starDmg += G.dmg || 0;
       starHp += G.hp || 0;
       starSpeed += G.speed || 0;
+      starMag += G.magnet || 0;
     }
     this.base.dmg *= 1 + starDmg;
     this.base.maxHp *= 1 + starHp;
     this.base.speed *= 1 + starSpeed;
+    this.base.pickR *= 1 + starMag; // (magnet: how far the light on the ground comes to the hero)
     // and the small gifts of the suns and moons over the worlds whose trials you have won (Earth's two
     // are above; the others say theirs in data.js: gift)
     for (const id in MISSIONS) {
@@ -190,6 +193,7 @@ export class Mission {
       if (!g || !((app.save.stars[id] || 0) > 0)) continue;
       this.base.dmg *= 1 + (g.dmg || 0);
       this.base.speed *= 1 + (g.speed || 0);
+      this.base.pickR *= 1 + (g.magnet || 0);
       this.base.maxHp += g.hpAdd || 0;
     }
     // (a moon that races: the hero is quicker in it too)
@@ -368,6 +372,7 @@ export class Mission {
       hunter: Orion.hunterGeo(), hound: Orion.houndGeo(), anchor: Orion.anchorGeo(),
       wraith: Astral.wraithGeo(), umbra: Astral.umbraGeo(),
       cwisp: MarsSky.cwispGeo(), grunner: MarsSky.grunnerGeo(), dusker: MarsSky.duskerGeo(),
+      vmoth: VenusSky.vmothGeo(),
     };
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
@@ -579,7 +584,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }

@@ -30,6 +30,7 @@ const starOf = (m) => STAR[m.def.inStar] || STAR.earth;
 const SIDE_LEN = 120, GREY_LIGHT = 0x8ff6ff;
 function sideDecor(world, col) {
   if (world === 'moon') return moonSide();
+  if (world === 'venus') return venusSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -119,8 +120,67 @@ function moonRing() {
   }
   return g;
 }
+// Venus: towers of golden cloud along the beam, a slender spire of a cloud city on some; round its
+// Bargain, the cloud cities' floating terraces, a gold lamp at each
+const V_GOLD = 0xffd98a;
+function venusSide() {
+  const out = [];
+  const cloud = new THREE.MeshLambertMaterial({ color: 0xe8c890, emissive: 0x3a2408 });
+  const spire = new THREE.MeshStandardMaterial({ color: 0xf4e4c0, roughness: 0.3, metalness: 0.4 });
+  const lit = new THREE.MeshBasicMaterial({ color: glow(V_GOLD, 2.2) });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group(), puffs = 3 + Math.floor(Math.random() * 3);
+      for (let j = 0; j < puffs; j++) {
+        const r = rand(1.4, 2.6) * (1 - j * 0.12);
+        const p = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), cloud);
+        p.position.set(rand(-1.2, 1.2), j * 1.6 + r * 0.4, rand(-1, 1));
+        g.add(p);
+      }
+      if ((i + (s > 0 ? 1 : 0)) % 4 === 0) {
+        // a cloud city's spire rising out of the cloud, a lamp at its tip
+        const h = rand(6, 9);
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.35, h, 6), spire);
+        sp.position.y = puffs * 1.6 + h / 2;
+        const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), lit);
+        tip.position.y = puffs * 1.6 + h + 0.2;
+        g.add(sp, tip);
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(4, 8)), -1.5, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function venusRing() {
+  const g = new THREE.Group(), n = 9;
+  const stone = new THREE.MeshStandardMaterial({ color: 0xe8d8b8, roughness: 0.45, metalness: 0.25 });
+  const lit = new THREE.MeshBasicMaterial({ color: glow(V_GOLD, 2) });
+  const cloud = new THREE.MeshLambertMaterial({ color: 0xe0c088, emissive: 0x2a1a06 });
+  for (let i = 0; i < n; i++) {
+    // a floating terrace of a cloud city: a round tier on a bed of cloud, a thin tower, a gold lamp
+    const a = (i / n) * TAU, r = 43 + rand(-1, 1), R = rand(2.6, 3.6), y = rand(1.5, 4);
+    const p = new THREE.Group();
+    const tier = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.8, 0.7, 16), stone);
+    tier.position.y = y;
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, R * 1.8, 8), stone);
+    tower.position.y = y + R * 0.9 + 0.35;
+    const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), lit);
+    lamp.position.y = y + R * 1.8 + 0.6;
+    p.add(tier, tower, lamp);
+    for (let j = 0; j < 3; j++) {
+      const c = new THREE.Mesh(new THREE.IcosahedronGeometry(R * rand(0.45, 0.6), 1), cloud);
+      c.position.set(rand(-R * 0.6, R * 0.6), y - 0.8, rand(-R * 0.6, R * 0.6));
+      p.add(c);
+    }
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  return g;
+}
 function ringDecor(world, col) {
   if (world === 'moon') return moonRing();
+  if (world === 'venus') return venusRing();
   const g = new THREE.Group(), mars = world === 'mars', n = mars ? 12 : 9;
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x4a2a1e, emissive: 0x140604 }) : new THREE.MeshStandardMaterial({ color: 0x20262e, roughness: 0.6, metalness: 0.2 });
   const lit = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xff8a40 : col, 1.8) });
@@ -255,6 +315,9 @@ const addSprite = (col, op, size, map = softDot()) => {
 // SPEED: the run, from the foot of the beam to the star; a ring's BOOST; a LEAP's time in the air
 const ROAD_W = 13, LANE = 5.8, FAR = -96, NEAR = 10, LAT = 13, SPEED = [19, 30], BOOST = 1.4, LEAP_T = 0.85, LEAP_CD = 2.2, STORM_WIND = 6, ECL_T = 5;
 const SILVER = 0xe8eeff; // (a mote in Earth's shadow)
+// (Venus' beam: an updraft lifts the hero RIDE_H high for RIDE_T seconds, over everything; a bank of
+// golden haze closes the view for HAZE_T)
+const RIDE_T = 2.4, RIDE_H = 4.4, HAZE_T = 4.5, HAZE_C = 0xffcf7a;
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -265,7 +328,7 @@ class Ascent {
     m.arenaRoot.visible = false; // (the beam is the ground here)
     if (m.pool) m.pool.visible = false;
     this.items = [];
-    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22 };
+    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22, updraft: 7 };
     this.speed = SPEED[0];
     this.ran = 0;
     this.light = 0;
@@ -291,7 +354,7 @@ class Ascent {
   // LEAP (the Gather button): up over shards and the low barriers of shadow
   gather() {
     const m = this.m;
-    if (this.leapT > 0) return false;
+    if (this.leapT > 0 || this.rideT > 0) return false;
     this.leapT = this.leapMax;
     m.gatherCd = m.gatherMax = LEAP_CD;
     m.particles.burst(m.player.x, 0.3, m.player.z, this.col.getHex(), 16, 4, 0.1, 0.4, 1);
@@ -437,6 +500,25 @@ class Ascent {
         g.add(p);
       }
       g.position.x = 0;
+    } else if (kind === 'updraft') {
+      // an updraft of warm cloud (Venus): a column of golden light rising off the beam, puffs climbing it
+      it.x = rand(-LANE + 1.6, LANE - 1.6);
+      if (!this.draftMat) {
+        this.draftMat = new THREE.MeshBasicMaterial({ color: glow(HAZE_C, 1.3), transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        this.draftGeo = new THREE.CylinderGeometry(1.5, 1.9, 9, 20, 1, true).translate(0, 4.5, 0);
+        this.draftRingGeo = new THREE.RingGeometry(1.5, 1.9, 32).rotateX(-Math.PI / 2);
+      }
+      const col = new THREE.Mesh(this.draftGeo, this.draftMat);
+      const base = new THREE.Mesh(this.draftRingGeo, this.moteMat);
+      base.position.y = 0.06;
+      g.add(col, base);
+      it.puffs = [];
+      for (let i = 0; i < 4; i++) {
+        const p = addSprite(new THREE.Color(HAZE_C), 0.5, 1.6);
+        p.position.y = i * 2.2;
+        g.add(p);
+        it.puffs.push(p);
+      }
     } else if (kind === 'bar') {
       // a low barrier of shadow across the whole beam, light-chevrons over it: leap it
       const H = 1.25;
@@ -500,6 +582,22 @@ class Ascent {
         this.stormT = 4.5;
         this.wind = Math.random() < 0.5 ? -1 : 1;
         m.app.ui.banner('DUST STORM', `The wind blows ${this.wind > 0 ? 'right' : 'left'} across the beam · steer against it`, 1.8);
+        m.app.sfx.play('alarm');
+      }
+    }
+    // Venus' beam: updrafts of warm cloud now and then (never on a wall's heels), and banks of golden
+    // haze rolling down it that hide what comes until it is close
+    if (this.o.updraft && m.t > 6 && (T.updraft -= dt) <= 0) {
+      T.updraft = rand(8, 11);
+      if (T.wall > 1.5) this.spawn('updraft');
+      else T.updraft = 1.5;
+    }
+    if (this.o.haze && k < 0.92 && !(this.hazeT > 0)) {
+      this.hazeIn = (this.hazeIn ?? 15) - dt;
+      if (this.hazeIn <= 0) {
+        this.hazeIn = rand(13, 17);
+        this.hazeT = HAZE_T;
+        m.app.ui.banner('GOLDEN HAZE', 'A bank of cloud rolls down the beam · what comes is hidden until close', 1.8);
         m.app.sfx.play('alarm');
       }
     }
@@ -576,6 +674,25 @@ class Ascent {
         m.particles.burst(P.x, 0.2, P.z, this.col.getHex(), 12, 3, 0.1, 0.4, 0.5);
       }
     }
+    // riding an updraft (Venus): up, held high over everything, down again; three motes or more caught
+    // up there make a SKY RIDE
+    if (this.rideT > 0) {
+      this.rideT = Math.max(0, this.rideT - dt);
+      const q = 1 - this.rideT / RIDE_T;
+      P.y = RIDE_H * Math.min(1, q / 0.22, (1 - q) / 0.22);
+      if (Math.random() < 0.5) m.particles.burst(P.x, P.y - 0.4, P.z + 0.3, HAZE_C, 1, 1, 0.12, 0.5, -1);
+      if (this.rideT === 0) {
+        P.y = 0;
+        const n = this.rideMotes || 0;
+        if (n >= 3 && m.phase === 'play' && !P.dead) {
+          m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.05);
+          this.light += 2;
+          m.app.ui.multikill(`SKY RIDE ×${n}`, null, 1.2);
+          m.rings.spawn(P.x, P.z, 3.2, HAZE_C, 0.45);
+          m.app.sfx.play('rare');
+        }
+      }
+    }
     const air = (P.y || 0) > 1.0;
     // (once the opening card has gone: what the hero can do on the beam)
     if (!this.hinted && m.t > 3.4) {
@@ -617,10 +734,21 @@ class Ascent {
       if (it.mesh && it.spin) it.mesh.rotation.set(m.clock * it.spin, m.clock * it.spin * 0.7, 0);
       if (it.kind === 'ring') it.mesh.rotation.z = m.clock * 0.8;
       if (it.chevs) for (let i = 0; i < it.chevs.length; i++) it.chevs[i].position.y = 2.0 + Math.sin(m.clock * 6 + i) * 0.15;
+      if (it.puffs) for (let i = 0; i < it.puffs.length; i++) it.puffs[i].position.y = ((m.clock * 3 + i * 2.2) % 8.8) + 0.3;
+      // an updraft: run into its column and it lifts you
+      if (it.kind === 'updraft' && !it.hit && m.phase === 'play' && !P.dead && Math.abs(it.z - P.z) < 0.8 && Math.abs(it.x - P.x) < 1.7 && !(this.rideT > 0)) {
+        it.hit = true;
+        this.rideT = RIDE_T;
+        this.rideMotes = 0;
+        this.leapT = 0;
+        m.particles.burst(P.x, 0.6, P.z, HAZE_C, 24, 5, 0.12, 0.6, 3);
+        m.app.sfx.play('whoosh');
+      }
       if (it.hit || m.phase !== 'play' || P.dead) continue;
       const dz = Math.abs(it.z - P.z), dx = Math.abs(it.x - P.x);
       // (on the Moon's beam a floating leap still catches the motes it passes)
-      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1 && (P.y || 0) < (this.o.lowg ? 3.4 : 2)) {
+      if (it.kind === 'mote' && dz < 1.0 && dx < 1.1 && ((P.y || 0) < (this.o.lowg ? 3.4 : 2) || this.rideT > 0)) {
+        if (this.rideT > 0) this.rideMotes = (this.rideMotes || 0) + 1;
         it.hit = true;
         it.g.visible = false;
         // a chain of motes, one soon after another, gives more light the longer it runs (in Earth's
@@ -669,7 +797,7 @@ class Ascent {
         } else m.particles.burst(P.x, 0.6, P.z, this.col.getHex(), 10, 3, 0.1, 0.4, 1);
       } else if (it.kind === 'wall' && dz < 0.5) {
         it.hit = true;
-        if (dx > 1.55 && !(m.dashT > 0)) {
+        if (dx > 1.55 && !(m.dashT > 0) && !(this.rideT > 0)) {
           m.damagePlayer(m.stats.maxHp * 0.24, 'A wall of shadow');
           m.shake = Math.max(m.shake, 0.6);
         }
@@ -677,6 +805,7 @@ class Ascent {
     }
     for (const it of this.items) if (it.z > NEAR) it.done = true;
     if (!this.keep) this.keep = new Set([this.moteGeo, this.shardGeo, this.ringGeo, this.moteMat, this.shardMat, this.ringMat, this.wallMat, this.wallEdge, this.barGeo, this.barTopGeo, this.barMat, this.chevGeo]);
+    if (this.draftMat && !this.keep.has(this.draftMat)) for (const x of [this.draftMat, this.draftGeo, this.draftRingGeo]) this.keep.add(x);
     for (const it of this.items) if (it.done) drop(this.g, it.g, this.keep);
     this.items = this.items.filter((x) => !x.done);
     // a dust storm: the view closes in, red dust blows across, the streaks go with the wind
@@ -691,8 +820,20 @@ class Ascent {
       this.streakMat.color.copy(this.streakCol).lerp(this.dustCol, storm);
       if (storm > 0.2 && Math.random() < storm * 0.8) m.particles.burst(P.x - this.wind * rand(4, 8), rand(0.5, 4), P.z - rand(2, 14), 0xc06a3a, 2, 2, 0.14, 0.6, 0);
     }
+    // a bank of golden haze (Venus): the view closes in to a few steps, all gold
+    const haze = this.hazeT > 0 ? Math.min(1, this.hazeT, HAZE_T - this.hazeT) : 0;
+    if (this.hazeT > 0) this.hazeT -= dt;
+    if (this.o.haze) {
+      const F = m.scene.fog;
+      F.near = lerp(30, 4, haze);
+      F.far = lerp(92, 24, haze);
+      F.color.setRGB(lerp(0.02, 0.42, haze), lerp(0.03, 0.3, haze), lerp(0.09, 0.12, haze));
+      m.scene.background.copy(F.color);
+      this._hazeS = this._hazeS || new THREE.Color(HAZE_C);
+      this.streakMat.color.copy(this.streakCol).lerp(this._hazeS, haze);
+    }
     // Earth's shadow: the beam, its tunnel and the far view go dark; the motes turn silver
-    const ecl = this.eclT > 0 ? Math.min(1, this.eclT, ECL_T - this.eclT) : 0;
+    const ecl =this.eclT > 0 ? Math.min(1, this.eclT, ECL_T - this.eclT) : 0;
     if (this.eclT > 0) {
       this.eclT -= dt;
       if (this.eclT <= 0) this.endEclipse();
@@ -797,6 +938,7 @@ class Ascent {
         const w = 1 - ahead / 30, d = Math.abs(cx - it.x);
         if (it.kind === 'mote' && d < 1.0) s += 1 * w;
         if (it.kind === 'ring' && d < 1.6) s += 3 * w;
+        if (it.kind === 'updraft' && d < 1.5) s += 4 * w;
         if (it.kind === 'shard' && d < 1.5) s -= 7 * w;
         if (it.kind === 'wall' && d > 1.3) s -= 12 * w;
       }
@@ -1002,7 +1144,25 @@ class Memory {
       g.position.set(x, 0, z);
       g.scale.setScalar(0.01);
       this.g.add(g);
-      this.souls.push({ g, x, z, vx: 0, vz: 0, state: 'wander', t: 0, ph: rand(0, TAU) });
+      const s = { g, x, z, vx: 0, vz: 0, state: 'wander', t: 0, ph: rand(0, TAU) };
+      // (Venus' memory: some souls are still in the Syndicate's chains: two rings of dark gold round them.
+      // They cannot follow until a Light Step breaks the chains; freed, each counts twice)
+      if (this.o.chains && Math.random() < 0.35) {
+        if (!this.chainMat) {
+          this.chainMat = new THREE.MeshStandardMaterial({ color: 0x6a4a1a, roughness: 0.3, metalness: 0.8, emissive: 0x2a1404 });
+          this.chainGeo = new THREE.TorusGeometry(0.5, 0.06, 6, 20);
+        }
+        s.state = 'bound';
+        s.chains = [];
+        for (const [y, rx] of [[0.6, Math.PI / 2], [1.05, Math.PI / 2 + 0.35]]) {
+          const c = new THREE.Mesh(this.chainGeo, this.chainMat);
+          c.position.y = y;
+          c.rotation.x = rx;
+          g.add(c);
+          s.chains.push(c);
+        }
+      }
+      this.souls.push(s);
       m.particles.burst(x, 1, z, SOUL, 10, 2, 0.1, 0.6, -0.5);
       return;
     }
@@ -1011,7 +1171,7 @@ class Memory {
   director(dt) {
     const m = this.m;
     if (m.phase !== 'play') return;
-    const wandering = this.souls.filter((s) => s.state === 'wander').length;
+    const wandering = this.souls.filter((s) => s.state === 'wander' || s.state === 'bound').length;
     if ((this.soulT -= dt) <= 0 && wandering < 5) {
       this.soulT = rand(2.5, 4);
       this.addSoul();
@@ -1052,7 +1212,7 @@ class Memory {
     if (e.type !== 'wraith') return null;
     let best = null, bd = 22 * 22;
     for (const s of this.souls) {
-      if (s.state !== 'wander' && s.state !== 'line') continue;
+      if (s.state !== 'wander' && s.state !== 'line' && s.state !== 'bound') continue;
       const d = (s.x - e.x) ** 2 + (s.z - e.z) ** 2;
       if (d < bd) {
         bd = d;
@@ -1144,6 +1304,10 @@ class Memory {
         m.app.ui.banner('THE OVERSEER\'S RELAYS', 'Each mast standing makes the wraiths quicker · Light Step through one to cut it', 3);
       }
     }
+    if (this.o.chains && !this.chainHint && m.t > 8.5 && this.souls.some((s) => s.state === 'bound')) {
+      this.chainHint = true;
+      m.app.ui.banner('CHAINED SOULS', 'The Syndicate\'s chains hold some of them · Light Step through the chains: a freed soul counts twice', 3);
+    }
     for (const s of this.souls) {
       s.t += dt;
       if (s.state === 'wander') {
@@ -1163,6 +1327,21 @@ class Memory {
           m.rings.spawn(s.x, s.z, 1.6, SOUL, 0.35);
           m.app.sfx.play('crystal');
         }
+      } else if (s.state === 'bound') {
+        // in its chains: it cannot follow; the chains turn slowly; a Light Step through it breaks them
+        s.chains[0].rotation.z = t * 0.8 + s.ph;
+        s.chains[1].rotation.z = -t * 0.6 + s.ph;
+        if (m.phase === 'play' && !P.dead && m.dashT > 0 && (s.x - P.x) ** 2 + (s.z - P.z) ** 2 < 2.0 * 2.0) {
+          for (const c of s.chains) s.g.remove(c);
+          s.chains = null;
+          s.worth = 2;
+          s.state = 'line';
+          this.line.push(s);
+          m.rings.spawn(s.x, s.z, 2.4, 0xffd98a, 0.45);
+          m.particles.burst(s.x, 0.9, s.z, 0xffd98a, 22, 5, 0.12, 0.6, 2);
+          m.app.ui.multikill('UNCHAINED', null, 0.9);
+          m.app.sfx.play('crystal');
+        }
       } else if (s.state === 'line') {
         const i = this.line.indexOf(s), to = this.trailAt((i + 1) * 1.15);
         s.x = damp(s.x, to.x, 8, dt);
@@ -1174,7 +1353,7 @@ class Memory {
         if (s.t > 1.2) s.state = 'gone';
       } else if (s.state === 'lost' && s.t > 0.6) s.state = 'gone';
       // a wraith that reaches a soul takes it
-      if ((s.state === 'wander' || s.state === 'line') && m.phase === 'play') {
+      if ((s.state === 'wander' || s.state === 'line' || s.state === 'bound') && m.phase === 'play') {
         for (const e of wraiths) {
           if ((e.x - s.x) ** 2 + (e.z - s.z) ** 2 < 0.85 * 0.85) {
             this.loseSoul(s);
@@ -1199,12 +1378,14 @@ class Memory {
       const s = this.line.shift();
       s.state = 'in';
       s.t = 0;
-      this.saved++;
+      // (a soul freed from its chains counts twice)
+      const before = this.saved;
+      this.saved += s.worth || 1;
       m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.04);
       m.particles.burst(this.gate.x, 1.5, this.gate.z, SOUL, 20, 5, 0.12, 0.7, 4);
       m.rings.spawn(this.gate.x, this.gate.z, 4 + this.saved * 0.25, SOUL, 0.5);
       m.app.sfx.play('rare');
-      if (this.saved % 4 === 0 && this.saved < this.need) m.app.ui.banner(`${this.saved} SOULS ARE FREE`, 'The memory remembers its colours', 1.8);
+      if (Math.floor(before / 4) < Math.floor(this.saved / 4) && this.saved < this.need) m.app.ui.banner(`${this.saved} SOULS ARE FREE`, 'The memory remembers its colours', 1.8);
     }
     this.applyColour(clamp(this.saved / this.need, 0, 1));
     this.colMat.opacity = 0.15 + Math.sin(t * 2) * 0.04 + (atGate ? 0.08 : 0);
@@ -1214,7 +1395,7 @@ class Memory {
     else {
       let bd = Infinity;
       for (const s of this.souls) {
-        if (s.state !== 'wander') continue;
+        if (s.state !== 'wander' && s.state !== 'bound') continue;
         const d = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
         if (d < bd) {
           bd = d;
@@ -1271,7 +1452,8 @@ class Memory {
   botSteer(mv) {
     const m = this.m, P = m.player;
     let tgt = null;
-    const wander = this.souls.filter((s) => s.state === 'wander');
+    // (a chained soul is gone to like any other, and freed with a Light Step once close)
+    const wander = this.souls.filter((s) => s.state === 'wander' || s.state === 'bound');
     // (with no souls in the line, a relay mast still standing is cut first, as a player would)
     const mast = !this.line.length && (this.relays || []).find((r) => r.alive);
     if (mast) {
@@ -1287,6 +1469,7 @@ class Memory {
           tgt = s;
         }
       }
+      if (tgt && tgt.state === 'bound' && bd < 2.6 * 2.6) m.dash();
     }
     let fx = 0, fz = 0;
     if (tgt) {

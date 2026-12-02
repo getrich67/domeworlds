@@ -224,6 +224,9 @@ export const GOALS = [
   G('starL1', 'Moonwalk', 'Win The Ascent, inside the Star of the Moon', 'mission', 1, { rubies: 9 }, { m: 'SL1' }),
   G('starL2', 'The Voice Cut', 'Win The Memory, inside the Star of the Moon', 'mission', 1, { rubies: 11 }, { m: 'SL2' }),
   G('starL3', 'The Cold Broken', 'Win The Bargain inside the Star of the Moon, on either road', 'mission', 1, { rubies: 16 }, { m: 'SL3' }),
+  G('starV1', 'Through the Haze', 'Win The Ascent, inside the Star of Venus', 'mission', 1, { rubies: 10 }, { m: 'SV1' }),
+  G('starV2', 'The Chains Broken', 'Win The Memory, inside the Star of Venus', 'mission', 1, { rubies: 12 }, { m: 'SV2' }),
+  G('starV3', 'The Greed Broken', 'Win The Bargain inside the Star of Venus, on either road', 'mission', 1, { rubies: 17 }, { m: 'SV3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -408,6 +411,8 @@ export const ENEMIES = {
   // Mars' sky: the far sun's coronal wisps (they burst into embers), Phobos' groove-runners (they
   // charge in straight lines), Deimos' dust-stalkers (they wait in the dust, and pounce)
   cwisp: { name: 'Coronal Wisp', hp: 16, speed: 2.4, dmg: 6, xp: 2, r: 0.5, scale: 1, cry: 0.08 },
+  // (Venus' sun: a moth of golden haze that nests in the clouds' shade)
+  vmoth: { name: 'Veil Moth', hp: 22, speed: 2.7, dmg: 7, xp: 2, r: 0.55, scale: 1, cry: 0.08 },
   grunner: { name: 'Groove Runner', hp: 14, speed: 3.4, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
   dusker: { name: 'Dust Stalker', hp: 26, speed: 2.7, dmg: 9, xp: 3, r: 0.5, scale: 1, cry: 0.12 },
 };
@@ -535,6 +540,9 @@ export const THEMES = {
 THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, memoryOf: 'giza', pad: 50 };
 // inside Mars' sun (small, far and cooler than Earth's) and its two moons (silver mirrors, Phobos with
 // a rust tint and Deimos dim)
+// (Venus' sun: a great hazy gold behind its clouds, bright and close)
+THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3] };
+THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
 THEMES.moon_phobos = { ...THEMES.moon, ground: [0x5a4a48, 0xb8a8a0], accent: 0xffc8b0, hemi: [0xffd8c8, 0x1a1010, 0.95], silver: 0xd8c0b8 };
 THEMES.moon_deimos = { ...THEMES.moon, sky: 0x030409, fog: 0x080c18, ground: [0x3a4050, 0x7c8498], hemi: [0xa8b4d0, 0x0a0e1a, 0.8], sun: [0xc0cce0, 0.95] };
@@ -1231,6 +1239,41 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'overseer', bossHp: 4.6, duel: false, levels: 12 }, goal: 'Refuse the cold and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (Venus): golden clouds and the Syndicate's chains. Its beam runs through banks
+  // of golden haze that hide what comes, and updrafts of warm cloud that lift the hero over everything;
+  // its memory keeps some souls in the Syndicate's chains (a Light Step frees one: it counts twice); at
+  // its heart waits the Broker's greed
+  SV1: {
+    id: 'SV1', world: 'venus', inStar: 'venus', num: 1, tier: 8, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Venus\' light climbs through its golden clouds to its star. Run up the beam with no weapons: your light is your health. Banks of golden haze roll down the beam and hide what comes; updrafts of warm cloud lift you over everything. Ride them.',
+    obj: { type: 'ascent', time: 90, haze: true, updraft: true }, goal: 'Run up the beam through the golden haze, riding its updrafts',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SV2: {
+    id: 'SV2', world: 'venus', inStar: 'venus', num: 2, tier: 8, name: 'The Memory', theme: 'memory_venus', hpMul: 1, requires: 'SV1',
+    brief: 'The star remembers the day the Syndicate took the cloud cities and put the Sentinels\' people in chains. Some of the lost souls are still bound: Light Step through their chains to free them, and each one freed counts twice. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 14, time: 185, gate: [0, -8], keep: [[0, -8]], chains: true }, goal: 'Lead 14 lost souls into the light · a freed chained soul counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SV3: {
+    id: 'SV3', world: 'venus', inStar: 'venus', num: 3, tier: 8, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SV2',
+    brief: 'At the heart of the star waits the shadow the war left in Venus: the Broker\'s greed, that put a price on every soul. Refuse it and break it in the light, or take its power, and face the light of Venus itself.',
+    obj: { type: 'bargain', boss: 'broker', bossHp: 4.4, duel: false, levels: 12 }, goal: 'Refuse the greed and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Venus' one sun: the heat behind the clouds (opened once Venus is free)
+  VSN: {
+    id: 'VSN', world: 'venus', num: 1, tier: 8, trial: 'sun', lum: ['sun', 0], twist: 'veiled', name: 'The Veiled Sun', theme: 'plasma_venus', hpMul: 1.65, requires: 'V3',
+    brief: 'Venus\' sun burns behind its clouds like a lamp behind silk, and inside it the heat never lets go. Keep to the shade of the drifting clouds, though the veil moths nest there. When the veil parts, the swarm is dazzled: strike then.',
+    obj: { type: 'survive', time: 140, boss: 'sentinel', bossName: 'THE SUN\'S WARDEN', bossHp: 0.72, bossScale: 1.0 }, goal: 'Survive 2:20 in the heat, then break the Sun\'s Warden',
+    shard: '+5% power in every battle', gift: { dmg: 0.05 }, elites: ['flamer', 'brute'],
+    waves: [
+      { t: 0, rate: 1.0, mix: { vmoth: 0.35, swarmer: 0.5, flamer: 0.15 } },
+      { t: 45, rate: 1.5, mix: { vmoth: 0.35, swarmer: 0.35, flamer: 0.12, corsair: 0.18 } },
+      { t: 95, rate: 1.9, mix: { vmoth: 0.4, swarmer: 0.3, flamer: 0.12, corsair: 0.18 } },
+    ],
+    portals: [], events: [],
+  },
   // ---- the suns and moons over Mars: one trial each (lum: which light in its sky), opened once Mars
   // is free; each gives a small gift (gift) in every battle
   MSN: {
@@ -1299,7 +1342,7 @@ export const WORLDS = [
   },
   {
     id: 'venus', name: 'Venus', tag: 'World IV · The Cloud Cities', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6,
-    opensAfter: 'L3', missions: ['V1', 'V2', 'V3'], sites: { V1: [0.3, -0.85], V2: [-1.05, 0.55], V3: [0.95, 0.75] },
+    opensAfter: 'L3', missions: ['V1', 'V2', 'V3'], trials: ['VSN'], sites: { V1: [0.3, -0.85], V2: [-1.05, 0.55], V3: [0.95, 0.75] },
     lore: 'Cloud cities of the high ones, lit by the Sentinel towers. Oru\'s people built them.',
     teaser: 'Cloud cities · Sentinel towers · the Broker of Orion',
   },
@@ -1697,7 +1740,7 @@ export const LUM_INFO = {
   'mars:Sun': { fact: 'From Mars the Sun looks only about two-thirds as wide as it does from Earth.', dome: 'Here Mars’ sun is a small, far lamp: its light is thin, and every photon of it is precious.' },
   'mars:Phobos': { fact: 'Phobos circles Mars about three times a day, and is slowly spiralling in toward it.', dome: 'Here Phobos is a racing mirror: everything in its light moves faster than it should.' },
   'mars:Deimos': { fact: 'Deimos is only about 12 km across: from the ground on Mars it looks like a bright star.', dome: 'Here Deimos is a slow, dim mirror, where a reflection forms twice before it is whole.' },
-  'venus:Sun': { fact: 'Seen from Venus, the Sun rises in the west and sets in the east.' },
+  'venus:Sun': { fact: 'Seen from Venus, the Sun rises in the west and sets in the east.', dome: 'Here Venus’ sun is a great lamp behind golden silk: its heat never lets go, and only the shade of its drifting clouds is cool.' },
   'saturn:Titan': { fact: 'Titan is the only moon known to have a thick atmosphere.' },
   'saturn:Enceladus': { fact: 'Enceladus sprays water ice into space from geysers near its south pole.' },
 };
@@ -1796,6 +1839,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 8, day: '2026-12-02', items: [
+    { icon: '✦', go: 'world:venus', text: '<b>The Star of Venus.</b> Win every stage of Venus and its star opens: ride the updrafts of its golden clouds up the beam, free the chained souls of the cloud cities, and face the Broker\'s greed. Its gift: a longer magnet reach.' },
+    { icon: '☀', go: 'world:venus', text: '<b>The Veiled Sun.</b> Venus\' sun has a trial of its own: keep to the shade of its drifting clouds while the heat builds, beware the veil moths that nest there, and strike when the veil parts.' },
+  ] },
   { n: 7, day: '2026-12-02', items: [
     { icon: '✦', go: 'world:moon', text: '<b>The Star of the Moon.</b> Win every stage of the Moon and its star opens: run up its pale beam where your leaps float and Earth\'s shadow darkens the way, cut the Overseer\'s relays inside a memory of the far side, and face the Overseer\'s cold.' },
     { icon: '☾', text: '<b>The Moon\'s gift is speed.</b> Refuse the cold for +5% speed in every battle, or take it for +8%, at a little health.' },
@@ -1863,6 +1910,12 @@ export const STAR = {
     shadow: { name: 'THE OVERSEER\'S COLD', sub: 'The shadow the war left in the Moon', offer: 'I am the cold the Overseer left in this world. Take me, and nothing will ever reach you again.' },
     light: { name: 'THE LIGHT OF THE MOON', sub: 'The light the Moon gives back to Earth, come to stop you' },
   },
+  venus: {
+    missions: ['SV1', 'SV2', 'SV3'], col: 0xffd98a,
+    memory: 'the day the Syndicate took the cloud cities',
+    shadow: { name: 'THE BROKER\'S GREED', sub: 'The shadow the war left in Venus', offer: 'I am the greed the Broker left in this world. Take me, and everything you want will come to you.' },
+    light: { name: 'THE LIGHT OF VENUS', sub: 'The light of the cloud cities\' relics, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -1871,8 +1924,9 @@ export const STAR_GIFTS = {
   earth: { light: { dmg: 0.05 }, shadow: { dmg: 0.08, hp: -0.05 } },
   mars: { light: { hp: 0.08 }, shadow: { hp: 0.14, dmg: -0.03 } },
   moon: { light: { speed: 0.05 }, shadow: { speed: 0.08, hp: -0.04 } },
+  venus: { light: { magnet: 0.2 }, shadow: { magnet: 0.32, speed: -0.03 } },
 };
-const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed' };
+const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range' };
 export function starGift(world, road) {
   const G = (STAR_GIFTS[world] || STAR_GIFTS.earth)[road === 'shadow' ? 'shadow' : 'light'];
   const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);
