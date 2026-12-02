@@ -270,6 +270,43 @@ const SOL_PAL = [0xff9a3a, 0x3a2a3a, 0x241a28, 0x3c2c44, 0xffb070, 0.66];
 
 const _starGold = new THREE.Color(0xffd27a);
 
+// the rays a world's star shines with: long and short spikes of light round a bright middle, drawn
+// once in white (each star tints its own)
+let _rays = null;
+function starRays() {
+  if (_rays) return _rays;
+  const S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), h = S / 2;
+  g.globalCompositeOperation = 'lighter';
+  const core = g.createRadialGradient(h, h, 0, h, h, h * 0.32);
+  core.addColorStop(0, 'rgba(255,255,255,0.9)');
+  core.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = core;
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU, long = i % 3 === 0, len = h * (long ? 0.98 : i % 3 === 1 ? 0.62 : 0.45), w = long ? 5 : 3;
+    g.save();
+    g.translate(h, h);
+    g.rotate(a);
+    const gr = g.createLinearGradient(0, 0, len, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.35, 'rgba(255,255,255,0.4)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(0, -w);
+    g.lineTo(len, 0);
+    g.lineTo(0, w);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  _rays = new THREE.CanvasTexture(c);
+  _rays.colorSpace = THREE.SRGBColorSpace;
+  return _rays;
+}
+
 export class WorldMap {
   constructor(ow, id, deps) {
     this.ow = ow;
@@ -940,11 +977,35 @@ export class WorldMap {
     r1.rotation.x = Math.PI / 2 + 0.35;
     r2.rotation.x = Math.PI / 2 - 0.5;
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: col.clone(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    halo.scale.setScalar(34);
-    s.add(core, r1, r2, halo);
+    halo.scale.setScalar(44);
+    // it shines: two wheels of rays turning against each other, whether its relics wake or sleep
+    const rayMat = (o) => new THREE.SpriteMaterial({ map: starRays(), color: col.clone(), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const rays = [new THREE.Sprite(rayMat(0.7)), new THREE.Sprite(rayMat(0.5))];
+    rays[0].scale.setScalar(78);
+    rays[1].scale.setScalar(52);
+    rays[1].material.rotation = Math.PI / 12;
+    // and a soft shaft of its light falls to the land below it
+    const shaftH = star.y - 4;
+    const shaftMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      uniforms: { uTime, uA: { value: 0.1 }, uC: { value: col.clone() } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      // (bright in the middle of the shaft, fading at its edges and toward the ground; light drifts down it)
+      fragmentShader: `uniform float uTime; uniform float uA; uniform vec3 uC; varying vec2 vUv; varying vec3 vN;
+        void main(){
+          float edge = pow(abs(vN.z), 1.6);
+          float fall = 0.2 + 0.8 * vUv.y * vUv.y;
+          float drift = 0.85 + 0.15 * sin(vUv.y * 18.0 + uTime * 1.6);
+          gl_FragColor = vec4(uC, uA * edge * fall * drift);
+        }`,
+    });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3, 30, shaftH, 40, 1, true), shaftMat);
+    shaft.position.y = -shaftH / 2;
+    shaft.renderOrder = 2;
+    s.add(shaft, core, r1, r2, halo, ...rays);
     g.add(s);
     this.scene.add(g);
-    this.link = { g, beams, uTime, core, coreMat, ringMat, halo, rings: [r1, r2], col, pos: star, entries };
+    this.link = { g, beams, uTime, core, coreMat, ringMat, halo, rays, shaftMat, rings: [r1, r2], col, pos: star, entries };
   }
 
   // every stage of this world won (its star then turns gold and has a gift)
@@ -1039,11 +1100,21 @@ export class WorldMap {
     const on = sum / L.beams.length, beat = 0.85 + 0.15 * Math.sin(t * 2.2);
     // (every stage of the world won: the star turns gold)
     const col = this.worldWon() ? _starGold : L.col;
-    L.coreMat.color.copy(col).multiplyScalar(0.8 + 2.2 * on * beat);
+    // (it always shines; the more of its relics are awake, the brighter)
+    L.coreMat.color.copy(col).multiplyScalar(1.6 + 1.8 * on * beat);
     L.ringMat.color.copy(col);
     L.halo.material.color.copy(col);
-    L.ringMat.opacity = (0.2 + 0.5 * on) * beat;
-    L.halo.material.opacity = (0.15 + 0.4 * on) * beat;
+    L.ringMat.opacity = (0.45 + 0.4 * on) * beat;
+    L.halo.material.opacity = (0.45 + 0.3 * on) * beat;
+    const twinkle = 0.82 + 0.18 * Math.sin(t * 3.1) * Math.sin(t * 1.7 + 1);
+    for (let i = 0; i < L.rays.length; i++) {
+      const R = L.rays[i].material;
+      R.color.copy(col);
+      R.opacity = (i ? 0.4 + 0.25 * on : 0.55 + 0.3 * on) * twinkle;
+      R.rotation = i ? Math.PI / 12 - t * 0.07 : t * 0.04;
+    }
+    L.shaftMat.uniforms.uC.value.copy(col);
+    L.shaftMat.uniforms.uA.value = (0.08 + 0.08 * on) * beat;
     L.core.rotation.y = t * 0.6;
     L.rings[0].rotation.z = t * 0.4;
     L.rings[1].rotation.z = -t * 0.3;
