@@ -4222,10 +4222,14 @@ export class Mission {
       }
       if (A.t > 1.3) B.act = null;
     } else {
-      let mx = -P.x, mz = -P.z;
+      // it stands where your mirror image would: across the middle of the fight, the duel ring's
+      // middle once the ring is drawn (round the arena's middle that spot mostly lay outside the
+      // ring, and it stood pressed against the ring's wall, looking stuck)
+      const D = this.duel && this.duel.on ? this.duel : null, ox = D ? D.x : 0, oz = D ? D.z : 0;
+      let mx = 2 * ox - P.x, mz = 2 * oz - P.z;
       if (Math.hypot(mx - P.x, mz - P.z) < 5) {
         // near the centre it keeps a few steps away
-        const a = Math.atan2(P.z, P.x) + Math.PI / 2;
+        const a = Math.atan2(P.z - oz, P.x - ox) + Math.PI / 2;
         mx = P.x + Math.cos(a) * 5;
         mz = P.z + Math.sin(a) * 5;
       }
