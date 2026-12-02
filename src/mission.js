@@ -4233,8 +4233,24 @@ export class Mission {
       const spd = (rage ? 1.15 : 0.95) * this.stats.speed;
       if (d > 0.2) {
         const st = Math.min(d, spd * dt);
-        B.x += (dx / d) * st;
-        B.z += (dz / d) * st;
+        let ux = dx / d, uz = dz / d;
+        // a rock in the way: it walks round it, not into it (its mirror path crosses the middle of the
+        // arena, and on Phobos two rocks stand on Stickney's rim: pushed straight back out, it stood
+        // pinned against them, grinding round at a fifth of its speed)
+        for (const ob of this.obstacles) {
+          const ox = ob.x - B.x, oz = ob.z - B.z, rr = ob.r + B.r * 0.6 + 0.3;
+          const ahead = ox * ux + oz * uz;
+          if (ahead <= -0.2 || ahead > Math.min(d, rr + 2.5)) continue;
+          const lat = oz * ux - ox * uz; // where the rock stands beside the path (+ on its left)
+          if (Math.abs(lat) >= rr) continue;
+          const s = lat >= 0 ? 1 : -1, wx = ob.x + uz * s * rr * 1.2, wz = ob.z - ux * s * rr * 1.2;
+          const wd = Math.hypot(wx - B.x, wz - B.z) || 1;
+          ux = (wx - B.x) / wd;
+          uz = (wz - B.z) / wd;
+          break;
+        }
+        B.x += ux * st;
+        B.z += uz * st;
       }
       B.moving = d > 0.4 ? 1 : 0;
     }
