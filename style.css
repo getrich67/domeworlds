@@ -6,7 +6,7 @@
 }
 html, body { height: 100%; background: #05060f; color: var(--ink); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-#game { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#game { position: fixed; inset: 0; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 /* zoomed far out: names only, smaller, so the labels of a small globe do not pile up */
@@ -886,7 +886,7 @@ body.scan .scanfx { display: block; }
 .headbtns { display: flex; gap: 8px; flex: none; }
 .minbtn { font-size: 15px; }
 .sheet.mini { max-height: none !important; overflow: hidden; cursor: pointer; }
-.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns) { display: none !important; }
+.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns):not(.placecard) { display: none !important; }
 .sheet.mini .sheet-btns { margin-top: 8px; padding-top: 4px; background: none; }
 .sheet.mini .sheet-head p { display: none; }
 .sheet.mini .sheet-head h3 { font-size: 18px; }
@@ -1527,3 +1527,9 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
   .starcard.inside .sheet-btns { margin-top: 8px; }
   .starcard.inside .sheet-btns .btn { padding: 10px 14px; }
 }
+/* a place's or a star's card folds to its top line and title (inside a star, its Play stays) */
+.sheet.mini .placecard { padding: 10px 14px 12px; }
+.sheet.mini .placecard > :not(.pc-top):not(h3):not(.sheet-btns) { display: none !important; }
+.sheet.mini .placecard h3 { font-size: 18px; margin: 2px 0 0; }
+.sheet.mini .placecard #starLeave { display: none; }
+.placecard .pc-top .headbtns { margin-left: auto; }

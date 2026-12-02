@@ -492,8 +492,9 @@ export class UI {
         this.sheetMini(Math.abs(dy) < 10 ? !el.classList.contains('mini') : dy > 0);
       };
     }
-    // the minimise button, beside ✕
-    const head = el.querySelector('.sheet-head'), x = head && head.querySelector('.x');
+    // the minimise button, beside ✕ (a world's card has a title bar; a place's or a star's card has
+    // its top line)
+    const head = el.querySelector('.sheet-head') || el.querySelector('.placecard .pc-top'), x = head && head.querySelector('.x');
     if (x && !head.querySelector('.minbtn')) {
       const grp = document.createElement('div');
       grp.className = 'headbtns';
@@ -506,9 +507,10 @@ export class UI {
       };
       x.replaceWith(grp);
       grp.append(mb, x);
-      // folded, the whole title bar opens it again
-      head.onclick = (e) => {
-        if (el.classList.contains('mini') && !e.target.closest('.x')) this.sheetMini(false);
+      // folded, the whole title bar opens it again (on a place's or a star's card, its title too)
+      const opener = head.classList.contains('pc-top') ? head.closest('.placecard') : head;
+      opener.onclick = (e) => {
+        if (el.classList.contains('mini') && !e.target.closest('.x') && !e.target.closest('.sheet-btns')) this.sheetMini(false);
       };
     }
     this.sheetMini(el.classList.contains('mini'));
@@ -516,7 +518,7 @@ export class UI {
 
   sheetMini(on) {
     const el = $('owSheet');
-    if (on && !el.querySelector('.sheet-head .x')) on = false; // a card with no title bar cannot fold
+    if (on && !el.querySelector('.sheet-head .x, .placecard .pc-top .x')) on = false; // a card with no title bar cannot fold
     el.classList.toggle('mini', on);
     document.body.classList.toggle('sheet-mini', on);
     const mb = el.querySelector('.minbtn');
@@ -1222,6 +1224,9 @@ export class UI {
     w.classList.remove('on');
     void w.offsetWidth;
     w.classList.add('on');
+    // (once played, it lets go: left in its last frame it stood far wider than the screen, and a tap
+    // could scroll the whole game sideways to it)
+    w.onanimationend = () => w.classList.remove('on');
     this.app.flash(0.5);
     this.app.ripple();
   }
