@@ -2765,6 +2765,31 @@ export class Overworld {
     }
   }
 
+  // the lights on a thread to the Source: each leaves the Source in its gold, runs out along the
+  // thread, touches the far end and comes home in the colour of the world it went to (vUv.x runs
+  // from the far end, 0, to the Source, 1). n lights a thread, spread evenly: half going out, half
+  // coming back. sharp: how short each light is.
+  tripMat(col, o, sp, n, sharp) {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(col).lerp(new THREE.Color(0xfff0d0), 0.35) }, uS: { value: new THREE.Color(0xffe6b0) }, uO: { value: o }, uSp: { value: sp }, uA: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform vec3 uC; uniform vec3 uS; uniform float uO; uniform float uSp; uniform float uA; varying vec2 vUv;
+        void main(){
+          float x = vUv.x;
+          vec3 c = vec3(0.0);
+          for (int i = 0; i < ${n}; i++) {
+            float ph = fract(uTime * uSp + uO + float(i) / ${n}.0);
+            float p = abs(2.0 * ph - 1.0); // the Source (1), out to the far end (0), and home again
+            float d = (x - p) * ${sharp}.0;
+            c += mix(uS, uC, step(0.5, ph)) * exp(-d * d);
+          }
+          float fade = smoothstep(0.0, 0.03, x) * (1.0 - smoothstep(0.95, 1.0, x));
+          gl_FragColor = vec4((uC * 0.3 + c * 1.9) * fade * uA, 1.0);
+        }`,
+    });
+  }
+
   // Beyond the universe: seen only when you zoom all the way out. The Source shines above
   // everything, and a thread of light rises to it from every dome and from home.
   buildSourceView() {
@@ -2791,17 +2816,8 @@ export class Overworld {
     // the threads: from every dome, and from home, up to the Source
     const thread = (from, col, o) => {
       const mid = from.clone().lerp(top, 0.5).add(new THREE.Vector3(from.x - C.x, 0, from.z - C.z).multiplyScalar(0.35));
-      const mat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-        uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(col).lerp(new THREE.Color(0xfff0d0), 0.35) }, uO: { value: o }, uA: { value: 0 } },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uO; uniform float uA; varying vec2 vUv;
-          void main(){
-            float pulse = smoothstep(0.82, 1.0, sin(vUv.x * 34.0 - uTime * 2.4 + uO * 5.0));
-            float fade = smoothstep(0.0, 0.06, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
-            gl_FragColor = vec4(uC * (0.3 + pulse * 1.7) * fade * uA, 1.0);
-          }`,
-      });
+      // (its lights go out from the Source to the dome and back home; each thread on its own beat)
+      const mat = this.tripMat(col, (o * 0.137) % 1, 0.035, 4, 40);
       this.srcView.mats.push(mat);
       add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, top), 80, 0.9, 6, false), mat));
     };
@@ -2871,18 +2887,9 @@ export class Overworld {
       K.points.push(pm);
       g.add(new THREE.Points(geo, pm));
     };
-    const thread = (from, col, R) => {
-      const mat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-        uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(col).lerp(new THREE.Color(0xfff0d0), 0.4) }, uA: { value: 0 } },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
-          void main(){
-            float pulse = smoothstep(0.85, 1.0, sin(vUv.x * 18.0 - uTime * 1.6));
-            float fade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.9, 1.0, vUv.x));
-            gl_FragColor = vec4(uC * (0.35 + pulse * 1.6) * fade * uA, 1.0);
-          }`,
-      });
+    const thread = (from, col, R, i) => {
+      // (its lights go out from the Source to the universe and back home)
+      const mat = this.tripMat(col, (i * 0.19) % 1, 0.03, 4, 34);
       K.mats.push(mat);
       const start = from.clone().add(top.clone().sub(from).normalize().multiplyScalar(R));
       const mid = start.clone().lerp(top, 0.5).add(new THREE.Vector3(0, 60, 0));
@@ -2902,7 +2909,7 @@ export class Overworld {
       const pos = top.clone().add(new THREE.Vector3(Math.cos(a) * 1150, ((i % 3) - 1) * 110 - 20, Math.sin(a) * 1150));
       K.others.push({ b: bubble(pos, R, col), pos, R });
       glints(pos, R, [col, 0xffffff, new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.5).getHex()], 70);
-      thread(pos, col, R);
+      thread(pos, col, R, i);
     });
     // the Source grows into the centre of everything
     K.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xfff0d0, 1.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
