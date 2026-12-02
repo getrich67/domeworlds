@@ -205,6 +205,10 @@ export const GOALS = [
   G('asc5', 'Halfway Up', 'Win Ascension 5 on a stage', 'ascMax', 5, { rubies: 8 }),
   G('asc10', 'The Peak', 'Win Ascension 10 on a stage', 'ascMax', 10, { rubies: 20 }),
   G('asc3x10', 'Ascendant', 'Win Ascension 3 on 10 stages', 'asc3', 10, { crystals: 600 }),
+  // inside the stars
+  G('starE1', 'Up the Beam', 'Win The Ascent, inside the Star of Earth', 'mission', 1, { rubies: 6 }, { m: 'SE1' }),
+  G('starE2', 'Memory Keeper', 'Win The Memory, inside the Star of Earth', 'mission', 1, { rubies: 8 }, { m: 'SE2' }),
+  G('starE3', 'The Choice', 'Win The Bargain inside the Star of Earth, on either road', 'mission', 1, { rubies: 12 }, { m: 'SE3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -1145,13 +1149,13 @@ export const MISSIONS = {
   SE2: {
     id: 'SE2', world: 'earth', inStar: 'earth', num: 2, tier: 3, name: 'The Memory', theme: 'memory_earth', hpMul: 1, requires: 'SE1',
     brief: 'The star remembers the night the Draco landed at Giza. In the memory only you are in colour. Lost souls wander it, and its wraiths hunt them: gather the souls, lead them into the light, and the memory gets its colour back.',
-    obj: { type: 'memory', need: 12, time: 180, gate: [0, -8], keep: [[0, -8]] }, goal: 'Lead 12 lost souls into the light before the memory ends', start: [0, 10],
+    obj: { type: 'memory', need: 12, time: 165, gate: [0, -8], keep: [[0, -8]] }, goal: 'Lead 12 lost souls into the light before the memory ends', start: [0, 10],
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
   SE3: {
     id: 'SE3', world: 'earth', inStar: 'earth', num: 3, tier: 3, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SE2',
     brief: 'At the heart of the star waits the shadow the war left in Earth: the Draco\'s fear. It offers you its power. Refuse it and break it in the light, or take it, and face the light of Earth itself.',
-    obj: { type: 'bargain', boss: 'warlord', bossHp: 1.5, duel: false }, goal: 'Refuse the shadow and break it, or take its power and face the light',
+    obj: { type: 'bargain', boss: 'warlord', bossHp: 3.8, duel: false }, goal: 'Refuse the shadow and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
 };
@@ -1647,6 +1651,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 5, day: '2026-12-02', items: [
+    { icon: '✦', go: 'world:earth', text: '<b>Inside the Star.</b> Win every stage of Earth and its star opens. Dive in: three trials unlike any stage, inside the light of its relics.' },
+    { icon: '↟', go: 'world:earth', text: '<b>The Ascent and the Memory.</b> Run up the beam into the star with no weapons but your light. Then lead the lost souls of Giza out of a memory drained to silver, before its wraiths take them.' },
+    { icon: '☯', go: 'world:earth', text: '<b>The Bargain.</b> At the star\'s heart the shadow the war left in Earth offers you its power. Refuse it, or take it: either way a fight follows, and the road you choose gives its own gift in every battle.' },
+  ] },
   { n: 4, day: '2026-12-02', items: [
     { icon: '✦', go: 'world:orion', text: '<b>World VI: Orion.</b> Take the fight to the Orion Syndicate\'s home: its docks, its three star-gates and the Magister, the Broker\'s master. Free the Maldek Belt to reach it.' },
     { icon: '⊙', text: '<b>New foes.</b> Syndicate Hunters lay snares where you are heading (a Light Step breaks free); Rift Hounds run in packs out of the open gates.' },

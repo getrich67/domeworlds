@@ -15,6 +15,7 @@ const ITEMS = [
   { text: 'Accounts: sign in with a passkey or a code sent to your email, no password', status: 'live' },
   { text: 'Daily quests: three a day, each paying rubies', status: 'live' },
   { text: 'Ascension: ten harder levels on every stage you have won', status: 'live' },
+  { text: 'Inside the Star: Earth\'s star holds three trials and a choice between light and shadow', status: 'live' },
 ];
 
 // how a world's name reads inside a sentence ("the sealed worlds: Saturn, the Maldek Belt…")
@@ -22,6 +23,7 @@ const READS = { maldek: 'the Maldek Belt', pleiades: 'the Pleiades' };
 
 // what kind of stage each one is, in the roadmap's words
 function kind(m) {
+  if (m.inStar) return 'star';
   if (m.special) return 'special';
   if (m.trial) return 'trial';
   if (m.hidden) return 'secret';

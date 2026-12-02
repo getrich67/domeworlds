@@ -324,7 +324,7 @@ class Ascent {
     }
     // the light fades as the hero climbs (more toward the top)
     if (m.phase === 'play' && !P.dead) {
-      m.hp -= m.stats.maxHp * (0.016 + 0.01 * k) * dt;
+      m.hp -= m.stats.maxHp * (0.021 + 0.012 * k) * dt;
       if (m.hp <= 0) {
         m.hp = 0;
         m.lastHit = { by: 'The climb', dmg: 0 };
@@ -342,7 +342,7 @@ class Ascent {
       if (it.kind === 'mote' && dz < 1.0 && dx < 1.1) {
         it.hit = true;
         it.g.visible = false;
-        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.035);
+        m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.03);
         this.light++;
         m.particles.burst(P.x, 1.2, P.z, this.col.getHex(), 8, 3, 0.1, 0.4, 1);
         m.app.sfx.play('pickup');
@@ -352,7 +352,7 @@ class Ascent {
         m.particles.burst(it.x, 1.1, P.z, SHADOW, 14, 5, 0.12, 0.5, 2);
         // (a Light Step breaks a shard unharmed)
         if (m.dashT > 0) m.app.sfx.play('zap');
-        else m.damagePlayer(m.stats.maxHp * 0.11, 'A shard of shadow');
+        else m.damagePlayer(m.stats.maxHp * 0.14, 'A shard of shadow');
       } else if (it.kind === 'ring' && dz < 0.6) {
         it.hit = true;
         if (dx < 1.9) {
@@ -366,7 +366,7 @@ class Ascent {
       } else if (it.kind === 'wall' && dz < 0.5) {
         it.hit = true;
         if (dx > 1.55 && !(m.dashT > 0)) {
-          m.damagePlayer(m.stats.maxHp * 0.2, 'A wall of shadow');
+          m.damagePlayer(m.stats.maxHp * 0.24, 'A wall of shadow');
           m.shake = Math.max(m.shake, 0.6);
         }
       }
@@ -482,7 +482,7 @@ class Memory {
     this.saved = 0;
     this.lost = 0;
     this.soulT = 0.5;
-    this.wraithT = 6;
+    this.wraithT = 2.5;
     this.deliverT = 0;
     this.colourK = -1;
     this.gate = { x: this.o.gate[0], z: this.o.gate[1] };
@@ -511,7 +511,7 @@ class Memory {
     g.add(gate);
     this.gateG = gate;
     // a lost soul: a figure of warm light, a little see-through, a glow round it
-    this.soulBody = new THREE.MeshBasicMaterial({ color: glow(SOUL, 1.5), transparent: true, opacity: 0.85, depthWrite: false });
+    this.soulBody = new THREE.MeshBasicMaterial({ color: glow(SOUL, 0.95), transparent: true, opacity: 0.8, depthWrite: false });
     this.soulGeo = mergeParts([
       part(G.cap(0.2, 0.55, 3, 8), 0xffffff, [0, 0.75, 0]),
       part(G.sphere(0.16, 10, 8), 0xffffff, [0, 1.38, 0]),
@@ -580,7 +580,7 @@ class Memory {
       if (Math.hypot(x - P.x, z - P.z) < 9 || Math.hypot(x - this.gate.x, z - this.gate.z) < 8) continue;
       const g = new THREE.Group();
       g.add(new THREE.Mesh(this.soulGeo, this.soulBody));
-      const h = addSprite(new THREE.Color(SOUL), 0.55, 2.6);
+      const h = addSprite(new THREE.Color(SOUL), 0.3, 2.0);
       h.position.y = 1.0;
       g.add(h);
       g.position.set(x, 0, z);
@@ -602,13 +602,13 @@ class Memory {
     }
     // the wraiths: more and more of them as the memory goes on (never a swarm: twelve at most)
     if ((this.wraithT -= dt) <= 0) {
-      this.wraithT = Math.max(1.1, 3.4 - m.t / 60);
+      this.wraithT = Math.max(0.9, 2.6 - m.t / 60);
       const n = m.enemies.filter((e) => !e.dead && e.type === 'wraith').length;
-      if (n < 6 + Math.floor(m.t / 30)) {
+      if (n < 7 + Math.floor(m.t / 25)) {
         const e = m.spawn('wraith');
         if (e) {
           e.hp = e.maxHp = 1;
-          e.speed *= 1 + m.t / 300;
+          e.speed *= 1.05 + m.t / 300;
         }
       }
     }
@@ -617,7 +617,7 @@ class Memory {
   // the wraiths go for the nearest soul (in the line or wandering); with none near, for the hero
   foeTarget(e) {
     if (e.type !== 'wraith') return null;
-    let best = null, bd = 16 * 16;
+    let best = null, bd = 22 * 22;
     for (const s of this.souls) {
       if (s.state !== 'wander' && s.state !== 'line') continue;
       const d = (s.x - e.x) ** 2 + (s.z - e.z) ** 2;
@@ -837,7 +837,7 @@ class Memory {
 // road 'light' (refused): the shadow's dark spreads over a floor of light; the hero is strong in the
 // light. Road 'shadow' (taken): the world's light spreads over a floor of dark; the hero, now of the
 // shadow, is strong in the dark. Either way: "theirs" grows, the hero's own half is where to fight.
-const THEIRS_START = 0.22, THEIRS_MAX = 0.8, THEIRS_GROW = 0.012, ANCHOR_BACK = 0.12, WEAK = 0.35, REGEN = 0.005;
+const THEIRS_START = 0.22, THEIRS_MAX = 0.8, THEIRS_GROW = 0.009, ANCHOR_BACK = 0.12, WEAK = 0.35, REGEN = 0.005;
 class Bargain {
   constructor(m) {
     this.m = m;
@@ -853,7 +853,7 @@ class Bargain {
     this.offerT = 1.6;
     this.build();
     // (no swarm here to grow on: the star's light fills the hero, as many levels as a stage would give)
-    for (let i = 0; i < (this.o.levels || 12); i++) {
+    for (let i = 0; i < (this.o.levels || 10); i++) {
       m.applyUpgrade(m.autoChoose(m.rollChoices()));
       m.level++;
     }
@@ -965,7 +965,8 @@ class Bargain {
   offer() {
     const m = this.m, S = this.S;
     this.state = 'offer';
-    if (m.botRoad) return this.choose(m.botRoad);
+    const botRoad = m.botRoad || m.app.botRoad;
+    if (botRoad) return this.choose(botRoad);
     m.app.sfx.play('portal');
     m.app.paused = true;
     m.app.ui.starOffer({

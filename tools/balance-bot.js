@@ -198,10 +198,13 @@ function steer(m, mv) {
 }
 
 // one run: { stage, hero, won, t, death1 (when the first death came, if one did), level, kills, hpLow }
-export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0, maxT = 420, dt = 1 / 30 } = {}) {
+export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0, maxT = 420, dt = 1 / 30, road = 'light' } = {}) {
   const a = window.__dw.app, S = a.save;
-  const keep = { ark: { ...S.ark }, hero: S.hero, heroes: [...S.heroes], autoPick: S.autoPick, autoUlt: S.autoUlt, stars: { ...S.stars } };
+  const keep = { ark: { ...S.ark }, hero: S.hero, heroes: [...S.heroes], autoPick: S.autoPick, autoUlt: S.autoUlt, stars: { ...S.stars }, align: { ...(S.align || {}) } };
   S.ark = { ...PROFILES[profile] };
+  // (no star's gift in a measured run; in a star's last trial the bot takes the road it is given)
+  S.align = {};
+  a.botRoad = road;
   if (!S.heroes.includes(hero)) S.heroes.push(hero);
   S.hero = hero;
   S.autoPick = true;
@@ -218,7 +221,8 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   a.input.move = () => mv;
   let death1 = null, hpLow = 1, steps = 0, cause = null;
   while (steps++ < maxT / dt) {
-    if (m.phase === 'play') steer(m, mv);
+    // (a star's trial knows how it is played: its own steering, or the usual when it says so)
+    if (m.phase === 'play' && !(m.special && m.special.botSteer && m.special.botSteer(mv) !== false)) steer(m, mv);
     a.update(dt);
     hpLow = Math.min(hpLow, m.hp / m.stats.maxHp);
     if (m.done || a.resultsShown) {
@@ -240,7 +244,8 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
   const out = { stage, hero, won: !!(m.done && m.done.won), t: Math.round(m.t), death1, cause, level: m.level, kills: m.kills, hpLow: Math.round(hpLow * 100), boss: m.boss ? Math.round((m.boss.hp / m.boss.max) * 100) : null };
   a.input.move = realMove;
   a.ui.hide('results');
-  Object.assign(S, { ark: keep.ark, hero: keep.hero, heroes: keep.heroes, autoPick: keep.autoPick, autoUlt: keep.autoUlt, stars: keep.stars });
+  Object.assign(S, { ark: keep.ark, hero: keep.hero, heroes: keep.heroes, autoPick: keep.autoPick, autoUlt: keep.autoUlt, stars: keep.stars, align: keep.align });
+  a.botRoad = null;
   return out;
 }
 

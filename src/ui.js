@@ -2025,12 +2025,12 @@ export class UI {
     const W = Object.entries(WEAPONS);
     const weapons = W.map(([id, w]) => card(C.w.includes(id), w.color, w.icon, w.name, C.x.includes(id) && w.evo ? 'Evolved: ' + esc(w.evo.name) : esc(w.desc || ''))).join('');
     const evos = W.filter(([, w]) => w.evo).map(([id, w]) => card(C.x.includes(id), '#ffc94d', '✦', w.evo.name, 'From ' + esc(w.name))).join('');
-    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
+    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'umbra').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
     const bosses = Object.entries(BOSSES).map(([id, b]) => card(C.b.includes(id), '#ff9a5a', '☠', b.name.charAt(0) + b.name.slice(1).toLowerCase(), esc(b.sub))).join('');
     const heroes = Object.values(HEROES).map((h) => card(S.heroes.includes(h.id), h.color, '★', h.name, esc(h.title))).join('');
     const n = (a, t) => `${a.filter((x) => t[x]).length}/${Object.keys(t).length}`;
     const evoTotal = W.filter(([, w]) => w.evo).length;
-    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor'));
+    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'umbra'));
     $('goalsBody').innerHTML = `${this.goalTabs('coll')}
       <p class="muted">Everything you have met on your journey. The rest waits out there.</p>
       <div class="label">Heroes · ${S.heroes.length}/${Object.keys(HEROES).length}</div><div class="cgrid">${heroes}</div>
@@ -3035,7 +3035,7 @@ export class UI {
     if (!worldStagesWon(w.id, S.stars) && !stageOpen(MISSIONS[ST.missions[0]], S.stars)) {
       return `<div class="starline"><i>✦</i><div><b>The Star of ${w.name}</b><small>Win every stage here and its star opens: three trials inside</small></div></div>`;
     }
-    return `<button class="starline open ${road || ''}" id="owStar"><i>✦</i><div><b>Enter the Star of ${w.name}</b><small>${won === ST.missions.length ? (road === 'light' ? 'Burns white · ' : road === 'shadow' ? 'Burns crimson · ' : '') + 'all three trials won' : `${won} of 3 trials won · next: ${MISSIONS[ST.missions[won]].name}`}</small></div><em>›</em></button>`;
+    return `<button class="starline open ${road || ''}" id="owStar"><i>✦</i><div><b>Enter the Star of ${w.name}</b><small>${won === ST.missions.length ? (road === 'light' ? 'Burns white · ' : road === 'shadow' ? 'Burns crimson · ' : '') + 'all three trials won' : `${won} of 3 trials won · next: ${MISSIONS[ST.missions.find((m) => !((S.stars[m] || 0) > 0))].name}`}</small></div><em>›</em></button>`;
   }
 
   starGiftText() {
