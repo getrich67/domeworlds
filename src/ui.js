@@ -3244,18 +3244,25 @@ export class UI {
     const insideHTML = !IN
       ? `<div class="fact"><small>✦ INSIDE THE STAR</small><span>${total ? 'The way into this star opens in a later chapter: three trials, unlike any stage.' : `Its way in is sealed. When ${world.name}'s chapter comes, its stages come first, then three trials inside this star.`}</span></div>`
       : IN.open
-        ? `<div class="pc-sec"><small>INSIDE THE STAR</small>${IN.trials.map((T, i) => `<div class="pstage trialrow star-${T.state === 'won' ? 'won' : T.state === 'open' ? 'awake' : 'asleep'}"><i>${['I', 'II', 'III'][i]}</i><div><b>${T.name}</b><small>${T.state === 'won' ? 'Won ' + '★'.repeat(T.stars) : T.state === 'open' ? 'Open' : 'After the one before'}</small></div></div>`).join('')}</div>
+        ? `<div class="pc-sec"><small>INSIDE THE STAR</small><div class="trigrid">${IN.trials.map((T, i) => `<div class="pstage trialrow star-${T.state === 'won' ? 'won' : T.state === 'open' ? 'awake' : 'asleep'}"><i>${['I', 'II', 'III'][i]}</i><div><b>${T.name}</b><small>${T.state === 'won' ? '★'.repeat(T.stars) : T.state === 'open' ? 'Open' : 'Later'}</small></div></div>`).join('')}</div></div>
           ${road}<button class="btn primary big starin" id="starIn">✦ Enter the Star</button>`
         : `<div class="fact"><small>✦ INSIDE THE STAR</small><span>Win every stage of ${world.name} and the way into its star opens: three trials, unlike any stage, and a choice at the end.</span></div>`;
     $('owHint').classList.add('hidden');
     const STATE = { asleep: 'Asleep', waiting: 'Waiting', awake: 'Awake', won: 'Won' };
+    // its relics, in groups (the stages of the story, the secret stages found, the sacred places, a
+    // sealed world's sleepers), two to a row
+    const GROUPS = [['STAGES', ''], ['SECRET STAGES', 'a secret stage'], ['SACRED PLACES', 'a sacred place'], ['ASLEEP', 'its world is sealed']];
+    const relicGroups = GROUPS.map(([label, sub]) => {
+      const tiles = rows.map((r, i) => [r, i]).filter(([r]) => (r.sub || '') === sub).map(([r, i]) => `<button class="pstage star-${r.state}" data-i="${i}"><i>${r.icon}</i><div><b></b><small>${STATE[r.state]}</small></div></button>`).join('');
+      return tiles ? `<div class="pc-sec"><small>${label}</small><div class="relgrid">${tiles}</div></div>` : '';
+    }).join('');
     const giftTxt = `♦ ${gift.rubies} and ${gift.blue} blue rub${gift.blue === 1 ? 'y' : 'ies'}`;
     const giftHTML = !total
       ? `<div class="fact"><small>✧ ITS RELICS</small><span>No stages here yet. Its relics wake when ${world.name}'s chapter opens.</span></div>`
       : claimed
         ? `<div class="fact gold"><small>✦ THE STAR'S GIFT</small><span>Received: ${giftTxt}.</span></div>`
         : complete
-          ? `<button class="btn primary big stargift" id="starGift">✦ Receive the star's gift · ${giftTxt}</button>`
+          ? `<button class="btn primary stargift" id="starGift"><b>✦ Receive the gift</b><span>♦ ${gift.rubies} · ${gift.blue} blue</span></button>`
           : `<div class="fact"><small>✦ THE STAR'S GIFT</small><span>Win every stage of ${world.name} and its star turns gold and gives ${giftTxt}, once.</span></div>`;
     sheet.innerHTML = `
       <div class="placecard starcard ${complete ? 'gold' : ''}">
@@ -3268,7 +3275,7 @@ export class UI {
         </div>
         ${total ? `<div class="starbar"><i style="width:${Math.round((won / total) * 100)}%"></i></div>` : ''}
         ${IN && IN.open ? insideHTML : ''}
-        <div class="pc-sec"><small>ITS RELICS</small>${rows.map((r, i) => `<button class="pstage star-${r.state}" data-i="${i}"><i>${r.icon}</i><div><b></b><small>${STATE[r.state]}${r.sub ? ' · ' + r.sub : ''}</small></div><em>›</em></button>`).join('')}</div>
+        ${relicGroups}
         ${giftHTML}
         ${IN && IN.open ? '' : insideHTML}
       </div>`;

@@ -689,7 +689,20 @@ body.scan .scanfx { display: block; }
 .pstage.star-awake small { color: #9ff0ff; }
 .pstage.star-won i { background: rgba(255, 210, 122, 0.25); color: #ffd27a; }
 .starcard .fact.gold { border-color: rgba(255, 210, 122, 0.5); }
-.starcard .stargift { width: 100%; margin-top: 12px; }
+/* the star's gift: one line, the reward in a pill at its end */
+.starcard .stargift { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 12px; padding: 11px 14px; font-size: 15px; letter-spacing: 0.02em; }
+.starcard .stargift b { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.starcard .stargift span { flex: none; padding: 3px 9px; border-radius: 999px; background: rgba(4, 18, 31, 0.16); font-size: 12.5px; font-weight: 800; }
+/* the relics two to a row, the trials three: small tiles */
+.relgrid, .trigrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trigrid { grid-template-columns: repeat(3, 1fr); }
+.relgrid .pstage, .trigrid .pstage { min-width: 0; margin-top: 0; padding: 7px 8px; gap: 7px; }
+.relgrid .pstage div, .trigrid .pstage div { min-width: 0; }
+.relgrid .pstage i, .trigrid .pstage i { width: 22px; height: 22px; font-size: 11px; }
+.relgrid .pstage b, .trigrid .pstage b { font-size: 12.5px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.relgrid .pstage small, .trigrid .pstage small { font-size: 11px; }
+.trigrid .pstage { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 4px; text-align: center; }
+.starcard .pc-sec { margin-top: 10px; }
 .relicnote small { color: #9ff0ff; }
 .pstage.locked small { color: #9fb3d4; }
 
@@ -1499,7 +1512,7 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .starline.open:hover { transform: translateY(-1px); }
 .starline.light { border-color: rgba(255, 255, 255, 0.7); }
 .starline.shadow { border-color: rgba(255, 42, 72, 0.6); box-shadow: 0 0 18px rgba(255, 42, 72, 0.18); }
-.starcard .starin { width: 100%; margin-top: 12px; }
+.starcard .starin { width: 100%; margin-top: 10px; padding: 11px 14px; font-size: 16px; letter-spacing: 0.06em; }
 .starcard.inside { background: linear-gradient(160deg, rgba(159, 232, 255, 0.16), rgba(8, 10, 30, 0.7) 50%); }
 .starcard .sbrief { min-height: 3.2em; }
 .pstage.trialrow.sel { border-color: rgba(159, 232, 255, 0.9); box-shadow: 0 0 14px rgba(159, 232, 255, 0.25); }
