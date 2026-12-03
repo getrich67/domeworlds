@@ -201,6 +201,15 @@ export class Mission {
     const P = lastingPower(app.save, heroId);
     this.base = P.base;
     this.mastery = P.mastery;
+    // a stage lost before, in a row: the light returns stronger, +10% health and +8% power for each
+    // fall, up to three (main.js counts them; a win ends it)
+    this.fallen = (!this.def.mode && !opts.asc && (app.save.fallen || {})[id]) || 0;
+    if (this.fallen) {
+      this.base.maxHp *= 1 + 0.1 * this.fallen;
+      this.base.dmg *= 1 + 0.08 * this.fallen;
+      const n = this.fallen;
+      setTimeout(() => app.ui.toast(`<b>Your light returns stronger:</b> +${n * 10}% health, +${n * 8}% power, for falling here ${n === 1 ? 'once' : n === 2 ? 'twice' : 'three times'}`, 4), 1600);
+    }
     // an ascended form burns brighter: +10% power in its special stage
     if (this.def.form) this.base.dmg *= 1.1;
     // (a moon that races: the hero is quicker in it too)

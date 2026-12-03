@@ -25,6 +25,7 @@ const fresh = () => ({
   newsSeen: 0, // the last What's new shown (NEWS n)
   asc: {}, // Ascension: the highest level won on each stage
   align: {}, // Inside the Star: the road chosen in each star's last trial ({ a: 'light' or 'shadow', at })
+  fallen: {}, // stages lost in a row ({ id: 1 to 3 }): the next try is stronger; a win clears it
   // daily quests: the day they were given, the three (id, progress, done; a hero or world when the
   // quest names one), the all-three bonus paid, the day of the last swap, the day they were seen
   quests: { day: '', list: [], all: false, swap: '', seen: '' },
@@ -148,6 +149,11 @@ export function sanitize(d) {
     for (const [k, v] of Object.entries(d.asc)) if (MISSIONS[k] && !MISSIONS[k].mode) f.asc[k] = int(v, 0, ASC_MAX);
   }
   // Inside the Star: the road chosen in each star's last trial (light or shadow), and when
+  // stages lost in a row: 1 to 3, known stages only
+  f.fallen = {};
+  if (d.fallen && typeof d.fallen === 'object' && !Array.isArray(d.fallen)) {
+    for (const [id, n] of Object.entries(d.fallen)) if (MISSIONS[id]) f.fallen[id] = int(n, 1, 3);
+  }
   f.align = {};
   if (d.align && typeof d.align === 'object' && !Array.isArray(d.align)) {
     for (const [w, v] of Object.entries(d.align)) {
