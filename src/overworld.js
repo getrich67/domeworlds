@@ -637,8 +637,8 @@ function wormholeMaterial(len) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
     uniforms: { uTime: { value: 0 }, uLen: { value: len } },
-    vertexShader: 'varying vec2 vUv; varying float vF; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vec3 n = normalize(mat3(modelMatrix) * normal); vec3 v = normalize(cameraPosition - wp.xyz); vF = 1.0 - abs(dot(n, v)); gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: `uniform float uTime; uniform float uLen; varying vec2 vUv; varying float vF;
+    vertexShader: 'varying vec2 vUv; varying float vF; varying float vD; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vec3 n = normalize(mat3(modelMatrix) * normal); vec3 v = normalize(cameraPosition - wp.xyz); vF = 1.0 - abs(dot(n, v)); vD = distance(cameraPosition, wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
+    fragmentShader: `uniform float uTime; uniform float uLen; varying vec2 vUv; varying float vF; varying float vD;
       void main(){
         float s = vUv.x * uLen, sw = vUv.y * 6.2831853;
         float st = fract(s * 0.12 - uTime * 0.7 + sin(sw * 3.0 + s * 0.05) * 0.06);
@@ -647,7 +647,10 @@ function wormholeMaterial(len) {
         vec3 c = mix(vec3(1.0, 0.18, 0.08), vec3(1.0, 0.62, 0.25), band);
         // (about half as bright as it was: seen along its length its layers added up to a white glare
         // that hid Saturn and Orion)
-        gl_FragColor = vec4(c * (0.5 + band * 1.2 + rim * 0.6), 0.04 + band * 0.3 + rim * 0.3);
+        // from far out (past the view of every dome) its glow fades to a thread: a tube a few pixels
+        // wide kept its full glow there, and the bloom made it a bright smear across our universe
+        float far = mix(1.0, 0.22, smoothstep(300.0, 1200.0, vD));
+        gl_FragColor = vec4(c * (0.5 + band * 1.2 + rim * 0.6) * far, (0.04 + band * 0.3 + rim * 0.3) * far);
       }`,
   });
 }
