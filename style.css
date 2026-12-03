@@ -294,8 +294,10 @@ body.portal #owHome, body.portal #owSave, body.portal #owBoards, body.portal .bt
 .wlabel.ghost b { font-size: 10px; text-shadow: 0 1px 4px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
 .wlabel.ghost::after { display: none; }
 .wlabel.side::after { left: auto; right: 100%; top: 50%; width: 16px; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.5)); }
-.sheet { pointer-events: auto; position: absolute; left: 0; right: 0; bottom: 0; max-height: 64%; overflow: auto; background: var(--panel); border-top: 1px solid rgba(111, 231, 255, 0.3); border-radius: 22px 22px 0 0; padding: 16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px); box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5); animation: sheet 0.3s ease-out; }
-@keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+.sheet { pointer-events: auto; position: absolute; left: 0; right: 0; bottom: 0; max-height: 64%; overflow: auto; background: var(--panel); border-top: 1px solid rgba(111, 231, 255, 0.3); border-radius: 22px 22px 0 0; padding: 16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px); box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5); animation: sheet 0.2s ease-out; }
+/* (a card fades in: it slid up 40px, and the slide's last fractions of a pixel snapped at the end,
+   so its icons seemed to jump half a pixel) */
+@keyframes sheet { from { opacity: 0; } }
 @media (min-aspect-ratio: 1/1) { .sheet { left: auto; top: calc(var(--safe-t) + 64px); bottom: auto; right: calc(var(--safe-r) + 16px); width: 380px; max-height: calc(100% - var(--safe-t) - var(--safe-b) - 84px); border-radius: 22px; border: 1px solid rgba(111, 231, 255, 0.3); } }
 .sheet-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .sheet-head h3 { font-size: 22px; letter-spacing: 0.12em; font-weight: 900; }
@@ -1595,7 +1597,7 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .fact.dome span { font-style: italic; }
 
 /* the layers of the great map: 3D the lower dome, 4D the astral sea, 5D beyond the barrier */
-.lchip { display: inline-block; margin: 0 0 6px; padding: 3px 11px 3px 12px; border-radius: 999px; border: 1px solid; font-family: inherit; font-size: 10.5px; font-weight: 800; line-height: 1.6; letter-spacing: 0.2em; text-transform: uppercase; white-space: nowrap; color: var(--lc); background: var(--lb); border-color: var(--lr); text-shadow: none; }
+.lchip { display: inline-block; margin: 0 0 6px; padding: 3px 11px 3px 12px; border-radius: 999px; border: 1px solid; font-family: inherit; font-size: 10.5px; font-weight: 800; line-height: 16px; /* (whole pixels: 24px tall, so a folded card centres its buttons on a pixel) */ letter-spacing: 0.2em; text-transform: uppercase; white-space: nowrap; color: var(--lc); background: var(--lb); border-color: var(--lr); text-shadow: none; }
 .lchip.l3 { --lc: #ffab80; --lb: rgba(255, 106, 58, 0.13); --lr: rgba(255, 122, 74, 0.5); }
 .lchip.l4 { --lc: #d6c0ff; --lb: rgba(154, 123, 255, 0.15); --lr: rgba(201, 168, 255, 0.5); }
 .lchip.l5 { --lc: #ffe7a0; --lb: rgba(255, 210, 122, 0.13); --lr: rgba(255, 231, 160, 0.55); }
@@ -1714,7 +1716,7 @@ details.about > :last-child { margin-bottom: 10px; }
 .li-card.beside { bottom: auto; transform: none; }
 .li-card.beside::after { content: ''; position: absolute; right: -8px; top: calc(var(--ay, 40px) - 8px); width: 14px; height: 14px; background: rgb(14, 21, 46); border-top: 1px solid var(--lr); border-right: 1px solid var(--lr); transform: rotate(45deg); }
 /* (#ui button resets every button's font and colour: the layer pill takes its own back) */
-#ui button.lchip { font-size: 10.5px; font-weight: 800; line-height: 1.6; letter-spacing: 0.2em; color: var(--lc); }
+#ui button.lchip { font-size: 10.5px; font-weight: 800; line-height: 16px; letter-spacing: 0.2em; color: var(--lc); }
 #ui button.lchip { display: inline-flex; align-items: center; gap: 7px; }
 .lchip-i { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0.9; }
 .lchip-i .dot { fill: currentColor; stroke: none; }
