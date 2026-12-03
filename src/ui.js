@@ -66,7 +66,7 @@ const press = (el, fn) => {
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // the heroes' battle clips (media/heroes/<id>.mp4 and .jpg): raise this when they are recorded again
-const CLIP_V = 4;
+const CLIP_V = 5;
 // a text field the player types into: its keys stay in it (the game's own keys, such as P to pause
 // or Q and E to turn the map, do not fire while typing) and Enter sends it. (A key handler must not
 // return false: that tells the browser to drop the key, and nothing could be typed.)
