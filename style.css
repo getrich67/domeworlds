@@ -904,7 +904,8 @@ body.scan .scanfx { display: block; }
     position: sticky; bottom: -14px; z-index: 2; margin: 12px -14px -14px; padding: 14px 14px 12px;
     background: linear-gradient(rgba(9, 14, 34, 0), rgba(9, 14, 34, 0.97) 24%);
   }
-  .modal > .panel > .btns:last-child .btn { flex: 1; }
+  /* (compact, on one line: "How power works" broke in two and made the row twice as tall) */
+  #ui .modal > .panel > .btns:last-child .btn { flex: 1; padding: 11px 10px; font-size: 14px; white-space: nowrap; }
 }
 /* while any panel is open, the battle buttons step aside */
 #ui:has(> .modal:not(.hidden)) .dashbtn, #ui:has(> .modal:not(.hidden)) .jumpbtn, #ui:has(> .modal:not(.hidden)) .ult, #ui:has(> .modal:not(.hidden)) .ultcue, #ui:has(> .modal:not(.hidden)) .ultglow, #ui:has(> .modal:not(.hidden)) .lowhp { visibility: hidden; }
