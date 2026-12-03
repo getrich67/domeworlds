@@ -2092,16 +2092,27 @@ export function makeBeacon() {
 // Arena: ground, light wall, sacred-geometry sigil, sky and themed decor.
 // ---------------------------------------------------------------------------
 // the ground's shape and colours: the same each time for a world's theme, so shaped once per visit
-// and copied after (18 to 49 ms a battle on a desktop)
+// and copied after (18 to 49 ms a battle on a desktop); shaped ahead in slices too (preArena)
 const groundGeos = new Map();
-function shapeGround(th, R, size) {
-  const geo = new THREE.PlaneGeometry(size, size, 120, 120);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const cols = new Float32Array(pos.count * 3);
+function shapeJob(th, R, size) {
+  let J = groundGeos.get(th);
+  if (!J || J.size !== size) {
+    if (groundGeos.size >= 8) groundGeos.clear(); // (a few worlds kept, not every one ever played)
+    const geo = new THREE.PlaneGeometry(size, size, 120, 120);
+    geo.rotateX(-Math.PI / 2);
+    J = { size, R, geo, cols: new Float32Array(geo.attributes.position.count * 3), i: 0, done: false, busy: false };
+    groundGeos.set(th, J);
+  }
+  return J;
+}
+// shape vertices until the ground is done or the time is up
+function shapeGround(th, J, until) {
+  const R = J.R, geo = J.geo, pos = geo.attributes.position, cols = J.cols;
   const c1 = new THREE.Color(th.ground[0]), c2 = new THREE.Color(th.ground[1]), c = new THREE.Color();
   const dusk = new THREE.Color(th.fog);
-  for (let i = 0; i < pos.count; i++) {
+  for (; J.i < pos.count; J.i++) {
+    const i = J.i;
+    if ((i & 255) === 0 && i && performance.now() > until) return;
     const x = pos.getX(i), z = pos.getZ(i);
     const n = fbm(x * 0.05 + 100, z * 0.05 + 100, 4);
     const fine = fbm(x * 0.35 + 7, z * 0.35 + 3, 2);
@@ -2122,19 +2133,33 @@ function shapeGround(th, R, size) {
     cols[i * 3 + 1] = c.g;
     cols[i * 3 + 2] = c.b;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  geo.computeVertexNormals();
-  return geo;
+  if (!J.done) {
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    J.done = true;
+  }
+}
+// ahead of a battle (a stage chosen on the map, the next stage on the results screen): its ground
+// shaped and painted a few milliseconds at a time, so the battle finds them ready
+export function preArena(th, R) {
+  if (!th) return;
+  preGround(th.decor);
+  const J = shapeJob(th, R, R * 2 + 110);
+  if (J.done || J.busy) return;
+  J.busy = true;
+  const step = () => {
+    if (!J.done) shapeGround(th, J, performance.now() + 4);
+    if (J.done) J.busy = false;
+    else setTimeout(step, 30);
+  };
+  setTimeout(step, 0);
 }
 export function buildArena(scene, th, R, avoid = []) {
   const animated = [];
   const size = R * 2 + 110;
-  let gk = groundGeos.get(th);
-  if (!gk || gk.size !== size) {
-    if (groundGeos.size >= 8) groundGeos.clear(); // (a few worlds kept, not every one ever played)
-    groundGeos.set(th, (gk = { size, geo: shapeGround(th, R, size) }));
-  }
-  const geo = gk.geo.clone();
+  const J = shapeJob(th, R, size);
+  if (!J.done) shapeGround(th, J, Infinity);
+  const geo = J.geo.clone();
   // fine surface detail: a tiling texture painted once at load (no per-frame cost)
   const detail = groundDetail(th.decor);
   detail.repeat.set(size / 8, size / 8);

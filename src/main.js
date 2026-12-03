@@ -4,8 +4,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Mission } from './mission.js';
-import { setGroundAniso, preGround } from './models.js';
+import { Mission, preFoes, ARENA_R } from './mission.js';
+import { setGroundAniso, preArena } from './models.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -461,8 +461,7 @@ class App {
       // battle starts without that pause
       if (this.selMission !== this._preSel) {
         this._preSel = this.selMission;
-        const d = MISSIONS[this.selMission], th = d && THEMES[d.theme];
-        if (th) preGround(th.decor);
+        this.prepStage(this.selMission);
       }
       // two minutes on the maps this visit without starting a battle (counted: a player may be lost)
       if (!this.playedVisit) {
@@ -599,6 +598,16 @@ class App {
   }
 
   // ------------------------------------------------------------ flow
+  // a stage's ground (shape and painted detail) and its foes' shapes made ahead, a few milliseconds at
+  // a time, so its battle starts without the pause of making them (about 1.5 s on a phone the first
+  // time a world is played in a visit)
+  prepStage(id) {
+    const d = MISSIONS[id], th = d && THEMES[d.theme];
+    if (!th) return;
+    preArena(th, ARENA_R);
+    preFoes(d.world);
+  }
+
   startMission(id, opts = {}) {
     document.getElementById('keepNote')?.classList.remove('on');
     this.sfx.preloadVoices();
@@ -1025,7 +1034,11 @@ class App {
         this.selAsc = { ...(this.selAsc || {}), [r.id]: r.asc + 1 };
         this.startMission(r.id);
       } });
-    } else if (r.won && next) actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
+    } else if (r.won && next) {
+      actions.push({ label: 'Next: ' + MISSIONS[next].name, primary: true, fn: () => this.startMission(next) });
+      // (made ready while the results are read, so "Next" starts at once)
+      this.prepStage(next);
+    }
     if (!daily && !endless) {
       if (r.won && !M.mode) actions.push({ label: '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
       // (a star's trial goes back into the star)

@@ -28,11 +28,39 @@ export const ARENA_R = 38;
 // every kind of foe's shape, built once per visit: all 33 were built afresh at the start of every
 // battle (60 to 95 ms on a desktop, a good part of the pause before it); nothing changes them after
 const ENEMY_GEOS = new Map();
+const foeMakers = (world) => ({
+  scaleling: () => Models.scalelingGeo(), drone: () => Models.droneGeo(), brute: () => Models.bruteGeo(),
+  spitter: () => Models.spitterGeo(), exploder: () => Models.exploderGeo(), guard: () => Models.guardGeo(),
+  splitter: () => Models.splitterGeo(), splitling: () => Models.splitterGeo(true), swarmer: () => Models.swarmerGeo(),
+  flamer: () => Models.flamerGeo(),
+  flare: () => Lum.flareGeo(),
+  mantling: () => Mars.mantlingGeo(), stalker: () => Mars.stalkerGeo(), burrower: () => Mars.burrowerGeo(), hivewing: () => Mars.hivewingGeo(), vent: () => Mars.ventGeo(),
+  walker: () => Moon.walkerGeo(), relay: () => Moon.relayGeo(), creeper: () => creeperGeo(world),
+  corsair: () => Venus.corsairGeo(), warden: () => Venus.wardenGeo(),
+  shade: () => Maldek.shadeGeo(), binder: () => Maldek.binderGeo(),
+  hunter: () => Orion.hunterGeo(), hound: () => Orion.houndGeo(), anchor: () => Orion.anchorGeo(),
+  wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
+  cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
+  vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
+});
+// (the creeper takes its world's look)
+const foeKey = (k, world) => (k === 'creeper' ? 'creeper:' + world : k);
 const enemyGeo = (key, make) => {
   let g = ENEMY_GEOS.get(key);
   if (!g) ENEMY_GEOS.set(key, (g = make()));
   return g;
 };
+// ahead of a battle: the foes' shapes built one kind at a time, a few milliseconds each
+export function preFoes(world) {
+  const M = foeMakers(world), todo = Object.keys(M).filter((k) => !ENEMY_GEOS.has(foeKey(k, world)));
+  const step = () => {
+    const k = todo.shift();
+    if (!k) return;
+    enemyGeo(foeKey(k, world), M[k]);
+    setTimeout(step, 40);
+  };
+  setTimeout(step, 0);
+}
 const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6, engine: 1.5, magister: 1.5 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const ROSE_R = 7, ROSE_TIME = 4; // Vesper's Rose of Venus: its reach and how long it burns
@@ -338,24 +366,8 @@ export class Mission {
     }
 
     this.etypes = {};
-    const makers = {
-      scaleling: () => Models.scalelingGeo(), drone: () => Models.droneGeo(), brute: () => Models.bruteGeo(),
-      spitter: () => Models.spitterGeo(), exploder: () => Models.exploderGeo(), guard: () => Models.guardGeo(),
-      splitter: () => Models.splitterGeo(), splitling: () => Models.splitterGeo(true), swarmer: () => Models.swarmerGeo(),
-      flamer: () => Models.flamerGeo(),
-      flare: () => Lum.flareGeo(),
-      mantling: () => Mars.mantlingGeo(), stalker: () => Mars.stalkerGeo(), burrower: () => Mars.burrowerGeo(), hivewing: () => Mars.hivewingGeo(), vent: () => Mars.ventGeo(),
-      walker: () => Moon.walkerGeo(), relay: () => Moon.relayGeo(), creeper: () => creeperGeo(this.def.world),
-      corsair: () => Venus.corsairGeo(), warden: () => Venus.wardenGeo(),
-      shade: () => Maldek.shadeGeo(), binder: () => Maldek.binderGeo(),
-      hunter: () => Orion.hunterGeo(), hound: () => Orion.houndGeo(), anchor: () => Orion.anchorGeo(),
-      wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
-      cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
-      vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
-    };
-    const geos = {};
-    // (the creeper takes its world's look)
-    for (const k in makers) geos[k] = enemyGeo(k === 'creeper' ? 'creeper:' + this.def.world : k, makers[k]);
+    const makers = foeMakers(this.def.world), geos = {};
+    for (const k in makers) geos[k] = enemyGeo(foeKey(k, this.def.world), makers[k]);
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {

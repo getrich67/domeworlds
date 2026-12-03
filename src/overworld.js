@@ -1546,7 +1546,31 @@ export class Overworld {
       g.add(wg);
       this.buildDomeWorlds(D, wg, this.outer.length, g);
       // (nothing in them moves: their rock, landmarks and halos merged per look, so a far dome seen
-      // close, as the Crimson Reach is from Nibiru on a tall phone screen, is a few draws, not 34)
+      // close, as the Crimson Reach is from Nibiru on a tall phone screen, is a few draws, not 34.
+      // Their land and its decor came as levels of detail, a near look and a far one; the worlds
+      // of a dome too far to see rest already (farDetail), so the near look is kept, flattened into
+      // the group, and merged with the rest)
+      for (const o of [...wg.children]) {
+        if (!o.isLOD) continue;
+        const near = o.levels[0].object;
+        o.updateMatrix();
+        near.updateMatrix();
+        const m = o.matrix.clone().multiply(near.matrix);
+        const parts = near.isMesh ? [near] : [...near.children];
+        if (!near.isMesh) for (const c of parts) c.updateMatrix();
+        for (const c of parts) {
+          (near.isMesh ? m.clone() : m.clone().multiply(c.matrix)).decompose(c.position, c.quaternion, c.scale);
+          wg.add(c);
+        }
+        wg.remove(o);
+      }
+      // (their rock, landmarks and decor differ only in roughness, which cannot be told apart from
+      // outside the dome: one flat rock look, so they merge into one draw)
+      const flat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
+      for (const c of wg.children) {
+        const m = c.material;
+        if (c.isMesh && m && m.isMeshStandardMaterial && m.vertexColors && m.flatShading && !m.transparent && !m.metalness && !m.onBeforeCompile.toString().includes('sh.')) c.material = flat;
+      }
       bakeStatic(wg);
       g.lookAt(0, D.pos.y, 0);
       sc.add(g);
@@ -1569,9 +1593,11 @@ export class Overworld {
     const iron = new THREE.MeshStandardMaterial({ color: 0x2a1214, roughness: 0.45, metalness: 0.6, emissive: 0x1a0404 });
     mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.42, 10, 72), iron));
     mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.15, 0.1, 6, 72), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
+    const spikeMat = new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(0xff3a1a).multiplyScalar(0.28) });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU, long = i % 2 === 0, d = 4.4 + (long ? 1.3 : 0.8);
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, long ? 2.2 : 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(0xff3a1a).multiplyScalar(long ? 0.35 : 0.2) }));
+      // (long and short spikes one red-hot iron: one draw)
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, long ? 2.2 : 1.2, 5), spikeMat);
       sp.position.set(Math.cos(a) * d, Math.sin(a) * d, 0);
       sp.rotation.z = a - Math.PI / 2;
       mouth.add(sp);
@@ -1658,7 +1684,23 @@ export class Overworld {
       fun.geometry.rotateX(Math.PI / 2);
       fun.position.copy(gc).addScaledVector(out, 0.9);
       fun.lookAt(gc.clone().addScaledVector(out, -5));
-      wg.add(fun);
+      // (drawn with the tube: the same material, one draw)
+      fun.updateMatrix();
+      const tubeMesh = wg.children[0];
+      {
+        const A = tubeMesh.geometry, B = fun.geometry.applyMatrix4(fun.matrix), both = new THREE.BufferGeometry();
+        for (const k of ['position', 'normal', 'uv']) {
+          const x = A.attributes[k].array, y = B.attributes[k].array, arr = new Float32Array(x.length + y.length);
+          arr.set(x);
+          arr.set(y, x.length);
+          both.setAttribute(k, new THREE.BufferAttribute(arr, A.attributes[k].itemSize));
+        }
+        const ia = A.index.array, ib = B.index.array, n = A.attributes.position.count, idx = new Uint32Array(ia.length + ib.length);
+        idx.set(ia);
+        for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + n;
+        both.setIndex(new THREE.BufferAttribute(idx, 1));
+        tubeMesh.geometry = both;
+      }
       // rings of light gliding along it toward the mouth (growing in at each end)
       const ringMat = new THREE.MeshBasicMaterial({ color: glow(0xff6a3a, 2.2), fog: false });
       this.wormRings = [];
@@ -1750,13 +1792,13 @@ export class Overworld {
         const curve = new THREE.CatmullRomCurve3([g0, dir.clone().multiplyScalar(R), dir.clone().multiplyScalar(R - 1.2), land.clone().setY(land.y + 0.9), land], false, 'centripetal');
         const mat = wormholeMaterial(curve.getLength() * 4);
         door.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.5, 12, false), mat));
-        const lights = [], lightMat = new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff8a40, 1.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        for (let i = 0; i < 2; i++) {
-          const s = new THREE.Sprite(lightMat);
-          s.scale.setScalar(0.55);
-          door.add(s);
-          lights.push({ s, k: i / 2 });
-        }
+        // (its two travelling lights: one set of points, one draw)
+        const lights = [{ k: 0 }, { k: 0.5 }];
+        const lightGeo = new THREE.BufferGeometry();
+        lightGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+        const lightPts = new THREE.Points(lightGeo, new THREE.PointsMaterial({ map: softGlowTexture(), color: glow(0xff8a40, 1.3), size: 0.55, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+        lightPts.frustumCulled = false;
+        door.add(lightPts);
         // the well where it lands: two red rings, breathing, and a glow (the two rings one mesh)
         const well = new THREE.Group();
         well.position.copy(land);
@@ -1770,7 +1812,7 @@ export class Overworld {
         well.add(wg2);
         door.add(well);
         sc.add(door);
-        this.nibDoor = { g: door, isl: nib, mat, curve, lights, rings };
+        this.nibDoor = { g: door, isl: nib, mat, curve, lights, lightPts, rings };
       }
       this.universeObjs.push(wg);
     }
@@ -1924,10 +1966,13 @@ export class Overworld {
       D.g.visible = D.isl.g.visible && D.isl.shield.visible;
       D.isl.g.getWorldPosition(D.g.position);
       D.mat.uniforms.uTime.value = t;
-      for (const L of D.lights) {
+      const LP = D.lightPts.geometry.attributes.position;
+      for (const [i, L] of D.lights.entries()) {
         L.k = (L.k + dt * 0.25) % 1;
-        D.curve.getPoint(L.k, L.s.position);
+        D.curve.getPoint(L.k, v);
+        LP.setXYZ(i, v.x, v.y, v.z);
       }
+      LP.needsUpdate = true;
       const s = 1 + 0.12 * Math.sin(t * 3);
       for (const r of D.rings) r.scale.setScalar(s);
     }
