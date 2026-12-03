@@ -25,6 +25,14 @@ import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, 
 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
+// every kind of foe's shape, built once per visit: all 33 were built afresh at the start of every
+// battle (60 to 95 ms on a desktop, a good part of the pause before it); nothing changes them after
+const ENEMY_GEOS = new Map();
+const enemyGeo = (key, make) => {
+  let g = ENEMY_GEOS.get(key);
+  if (!g) ENEMY_GEOS.set(key, (g = make()));
+  return g;
+};
 const DUEL_TOUGH = { abductor: 2.2, mothership: 1.7, overseer: 1.6, broker: 1.6, engine: 1.5, magister: 1.5 };
 const UNDERTOW_R = 4.5; // how far Sera's Undertow reaches
 const ROSE_R = 7, ROSE_TIME = 4; // Vesper's Rose of Venus: its reach and how long it burns
@@ -330,21 +338,24 @@ export class Mission {
     }
 
     this.etypes = {};
-    const geos = {
-      scaleling: Models.scalelingGeo(), drone: Models.droneGeo(), brute: Models.bruteGeo(),
-      spitter: Models.spitterGeo(), exploder: Models.exploderGeo(), guard: Models.guardGeo(),
-      splitter: Models.splitterGeo(), splitling: Models.splitterGeo(true), swarmer: Models.swarmerGeo(),
-      flamer: Models.flamerGeo(),
-      flare: Lum.flareGeo(),
-      mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
-      walker: Moon.walkerGeo(), relay: Moon.relayGeo(), creeper: creeperGeo(this.def.world),
-      corsair: Venus.corsairGeo(), warden: Venus.wardenGeo(),
-      shade: Maldek.shadeGeo(), binder: Maldek.binderGeo(),
-      hunter: Orion.hunterGeo(), hound: Orion.houndGeo(), anchor: Orion.anchorGeo(),
-      wraith: Astral.wraithGeo(), umbra: Astral.umbraGeo(),
-      cwisp: MarsSky.cwispGeo(), grunner: MarsSky.grunnerGeo(), dusker: MarsSky.duskerGeo(),
-      vmoth: VenusSky.vmothGeo(), cinder: MaldekSky.cinderGeo(),
+    const makers = {
+      scaleling: () => Models.scalelingGeo(), drone: () => Models.droneGeo(), brute: () => Models.bruteGeo(),
+      spitter: () => Models.spitterGeo(), exploder: () => Models.exploderGeo(), guard: () => Models.guardGeo(),
+      splitter: () => Models.splitterGeo(), splitling: () => Models.splitterGeo(true), swarmer: () => Models.swarmerGeo(),
+      flamer: () => Models.flamerGeo(),
+      flare: () => Lum.flareGeo(),
+      mantling: () => Mars.mantlingGeo(), stalker: () => Mars.stalkerGeo(), burrower: () => Mars.burrowerGeo(), hivewing: () => Mars.hivewingGeo(), vent: () => Mars.ventGeo(),
+      walker: () => Moon.walkerGeo(), relay: () => Moon.relayGeo(), creeper: () => creeperGeo(this.def.world),
+      corsair: () => Venus.corsairGeo(), warden: () => Venus.wardenGeo(),
+      shade: () => Maldek.shadeGeo(), binder: () => Maldek.binderGeo(),
+      hunter: () => Orion.hunterGeo(), hound: () => Orion.houndGeo(), anchor: () => Orion.anchorGeo(),
+      wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
+      cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
+      vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
     };
+    const geos = {};
+    // (the creeper takes its world's look)
+    for (const k in makers) geos[k] = enemyGeo(k === 'creeper' ? 'creeper:' + this.def.world : k, makers[k]);
     // default tint per kind (multiplied with the vertex colours)
     this.tints = this.theme.silver ? {} : { swarmer: [1.25, 1.3, 0.7], ...(this.theme.tints || {}) };
     for (const k in geos) {
