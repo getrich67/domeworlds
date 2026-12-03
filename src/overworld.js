@@ -1641,6 +1641,7 @@ export class Overworld {
       const len = this.rift.getLength();
       this.wormMat = wormholeMaterial(len);
       const wg = new THREE.Group();
+      this.wormGroup = wg;
       // (240 x 12 segments, not 600 x 22: the same tube at any distance the map shows it, a fifth of
       // the triangles; phones warmed on the map)
       wg.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 240, 0.8, 12, false), this.wormMat));
@@ -1788,6 +1789,11 @@ export class Overworld {
     // between the domes do: the same light path, sparks and glow (its own rings and lights are
     // specks from there); close in, its rings and lights take over again
     this.riftPath = makeLightPath(this.rift, { core: false, color: 0xff6a3a, alpha: 0.8, width: 0.5, halo: 2.2, comets: 2, spark: 4, speed: 34, anchors: false, segments: 80 });
+    // (and the same flowing tube under it as those roads have, in place of the wormhole's own,
+    // which even dimmed outshone a whole road some 25 times over)
+    const farMat = bridgeMat(0xff6a3a, 0.5);
+    this.bridgeMats.push(farMat);
+    this.riftPath.group.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 160, 0.5, 6, false), farMat));
     sc.add(this.riftPath.group);
     // solar flash wave
     this.flashRing = new THREE.Mesh(
@@ -1922,6 +1928,7 @@ export class Overworld {
     }
     const riftFar = cp.distanceTo(this.rift.getPoint(0.5, v)) > 450;
     this.riftPath.group.visible = showFar && riftFar;
+    this.wormGroup.visible = showFar && !riftFar;
     if (riftFar) this.riftPath.update(t);
     for (const [i, L] of this.riftLights.entries()) {
       L.s.visible = showFar && !riftFar;
