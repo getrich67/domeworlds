@@ -1751,6 +1751,7 @@ export class WorldMap {
 
   // ---------------------------------------------------------------- input
   down(e) {
+    this.app.ui.hoverTip(null);
     // a new gesture starts clean: fingers lifted in another view never reached this one
     if (e.isPrimary) this.pointers.clear();
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey });
@@ -1758,9 +1759,37 @@ export class WorldMap {
     this.lastPanT = performance.now();
   }
 
+  // what a mouse over the map points at: a name to show by the pointer (null: nothing to click)
+  hoverAt(x, y) {
+    if (this.launching || this.heartDive || this.starDive) return null;
+    const rect = this.app.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera((this._hv || (this._hv = new THREE.Vector2())).set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
+    if (this.solCore && this.raycaster.intersectObject(this.solCore, false)[0]) return 'Sol · dive into its heart';
+    const ray = this.raycaster.ray;
+    if (this.inside) {
+      const i = this.inside.nodes.findIndex((N, k) => ray.distanceToPoint(this.inside.spot(k)) < 6);
+      const T = i >= 0 && this.starInfo().trials[i];
+      return T ? (T.name || 'A trial') + ' · see the trial' : null;
+    }
+    if (this.link && ray.distanceToPoint(this.link.pos) < 16) return `The star of ${this.w.name} · look inside`;
+    const rel = this.link && this.link.entries.find((q) => ray.distanceToPoint(q.c) < 10);
+    if (rel) return rel.kind === 'stage' ? `${rel.name} · see the stage` : rel.kind === 'sleep' ? `${rel.name} · asleep for now` : `${rel.name} · see the place`;
+    const hit = this._hh || (this._hh = new THREE.Vector3());
+    if (!ray.intersectPlane(this._ground, hit)) return null;
+    const hs = (this.hidden || []).find((s) => s.found && s.marker && Math.hypot(hit.x - s.x, hit.z - s.z) < 14);
+    if (hs) return `${hs.H.name} · open`;
+    const pin = this.pins.find((q) => Math.hypot(hit.x - q.p.x, hit.z - q.p.z) < 16);
+    if (pin) return `${MISSIONS[pin.mid].name} · see the stage`;
+    return null;
+  }
+
   move(e) {
     const p = this.pointers.get(e.pointerId);
-    if (!p) return;
+    if (!p) {
+      // a mouse moving with no button down: a pointer and a name over what can be clicked
+      if (e.pointerType === 'mouse') this.app.ui.hoverTip(this.hoverAt(e.clientX, e.clientY), e.clientX, e.clientY);
+      return;
+    }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()];
@@ -2118,6 +2147,7 @@ export class WorldMap {
   }
 
   dispose() {
+    this.app.ui.hoverTip(null);
     if (this.fog && this.fog.unsaved) this.saveFog();
     for (const L of this.labels) L.el.remove();
     this.scene.traverse((o) => {

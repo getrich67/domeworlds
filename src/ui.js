@@ -687,6 +687,30 @@ export class UI {
 
   // an announcement: a small line near the top, out of the fight's way; big moments (a stage
   // opening, a boss arriving, the end) keep the large title across the screen
+  // With a mouse over the maps: the pointer becomes a hand over anything that can be clicked, and a
+  // small tip by it says what it is (text null: back to the arrow, no tip). Kept inside the window.
+  hoverTip(text, x = 0, y = 0) {
+    const cv = this.app.canvas;
+    let el = this.tipEl;
+    if (!el) {
+      el = this.tipEl = document.createElement('div');
+      el.className = 'hovertip';
+      document.body.appendChild(el);
+      cv.addEventListener('pointerleave', () => this.hoverTip(null));
+    }
+    if (!text || this.app.mode === 'mission') {
+      el.classList.remove('on');
+      if (cv.style.cursor) cv.style.cursor = '';
+      return;
+    }
+    if (el.textContent !== text) el.textContent = text;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const tx = x + 16 + w > innerWidth - 8 ? x - 12 - w : x + 16, ty = y + 18 + h > innerHeight - 8 ? y - 12 - h : y + 18;
+    el.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
+    el.classList.add('on');
+    cv.style.cursor = 'pointer';
+  }
+
   // A big name never runs past its box. These titles are filled with a gradient that only shows
   // inside the box, so a long word (Whispering, say) was simply cut off at its edge: it is set
   // smaller until it fits. (Measure before the show starts: the opening letter-spacing is wider.)

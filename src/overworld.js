@@ -3551,6 +3551,7 @@ export class Overworld {
       c.addEventListener('contextmenu', (e) => e.preventDefault());
     }
     this.onDown = (e) => {
+      this.app.ui.hoverTip(null);
       if (this.app.mode !== 'overworld' || this.inSource) return;
     // a new gesture starts clean: fingers lifted in another view never reached this one
       if (e.isPrimary) {
@@ -3615,6 +3616,13 @@ export class Overworld {
       }
       if (this.inside) {
         this.inner.move(e);
+        return;
+      }
+      // a mouse with no button down over the dome: a pointer and a name over what can be clicked
+      if (e.pointerType === 'mouse' && !down) {
+        const id = this.trip || this.flight ? null : this.pickAt(e.clientX, e.clientY);
+        const isl = id && id !== 'sol' ? this.island(id) : null;
+        this.app.ui.hoverTip(id === 'sol' ? 'Sol · the heart of the dome' : isl ? `${isl.w.name} · look closer` : null, e.clientX, e.clientY);
         return;
       }
       if (touches.has(e.pointerId) && touches.size >= 2) {
