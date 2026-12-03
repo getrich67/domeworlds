@@ -211,6 +211,66 @@
       "kind": "secret"
     },
     {
+      "id": "MR",
+      "name": "The Resin Fields",
+      "world": "mars",
+      "kind": "secret"
+    },
+    {
+      "id": "ML",
+      "name": "The Brood Pit",
+      "world": "mars",
+      "kind": "secret"
+    },
+    {
+      "id": "LR",
+      "name": "The Sleeping Hall",
+      "world": "moon",
+      "kind": "secret"
+    },
+    {
+      "id": "LL",
+      "name": "The Harvester’s Hangar",
+      "world": "moon",
+      "kind": "secret"
+    },
+    {
+      "id": "VR",
+      "name": "The Cages of Ishtar",
+      "world": "venus",
+      "kind": "secret"
+    },
+    {
+      "id": "VL",
+      "name": "The Gilded Vault",
+      "world": "venus",
+      "kind": "secret"
+    },
+    {
+      "id": "BR",
+      "name": "The Sleeping Ark",
+      "world": "maldek",
+      "kind": "secret"
+    },
+    {
+      "id": "BL",
+      "name": "The Mourning Deep",
+      "world": "maldek",
+      "kind": "secret"
+    },
+    {
+      "id": "OR",
+      "name": "The Prison Convoy",
+      "world": "orion",
+      "kind": "secret"
+    },
+    {
+      "id": "OL",
+      "name": "The Magister’s Court",
+      "world": "orion",
+      "kind": "secret"
+    },
+    {
       "id": "M1",
       "name": "The Face of Cydonia",
       "world": "mars",
@@ -501,6 +561,13 @@
       "title": "The Twin Watcher",
       "lineage": "Watcher of Mars’ sky",
       "legendary": true
+    },
+    {
+      "id": "selen",
+      "name": "Selen",
+      "title": "The Far-Side Keeper",
+      "lineage": "Daughter of the Moon",
+      "legendary": true
     }
   ],
   "weapons": 12,
@@ -533,6 +600,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-03T00:31:52.060Z",
-  "version": "011ab724de"
+  "updated": "2026-12-03T02:26:47.481Z",
+  "version": "adee5d95c4"
 }
