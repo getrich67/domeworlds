@@ -1493,6 +1493,47 @@ export class Overworld {
         wg.add(m);
         this.wormRings.push({ m, k: i / 16 });
       }
+      // the port: where the wormhole passes through our dome's glass, an iron ring set in it, red-hot
+      // inside, clamps bolted round it and small lights (it used to pass through the glass as if
+      // there were none; the user chose the port over a torn breach and a rippling seal)
+      const domeOut = (p) => Math.hypot(p.x, p.z) - 34 * Math.sqrt(Math.max(0, 1 - (p.y / (34 * 0.62)) ** 2)) + (p.y > 34 * 0.62 ? 1e3 : 0);
+      let hit = null;
+      for (let i = 1, prev = domeOut(this.rift.getPointAt(0)); i <= 2000 && !hit; i++) {
+        const p = this.rift.getPointAt(i / 2000), s = domeOut(p);
+        if (prev < 0 && s >= 0) hit = p;
+        prev = s;
+      }
+      if (hit) {
+        const N = new THREE.Vector3(hit.x / 34 ** 2, hit.y / (34 * 0.62) ** 2, hit.z / 34 ** 2).normalize();
+        const port = new THREE.Group();
+        port.position.copy(hit).addScaledVector(N, 0.05);
+        port.lookAt(hit.clone().addScaledVector(N, 1));
+        const iron = new THREE.MeshStandardMaterial({ color: 0x2a1a1c, roughness: 0.4, metalness: 0.75, emissive: 0x120404 });
+        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.28, 12, 48), iron));
+        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.07, 6, 48), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
+        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.08, 6, 64), iron));
+        const lamp = new THREE.MeshBasicMaterial({ color: glow(0xff8a4a, 2.6), fog: false });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU;
+          const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.95, 0.3), iron);
+          bolt.position.set(Math.cos(a) * 1.75, Math.sin(a) * 1.75, 0);
+          bolt.rotation.z = a + Math.PI / 2;
+          port.add(bolt);
+          const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), lamp);
+          l.position.set(Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0.05);
+          port.add(l);
+        }
+        // a red glow round the ring, breathing
+        this.portGlow = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { uTime: { value: 0 } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: 'uniform float uTime; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; float g = exp(-pow((r - 0.27) * 9.0, 2.0)) * (0.8 + 0.2 * sin(uTime * 3.0)); gl_FragColor = vec4(vec3(1.0, 0.4, 0.15) * g * 1.6, g * 0.7); }',
+        });
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), this.portGlow);
+        halo.position.z = -0.02;
+        port.add(halo);
+        wg.add(port);
+      }
       sc.add(wg);
       this.universeObjs.push(wg);
     }
@@ -1545,6 +1586,7 @@ export class Overworld {
     // the wormhole: its fire streams, its rings glide toward the mouth, its thread flickers
     if (this.wormMat) {
       this.wormMat.uniforms.uTime.value = t;
+      if (this.portGlow) this.portGlow.uniforms.uTime.value = t;
       this.wormCore.material.opacity = 0.7 + Math.random() * 0.3;
       for (const R of this.wormRings) {
         R.k = (R.k + dt * 0.03) % 1;
