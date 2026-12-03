@@ -1761,7 +1761,9 @@ export const WORLDS = [
     pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
     teaser: 'Crystal cities · an inner sun · forgotten races',
   },
-  { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [-7, 9.5, -24.5], seed: -33.2, r: 3.8, lore: 'The wandering world. The end of the road.' },
+  // (lower and further in than it was: at [-7, 9.5, -24.5] its shell and its seal stood out through
+  // the dome's glass)
+  { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [-6.04, 7.0, -21.15], seed: -33.2, r: 3.8, lore: 'The wandering world. The end of the road.' },
   // the hollow realm: five peoples live in the lower half of the globe, around Sol
   { id: 'crystal', under: true, name: 'Crystal Spires', color: 0x3a8aa8, land: 0x9ff0ff, pos: [16, -8, 0], r: 2.4,
     lore: 'Cities grown from living crystal, lit by Sol.', teaser: 'Singing towers · light-forges · the Crystal Folk' },
