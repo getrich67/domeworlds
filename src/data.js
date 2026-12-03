@@ -66,23 +66,23 @@ export const HEROES = {
     price: 400,
   },
   vael: {
-    id: 'vael', name: 'Vael', title: 'The Twin Watcher', lineage: 'Watcher of Marsâ€™ sky', color: '#9fd8ff',
-    desc: 'Born of Marsâ€™ two moons, Phobos and Deimos: a watcher who has kept the red worldâ€™s sky since before the hive woke. Two small moons circle Vael, and at a call they fall.',
+    id: 'vael', name: 'Vael', title: 'The Twin Watcher', lineage: 'Watcher of Mars’ sky', color: '#9fd8ff',
+    desc: 'Born of Mars’ two moons, Phobos and Deimos: a watcher who has kept the red world’s sky since before the hive woke. Two small moons circle Vael, and at a call they fall.',
     hp: 140, speed: 7.0, start: { halo: 1, wisp: 2 },
     tier: 'legend', trait: { id: 'twins', name: 'Twin Moons', text: 'Every 5 s the twin moons pulse round Vael: every foe close by is burnt and pushed back' },
     ult: 'moonfall', ultName: 'MOON<br>FALL', ultLabel: 'Moonfall',
-    unlock: { mission: 'MDE', text: 'Win the trials of Marsâ€™ sun and moons' },
+    unlock: { mission: 'MDE', text: 'Win the trials of Mars’ sun and moons' },
     price: 400,
   },
   // the hero of the Moon: freeing the Moon frees her
   selen: {
     id: 'selen', name: 'Selen', title: 'The Far-Side Keeper', lineage: 'Daughter of the Moon', color: '#ffd77a',
-    desc: 'The Moonâ€™s own keeper, who watched from the far side while the Greys built their bases. She bends the Moonâ€™s pull and throws its light; a mirror of moonlight guards her, and at her call Earthâ€™s shadow falls over the battle.',
+    desc: 'The Moon’s own keeper, who watched from the far side while the Greys built their bases. She bends the Moon’s pull and throws its light; a mirror of moonlight guards her, and at her call Earth’s shadow falls over the battle.',
     // (gravity and bolts: with the frost field the bot won only 13 of 21 Moon runs, short of the
     // boss each time it lost; with bolts, 12 of 12, close to Vesper)
     hp: 115, speed: 7.2, start: { gravity: 1, bolt: 1 },
     tier: 'legend', trait: { id: 'mirror', name: 'Mirror Ward', text: 'Every 8 s a moon mirror forms and turns the next hit back' },
-    ult: 'eclipse', ultName: 'EARTHâ€™S<br>SHADOW', ultLabel: 'Earthâ€™s Shadow',
+    ult: 'eclipse', ultName: 'EARTH’S<br>SHADOW', ultLabel: 'Earth’s Shadow',
     unlock: { mission: 'L3', text: 'Free the Moon' },
     price: 300,
   },
@@ -99,7 +99,7 @@ export const RUBY = {
   win: 1, // winning a stage again
   firstClear: 5, // winning a stage for the first time
   daily: 10, // the day's first win (a stage, or a Daily run of two minutes or more)
-  perfect: 5, // first â˜…â˜…â˜… on a stage
+  perfect: 5, // first ★★★ on a stage
   hard: 10, // first clear on Hard
   nightmare: 20, // first clear on Nightmare
   rushFirst: 15, // first Boss Rush won
@@ -118,14 +118,14 @@ export const ASTRAL = {
 };
 // how rubies are earned, as the game and the site tell it (the Store, the run report)
 export const RUBY_WAYS = [
-  ['â™¦ 1', 'every 3 minutes of battle, won or lost (up to 3 a run)'],
-  ['â™¦ 10', 'your first win of the day'],
-  ['â™¦ 5', 'the first win of each stage Â· +1 each win after'],
-  ['â™¦ 5 Â· 10 Â· 20', 'the first â˜…â˜…â˜…, the first Hard and the first Nightmare win of each stage'],
-  ['â™¦ 15', 'the first Boss Rush won Â· every 7th day of a Daily streak'],
-  ['â™¦ 10 + 1 blue', 'every stage of a world won: tap its star over the world map for its gift (once a world)'],
-  ['â™¦ ?', 'golden elites and bosses sometimes drop one Â· some goals pay them'],
-  ['â™¦ 1â€“3', 'the Astral Vault, when a falling star finds you (rare) Â· it also hides blue rubies'],
+  ['♦ 1', 'every 3 minutes of battle, won or lost (up to 3 a run)'],
+  ['♦ 10', 'your first win of the day'],
+  ['♦ 5', 'the first win of each stage · +1 each win after'],
+  ['♦ 5 · 10 · 20', 'the first ★★★, the first Hard and the first Nightmare win of each stage'],
+  ['♦ 15', 'the first Boss Rush won · every 7th day of a Daily streak'],
+  ['♦ 10 + 1 blue', 'every stage of a world won: tap its star over the world map for its gift (once a world)'],
+  ['♦ ?', 'golden elites and bosses sometimes drop one · some goals pay them'],
+  ['♦ 1–3', 'the Astral Vault, when a falling star finds you (rare) · it also hides blue rubies'],
 ];
 // Costumes: a new look (palette and a cinematic piece: wings, a crown of light, aurora
 // ribbons, orbiting embers), a glowing trail, and a small power. Bought with rubies, or won
@@ -178,9 +178,9 @@ export const GOALS = [
   // the journey
   G('stars9', 'Starlit', 'Earn 9 stars', 'stars', 9, { rubies: 5 }),
   G('earth', 'Earth Is Free', 'Win Atlantis Rising', 'mission', 1, { rubies: 10 }, { m: 'E3' }),
-  G('perfect1', 'Flawless', 'Earn â˜…â˜…â˜… on a stage', 'perfects', 1, { crystals: 150 }),
+  G('perfect1', 'Flawless', 'Earn ★★★ on a stage', 'perfects', 1, { crystals: 150 }),
   G('stars18', 'Constellation', 'Earn 18 stars', 'stars', 18, { rubies: 10 }),
-  G('perfect5', 'Polished', 'Earn â˜…â˜…â˜… on 5 stages', 'perfects', 5, { rubies: 10 }),
+  G('perfect5', 'Polished', 'Earn ★★★ on 5 stages', 'perfects', 5, { rubies: 10 }),
   G('mars', 'Red Dawn', 'Win Valles Marineris on Mars', 'mission', 1, { rubies: 20 }, { m: 'M3' }),
   G('stars27', 'Galaxy', 'Earn 27 stars', 'stars', 27, { rubies: 15 }),
   // every world freed is a goal of its own, as Earth's and Mars's are
@@ -196,7 +196,7 @@ export const GOALS = [
   G('panicO', 'Unseen', 'Escape the Cold Hold', 'mission', 1, { rubies: 25 }, { m: 'OP' }),
   // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
   G('rescue1', 'Not Left Behind', 'Win a hidden rescue', 'rescues', 1, { rubies: 8 }),
-  G('rescueAll3', 'Every Last One', 'Save every captive in a hidden rescue (â˜…â˜…â˜…)', 'rescuePerfect', 1, { rubies: 12 }),
+  G('rescueAll3', 'Every Last One', 'Save every captive in a hidden rescue (★★★)', 'rescuePerfect', 1, { rubies: 12 }),
   G('rescue6', 'No One Left Behind', 'Win the hidden rescue on all six worlds', 'rescues', 6, { rubies: 35 }),
   G('lair1', 'Into the Lair', 'Win a hidden lair', 'lairs', 1, { rubies: 8 }),
   G('lair6', 'Slayer of Elders', 'Defeat the elder in the hidden lair of all six worlds', 'lairs', 6, { rubies: 35 }),
@@ -269,100 +269,100 @@ export const GOALS = [
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
 export const WEAPONS = {
   bolt: {
-    name: 'Light Bolt', icon: 'âœ¦', color: '#6fe7ff', max: 5,
+    name: 'Light Bolt', icon: '✦', color: '#6fe7ff', max: 5,
     desc: ['Fires light at the nearest foe.', '+33% bolt damage.', '+1 bolt per volley.', 'Fire 25% faster.', '+1 bolt and bolts pierce.'],
-    evo: { with: 'focus', name: 'Star Lance', icon: 'âœ¶', desc: 'Four huge lances of starlight that pierce through crowds.' },
+    evo: { with: 'focus', name: 'Star Lance', icon: '✶', desc: 'Four huge lances of starlight that pierce through crowds.' },
     stats: (l) => (l >= 6
       ? { dmg: 34, cd: 0.3, n: 4, pierce: 3, speed: 27, big: true }
       : { dmg: [12, 16, 16, 19, 22][l - 1], cd: [0.5, 0.5, 0.5, 0.4, 0.38][l - 1], n: [1, 1, 2, 2, 3][l - 1], pierce: l >= 5 ? 1 : 0, speed: 21 }),
   },
   halo: {
-    name: 'Halo Orbs', icon: 'â—Ž', color: '#ffd27a', max: 5,
+    name: 'Halo Orbs', icon: '◎', color: '#ffd27a', max: 5,
     desc: ['Two orbs of light circle you.', '+1 orb.', '+50% damage, wider orbit.', '+1 orb.', '+1 orb, faster spin.'],
-    evo: { with: 'vital', name: 'Sun Wheel', icon: 'â˜€', desc: 'Six burning suns orbit you and heal you as they strike.' },
+    evo: { with: 'vital', name: 'Sun Wheel', icon: '☀', desc: 'Six burning suns orbit you and heal you as they strike.' },
     stats: (l) => (l >= 6
       ? { n: 6, dmg: 21, r: 3.3, spd: 3.9, heal: true, big: true }
       : { n: [2, 3, 3, 4, 5][l - 1], dmg: [7, 7, 11, 11, 13][l - 1], r: [2.0, 2.1, 2.6, 2.7, 2.9][l - 1], spd: [2.6, 2.6, 2.8, 2.9, 3.6][l - 1] }),
   },
   pulse: {
-    name: 'Solar Pulse', icon: 'âœº', color: '#ffb86b', max: 5,
+    name: 'Solar Pulse', icon: '✺', color: '#ffb86b', max: 5,
     desc: ['A wave of sunlight bursts out every few seconds.', '+25% radius.', '+60% damage.', 'Pulse 30% more often.', 'Huge, stronger pulse.'],
-    evo: { with: 'might', name: 'Solar Nova', icon: 'âœ¹', desc: 'A blinding nova that clears half the screen.' },
+    evo: { with: 'might', name: 'Solar Nova', icon: '✹', desc: 'A blinding nova that clears half the screen.' },
     stats: (l) => (l >= 6
       ? { r: 8.5, dmg: 62, cd: 1.8 }
       : { r: [3.6, 4.5, 4.5, 4.8, 6.0][l - 1], dmg: [18, 18, 29, 30, 40][l - 1], cd: [3.4, 3.4, 3.2, 2.4, 2.2][l - 1] }),
   },
   arc: {
-    name: 'Ion Arc', icon: 'ÏŸ', color: '#a8b4ff', max: 5,
+    name: 'Ion Arc', icon: 'ϟ', color: '#a8b4ff', max: 5,
     desc: ['Lightning jumps between 3 foes.', '+2 jumps.', '+50% damage.', 'Strike 35% more often.', '+3 jumps, double strike.'],
-    evo: { with: 'swift', name: 'Storm Crown', icon: 'âš¡', desc: 'Chain lightning that never stops jumping.' },
+    evo: { with: 'swift', name: 'Storm Crown', icon: '⚡', desc: 'Chain lightning that never stops jumping.' },
     stats: (l) => (l >= 6
       ? { chain: 12, dmg: 32, cd: 0.6, strikes: 2 }
       : { chain: [3, 5, 5, 5, 8][l - 1], dmg: [14, 14, 21, 22, 26][l - 1], cd: [1.7, 1.7, 1.6, 1.1, 1.0][l - 1], strikes: l >= 5 ? 2 : 1 }),
   },
   spire: {
-    name: 'Crystal Spire', icon: 'â–²', color: '#b48cff', max: 5,
+    name: 'Crystal Spire', icon: '▲', color: '#b48cff', max: 5,
     desc: ['Raises a crystal spire that shoots light.', 'Spires last longer.', '+1 spire at once.', 'Spires fire faster.', '+1 spire, stronger shots.'],
-    evo: { with: 'magnet', name: 'Crystal Citadel', icon: 'â™œ', desc: 'Four towering spires that fire like machine guns.' },
+    evo: { with: 'magnet', name: 'Crystal Citadel', icon: '♜', desc: 'Four towering spires that fire like machine guns.' },
     stats: (l) => (l >= 6
       ? { max: 4, life: 14, cd: 3, rate: 0.2, dmg: 20 }
       : { max: [1, 1, 2, 2, 3][l - 1], life: [7, 10, 10, 11, 12][l - 1], cd: [6, 6, 5, 4.5, 4][l - 1], rate: [0.6, 0.6, 0.55, 0.38, 0.34][l - 1], dmg: [9, 9, 10, 11, 15][l - 1] }),
   },
   spear: {
-    name: 'Sun Spear', icon: 'âŸ‹', color: '#fff0a0', max: 5,
+    name: 'Sun Spear', icon: '⟋', color: '#fff0a0', max: 5,
     desc: ['A beam of sunlight pierces everything in a line.', '+30% damage.', 'Wider beam.', 'Fires more often.', 'A second beam fires behind you.'],
-    evo: { with: 'amplify', name: 'Dawn Lance', icon: 'âœ›', desc: 'Four blazing lances sweep around you.' },
+    evo: { with: 'amplify', name: 'Dawn Lance', icon: '✛', desc: 'Four blazing lances sweep around you.' },
     stats: (l) => (l >= 6
       ? { cd: 1.0, dmg: 95, width: 1.8, len: 22, n: 4, sweep: true }
       : { cd: [2.3, 2.3, 2.1, 1.6, 1.5][l - 1], dmg: [30, 39, 42, 46, 55][l - 1], width: [0.7, 0.7, 1.0, 1.0, 1.1][l - 1], len: 15, n: l >= 5 ? 2 : 1 }),
   },
   chakram: {
-    name: 'Star Chakram', icon: 'â‚', color: '#9fe9ff', max: 5,
+    name: 'Star Chakram', icon: '❂', color: '#9fe9ff', max: 5,
     desc: ['A spinning disc flies out and returns.', '+1 disc.', '+40% damage.', 'Faster and further.', '+1 disc.'],
-    evo: { with: 'echo', name: 'Galaxy Wheel', icon: 'âœº', desc: 'Six great discs carve the battlefield.' },
+    evo: { with: 'echo', name: 'Galaxy Wheel', icon: '✺', desc: 'Six great discs carve the battlefield.' },
     stats: (l) => (l >= 6
       ? { n: 6, dmg: 34, range: 11, cd: 1.3, size: 1.8 }
       : { n: [1, 2, 2, 2, 3][l - 1], dmg: [13, 13, 18, 19, 22][l - 1], range: [7, 7, 7, 9, 9][l - 1], cd: [1.8, 1.8, 1.7, 1.5, 1.4][l - 1], size: 1 }),
   },
   meteor: {
-    name: 'Meteor Call', icon: 'â˜„', color: '#ffb070', max: 5,
+    name: 'Meteor Call', icon: '☄', color: '#ffb070', max: 5,
     desc: ['Calls falling stars onto your foes.', '+1 meteor.', 'Bigger impacts.', '+1 meteor, more damage.', 'Calls them faster.'],
-    evo: { with: 'aegis', name: 'Starfall', icon: 'âœ¶', desc: 'The sky itself rains down on the swarm.' },
+    evo: { with: 'aegis', name: 'Starfall', icon: '✶', desc: 'The sky itself rains down on the swarm.' },
     stats: (l) => (l >= 6
       ? { cd: 1.2, n: 6, dmg: 85, r: 3.4 }
       : { cd: [3.4, 3.4, 3.2, 3.0, 2.3][l - 1], n: [1, 2, 2, 3, 3][l - 1], dmg: [34, 36, 40, 52, 56][l - 1], r: [2.0, 2.0, 2.6, 2.7, 2.8][l - 1] }),
   },
   frost: {
-    name: 'Frost Field', icon: 'â„', color: '#bfefff', max: 5,
+    name: 'Frost Field', icon: '❄', color: '#bfefff', max: 5,
     desc: ['A freezing aura slows and wounds foes near you.', 'Wider aura.', 'Colder: slows more, hurts more.', 'Wider aura.', 'Deep freeze: foes take extra damage.'],
-    evo: { with: 'wisdom', name: 'Absolute Zero', icon: 'âœ±', desc: 'Everything near you nearly stops â€” and shatters.' },
+    evo: { with: 'wisdom', name: 'Absolute Zero', icon: '✱', desc: 'Everything near you nearly stops — and shatters.' },
     stats: (l) => (l >= 6
       ? { r: 5.6, dmg: 16, slow: 0.7, vuln: 0.35 }
       : { r: [2.6, 3.1, 3.1, 3.7, 3.9][l - 1], dmg: [4, 4, 6, 7, 8][l - 1], slow: [0.3, 0.3, 0.45, 0.45, 0.5][l - 1], vuln: l >= 5 ? 0.2 : 0 }),
   },
   // for kiting: lay a trail and lead the swarm over it
   mine: {
-    name: 'Light Mines', icon: 'âœ³', color: '#ffe36b', max: 5,
+    name: 'Light Mines', icon: '✳', color: '#ffe36b', max: 5,
     desc: ['Drops a mine of light where you run (and where you dash); a foe that touches it sets it off.', '+1 mine at once.', 'Bigger blasts.', 'Mines come faster, +1 mine.', '+60% damage, +1 mine.'],
-    evo: { with: 'swift', name: 'Starfield Trail', icon: 'âœ´', desc: 'Every few steps a star falls behind you and bursts.' },
+    evo: { with: 'swift', name: 'Starfield Trail', icon: '✴', desc: 'Every few steps a star falls behind you and bursts.' },
     stats: (l) => (l >= 6
       ? { max: 10, cd: 0.35, r: 3.2, dmg: 70, arm: 0.2 }
       : { max: [2, 3, 3, 4, 5][l - 1], cd: [1.4, 1.4, 1.3, 1.0, 0.9][l - 1], r: [2.2, 2.2, 2.7, 2.7, 2.9][l - 1], dmg: [26, 26, 30, 32, 50][l - 1], arm: 0.45 }),
   },
   // for picking off what is far away: fliers, spitters, runners
   wisp: {
-    name: 'Seeker Wisps', icon: 'â–', color: '#b8ffcf', max: 5,
+    name: 'Seeker Wisps', icon: '❖', color: '#b8ffcf', max: 5,
     desc: ['Wisps of light hunt down foes, even far ones.', '+1 wisp.', '+40% damage.', '+1 wisp, faster.', '+2 wisps.'],
-    evo: { with: 'magnet', name: 'Soul Swarm', icon: 'â‹', desc: 'A swarm of wisps that never stops hunting.' },
+    evo: { with: 'magnet', name: 'Soul Swarm', icon: '❋', desc: 'A swarm of wisps that never stops hunting.' },
     stats: (l) => (l >= 6
       ? { n: 7, dmg: 22, cd: 0.9, speed: 15, turn: 7 }
       : { n: [1, 2, 2, 3, 5][l - 1], dmg: [14, 14, 20, 21, 22][l - 1], cd: [1.6, 1.6, 1.5, 1.3, 1.3][l - 1], speed: [11, 11, 11, 13, 13][l - 1], turn: 5 }),
   },
   // for combos: pull the crowd together, then hit it with everything
   gravity: {
-    name: 'Gravity Well', icon: 'âŠš', color: '#c59bff', max: 5,
+    name: 'Gravity Well', icon: '⊚', color: '#c59bff', max: 5,
     desc: ['Opens a well over the thickest crowd that drags foes together, then bursts.', 'Stronger pull, wider well.', '+50% burst damage.', 'Opens more often.', 'Two wells at once.'],
-    evo: { with: 'amplify', name: 'Event Horizon', icon: 'â—‰', desc: 'A black star that swallows whole crowds.' },
+    evo: { with: 'amplify', name: 'Event Horizon', icon: '◉', desc: 'A black star that swallows whole crowds.' },
     stats: (l) => (l >= 6
       ? { n: 2, r: 5.6, pull: 9, dmg: 110, tick: 8, cd: 3.4, life: 2.2 }
       : { n: l >= 5 ? 2 : 1, r: [3.4, 4.0, 4.0, 4.2, 4.4][l - 1], pull: [4, 5.5, 5.5, 6, 6.5][l - 1], dmg: [40, 44, 66, 70, 74][l - 1], tick: [2, 2, 3, 3, 4][l - 1], cd: [6, 6, 5.6, 4.4, 4.2][l - 1], life: 1.6 }),
@@ -386,15 +386,15 @@ export const RARITY = [
 ];
 
 export const PASSIVES = {
-  swift: { name: 'Swift Wind', icon: 'Â»', color: '#9dffcf', max: 5, desc: '+8% move speed.' },
-  vital: { name: 'Vital Light', icon: 'âœš', color: '#ff7a9a', max: 5, desc: '+20 max health, heal 30.' },
-  magnet: { name: 'Light Magnet', icon: 'âŠ•', color: '#fff3a0', max: 5, desc: '+35% pickup range.' },
-  focus: { name: 'Focus', icon: 'â—·', color: '#8fd0ff', max: 5, desc: 'Weapons recharge 8% faster.' },
-  might: { name: 'Might', icon: 'âœ¹', color: '#ff9d6f', max: 5, desc: '+12% damage.' },
-  amplify: { name: 'Amplify', icon: 'â—‰', color: '#ffe08a', max: 5, desc: '+12% weapon area.' },
-  echo: { name: 'Echo', icon: 'â‰‹', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc and star per level.' },
-  aegis: { name: 'Aegis', icon: 'â›¨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
-  wisdom: { name: 'Wisdom', icon: 'âœ§', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
+  swift: { name: 'Swift Wind', icon: '»', color: '#9dffcf', max: 5, desc: '+8% move speed.' },
+  vital: { name: 'Vital Light', icon: '✚', color: '#ff7a9a', max: 5, desc: '+20 max health, heal 30.' },
+  magnet: { name: 'Light Magnet', icon: '⊕', color: '#fff3a0', max: 5, desc: '+35% pickup range.' },
+  focus: { name: 'Focus', icon: '◷', color: '#8fd0ff', max: 5, desc: 'Weapons recharge 8% faster.' },
+  might: { name: 'Might', icon: '✹', color: '#ff9d6f', max: 5, desc: '+12% damage.' },
+  amplify: { name: 'Amplify', icon: '◉', color: '#ffe08a', max: 5, desc: '+12% weapon area.' },
+  echo: { name: 'Echo', icon: '≋', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc and star per level.' },
+  aegis: { name: 'Aegis', icon: '⛨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
+  wisdom: { name: 'Wisdom', icon: '✧', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
 };
 
 export const ENEMIES = {
@@ -658,9 +658,9 @@ export const HIDDEN = {
   moon: [
     { id: 'LP', kind: 'panic', name: 'The Dark Side', ll: [58, -140] },
     { id: 'LR', kind: 'rescue', name: 'The Sleeping Hall', ll: [60, 100] },
-    { id: 'LL', kind: 'lair', name: 'The Harvesterâ€™s Hangar', ll: [-30, 117] },
+    { id: 'LL', kind: 'lair', name: 'The Harvester’s Hangar', ll: [-30, 117] },
     { id: 'mirror', kind: 'sanctum', name: 'The Silent Mirror', ll: [-52, 128], color: '#dfe8ff', rings: 4, steps: 7, couple: 1, reward: 160,
-      lore: 'A lake of black glass on the far side, where the Greys never look. Its rings once turned the Moonâ€™s light back toward the Earth.',
+      lore: 'A lake of black glass on the far side, where the Greys never look. Its rings once turned the Moon’s light back toward the Earth.',
       gift: 'The light reaches you from 10% further', pow: { magnet: 0.1 } },
   ],
   venus: [
@@ -677,13 +677,13 @@ export const HIDDEN = {
     { id: 'BR', kind: 'rescue', name: 'The Sleeping Ark', at: [0.62, -0.55], isle: true },
     { id: 'BL', kind: 'lair', name: 'The Mourning Deep', at: [-0.65, 0.5], isle: true },
     { id: 'heart', kind: 'sanctum', name: 'The Heart Shard', at: [-0.43, -0.3], color: '#c9b6ff', rings: 5, steps: 8, couple: 2, reward: 200,
-      lore: 'The largest shard still holds a piece of the worldâ€™s heart. Turn its rings and it beats once more, for you.',
+      lore: 'The largest shard still holds a piece of the world’s heart. Turn its rings and it beats once more, for you.',
       gift: '+12 health in every battle', pow: { hpAdd: 12 } },
   ],
   orion: [
     { id: 'OP', kind: 'panic', name: 'The Cold Hold', at: [0.7, -0.6] },
     { id: 'OR', kind: 'rescue', name: 'The Prison Convoy', at: [-0.6, 0.6] },
-    { id: 'OL', kind: 'lair', name: 'The Magisterâ€™s Court', at: [0.75, 0.2] },
+    { id: 'OL', kind: 'lair', name: 'The Magister’s Court', at: [0.75, 0.2] },
     { id: 'chart', kind: 'sanctum', name: 'The Star Chart', at: [-0.55, -0.55], color: '#9fb8ff', rings: 5, steps: 9, couple: 3, reward: 220,
       lore: 'The Syndicate charted every road between the stars on one great disc. Set its rings true and the roads open to you instead.',
       gift: 'Your Light Step is ready 8% sooner', pow: { step: 0.08 } },
@@ -691,8 +691,8 @@ export const HIDDEN = {
 };
 
 // Each world's own sky: its suns and its moons (up to three of each), how they move, how dark its
-// night is. dance: (none) the figure of eight Â· 'pair' two suns circling each other along the eight Â·
-// 'trio' three suns turning in a triangle along it Â· 'belt' three suns in a row, sweeping like a clock hand.
+// night is. dance: (none) the figure of eight · 'pair' two suns circling each other along the eight ·
+// 'trio' three suns turning in a triangle along it · 'belt' three suns in a row, sweeping like a clock hand.
 // A moon with a ring keeps its own circle (ring: its radius, as a share of the world; speed: how fast);
 // one without follows the eight, opposite the suns.
 export const SKIES = {
@@ -701,32 +701,32 @@ export const SKIES = {
   mars: {
     suns: [{ name: 'Sun', col: 0xffcf8a, size: 0.72 }],
     moons: [{ name: 'Phobos', col: 0xd8cbbf, size: 0.42, ring: 0.3, speed: 1.7 }, { name: 'Deimos', col: 0xe6dcd2, size: 0.32, ring: 0.55, speed: 0.55 }],
-    night: 0.3, note: 'A small, far sun Â· two little moons racing round it, Phobos and Deimos',
+    night: 0.3, note: 'A small, far sun · two little moons racing round it, Phobos and Deimos',
   },
-  venus: { suns: [{ name: 'Sun', col: 0xfff0c8, size: 1.3, haze: true }], moons: [], night: 0.5, note: 'One great hazy sun behind the clouds Â· no moon at all' },
+  venus: { suns: [{ name: 'Sun', col: 0xfff0c8, size: 1.3, haze: true }], moons: [], night: 0.5, note: 'One great hazy sun behind the clouds · no moon at all' },
   saturn: {
     suns: [{ name: 'Sun', col: 0xfff2d8, size: 0.55 }],
     moons: [{ name: 'Titan', col: 0xffc27a, size: 0.66, ring: 0.42, speed: 0.5 }, { name: 'Enceladus', col: 0xf2fbff, size: 0.34, ring: 0.24, speed: 1.3 }, { name: 'Rhea', size: 0.42, ring: 0.62, speed: 0.3 }],
-    night: 0.32, note: 'A far, small sun Â· a crowd of moons, golden Titan the largest',
+    night: 0.32, note: 'A far, small sun · a crowd of moons, golden Titan the largest',
   },
-  maldek: { suns: [{ name: 'Sun', col: 0xffd38a, size: 0.9 }], moons: [], night: 0.24, note: 'One sun Â· its moon broke apart with it, long ago' },
+  maldek: { suns: [{ name: 'Sun', col: 0xffd38a, size: 0.9 }], moons: [], night: 0.24, note: 'One sun · its moon broke apart with it, long ago' },
   pleiades: {
     suns: [{ name: 'Alcyone', col: 0xbcd8ff, size: 0.95 }, { name: 'Maia', col: 0xd4e6ff, size: 0.72 }, { name: 'Electra', col: 0xa8ccff, size: 0.62 }],
-    dance: 'trio', moons: [], night: 0.36, note: 'Three blue suns of the Seven Sisters, turning together Â· no moon',
+    dance: 'trio', moons: [], night: 0.36, note: 'Three blue suns of the Seven Sisters, turning together · no moon',
   },
   sirius: {
     suns: [{ name: 'Sirius A', col: 0xdcefff, size: 1.3 }, { name: 'Sirius B', col: 0xffffff, size: 0.4 }],
-    dance: 'pair', moons: [], night: 0.3, note: 'Twin suns: a bright giant and the white dwarf circling it Â· no moon',
+    dance: 'pair', moons: [], night: 0.3, note: 'Twin suns: a bright giant and the white dwarf circling it · no moon',
   },
   orion: {
     suns: [{ name: 'Alnitak', col: 0xc4d8ff, size: 0.75 }, { name: 'Alnilam', col: 0xb4ccff, size: 0.88 }, { name: 'Mintaka', col: 0xd0e0ff, size: 0.7 }],
-    dance: 'belt', moons: [{ name: 'Moon', size: 0.4, ring: 0.5, speed: 0.45 }], night: 0.26, note: 'The three suns of the Belt in a row, sweeping the land Â· one small moon',
+    dance: 'belt', moons: [{ name: 'Moon', size: 0.4, ring: 0.5, speed: 0.45 }], night: 0.26, note: 'The three suns of the Belt in a row, sweeping the land · one small moon',
   },
-  draco: { suns: [{ name: 'Red giant', col: 0xff6a40, size: 1.7 }], moons: [{ name: 'Blood moon', col: 0xff9a8a, size: 0.6 }], night: 0.22, note: 'A swollen red sun Â· a blood-red moon' },
+  draco: { suns: [{ name: 'Red giant', col: 0xff6a40, size: 1.7 }], moons: [{ name: 'Blood moon', col: 0xff9a8a, size: 0.6 }], night: 0.22, note: 'A swollen red sun · a blood-red moon' },
   lyra: {
     suns: [{ name: 'Vega', col: 0xd8e6ff, size: 1.0 }],
     moons: [{ name: 'First moon', size: 0.5, ring: 0.36, speed: 0.9 }, { name: 'Second moon', col: 0xe8d8ff, size: 0.4, ring: 0.6, speed: 0.4 }],
-    night: 0.3, note: 'Bright blue Vega Â· two moons',
+    night: 0.3, note: 'Bright blue Vega · two moons',
   },
   nibiru: { suns: [], moons: [{ name: 'Ember moon', col: 0xff8c6a, size: 1.0 }], night: 0.16, note: 'No sun at all: a wanderer lit only by its ember moon' },
 };
@@ -800,7 +800,7 @@ export const MISSIONS = {
   VAULT: {
     id: 'VAULT', world: 'earth', num: 0, tier: 2, mode: 'vault', name: 'Crystal Vault', theme: 'giza', hpMul: 1.0, requires: 'E1',
     brief: 'A Draco treasure hold, cracked open. Gilded drones everywhere: break them for crystals.',
-    obj: { type: 'survive', time: 90 }, goal: 'Survive 1:30 Â· gilded drones burst into crystals',
+    obj: { type: 'survive', time: 90 }, goal: 'Survive 1:30 · gilded drones burst into crystals',
     waves: [
       { t: 0, rate: 1.4, mix: { scaleling: 0.8, swarmer: 0.2 } },
       { t: 30, rate: 2.2, mix: { scaleling: 0.55, swarmer: 0.15, drone: 0.15, brute: 0.15 } },
@@ -827,7 +827,7 @@ export const MISSIONS = {
     id: 'DAILY', world: 'earth', num: 0, tier: 3, mode: 'daily', name: 'Daily Challenge', theme: 'giza', hpMul: 1.2, requires: 'E1',
     brief: 'The same endless run for every Lightworker today. How long can you hold?',
     obj: { type: 'endless', first: 100, every: 85, bosses: ['warlord', 'abductor', 'mothership'] },
-    goal: 'Hold out as long as you can Â· a guardian comes every minute and a half',
+    goal: 'Hold out as long as you can · a guardian comes every minute and a half',
     waves: [{ t: 0, rate: 1.2, mix: { scaleling: 1 } }],
     portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
     events: [],
@@ -837,7 +837,7 @@ export const MISSIONS = {
     id: 'ENDLESS', world: 'earth', num: 0, tier: 3, mode: 'endless', name: 'Endless', theme: 'giza', hpMul: 1.2, requires: 'E3',
     brief: 'No end but yours. Choose your curses, then hold out as long as you can.',
     obj: { type: 'endless', first: 120, every: 90, bosses: ['warlord', 'abductor', 'mothership'] },
-    goal: 'Hold out as long as you can Â· a guardian every minute and a half',
+    goal: 'Hold out as long as you can · a guardian every minute and a half',
     waves: [{ t: 0, rate: 1.2, mix: { scaleling: 1 } }],
     portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
     events: [],
@@ -846,7 +846,7 @@ export const MISSIONS = {
   ES: {
     id: 'ES', world: 'earth', num: 1, tier: 3, trial: 'sun', name: 'Trial of the Sun', theme: 'sun', hpMul: 1.35, requires: 'E3',
     brief: "Inside Earth's sun the fire never rests. Run through its rings before the heat takes you.",
-    obj: { type: 'survive', time: 75, boss: 'sentinel', par: [130, 170] }, goal: 'Slip through the rings of fire, then put out the Solar Sentinel Â· â˜…â˜…â˜… under 2:10',
+    obj: { type: 'survive', time: 75, boss: 'sentinel', par: [130, 170] }, goal: 'Slip through the rings of fire, then put out the Solar Sentinel · ★★★ under 2:10',
     shard: '+10% power in every battle', elites: ['flamer', 'flamer'], solar: true,
     waves: [
       { t: 0, rate: 1.3, mix: { flare: 0.4, flamer: 0.25, swarmer: 0.35 } },
@@ -882,7 +882,7 @@ export const MISSIONS = {
   CS: {
     id: 'CS', world: 'core', num: 1, tier: 2, special: 'sun', name: 'The Photon Storm', theme: 'plasma', hpMul: 1.25, requires: 'E1',
     brief: 'Inside the sun at the top of the dome, light is born. Gather it while plasma flares rake the floor.',
-    obj: { type: 'photons', need: 40, par: [150, 200] }, goal: 'Gather 40 photons while plasma flares sweep the floor Â· â˜…â˜…â˜… under 2:30',
+    obj: { type: 'photons', need: 40, par: [150, 200] }, goal: 'Gather 40 photons while plasma flares sweep the floor · ★★★ under 2:30',
     shard: '+8% move speed in every battle', form: 'solar', elites: ['flamer', 'flare'],
     waves: [
       { t: 0, rate: 1.2, mix: { flare: 0.45, swarmer: 0.35, flamer: 0.2 } },
@@ -911,7 +911,7 @@ export const MISSIONS = {
   LP: {
     id: 'LP', world: 'moon', num: 6, tier: 7, hidden: 'panic', name: 'The Dark Side', theme: 'panic_moon', hpMul: 1,
     brief: 'A panic stage. On the far side the Watcher walks in the dark, and nothing you carry can hurt it. Light the three sigils, then reach the rift. Flee whenever you want: what you carry out is yours.',
-    obj: { type: 'panic', sigils: 3 }, goal: 'Light three sigils, reach the rift Â· no weapons Â· Flee any time',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three sigils, reach the rift · no weapons · Flee any time',
     start: [0, 0],
     waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }],
     portals: [], events: [],
@@ -920,37 +920,37 @@ export const MISSIONS = {
   EP: {
     id: 'EP', world: 'earth', num: 6, tier: 3, hidden: 'panic', name: 'The Tomb Under the Sand', theme: 'panic_earth', hpMul: 1,
     brief: 'A panic stage. Deep under the desert lies a tomb, and a Draco stalker guards it. It hunts by sound: stand still and it loses you, and a Light Step is loud. Light the three torches, then climb the shaft of light. Flee whenever you want: what you carry out is yours.',
-    obj: { type: 'panic', sigils: 3 }, goal: 'Light three torches, climb out Â· no weapons Â· Flee any time',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three torches, climb out · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   MP: {
     id: 'MP', world: 'mars', num: 6, tier: 5, hidden: 'panic', name: 'The Buried Hive', theme: 'panic_mars', hpMul: 1,
     brief: 'A panic stage. Under the red dust the Mantid hive goes down and down, and its Queen moves under the ground. When a red ring marks the dust round you, get out of it: she bursts up there. Light the three hive lamps, then take the tunnel up. Flee whenever you want.',
-    obj: { type: 'panic', sigils: 3 }, goal: 'Light three hive lamps, take the tunnel up Â· no weapons Â· Flee any time',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three hive lamps, take the tunnel up · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   VP: {
     id: 'VP', world: 'venus', num: 6, tier: 8, hidden: 'panic', name: 'The Smothering Fog', theme: 'panic_venus', hpMul: 1,
     brief: 'A panic stage. Below the cloud cities the fog is hot and thick, and the heat frightens too. The Veil Hound hunts in it, seen only as a shimmer: when the line of its strike flares, step aside. Light the three Sentinel lamps, then find the break in the cloud. Flee whenever you want.',
-    obj: { type: 'panic', sigils: 3 }, goal: 'Light three Sentinel lamps, find the break in the cloud Â· no weapons Â· Flee any time',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three Sentinel lamps, find the break in the cloud · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   BP: {
     id: 'BP', world: 'maldek', num: 6, tier: 9, hidden: 'panic', name: 'The Grave of Maldek', theme: 'panic_maldek', hpMul: 1,
     brief: 'A panic stage. In the deepest shard lies the grave of a world, and the Grieving Engine still mourns there. It is slow, but it drags you toward it: run against the pull, or stand in a lit grave light. Not every pair of eyes in the dark is real. Flee whenever you want.',
-    obj: { type: 'panic', sigils: 3 }, goal: 'Light three grave lights, find the way out Â· no weapons Â· Flee any time',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three grave lights, find the way out · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   OP: {
     id: 'OP', world: 'orion', num: 6, tier: 10, hidden: 'panic', name: 'The Cold Hold', theme: 'panic_orion', hpMul: 1,
     brief: 'A panic stage. Deep in a Syndicate ship is the hold where they kept their prisoners. The Jailer walks its rounds with a searchlight: be caught in its beam and it charges. Open the three cell locks, then reach the airlock. Flee whenever you want.',
-    obj: { type: 'panic', sigils: 3 }, goal: 'Open three cell locks, reach the airlock Â· no weapons Â· Flee any time',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Open three cell locks, reach the airlock · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   ER: {
     id: 'ER', world: 'earth', num: 4, tier: 2, hidden: 'rescue', name: 'The Lost Expedition', theme: 'ice', hpMul: 1.25,
     brief: 'An expedition vanished on the Greenland ice. Seven explorers still live, frozen in pods, and the Greys are coming for them.',
-    obj: { type: 'rescue', need: 5 }, goal: 'Free at least 5 of the 7 frozen explorers Â· â˜…â˜…â˜… save all seven',
+    obj: { type: 'rescue', need: 5 }, goal: 'Free at least 5 of the 7 frozen explorers · ★★★ save all seven',
     pods: 7, elites: ['scaleling', 'guard'],
     waves: [
       { t: 0, rate: 1.3, mix: { scaleling: 0.7, drone: 0.3 } },
@@ -997,7 +997,7 @@ export const MISSIONS = {
   MR: {
     id: 'MR', world: 'mars', num: 4, tier: 5, hidden: 'rescue', name: 'The Resin Fields', theme: 'cydonia', hpMul: 1.5,
     brief: 'Eight starseeds came to wake the grid of Mars. The Mantid caught them near the Face and sealed them in resin, and the hive is coming to carry them down. Some are taken two at a time: choose.',
-    obj: { type: 'rescue', need: 6 }, goal: 'Cut free at least 6 of the 8 cocooned starseeds Â· â˜…â˜…â˜… save all eight',
+    obj: { type: 'rescue', need: 6 }, goal: 'Cut free at least 6 of the 8 cocooned starseeds · ★★★ save all eight',
     // (harder than Earth's: eight, some two at once, less time for each, and a pack guarding each
     // pod. With Earth's seven, one at a time, the bot saved every one and never fell under 83% health)
     pods: 8, podLife: 18, podGuard: { enemy: 'mantling', count: 7 }, elites: ['mantling', 'stalker'],
@@ -1045,7 +1045,7 @@ export const MISSIONS = {
   LR: {
     id: 'LR', world: 'moon', num: 4, tier: 7, hidden: 'rescue', name: 'The Sleeping Hall', theme: 'farside', hpMul: 1.65,
     brief: 'Under a far-side base the Greys keep the people they took from Earth, asleep in tubes of glass. Eight still dream there, and the Greys are moving them out. Some go two at a time: choose.',
-    obj: { type: 'rescue', need: 6 }, goal: 'Wake at least 6 of the 8 sleepers Â· â˜…â˜…â˜… save all eight',
+    obj: { type: 'rescue', need: 6 }, goal: 'Wake at least 6 of the 8 sleepers · ★★★ save all eight',
     pods: 8, podLife: 18, podGuard: { enemy: 'walker', count: 7 }, elites: ['walker', 'splitter'],
     waves: [
       { t: 0, rate: 1.5, mix: { walker: 0.82, drone: 0.18 } },
@@ -1062,8 +1062,8 @@ export const MISSIONS = {
     ],
   },
   LL: {
-    id: 'LL', world: 'moon', num: 5, tier: 7, hidden: 'lair', name: 'The Harvesterâ€™s Hangar', theme: 'farside', hpMul: 1.75,
-    brief: 'The Greysâ€™ great harvester sleeps in a hangar cut into the far side. Every ship that took a sleeper from Earth was launched from it. Wake it, and end it.',
+    id: 'LL', world: 'moon', num: 5, tier: 7, hidden: 'lair', name: 'The Harvester’s Hangar', theme: 'farside', hpMul: 1.75,
+    brief: 'The Greys’ great harvester sleeps in a hangar cut into the far side. Every ship that took a sleeper from Earth was launched from it. Wake it, and end it.',
     obj: { type: 'boss', at: 50, boss: 'abductor', arrive: 'THE GREAT HARVESTER WAKES IN', label: 'The Great Harvester', bossName: 'THE GREAT HARVESTER', bossHp: 1.25, bossScale: 1.25 },
     goal: 'Break through its guard, then bring down the Great Harvester',
     mini: { at: 22, kind: 'abductor' }, elites: ['splitter', 'walker'],
@@ -1081,7 +1081,7 @@ export const MISSIONS = {
   VR: {
     id: 'VR', world: 'venus', num: 4, tier: 8, hidden: 'rescue', name: 'The Cages of Ishtar', theme: 'cloudcity', hpMul: 1.8,
     brief: 'On the heights of Ishtar the Syndicate keeps captured Sentinels in cages of gold, to be sold off-world. Eight are left, and the corsairs are loading them. Some go two at a time: choose.',
-    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 caged Sentinels Â· â˜…â˜…â˜… save all eight',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 caged Sentinels · ★★★ save all eight',
     pods: 8, podLife: 18, podGuard: { enemy: 'corsair', count: 6 }, elites: ['corsair', 'guard'],
     waves: [
       { t: 0, rate: 1.5, mix: { corsair: 0.8, swarmer: 0.2 } },
@@ -1101,7 +1101,7 @@ export const MISSIONS = {
     id: 'VL', world: 'venus', num: 5, tier: 8, hidden: 'lair', name: 'The Gilded Vault', theme: 'cloudcity', hpMul: 1.9,
     brief: 'Below the cloud cities lies the vault where the Syndicate counts what it has sold of Venus. The High Broker keeps its key. Break in, and break the Broker.',
     obj: { type: 'boss', at: 50, boss: 'broker', arrive: 'THE HIGH BROKER COMES IN', label: 'The High Broker', bossName: 'THE HIGH BROKER', bossHp: 1.35, bossScale: 1.2 },
-    goal: 'Break through the vaultâ€™s guard, then bring down the High Broker',
+    goal: 'Break through the vault’s guard, then bring down the High Broker',
     mini: { at: 22, kind: 'warlord' }, elites: ['guard', 'corsair'],
     waves: [
       { t: 0, rate: 1.5, mix: { corsair: 0.55, guard: 0.15, swarmer: 0.3 } },
@@ -1117,7 +1117,7 @@ export const MISSIONS = {
   BR: {
     id: 'BR', world: 'maldek', num: 4, tier: 9, hidden: 'rescue', name: 'The Sleeping Ark', theme: 'shardbelt', hpMul: 1.9,
     brief: 'When Maldek broke, a few of its people were sealed in crystal to sleep until it was safe. Eight still sleep in the shards, and the shades are coming to drink their light. Some at once: choose.',
-    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 sleeping Maldekians Â· â˜…â˜…â˜… save all eight',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 sleeping Maldekians · ★★★ save all eight',
     pods: 8, podLife: 18, podGuard: { enemy: 'shade', count: 7 }, elites: ['shade', 'guard'],
     waves: [
       { t: 0, rate: 1.5, mix: { shade: 0.8, swarmer: 0.2 } },
@@ -1135,7 +1135,7 @@ export const MISSIONS = {
   },
   BL: {
     id: 'BL', world: 'maldek', num: 5, tier: 9, hidden: 'lair', name: 'The Mourning Deep', theme: 'shardbelt', hpMul: 2.0,
-    brief: 'At the bottom of the deepest shard the first of the Mourning Engines still turns, grinding the worldâ€™s grief into shades. Every shade in the Belt came out of it. Wake it, and end it.',
+    brief: 'At the bottom of the deepest shard the first of the Mourning Engines still turns, grinding the world’s grief into shades. Every shade in the Belt came out of it. Wake it, and end it.',
     obj: { type: 'boss', at: 50, boss: 'engine', arrive: 'THE FIRST ENGINE WAKES IN', label: 'The First Engine', bossName: 'THE FIRST ENGINE', bossHp: 1.45, bossScale: 1.2 },
     goal: 'Break through its guard, then stop the First Engine',
     mini: { at: 22, kind: 'praetor' }, elites: ['shade', 'guard'],
@@ -1153,7 +1153,7 @@ export const MISSIONS = {
   OR: {
     id: 'OR', world: 'orion', num: 4, tier: 9, hidden: 'rescue', name: 'The Prison Convoy', theme: 'docks', hpMul: 2.05,
     brief: 'A Syndicate convoy waits at the docks to carry its prisoners to the markets of Orion. Eight are still in their cells on the landing field, and the Hunters are loading them. Some go two at a time: choose.',
-    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 prisoners Â· â˜…â˜…â˜… save all eight',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 prisoners · ★★★ save all eight',
     pods: 8, podLife: 18, podGuard: { enemy: 'hunter', count: 5 }, elites: ['hunter', 'guard'],
     waves: [
       { t: 0, rate: 1.5, mix: { hunter: 0.25, corsair: 0.3, hound: 0.06, swarmer: 0.39 } },
@@ -1170,10 +1170,10 @@ export const MISSIONS = {
     ],
   },
   OL: {
-    id: 'OL', world: 'orion', num: 5, tier: 10, hidden: 'lair', name: 'The Magisterâ€™s Court', theme: 'docks', hpMul: 2.15,
+    id: 'OL', world: 'orion', num: 5, tier: 10, hidden: 'lair', name: 'The Magister’s Court', theme: 'docks', hpMul: 2.15,
     brief: 'On Alnilam the Syndicate holds court over every world it has sold. The Grand Magister sits in judgement there and names the price of each. Break into the court, and end its judgement.',
     obj: { type: 'boss', at: 50, boss: 'magister', arrive: 'THE GRAND MAGISTER COMES IN', label: 'The Grand Magister', bossName: 'THE GRAND MAGISTER', bossHp: 1.1, bossScale: 1.15 },
-    goal: 'Break through the courtâ€™s guard, then bring down the Grand Magister',
+    goal: 'Break through the court’s guard, then bring down the Grand Magister',
     mini: { at: 22, kind: 'warlord' }, elites: ['hunter', 'guard'],
     waves: [
       { t: 0, rate: 1.5, mix: { hunter: 0.3, corsair: 0.5, hound: 0.08, swarmer: 0.12 } },
@@ -1663,7 +1663,7 @@ export const MISSIONS = {
     id: 'SL2', world: 'moon', inStar: 'moon', num: 2, tier: 7, name: 'The Memory', theme: 'memory_moon', hpMul: 1, requires: 'SL1',
     brief: 'The star remembers the night the Greys raised their bases on the far side. Three relay masts carry the Overseer\'s voice through the memory, and every wraith hears it: while a mast stands, they are quicker. Light Step through a mast to cut it. No weapons work in a memory: your light breaks the wraiths.',
     obj: { type: 'memory', need: 12, time: 200, gate: [0, -8], keep: [[0, -8], [-17, 9], [17, 9], [0, 24]], relays: [[-17, 9], [17, 9], [0, 24]] },
-    goal: 'Lead 12 lost souls into the light Â· cut the relay masts that drive the wraiths', start: [0, 10],
+    goal: 'Lead 12 lost souls into the light · cut the relay masts that drive the wraiths', start: [0, 10],
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
   SL3: {
@@ -1684,7 +1684,7 @@ export const MISSIONS = {
   SB2: {
     id: 'SB2', world: 'maldek', inStar: 'maldek', num: 2, tier: 9, name: 'The Memory', theme: 'memory_maldek', hpMul: 1, requires: 'SB1',
     brief: 'The star remembers the night Maldek broke. The ground keeps cracking open: when a crack glows, lead your line of souls off it before it opens, or the void takes them. No weapons work in a memory: your light breaks the wraiths.',
-    obj: { type: 'memory', need: 12, time: 195, gate: [0, -8], keep: [[0, -8]], quakes: true }, goal: 'Lead 12 lost souls into the light Â· keep them off the cracks', start: [0, 10],
+    obj: { type: 'memory', need: 12, time: 195, gate: [0, -8], keep: [[0, -8]], quakes: true }, goal: 'Lead 12 lost souls into the light · keep them off the cracks', start: [0, 10],
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
   SB3: {
@@ -1719,7 +1719,7 @@ export const MISSIONS = {
   SV2: {
     id: 'SV2', world: 'venus', inStar: 'venus', num: 2, tier: 8, name: 'The Memory', theme: 'memory_venus', hpMul: 1, requires: 'SV1',
     brief: 'The star remembers the day the Syndicate took the cloud cities and put the Sentinels\' people in chains. Some of the lost souls are still bound: Light Step through their chains to free them, and each one freed counts twice. No weapons work in a memory: your light breaks the wraiths.',
-    obj: { type: 'memory', need: 14, time: 185, gate: [0, -8], keep: [[0, -8]], chains: true }, goal: 'Lead 14 lost souls into the light Â· a freed chained soul counts twice', start: [0, 10],
+    obj: { type: 'memory', need: 14, time: 185, gate: [0, -8], keep: [[0, -8]], chains: true }, goal: 'Lead 14 lost souls into the light · a freed chained soul counts twice', start: [0, 10],
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
   SV3: {
@@ -1746,7 +1746,7 @@ export const MISSIONS = {
   MSN: {
     id: 'MSN', world: 'mars', num: 1, tier: 6, trial: 'sun', lum: ['sun', 0], twist: 'farsun', name: 'The Far Sun', theme: 'plasma_mars', hpMul: 1.6, requires: 'M3',
     brief: 'Mars\' sun is small and far, and its light is thin. Inside it the photons are few, far apart and quick to fade: run them down while its flares rake the floor.',
-    obj: { type: 'photons', need: 30, near: 10, far: 20, life: 9, par: [140, 190] }, goal: 'Gather 30 of its photons before they fade Â· â˜…â˜…â˜… under 2:20',
+    obj: { type: 'photons', need: 30, near: 10, far: 20, life: 9, par: [140, 190] }, goal: 'Gather 30 of its photons before they fade · ★★★ under 2:20',
     shard: '+6% power in every battle', gift: { dmg: 0.06 }, elites: ['flamer', 'flare'],
     waves: [
       { t: 0, rate: 1.2, mix: { cwisp: 0.55, swarmer: 0.37, flamer: 0.08 } },
@@ -1792,7 +1792,7 @@ export const MISSIONS = {
   SO2: {
     id: 'SO2', world: 'orion', inStar: 'orion', num: 2, tier: 10, name: 'The Memory', theme: 'memory_orion', hpMul: 1, requires: 'SO1',
     brief: 'The star remembers the day the Syndicate sold its first world. Its ships still hang over the memory, lifting the souls away in beams of cold light: reach a rising soul before it is gone, and it comes down to you. No weapons work in a memory: your light breaks the wraiths.',
-    obj: { type: 'memory', need: 14, time: 190, gate: [0, -8], keep: [[0, -8]], tractor: true }, goal: 'Lead 14 lost souls into the light Â· reach a rising soul before the ships take it', start: [0, 10],
+    obj: { type: 'memory', need: 14, time: 190, gate: [0, -8], keep: [[0, -8]], tractor: true }, goal: 'Lead 14 lost souls into the light · reach a rising soul before the ships take it', start: [0, 10],
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
   SO3: {
@@ -1820,71 +1820,71 @@ export const MISSIONS = {
 // The world map: original layout of floating worlds under the great dome.
 export const WORLDS = [
   {
-    id: 'earth', name: 'Earth', tag: 'World I Â· Home', color: 0x2f86d6, land: 0x58b85c, pos: [0, 3.2, 3], r: 4.4, open: true,
+    id: 'earth', name: 'Earth', tag: 'World I · Home', color: 0x2f86d6, land: 0x58b85c, pos: [0, 3.2, 3], r: 4.4, open: true,
     missions: ['E1', 'E2', 'E3'], trials: ['ES', 'EM'], lore: 'Home world. The Draco are landing at the old sites.',
     sites: { E1: [-1.5, 0.9], E2: [1.7, -1.6], E3: [0.9, 2.0] },
   },
   {
-    id: 'mars', name: 'Mars', tag: 'World II Â· The Red Gate', color: 0xb9502c, land: 0xe08a52, pos: [-10, 4.6, 7], r: 3.2, next: true,
+    id: 'mars', name: 'Mars', tag: 'World II · The Red Gate', color: 0xb9502c, land: 0xe08a52, pos: [-10, 4.6, 7], r: 3.2, next: true,
     opensAfter: 'E3', missions: ['M1', 'M2', 'M3'], trials: ['MSN', 'MPH', 'MDE'], sites: { M1: [-1.3, -0.9], M2: [1.3, -0.5], M3: [0.1, 1.3] },
     lore: 'The Face of Cydonia looks up from the red dust. The Mantid hive lies under it.',
-    teaser: 'Mantid hives Â· the Face of Cydonia Â· red dust storms',
+    teaser: 'Mantid hives · the Face of Cydonia · red dust storms',
   },
   {
-    id: 'moon', name: 'Moon', tag: 'World III Â· The Far Side', color: 0x9aa0ab, land: 0xc9ced8, pos: [0, 3.2, 3], r: 0.9, onEarth: true,
+    id: 'moon', name: 'Moon', tag: 'World III · The Far Side', color: 0x9aa0ab, land: 0xc9ced8, pos: [0, 3.2, 3], r: 0.9, onEarth: true,
     lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.',
-    opensAfter: 'M3', missions: ['L1', 'L2', 'L3'], trials: ['EM'], teaser: 'Grey bases Â· the Overseer Â· Earth in a black sky',
+    opensAfter: 'M3', missions: ['L1', 'L2', 'L3'], trials: ['EM'], teaser: 'Grey bases · the Overseer · Earth in a black sky',
   },
   {
-    id: 'saturn', name: 'Saturn', tag: 'World VII Â· The Ring-Court', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6,
+    id: 'saturn', name: 'Saturn', tag: 'World VII · The Ring-Court', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6,
     opensAfter: 'O3', missions: ['S1', 'S2', 'S3'], trials: [], sites: { S1: [0.1, -0.1], S2: [0.8, 1.0], S3: [-0.9, 0.55] },
     lore: 'Hexagon storms and ringed citadels.',
-    teaser: 'The Hexagon storm Â· Titan\'s hidden fleet Â· the Council\'s vote',
+    teaser: 'The Hexagon storm · Titan\'s hidden fleet · the Council\'s vote',
   },
   {
-    id: 'maldek', name: 'Maldek Belt', tag: 'World V Â· The Shattered Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6,
+    id: 'maldek', name: 'Maldek Belt', tag: 'World V · The Shattered Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6,
     // (the sites stand on the ring of shards: see the Belt in overworld.js)
     opensAfter: 'V3', missions: ['B1', 'B2', 'B3'], trials: ['BSN'], sites: { B1: [2.2, 0], B2: [-1.43, 1.67], B3: [-0.31, -2.18] },
     lore: 'The shattered world. Its shards still remember.',
-    teaser: 'Ghost fleets Â· the echoes of the dead Â· the Mourning Engine',
+    teaser: 'Ghost fleets · the echoes of the dead · the Mourning Engine',
   },
   {
-    id: 'venus', name: 'Venus', tag: 'World IV Â· The Cloud Cities', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6,
+    id: 'venus', name: 'Venus', tag: 'World IV · The Cloud Cities', color: 0xd9b35b, land: 0xf0d58a, pos: [15, 5.8, 10], r: 2.6,
     opensAfter: 'L3', missions: ['V1', 'V2', 'V3'], trials: ['VSN'], sites: { V1: [0.3, -0.85], V2: [-1.05, 0.55], V3: [0.95, 0.75] },
     lore: 'Cloud cities of the high ones, lit by the Sentinel towers. Oru\'s people built them.',
-    teaser: 'Cloud cities Â· Sentinel towers Â· the Broker of Orion',
+    teaser: 'Cloud cities · Sentinel towers · the Broker of Orion',
   },
   // (the great map puts the dark on the left and the light on the right, so the worlds hang that way:
   // Orion and Nibiru moved left, the Pleiades and Lyra right. seed: the land their old places gave them)
   { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [20, 7.5, -10], seed: -36.2, r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
   {
-    id: 'orion', name: 'Orion', tag: 'World VI Â· The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [-23, 6.2, -12], seed: 49.8, r: 2.9,
+    id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [-23, 6.2, -12], seed: 49.8, r: 2.9,
     opensAfter: 'B3', missions: ['O1', 'O2', 'O3'], trials: ['OSN'], sites: { O1: [0.66, 1.21], O2: [-0.88, 0.22], O3: [0.1, -0.1] },
     lore: 'The hunter\'s belt of gates.',
-    teaser: 'The Syndicate\'s docks Â· three star-gates Â· the Magister',
+    teaser: 'The Syndicate\'s docks · three star-gates · the Magister',
   },
   { id: 'draco', name: 'Draco', color: 0x2e6b33, land: 0x4f9a46, pos: [-21, 6.6, 6], r: 3.4, lore: 'Homeworld of the swarm.' },
   { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [15, 8.2, -21], seed: -71.2, r: 2.4, lore: 'Cradle of the first travellers.' },
   {
-    id: 'inner', name: 'Inner Earth', tag: 'Hidden world Â· the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
+    id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
     pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
-    teaser: 'Crystal cities Â· an inner sun Â· forgotten races',
+    teaser: 'Crystal cities · an inner sun · forgotten races',
   },
   // (lower and further in than it was: at [-7, 9.5, -24.5] its shell and its seal stood out through
   // the dome's glass)
   { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [-6.04, 7.0, -21.15], seed: -33.2, r: 3.8, lore: 'The wandering world. The end of the road.' },
   // the hollow realm: five peoples live in the lower half of the globe, around Sol
   { id: 'crystal', under: true, name: 'Crystal Spires', color: 0x3a8aa8, land: 0x9ff0ff, pos: [16, -8, 0], r: 2.4,
-    lore: 'Cities grown from living crystal, lit by Sol.', teaser: 'Singing towers Â· light-forges Â· the Crystal Folk' },
+    lore: 'Cities grown from living crystal, lit by Sol.', teaser: 'Singing towers · light-forges · the Crystal Folk' },
   { id: 'giants', under: true, name: 'Halls of the Giants', color: 0x6a5a48, land: 0xb09a7a, pos: [4.9, -10.5, 15.2], r: 2.8,
-    lore: 'Stone halls built for people ten times our size.', teaser: 'Colossal gates Â· sleeping titans Â· the old war' },
+    lore: 'Stone halls built for people ten times our size.', teaser: 'Colossal gates · sleeping titans · the old war' },
   { id: 'telepaths', under: true, name: 'Whispering Gardens', color: 0x5a3a8a, land: 0xc9a8ff, pos: [-12.9, -8.5, 9.4], r: 2.3,
-    lore: 'A quiet garden where no one speaks aloud.', teaser: 'Mind-gardens Â· glowing spores Â· the Telepaths' },
+    lore: 'A quiet garden where no one speaks aloud.', teaser: 'Mind-gardens · glowing spores · the Telepaths' },
   { id: 'keepers', under: true, name: 'Deepwood', color: 0x24502a, land: 0x5f9a4a, pos: [4.9, -9.5, -15.2], r: 2.6,
-    lore: 'Forests that never saw the day-light.', teaser: 'Giant trees Â· hidden trails Â· the Forest Keepers' },
+    lore: 'Forests that never saw the day-light.', teaser: 'Giant trees · hidden trails · the Forest Keepers' },
   { id: 'raptors', under: true, name: 'Raptor Warrens', color: 0x5a2a1a, land: 0xa0603a, pos: [-12.9, -11, -9.4], r: 2.2,
-    lore: 'Tunnels of a hunting people who fear the light.', teaser: 'Bone towers Â· night hunts Â· the Raptor clans' },
+    lore: 'Tunnels of a hunting people who fear the light.', teaser: 'Bone towers · night hunts · the Raptor clans' },
 ];
 
 // Every story stage's first win leaves the hero a small lasting gift, so the hero grows with every
@@ -1920,9 +1920,9 @@ export const ERAS = [
 ];
 export const DENSITY = {
   // (Earth is both: light and dark side by side, and every soul free to choose between them)
-  3: { name: 'Duality', tag: '3D Â· The Lower Dome', note: 'The dome floor, where light and dark live side by side and every soul has free will. It is ruled from above, but the choice stays its own. Every journey begins here.' },
-  4: { name: 'Purgatory', tag: '4D Â· The Astral Sea', note: 'Between the floor and the stars: the planets\' hidden war, the Moon\'s mirror, the memories inside every Star. Here each soul chooses its road.' },
-  5: { name: 'Heaven', tag: '5D Â· Beyond the Barrier', note: 'The stars past the dome\'s glass: the first travellers, the councils of light, and the false light that copies them. Above it all, the Source.' },
+  3: { name: 'Duality', tag: '3D · The Lower Dome', note: 'The dome floor, where light and dark live side by side and every soul has free will. It is ruled from above, but the choice stays its own. Every journey begins here.' },
+  4: { name: 'Purgatory', tag: '4D · The Astral Sea', note: 'Between the floor and the stars: the planets\' hidden war, the Moon\'s mirror, the memories inside every Star. Here each soul chooses its road.' },
+  5: { name: 'Heaven', tag: '5D · Beyond the Barrier', note: 'The stars past the dome\'s glass: the first travellers, the councils of light, and the false light that copies them. Above it all, the Source.' },
 };
 export const COSMOS = {
   // 3D: the lower dome
@@ -1965,7 +1965,7 @@ export const PLACE_INFO = {
     "Mount Everest, in Asia, is the highest peak above sea level: 8,849 m."
   ],
   "Africa": [
-    "The Draco landed first at Giza, where the pyramids line up with Orionâ€™s Belt.",
+    "The Draco landed first at Giza, where the pyramids line up with Orion’s Belt.",
     "The Sahara is the largest hot desert, nearly the size of the United States."
   ],
   "The Americas": [
@@ -1990,7 +1990,7 @@ export const PLACE_INFO = {
   ],
   "The Ice Wall": [
     "The ice that rings the world. A gate stands in it, and the Draco want it.",
-    "Antarctica holds about 70% of Earthâ€™s fresh water, locked in ice."
+    "Antarctica holds about 70% of Earth’s fresh water, locked in ice."
   ],
   "Cydonia": [
     "The Face looks up from the red dust, and the Mantid hives lie under it.",
@@ -2013,7 +2013,7 @@ export const PLACE_INFO = {
     "Elysium is the second-largest volcanic region on Mars."
   ],
   "The Glass Pole": [
-    "The Earthâ€™s pole, reflected in silver light."
+    "The Earth’s pole, reflected in silver light."
   ],
   "Silver Europe": [
     "Europe, reversed and shining, as the Moon remembers it."
@@ -2033,7 +2033,7 @@ export const PLACE_INFO = {
   ],
   "The Hexagon": [
     "A six-sided storm that never ends, turning over the pole.",
-    "Saturnâ€™s real hexagon storm has sides wider than Earth."
+    "Saturn’s real hexagon storm has sides wider than Earth."
   ],
   "Ring Citadel": [
     "A city built on the inner edge of the rings."
@@ -2057,14 +2057,14 @@ export const PLACE_INFO = {
   ],
   "Cloud Cities": [
     "Towns floating in the cool air high above the burning ground.",
-    "About 50 km up, Venusâ€™s air is close to Earthâ€™s in pressure and temperature."
+    "About 50 km up, Venus’s air is close to Earth’s in pressure and temperature."
   ],
   "Sentinel Towers": [
     "Where the Sentinels watch over the younger worlds."
   ],
   "Golden Plains": [
     "Endless sulphur-gold under a lid of clouds.",
-    "The ground on Venus is about 465 Â°C, hot enough to melt lead."
+    "The ground on Venus is about 465 °C, hot enough to melt lead."
   ],
   "Alcyone": [
     "The eldest sister and the brightest.",
@@ -2074,7 +2074,7 @@ export const PLACE_INFO = {
     "A quiet sister, wrapped in blue light."
   ],
   "Electra": [
-    "Lyraâ€™s people first landed here."
+    "Lyra’s people first landed here."
   ],
   "Taygete": [
     "A garden isle of crystal trees."
@@ -2110,7 +2110,7 @@ export const PLACE_INFO = {
   ],
   "Mintaka": [
     "The last star of the Belt.",
-    "Mintaka is the westernmost star of Orionâ€™s Belt."
+    "Mintaka is the westernmost star of Orion’s Belt."
   ],
   "Syndicate Docks": [
     "Where the Orion Syndicate trades in whole worlds."
@@ -2137,7 +2137,7 @@ export const PLACE_INFO = {
   "Elder Arches": [
     "Gates older than the domes."
   ],
-  "The Wandererâ€™s Throne": [
+  "The Wanderer’s Throne": [
     "Where the Wanderer Lords rule."
   ],
   "The Wanderer's Throne": [
@@ -2276,32 +2276,32 @@ export const PLACE_INFO = {
 
 // A real fact about each world, shown in its panel.
 export const FACTS = {
-  "earth": "About 71% of Earthâ€™s surface is covered by water.",
+  "earth": "About 71% of Earth’s surface is covered by water.",
   "mars": "Olympus Mons on Mars is the tallest volcano known: about 22 km high, some 2.5 times Everest.",
   "moon": "The Moon always shows Earth the same face. Its far side was first photographed in 1959.",
-  "saturn": "A six-sided storm, the Hexagon, circles Saturnâ€™s north pole. Each side is longer than Earth is wide.",
-  "maldek": "Maldek is a legend. The real asteroid beltâ€™s largest body, Ceres, has bright salt spots in its Occator crater.",
+  "saturn": "A six-sided storm, the Hexagon, circles Saturn’s north pole. Each side is longer than Earth is wide.",
+  "maldek": "Maldek is a legend. The real asteroid belt’s largest body, Ceres, has bright salt spots in its Occator crater.",
   "venus": "A day on Venus (243 Earth days) is longer than its year (225 days).",
   "pleiades": "The Pleiades, the Seven Sisters, are a cluster of over 1,000 young blue stars about 444 light-years away.",
   "sirius": "Sirius is the brightest star in the night sky. Its faint companion, Sirius B, is a white dwarf.",
-  "orion": "The Orion Nebula, just below Orionâ€™s Belt, is a star nursery about 1,340 light-years away, visible to the naked eye.",
+  "orion": "The Orion Nebula, just below Orion’s Belt, is a star nursery about 1,340 light-years away, visible to the naked eye.",
   "draco": "Thuban, in Draco, was the pole star about 4,700 years ago, when the Great Pyramid was built.",
   "lyra": "Vega, in Lyra, was the pole star about 12,000 years ago and will be again around the year 13,700.",
   "nibiru": "Nibiru is a legend: astronomers have never found such a planet.",
-  "inner": "Earthâ€™s inner core is about 5,200 Â°C, close to the temperature of the Sunâ€™s surface."
+  "inner": "Earth’s inner core is about 5,200 °C, close to the temperature of the Sun’s surface."
 };
 for (const w of WORLDS) w.fact = FACTS[w.id];
 // what each world is in this story (the dome's own lore), shown beside the real fact and never as one
 export const DOME_LORE = {
   earth: 'Here the Earth is the floor of the great dome: a living land under a sky of glass, its Sun and Moon circling above it in a figure of eight.',
-  moon: 'Here the Moon is no rock: it is a lamp of cold plasma, a living mirror of the Earth below. Its light is the Earthâ€™s, given back.',
-  mars: 'Here Mars is a red island in the domeâ€™s sky, its two little moons racing round it. Under its dust the hive still sleeps, and its pyramids keep doors no hive has opened.',
+  moon: 'Here the Moon is no rock: it is a lamp of cold plasma, a living mirror of the Earth below. Its light is the Earth’s, given back.',
+  mars: 'Here Mars is a red island in the dome’s sky, its two little moons racing round it. Under its dust the hive still sleeps, and its pyramids keep doors no hive has opened.',
   venus: 'Here Venus floats in a sea of golden cloud. Its cities stand on the cloud itself, and its one great sun burns behind it like a lamp behind silk.',
-  saturn: 'Here Saturnâ€™s rings are the benches of the Galactic Council: every power of the dome keeps a seat there, friend or foe.',
+  saturn: 'Here Saturn’s rings are the benches of the Galactic Council: every power of the dome keeps a seat there, friend or foe.',
   maldek: 'Here Maldek still drifts in pieces where it broke. Its shards remember it whole, and its dead fight on in a war that ended long ago.',
   pleiades: 'Here the Seven Sisters are a cluster of crystal isles, their light so clear that it rings when it touches the dome.',
   sirius: 'Here Sirius is two lights, a bright one and a faint one, turning round each other like dancers who never let go.',
-  orion: 'Here Orion is the hunterâ€™s belt of gates: three suns in a row, and under them the docks where the Syndicate ships what it takes.',
+  orion: 'Here Orion is the hunter’s belt of gates: three suns in a row, and under them the docks where the Syndicate ships what it takes.',
   draco: 'Here Draco coils at the edge of the dome, its scales a land of their own: older than every other world, and hungry.',
   lyra: 'Here Lyra is the harbour of the first travellers: the oldest light in the dome set out from its shores.',
   nibiru: 'Here Nibiru is the wanderer: a red world on a long road of its own through the dome, opening a rift wherever it stops.',
@@ -2312,33 +2312,33 @@ for (const w of WORLDS) w.dome = DOME_LORE[w.id];
 // this story (any other light falls back to a line of its own kind)
 export const LUM_INFO = {
   'earth:Sun': { dome: 'Here the Sun is a lamp of warm plasma, close and small, dancing with the Moon over the land.' },
-  'earth:Moon': { dome: 'Here the Moon is no rock: it is a lamp of cold plasma, a living mirror of the Earth below. Its light is the Earthâ€™s, given back.' },
-  'mars:Sun': { fact: 'From Mars the Sun looks only about two-thirds as wide as it does from Earth.', dome: 'Here Marsâ€™ sun is a small, far lamp: its light is thin, and every photon of it is precious.' },
+  'earth:Moon': { dome: 'Here the Moon is no rock: it is a lamp of cold plasma, a living mirror of the Earth below. Its light is the Earth’s, given back.' },
+  'mars:Sun': { fact: 'From Mars the Sun looks only about two-thirds as wide as it does from Earth.', dome: 'Here Mars’ sun is a small, far lamp: its light is thin, and every photon of it is precious.' },
   'mars:Phobos': { fact: 'Phobos circles Mars about three times a day, and is slowly spiralling in toward it.', dome: 'Here Phobos is a racing mirror: everything in its light moves faster than it should.' },
   'mars:Deimos': { fact: 'Deimos is only about 12 km across: from the ground on Mars it looks like a bright star.', dome: 'Here Deimos is a slow, dim mirror, where a reflection forms twice before it is whole.' },
-  'maldek:Sun': { fact: 'From the asteroid belt the Sun gives only about an eighth as much light as it does at Earth.', dome: 'Here Maldekâ€™s sun is the last witness of the world it watched break: shards of Maldek still fall into it, and burn.' },
-  'venus:Sun': { fact: 'Seen from Venus, the Sun rises in the west and sets in the east.', dome: 'Here Venusâ€™ sun is a great lamp behind golden silk: its heat never lets go, and only the shade of its drifting clouds is cool.' },
+  'maldek:Sun': { fact: 'From the asteroid belt the Sun gives only about an eighth as much light as it does at Earth.', dome: 'Here Maldek’s sun is the last witness of the world it watched break: shards of Maldek still fall into it, and burn.' },
+  'venus:Sun': { fact: 'Seen from Venus, the Sun rises in the west and sets in the east.', dome: 'Here Venus’ sun is a great lamp behind golden silk: its heat never lets go, and only the shade of its drifting clouds is cool.' },
   'saturn:Titan': { fact: 'Titan is the only moon known to have a thick atmosphere.' },
   'saturn:Enceladus': { fact: 'Enceladus sprays water ice into space from geysers near its south pole.' },
 };
 export function lumInfo(world, name, kind) {
   const I = LUM_INFO[world + ':' + name] || {};
   const W = WORLDS.find((w) => w.id === world) || { name: world };
-  return { fact: I.fact || '', dome: I.dome || (kind === 'sun' ? `Here ${name} is a lamp of warm plasma in ${W.name}â€™s sky.` : `Here ${name} is a lamp of cold plasma: a small mirror of ${W.name}.`) };
+  return { fact: I.fact || '', dome: I.dome || (kind === 'sun' ? `Here ${name} is a lamp of warm plasma in ${W.name}’s sky.` : `Here ${name} is a lamp of cold plasma: a small mirror of ${W.name}.`) };
 }
 
 // Who holds each world. The poster names some powers and places; the rest is ours.
 // Every faction here is fictional.
 export const FACTIONS = {
   draco: { name: 'Draco Empire', color: '#6dff7a', stance: 'enemy', note: 'Reptilian conquerors. Their swarms are landing on Earth.' },
-  greys: { name: 'Grey Collective', color: '#9fe0d0', stance: 'enemy', note: 'Servants of the Draco. They run the bases on the Moonâ€™s far side.' },
+  greys: { name: 'Grey Collective', color: '#9fe0d0', stance: 'enemy', note: 'Servants of the Draco. They run the bases on the Moon’s far side.' },
   mantids: { name: 'Mantid Hive', color: '#c8ff6a', stance: 'unknown', note: 'Insect minds under the red dust. They keep the Face of Cydonia.' },
   council: { name: 'Council of Saturn', color: '#ffd27a', stance: 'neutral', note: 'A ring-court where rivals meet in peace. Nobody fights inside the rings.' },
   // (freeing its world does not drive the Remnant out: it lays its dead to rest, and they join the
   // Alliance; rest: what the world's card says then)
   remnant: { name: 'The Shattered Remnant', color: '#b0a0c0', stance: 'unknown', joins: 'maldek', rest: { label: 'AT REST', em: 'Laid to rest', note: 'You freed the dead of Maldek from the Engine. The Remnant sits with the Alliance now.' }, note: 'Ghost fleets of a world that died in a war with Mars.' },
   sentinels: { name: 'Sentinels of Venus', color: '#fff0b0', stance: 'ally', note: 'Ancient builders who watch over the younger worlds.' },
-  pleiadians: { name: 'Pleiadian Guides', color: '#9fc4ff', stance: 'ally', note: 'Lyraâ€™s people. They sent her to wake Earth.' },
+  pleiadians: { name: 'Pleiadian Guides', color: '#9fc4ff', stance: 'ally', note: 'Lyra’s people. They sent her to wake Earth.' },
   sirians: { name: 'Sirian Wardens', color: '#bfeaff', stance: 'unknown', note: 'Keepers of the twin star. Their price is never small.' },
   orion: { name: 'Orion Syndicate', color: '#aab8ff', stance: 'enemy', note: 'Traders of worlds, partners of the Draco.' },
   lyrans: { name: 'Lyran Elders', color: '#d9cbff', stance: 'ally', note: 'The first travellers. Most of them are gone.' },
@@ -2375,16 +2375,16 @@ export const ASC_MAX = 10;
 export const ASCENSION = [
   // (gentle at the foot, steep at the top: measured with tools/balance-bot.js, the first levels for a
   // player with a typical Ark, the last for one whose Ark is full)
-  { lv: 1, icon: 'â–²', name: 'Tougher foes', desc: 'Foes have 15% more health', hp: 1.15 },
-  { lv: 2, icon: 'âœ¦', name: 'Golden hunt', desc: 'Golden elites come more often', elite: 0.7 },
-  { lv: 3, icon: 'âœ¹', name: 'Heavy blows', desc: 'Foes hit 15% harder', dmg: 1.15 },
-  { lv: 4, icon: 'Â»', name: 'Quickened', desc: 'Foes move 6% faster', speed: 1.06 },
-  { lv: 5, icon: 'â‚', name: 'The horde', desc: '20% more foes', spawn: 1.2 },
-  { lv: 6, icon: 'â–²', name: 'Giants', desc: 'Foes have 25% more health', hp: 1.25 },
-  { lv: 7, icon: 'â™¥', name: 'Thin light', desc: 'You have 15% less health', maxHp: 0.85 },
-  { lv: 8, icon: 'â˜ ', name: 'Iron guardians', desc: 'Bosses have 35% more health', boss: 1.35 },
-  { lv: 9, icon: 'Â»', name: 'Relentless', desc: 'Foes move 6% faster', speed: 1.06 },
-  { lv: 10, icon: 'âœ§', name: 'Last light', desc: 'Foes hit 25% harder', dmg: 1.25 },
+  { lv: 1, icon: '▲', name: 'Tougher foes', desc: 'Foes have 15% more health', hp: 1.15 },
+  { lv: 2, icon: '✦', name: 'Golden hunt', desc: 'Golden elites come more often', elite: 0.7 },
+  { lv: 3, icon: '✹', name: 'Heavy blows', desc: 'Foes hit 15% harder', dmg: 1.15 },
+  { lv: 4, icon: '»', name: 'Quickened', desc: 'Foes move 6% faster', speed: 1.06 },
+  { lv: 5, icon: '⁂', name: 'The horde', desc: '20% more foes', spawn: 1.2 },
+  { lv: 6, icon: '▲', name: 'Giants', desc: 'Foes have 25% more health', hp: 1.25 },
+  { lv: 7, icon: '♥', name: 'Thin light', desc: 'You have 15% less health', maxHp: 0.85 },
+  { lv: 8, icon: '☠', name: 'Iron guardians', desc: 'Bosses have 35% more health', boss: 1.35 },
+  { lv: 9, icon: '»', name: 'Relentless', desc: 'Foes move 6% faster', speed: 1.06 },
+  { lv: 10, icon: '✧', name: 'Last light', desc: 'Foes hit 25% harder', dmg: 1.25 },
 ];
 export const ascRuby = (lv) => (lv <= 4 ? 2 : lv <= 7 ? 3 : 5);
 
@@ -2394,22 +2394,22 @@ export const ascRuby = (lv) => (lv <= 4 ? 2 : lv <= 7 ? 3 : 5);
 // QUEST_ALL more.
 export const QUEST_ALL = 5;
 export const QUESTS = [
-  { id: 'kill300', icon: 'âœ•', text: 'Defeat 300 foes', k: 'kills', n: 300, ruby: 2 },
-  { id: 'kill800', icon: 'âœ•', text: 'Defeat 800 foes', k: 'kills', n: 800, ruby: 4 },
-  { id: 'boss2', icon: 'â˜ ', text: 'Defeat 2 bosses', k: 'bosses', n: 2, ruby: 3 },
-  { id: 'elite3', icon: 'â˜…', text: 'Defeat 3 golden elites', k: 'elites', n: 3, ruby: 3 },
-  { id: 'win2', icon: 'âš‘', text: 'Win 2 stages', k: 'wins', n: 2, ruby: 3 },
-  { id: 'time10', icon: 'â±', text: 'Fight for 10 minutes in all', k: 'time', n: 600, ruby: 3 },
-  { id: 'ult4', icon: 'âœº', text: 'Use your ultimate 4 times', k: 'ults', n: 4, ruby: 2 },
-  { id: 'dash25', icon: 'Â»', text: 'Light Step 25 times', k: 'dashes', n: 25, ruby: 2 },
-  { id: 'chest2', icon: 'â–£', text: 'Open 2 chests', k: 'chests', n: 2, ruby: 2 },
-  { id: 'evo1', icon: 'âœ¦', text: 'Evolve a weapon', k: 'evolutions', n: 1, ruby: 3 },
-  { id: 'combo60', icon: 'âš¡', text: 'Reach a 60 kill combo', k: 'combo', n: 60, best: true, ruby: 3 },
-  { id: 'lvl15', icon: 'â–²', text: 'Reach level 15 in one run', k: 'level', n: 15, best: true, ruby: 3 },
-  { id: 'daily', icon: 'â˜¼', text: 'Play the Daily Challenge', k: 'daily', n: 1, ruby: 2 },
-  { id: 'hard', icon: 'â—†', text: 'Win a stage on Hard', k: 'hard', n: 1, ruby: 4 },
-  { id: 'hero', icon: 'â™Ÿ', text: 'Win a stage with {hero}', k: 'heroWin', n: 1, ruby: 3 },
-  { id: 'world', icon: 'â—', text: 'Win a stage on {world}', k: 'worldWin', n: 1, ruby: 3 },
+  { id: 'kill300', icon: '✕', text: 'Defeat 300 foes', k: 'kills', n: 300, ruby: 2 },
+  { id: 'kill800', icon: '✕', text: 'Defeat 800 foes', k: 'kills', n: 800, ruby: 4 },
+  { id: 'boss2', icon: '☠', text: 'Defeat 2 bosses', k: 'bosses', n: 2, ruby: 3 },
+  { id: 'elite3', icon: '★', text: 'Defeat 3 golden elites', k: 'elites', n: 3, ruby: 3 },
+  { id: 'win2', icon: '⚑', text: 'Win 2 stages', k: 'wins', n: 2, ruby: 3 },
+  { id: 'time10', icon: '⏱', text: 'Fight for 10 minutes in all', k: 'time', n: 600, ruby: 3 },
+  { id: 'ult4', icon: '✺', text: 'Use your ultimate 4 times', k: 'ults', n: 4, ruby: 2 },
+  { id: 'dash25', icon: '»', text: 'Light Step 25 times', k: 'dashes', n: 25, ruby: 2 },
+  { id: 'chest2', icon: '▣', text: 'Open 2 chests', k: 'chests', n: 2, ruby: 2 },
+  { id: 'evo1', icon: '✦', text: 'Evolve a weapon', k: 'evolutions', n: 1, ruby: 3 },
+  { id: 'combo60', icon: '⚡', text: 'Reach a 60 kill combo', k: 'combo', n: 60, best: true, ruby: 3 },
+  { id: 'lvl15', icon: '▲', text: 'Reach level 15 in one run', k: 'level', n: 15, best: true, ruby: 3 },
+  { id: 'daily', icon: '☼', text: 'Play the Daily Challenge', k: 'daily', n: 1, ruby: 2 },
+  { id: 'hard', icon: '◆', text: 'Win a stage on Hard', k: 'hard', n: 1, ruby: 4 },
+  { id: 'hero', icon: '♟', text: 'Win a stage with {hero}', k: 'heroWin', n: 1, ruby: 3 },
+  { id: 'world', icon: '◍', text: 'Win a stage on {world}', k: 'worldWin', n: 1, ruby: 3 },
 ];
 
 // What's new: shown once on the map to a player who played before it (newest first; n only grows).
@@ -2417,87 +2417,87 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 18, day: '2026-12-03', items: [
-    { icon: 'â™„', go: 'world:saturn', text: '<b>World VII: Saturn, the Ring-Court.</b> The Council of Saturn is called to vote on the domeâ€™s war, and the Dark Coalition means to win it by force. Ride out the Hexagon storm at Saturnâ€™s pole, strand the Coalitionâ€™s fleet on Titan, and keep the Speakerâ€™s Stone standing through the vote: every seat your stars have won makes the count quicker. New foe: the Wanderer Reavers of Nibiru. New boss: the Wanderer Herald.' },
+    { icon: '♄', go: 'world:saturn', text: '<b>World VII: Saturn, the Ring-Court.</b> The Council of Saturn is called to vote on the dome’s war, and the Dark Coalition means to win it by force. Ride out the Hexagon storm at Saturn’s pole, strand the Coalition’s fleet on Titan, and keep the Speaker’s Stone standing through the vote: every seat your stars have won makes the count quicker. New foe: the Wanderer Reavers of Nibiru. New boss: the Wanderer Herald.' },
   ] },
   { n: 17, day: '2026-12-03', items: [
-    { icon: 'â™¦', text: '<b>Goals for the hidden stages.</b> Win a hidden rescue, save every captive in one, and defeat the elder in a hidden lair; then do it on all six worlds. Up to 98 rubies for the hunt.' },
+    { icon: '♦', text: '<b>Goals for the hidden stages.</b> Win a hidden rescue, save every captive in one, and defeat the elder in a hidden lair; then do it on all six worlds. Up to 98 rubies for the hunt.' },
   ] },
   { n: 16, day: '2026-12-03', items: [
-    { icon: 'âœš', go: 'world:mars', text: '<b>Hidden rescues on every world.</b> On Mars, the Moon, Venus, Maldek and Orion wait captives to save: starseeds sealed in resin, sleepers in Grey stasis tubes, Sentinels in Syndicate cages, Maldekians asleep in crystal, prisoners waiting for a convoy. A pack guards each one, and some are taken two at a time.' },
-    { icon: 'âš”', text: '<b>Five new lairs.</b> The Brood Mother under Olympus Mons, the Great Harvester in its far-side hangar, the High Broker in the Gilded Vault, the First Engine at the bottom of Maldek, the Grand Magister in the court on Alnilam. Fly low over each world to find them.' },
+    { icon: '✚', go: 'world:mars', text: '<b>Hidden rescues on every world.</b> On Mars, the Moon, Venus, Maldek and Orion wait captives to save: starseeds sealed in resin, sleepers in Grey stasis tubes, Sentinels in Syndicate cages, Maldekians asleep in crystal, prisoners waiting for a convoy. A pack guards each one, and some are taken two at a time.' },
+    { icon: '⚔', text: '<b>Five new lairs.</b> The Brood Mother under Olympus Mons, the Great Harvester in its far-side hangar, the High Broker in the Gilded Vault, the First Engine at the bottom of Maldek, the Grand Magister in the court on Alnilam. Fly low over each world to find them.' },
   ] },
   { n: 15, day: '2026-12-03', items: [
-    { icon: 'â˜¾', go: 'hero:selen', text: '<b>Selen, the Moon\'s own keeper.</b> Free the Moon and she joins you: the Moon\'s pull and its light are her weapons. Every 8 seconds a mirror of moonlight forms round her and turns the next hit back on the foes near her. Her ultimate, Earth\'s Shadow, lets night fall over the battle: every foe slows and takes more from every blow.' },
+    { icon: '☾', go: 'hero:selen', text: '<b>Selen, the Moon\'s own keeper.</b> Free the Moon and she joins you: the Moon\'s pull and its light are her weapons. Every 8 seconds a mirror of moonlight forms round her and turns the next hit back on the foes near her. Her ultimate, Earth\'s Shadow, lets night fall over the battle: every foe slows and takes more from every blow.' },
   ] },
   { n: 14, day: '2026-12-03', items: [
-    { icon: 'âœ¦', go: 'world:orion', text: '<b>The Star of Orion.</b> Free Orion and win every stage, and its star opens: run up the Syndicate\'s trade road past falling cargo and rift hounds, snatch souls back from its ships in the memory of the first world it sold, and face the Magister\'s price. Its gift is new: a higher chance of critical hits.' },
-    { icon: 'â˜€', go: 'world:orion', text: '<b>The Belt.</b> One trial for Orion\'s three suns: their light lies across the floor in a line that turns. Foes in it burn, your blows strike true in it, and when the suns align it flares.' },
+    { icon: '✦', go: 'world:orion', text: '<b>The Star of Orion.</b> Free Orion and win every stage, and its star opens: run up the Syndicate\'s trade road past falling cargo and rift hounds, snatch souls back from its ships in the memory of the first world it sold, and face the Magister\'s price. Its gift is new: a higher chance of critical hits.' },
+    { icon: '☀', go: 'world:orion', text: '<b>The Belt.</b> One trial for Orion\'s three suns: their light lies across the floor in a line that turns. Foes in it burn, your blows strike true in it, and when the suns align it flares.' },
   ] },
   { n: 13, day: '2026-12-02', items: [
-    { icon: 'â—‰', go: 'world:moon', text: '<b>Panic stages.</b> Under the mist of every world\'s map waits a stage with no weapons, a dark only your light cuts, and a hunter nothing can kill. Light three lights and get out, or flee whenever you want and keep what you carried out.' },
-    { icon: 'â—‰', text: '<b>Each world its own fear.</b> On the Moon the Watcher lunges from the dark. Under Earth\'s sand a Draco stalker hunts by sound. On Mars the Burrower Queen bursts up from below. In Venus\' hot fog the Veil Hound is only a shimmer. In Maldek\'s grave the Grieving Engine drags you in. In Orion\'s Cold Hold the Jailer\'s searchlight sweeps for you.' },
+    { icon: '◉', go: 'world:moon', text: '<b>Panic stages.</b> Under the mist of every world\'s map waits a stage with no weapons, a dark only your light cuts, and a hunter nothing can kill. Light three lights and get out, or flee whenever you want and keep what you carried out.' },
+    { icon: '◉', text: '<b>Each world its own fear.</b> On the Moon the Watcher lunges from the dark. Under Earth\'s sand a Draco stalker hunts by sound. On Mars the Burrower Queen bursts up from below. In Venus\' hot fog the Veil Hound is only a shimmer. In Maldek\'s grave the Grieving Engine drags you in. In Orion\'s Cold Hold the Jailer\'s searchlight sweeps for you.' },
   ] },
   { n: 12, day: '2026-12-02', items: [
-    { icon: 'â—ˆ', go: 'world:venus', text: '<b>Every world has a map to explore.</b> The Moon, Venus, Maldek and Orion can be explored like Earth and Mars: fly low over them, light up their regions, and find what they hide.' },
-    { icon: 'âœ¦', text: '<b>Four new sanctums.</b> The Silent Mirror on the Moon, the Veiled Shrine on Venus, the Heart Shard on Maldek and the Star Chart on Orion: each a ring puzzle harder than the last, each with a lasting gift.' },
-    { icon: 'â™¦', text: '<b>New goals.</b> Free the Moon, Venus, Maldek and Orion for rubies of their own, and earn 36 and 54 stars.' },
+    { icon: '◈', go: 'world:venus', text: '<b>Every world has a map to explore.</b> The Moon, Venus, Maldek and Orion can be explored like Earth and Mars: fly low over them, light up their regions, and find what they hide.' },
+    { icon: '✦', text: '<b>Four new sanctums.</b> The Silent Mirror on the Moon, the Veiled Shrine on Venus, the Heart Shard on Maldek and the Star Chart on Orion: each a ring puzzle harder than the last, each with a lasting gift.' },
+    { icon: '♦', text: '<b>New goals.</b> Free the Moon, Venus, Maldek and Orion for rubies of their own, and earn 36 and 54 stars.' },
   ] },
   { n: 11, day: '2026-12-02', items: [
-    { icon: 'â—†', text: '<b>Hero mastery.</b> Every hero now grows from their own runs, up to level 20: each level adds a little power and health, and at levels 5, 10, 15 and 20 a new halo of light appears at their feet.' },
-    { icon: 'âœ¦', text: '<b>Your power.</b> The Ark now shows everything your hero carries into battle, added up: the Ark, the gifts of every stage, the shards, the Stars and mastery.' },
-    { icon: 'â˜€', text: '<b>Worlds freed in style.</b> Free a world and, back on the map, the dome flashes and the world is named free. The results now show your next goal in sight, and damage numbers can be turned off in the settings.' },
+    { icon: '◆', text: '<b>Hero mastery.</b> Every hero now grows from their own runs, up to level 20: each level adds a little power and health, and at levels 5, 10, 15 and 20 a new halo of light appears at their feet.' },
+    { icon: '✦', text: '<b>Your power.</b> The Ark now shows everything your hero carries into battle, added up: the Ark, the gifts of every stage, the shards, the Stars and mastery.' },
+    { icon: '☀', text: '<b>Worlds freed in style.</b> Free a world and, back on the map, the dome flashes and the world is named free. The results now show your next goal in sight, and damage numbers can be turned off in the settings.' },
   ] },
   { n: 10, day: '2026-12-02', items: [
-    { icon: 'âœ§', go: 'world:mars', text: '<b>The dome in layers.</b> Every world now shows its layer: <b>3D Duality</b>, the dome floor, where light and dark live side by side and every soul is free to choose; <b>4D Purgatory</b>, the astral sea of the planets and the stars inside them; <b>5D Heaven</b>, beyond the dome\'s glass. The first time you rise into each, it is named.' },
-    { icon: 'âŸ·', go: 'world:orion', text: '<b>The worlds take their sides.</b> Orion and Nibiru now hang on the dark side of the dome, the Pleiades and Lyra on the light side.' },
-    { icon: 'âœ¦', text: '<b>Every stage leaves a gift.</b> The first win of each story stage now leaves your heroes a small lasting gift: more health, a longer magnet reach, or, for freeing a world, more power. Every stage still asks more than the last: Orion is a little tougher, Venus II opens gentler, and the Overseer wakes a little later.' },
-    { icon: 'â–¤', text: '<b>A shorter card on phones.</b> One Next line says what to play, the stages come first, and a world\'s story folds into About.' },
+    { icon: '✧', go: 'world:mars', text: '<b>The dome in layers.</b> Every world now shows its layer: <b>3D Duality</b>, the dome floor, where light and dark live side by side and every soul is free to choose; <b>4D Purgatory</b>, the astral sea of the planets and the stars inside them; <b>5D Heaven</b>, beyond the dome\'s glass. The first time you rise into each, it is named.' },
+    { icon: '⟷', go: 'world:orion', text: '<b>The worlds take their sides.</b> Orion and Nibiru now hang on the dark side of the dome, the Pleiades and Lyra on the light side.' },
+    { icon: '✦', text: '<b>Every stage leaves a gift.</b> The first win of each story stage now leaves your heroes a small lasting gift: more health, a longer magnet reach, or, for freeing a world, more power. Every stage still asks more than the last: Orion is a little tougher, Venus II opens gentler, and the Overseer wakes a little later.' },
+    { icon: '▤', text: '<b>A shorter card on phones.</b> One Next line says what to play, the stages come first, and a world\'s story folds into About.' },
   ] },
   { n: 9, day: '2026-12-02', items: [
-    { icon: 'âœ¦', go: 'world:maldek', text: '<b>The Star of Maldek.</b> Lay Maldek to rest and its star opens: leap the gaps of its broken beam, lead the souls off the cracks as the world breaks again in its memory, and face the Engine\'s grief. Its gift: a Light Step that is ready sooner.' },
-    { icon: 'â˜€', go: 'world:maldek', text: '<b>The Witness Sun.</b> Maldek\'s sun has a trial of its own: shards of the dead world still fall into it. Fight in the light of a fallen shard, and your power burns brighter.' },
+    { icon: '✦', go: 'world:maldek', text: '<b>The Star of Maldek.</b> Lay Maldek to rest and its star opens: leap the gaps of its broken beam, lead the souls off the cracks as the world breaks again in its memory, and face the Engine\'s grief. Its gift: a Light Step that is ready sooner.' },
+    { icon: '☀', go: 'world:maldek', text: '<b>The Witness Sun.</b> Maldek\'s sun has a trial of its own: shards of the dead world still fall into it. Fight in the light of a fallen shard, and your power burns brighter.' },
   ] },
   { n: 8, day: '2026-12-02', items: [
-    { icon: 'âœ¦', go: 'world:venus', text: '<b>The Star of Venus.</b> Win every stage of Venus and its star opens: ride the updrafts of its golden clouds up the beam, free the chained souls of the cloud cities, and face the Broker\'s greed. Its gift: a longer magnet reach.' },
-    { icon: 'â˜€', go: 'world:venus', text: '<b>The Veiled Sun.</b> Venus\' sun has a trial of its own: keep to the shade of its drifting clouds while the heat builds, beware the veil moths that nest there, and strike when the veil parts.' },
+    { icon: '✦', go: 'world:venus', text: '<b>The Star of Venus.</b> Win every stage of Venus and its star opens: ride the updrafts of its golden clouds up the beam, free the chained souls of the cloud cities, and face the Broker\'s greed. Its gift: a longer magnet reach.' },
+    { icon: '☀', go: 'world:venus', text: '<b>The Veiled Sun.</b> Venus\' sun has a trial of its own: keep to the shade of its drifting clouds while the heat builds, beware the veil moths that nest there, and strike when the veil parts.' },
   ] },
   { n: 7, day: '2026-12-02', items: [
-    { icon: 'âœ¦', go: 'world:moon', text: '<b>The Star of the Moon.</b> Win every stage of the Moon and its star opens: run up its pale beam where your leaps float and Earth\'s shadow darkens the way, cut the Overseer\'s relays inside a memory of the far side, and face the Overseer\'s cold.' },
-    { icon: 'â˜¾', text: '<b>The Moon\'s gift is speed.</b> Refuse the cold for +5% speed in every battle, or take it for +8%, at a little health.' },
-    { icon: 'â—', go: 'hero:vael', text: '<b>Vael, stronger.</b> Two wisps from the start, and the Twin Moons pulse more often, keeping foes in reach of Vael\'s halo.' },
+    { icon: '✦', go: 'world:moon', text: '<b>The Star of the Moon.</b> Win every stage of the Moon and its star opens: run up its pale beam where your leaps float and Earth\'s shadow darkens the way, cut the Overseer\'s relays inside a memory of the far side, and face the Overseer\'s cold.' },
+    { icon: '☾', text: '<b>The Moon\'s gift is speed.</b> Refuse the cold for +5% speed in every battle, or take it for +8%, at a little health.' },
+    { icon: '◐', go: 'hero:vael', text: '<b>Vael, stronger.</b> Two wisps from the start, and the Twin Moons pulse more often, keeping foes in reach of Vael\'s halo.' },
   ] },
   { n: 6, day: '2026-12-02', items: [
-    { icon: 'âœ¦', go: 'world:mars', text: '<b>The Star of Mars.</b> Win every stage of Mars and its star opens: run up its beam through dust storms, lead the souls of Cydonia out before the burrowing wraiths take them, and face the hive\'s hunger.' },
-    { icon: 'â˜¯', text: '<b>Every star its own gift.</b> The Star of Earth gives power, the Star of Mars health. The light\'s gift is pure; the shadow\'s is bigger, with a cost.' },
-    { icon: 'âœ“', text: '<b>Game saved.</b> A quiet note now shows when your progress is kept, and when your account has it too.' },
+    { icon: '✦', go: 'world:mars', text: '<b>The Star of Mars.</b> Win every stage of Mars and its star opens: run up its beam through dust storms, lead the souls of Cydonia out before the burrowing wraiths take them, and face the hive\'s hunger.' },
+    { icon: '☯', text: '<b>Every star its own gift.</b> The Star of Earth gives power, the Star of Mars health. The light\'s gift is pure; the shadow\'s is bigger, with a cost.' },
+    { icon: '✓', text: '<b>Game saved.</b> A quiet note now shows when your progress is kept, and when your account has it too.' },
   ] },
   { n: 5, day: '2026-12-02', items: [
-    { icon: 'âœ¦', go: 'world:earth', text: '<b>Inside the Star.</b> Win every stage of Earth and its star opens. Dive in: three trials unlike any stage, inside the light of its relics.' },
-    { icon: 'â†Ÿ', go: 'world:earth', text: '<b>The Ascent and the Memory.</b> Run up the beam into the star with no weapons but your light. Then lead the lost souls of Giza out of a memory drained to silver, before its wraiths take them.' },
-    { icon: 'â˜¯', go: 'world:earth', text: '<b>The Bargain.</b> At the star\'s heart the shadow the war left in Earth offers you its power. Refuse it, or take it: either way a fight follows, and the road you choose gives its own gift in every battle.' },
+    { icon: '✦', go: 'world:earth', text: '<b>Inside the Star.</b> Win every stage of Earth and its star opens. Dive in: three trials unlike any stage, inside the light of its relics.' },
+    { icon: '↟', go: 'world:earth', text: '<b>The Ascent and the Memory.</b> Run up the beam into the star with no weapons but your light. Then lead the lost souls of Giza out of a memory drained to silver, before its wraiths take them.' },
+    { icon: '☯', go: 'world:earth', text: '<b>The Bargain.</b> At the star\'s heart the shadow the war left in Earth offers you its power. Refuse it, or take it: either way a fight follows, and the road you choose gives its own gift in every battle.' },
   ] },
   { n: 4, day: '2026-12-02', items: [
-    { icon: 'âœ¦', go: 'world:orion', text: '<b>World VI: Orion.</b> Take the fight to the Orion Syndicate\'s home: its docks, its three star-gates and the Magister, the Broker\'s master. Free the Maldek Belt to reach it.' },
-    { icon: 'âŠ™', text: '<b>New foes.</b> Syndicate Hunters lay snares where you are heading (a Light Step breaks free); Rift Hounds run in packs out of the open gates.' },
-    { icon: 'âž¶', go: 'hero:rigel', text: '<b>Rigel, the Deserter.</b> A Syndicate hunter who would not hunt worlds: he marks the strongest prey, and his volley of light falls on everything near him.' },
+    { icon: '✦', go: 'world:orion', text: '<b>World VI: Orion.</b> Take the fight to the Orion Syndicate\'s home: its docks, its three star-gates and the Magister, the Broker\'s master. Free the Maldek Belt to reach it.' },
+    { icon: '⊙', text: '<b>New foes.</b> Syndicate Hunters lay snares where you are heading (a Light Step breaks free); Rift Hounds run in packs out of the open gates.' },
+    { icon: '➶', go: 'hero:rigel', text: '<b>Rigel, the Deserter.</b> A Syndicate hunter who would not hunt worlds: he marks the strongest prey, and his volley of light falls on everything near him.' },
   ] },
   { n: 3, day: '2026-12-02', items: [
-    { icon: 'â˜¼', go: 'quests', text: '<b>Daily quests.</b> Three small quests every day, each paying rubies, and 5 more for all three. An unfinished one waits for you tomorrow. Find them under Goals.' },
-    { icon: 'â–²', text: '<b>Ascension.</b> Every stage you have won now climbs ten levels higher: each adds a twist, pays more crystals, and pays rubies the first time you win it. Choose the level on the stage\'s card.' },
+    { icon: '☼', go: 'quests', text: '<b>Daily quests.</b> Three small quests every day, each paying rubies, and 5 more for all three. An unfinished one waits for you tomorrow. Find them under Goals.' },
+    { icon: '▲', text: '<b>Ascension.</b> Every stage you have won now climbs ten levels higher: each adds a twist, pays more crystals, and pays rubies the first time you win it. Choose the level on the stage\'s card.' },
   ] },
   { n: 2, day: '2026-12-01', items: [
-    { icon: 'â˜„', go: 'world:maldek', text: '<b>World V: the Maldek Belt.</b> The shards of a world that died in a war with Mars, where its dead still fight. Free Venus to reach it.' },
-    { icon: 'âœ§', go: 'world:maldek', text: '<b>The Echo Fields.</b> Stand by the wandering echoes of Maldek\'s dead to set them free: their light shields you, and each one freed mends you.' },
-    { icon: 'â›“', text: '<b>New foes.</b> Remnant Shades fade and surge through the fade; two Binders hold a chain of ghost-light between them: don\'t cross it.' },
-    { icon: 'âš™', text: '<b>The Mourning Engine.</b> The war machine that broke Maldek draws you in: run against its pull, or dash.' },
-    { icon: 'âœ¦', go: 'hero:tarn', text: '<b>Tarn, the Last Navigator.</b> Shards of his world turn round him and stop the hits; his ghost fleet sweeps the field.' },
+    { icon: '☄', go: 'world:maldek', text: '<b>World V: the Maldek Belt.</b> The shards of a world that died in a war with Mars, where its dead still fight. Free Venus to reach it.' },
+    { icon: '✧', go: 'world:maldek', text: '<b>The Echo Fields.</b> Stand by the wandering echoes of Maldek\'s dead to set them free: their light shields you, and each one freed mends you.' },
+    { icon: '⛓', text: '<b>New foes.</b> Remnant Shades fade and surge through the fade; two Binders hold a chain of ghost-light between them: don\'t cross it.' },
+    { icon: '⚙', text: '<b>The Mourning Engine.</b> The war machine that broke Maldek draws you in: run against its pull, or dash.' },
+    { icon: '✦', go: 'hero:tarn', text: '<b>Tarn, the Last Navigator.</b> Shards of his world turn round him and stop the hits; his ghost fleet sweeps the field.' },
   ] },
   { n: 1, day: '2026-12-01', items: [
-    { icon: 'â™€', go: 'world:venus', text: '<b>World IV: Venus.</b> Three stages in the cloud cities of the Orion Syndicate: Corsairs that dart in for the kill, Wardens that shield them, and the Broker himself.' },
-    { icon: 'âœ¦', go: 'hero:vesper', text: '<b>Vesper, the Evening Star.</b> A Sentinel of Venus joins when Venus is free. Every 5 s a star falls on the toughest foe near her.' },
-    { icon: 'â–¶', go: 'hero:', text: '<b>Try a hero first.</b> Tap a locked hero to watch them fight, then play one free run a day with them.' },
-    { icon: 'ðŸ†', go: 'boards', web: true, text: '<b>Your name on the boards.</b> Choose a name and it shows on every board, on your past times too.' },
-    { icon: 'âœ‰', go: 'acct', web: true, text: '<b>Sign in with email.</b> No passkey on this device? A code sent to your email signs you in, and keeps your progress on every device.' },
+    { icon: '♀', go: 'world:venus', text: '<b>World IV: Venus.</b> Three stages in the cloud cities of the Orion Syndicate: Corsairs that dart in for the kill, Wardens that shield them, and the Broker himself.' },
+    { icon: '✦', go: 'hero:vesper', text: '<b>Vesper, the Evening Star.</b> A Sentinel of Venus joins when Venus is free. Every 5 s a star falls on the toughest foe near her.' },
+    { icon: '▶', go: 'hero:', text: '<b>Try a hero first.</b> Tap a locked hero to watch them fight, then play one free run a day with them.' },
+    { icon: '🏆', go: 'boards', web: true, text: '<b>Your name on the boards.</b> Choose a name and it shows on every board, on your past times too.' },
+    { icon: '✉', go: 'acct', web: true, text: '<b>Sign in with email.</b> No passkey on this device? A code sent to your email signs you in, and keeps your progress on every device.' },
   ] },
 ];
 // a stage can be played: the one before it is won (or a branch preview opens the newest chapter)
@@ -2547,7 +2547,7 @@ export const STAR = {
     light: { name: 'THE LIGHT OF THE BELT', sub: 'The light the Belt\'s three suns kept through the dark years, come to stop you' },
   },
 };
-// the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars healthâ€¦), so
+// the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
 // with a cost. dmg, hp, speed: parts of the hero's power, health and running speed
 export const STAR_GIFTS = {
@@ -2562,8 +2562,8 @@ export const STAR_GIFTS = {
 const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance' };
 export function starGift(world, road) {
   const G = (STAR_GIFTS[world] || STAR_GIFTS.earth)[road === 'shadow' ? 'shadow' : 'light'];
-  const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : 'âˆ’'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);
-  return { ...G, text: parts.join(', ') + ' in every battle', short: parts.join(' Â· ').toUpperCase() };
+  const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);
+  return { ...G, text: parts.join(', ') + ' in every battle', short: parts.join(' · ').toUpperCase() };
 }
 // a star's trial opens once every stage of its world is won, and the trial before it (a branch
 // preview opens them all, to be tried)
@@ -2612,13 +2612,13 @@ export const ARK = {
 // + 3 per second survived + 250 per guardian (the stats worker works it out the same way).
 // ---------------------------------------------------------------------------
 export const DAILY_MODS = {
-  glass: { name: 'Glass Cannon', icon: 'âœ¹', desc: 'You hit 40% harder, and so do they' },
-  horde: { name: 'The Horde', icon: 'â‚', desc: '35% more foes, each a quarter weaker' },
-  gold: { name: 'Golden Hour', icon: 'âœ¦', desc: 'A golden elite every 15 seconds' },
-  tailwind: { name: 'Tailwind', icon: 'Â»', desc: 'You run 20% faster' },
-  giants: { name: 'Giants', icon: 'â–²', desc: 'Foes are 60% tougher and give double light' },
-  surge: { name: 'Power Surge', icon: 'ÏŸ', desc: 'Power-ups drop twice as often' },
-  armory: { name: 'Armory', icon: 'âš”', desc: 'Start with a second weapon' },
+  glass: { name: 'Glass Cannon', icon: '✹', desc: 'You hit 40% harder, and so do they' },
+  horde: { name: 'The Horde', icon: '⁂', desc: '35% more foes, each a quarter weaker' },
+  gold: { name: 'Golden Hour', icon: '✦', desc: 'A golden elite every 15 seconds' },
+  tailwind: { name: 'Tailwind', icon: '»', desc: 'You run 20% faster' },
+  giants: { name: 'Giants', icon: '▲', desc: 'Foes are 60% tougher and give double light' },
+  surge: { name: 'Power Surge', icon: 'ϟ', desc: 'Power-ups drop twice as often' },
+  armory: { name: 'Armory', icon: '⚔', desc: 'Start with a second weapon' },
 };
 export const dailyScore = (kills, time, bosses) => Math.floor(kills) + Math.floor(time) * 3 + bosses * 250;
 // the day the Daily Challenge runs on: UTC, the same moment for everyone
@@ -2690,18 +2690,18 @@ export function dailyDef(day = utcDay()) {
     ...D, theme: place.theme, place: place.label, waves: DAILY_WAVES[place.foes], events,
     elites: mars ? ['mantling', 'stalker'] : ['scaleling', 'brute'],
     obj: { ...D.obj, bosses }, day, mods: [m1, m2], armory: pick(DAILY_ARMS),
-    goal: `${place.label} Â· ${DAILY_MODS[m1].name} + ${DAILY_MODS[m2].name} Â· hold out as long as you can`,
+    goal: `${place.label} · ${DAILY_MODS[m1].name} + ${DAILY_MODS[m2].name} · hold out as long as you can`,
   };
 }
 
 // Endless: curses chosen before the run; each makes it harder and adds to the crystals it pays
 export const CURSES = {
-  frail: { name: 'Frail', icon: 'â™¥', desc: '30% less health', bonus: 0.3 },
-  swarm: { name: 'The Swarm', icon: 'â‚', desc: '50% more foes', bonus: 0.3 },
-  haste: { name: 'Quickened', icon: 'Â»', desc: 'Foes move 25% faster', bonus: 0.25 },
-  glass: { name: 'Glass', icon: 'âœ§', desc: 'You take 40% more damage', bonus: 0.35 },
-  giants: { name: 'Giants', icon: 'â–²', desc: 'Foes are 60% tougher', bonus: 0.3 },
-  gilded: { name: 'Gilded Hunt', icon: 'âœ¦', desc: 'A golden elite every 15 seconds', bonus: 0.2 },
+  frail: { name: 'Frail', icon: '♥', desc: '30% less health', bonus: 0.3 },
+  swarm: { name: 'The Swarm', icon: '⁂', desc: '50% more foes', bonus: 0.3 },
+  haste: { name: 'Quickened', icon: '»', desc: 'Foes move 25% faster', bonus: 0.25 },
+  glass: { name: 'Glass', icon: '✧', desc: 'You take 40% more damage', bonus: 0.35 },
+  giants: { name: 'Giants', icon: '▲', desc: 'Foes are 60% tougher', bonus: 0.3 },
+  gilded: { name: 'Gilded Hunt', icon: '✦', desc: 'A golden elite every 15 seconds', bonus: 0.2 },
 };
 export const curseBonus = (list) => (list || []).reduce((a, k) => a + ((CURSES[k] && CURSES[k].bonus) || 0), 0);
 
@@ -2719,7 +2719,7 @@ export function endlessDef(curses = []) {
   const E = MISSIONS.ENDLESS, list = curses.filter((k) => CURSES[k]);
   return {
     ...E, theme: place.theme, place: place.label, waves: DAILY_WAVES.earth, events, elites: ['scaleling', 'brute'],
-    curses: list, goal: list.length ? place.label + ' Â· ' + list.map((k) => CURSES[k].name).join(' + ') : place.label + ' Â· no curses',
+    curses: list, goal: list.length ? place.label + ' · ' + list.map((k) => CURSES[k].name).join(' + ') : place.label + ' · no curses',
   };
 }
 
@@ -2728,22 +2728,22 @@ export function endlessDef(curses = []) {
 // Situational power-ups: short, instant boosts. The game drops the one the moment calls for
 // (surrounded: Shockwave, hurt: Shield or Mending, boss: Overdrive...). Walk to it to take it.
 export const POWERUPS = {
-  haste: { name: 'Haste', icon: 'Â»', color: '#7fe8ff', dur: 6, desc: 'Run 60% faster' },
-  overdrive: { name: 'Overdrive', icon: 'ÏŸ', color: '#ffd27a', dur: 6, desc: 'Weapons fire twice as fast' },
-  shield: { name: 'Light Shield', icon: 'â—ˆ', color: '#9fd8ff', dur: 4, desc: 'Nothing can hurt you' },
-  frenzy: { name: 'Frenzy', icon: 'âœ¸', color: '#ff7a5a', dur: 6, desc: '+80% damage' },
-  stasis: { name: 'Stasis', icon: 'â„', color: '#bfefff', dur: 5, desc: 'Every foe slows to a crawl' },
-  shockwave: { name: 'Shockwave', icon: 'â—Ž', color: '#ffffff', dur: 0, desc: 'Blasts every foe near you away' },
-  mend: { name: 'Mending Light', icon: 'âœš', color: '#ff8fb0', dur: 0, desc: 'Heals 40% and repairs the beacon' },
-  vacuum: { name: 'Vacuum', icon: 'âŠ›', color: '#a8ffef', dur: 0, desc: 'Every light on the field flies to you' },
+  haste: { name: 'Haste', icon: '»', color: '#7fe8ff', dur: 6, desc: 'Run 60% faster' },
+  overdrive: { name: 'Overdrive', icon: 'ϟ', color: '#ffd27a', dur: 6, desc: 'Weapons fire twice as fast' },
+  shield: { name: 'Light Shield', icon: '◈', color: '#9fd8ff', dur: 4, desc: 'Nothing can hurt you' },
+  frenzy: { name: 'Frenzy', icon: '✸', color: '#ff7a5a', dur: 6, desc: '+80% damage' },
+  stasis: { name: 'Stasis', icon: '❄', color: '#bfefff', dur: 5, desc: 'Every foe slows to a crawl' },
+  shockwave: { name: 'Shockwave', icon: '◎', color: '#ffffff', dur: 0, desc: 'Blasts every foe near you away' },
+  mend: { name: 'Mending Light', icon: '✚', color: '#ff8fb0', dur: 0, desc: 'Heals 40% and repairs the beacon' },
+  vacuum: { name: 'Vacuum', icon: '⊛', color: '#a8ffef', dur: 0, desc: 'Every light on the field flies to you' },
 };
 
 // Alien arms: a run of kills drops an Arms Cache. Grab it and one of these floats at your
 // shoulder for a while, firing on its own over and above your weapons.
 export const ARMS = {
-  plasma: { name: 'Plasma Rifle', icon: 'â—', color: '#7dffb0', dur: 8, desc: 'A stream of plasma at the nearest foes' },
-  rail: { name: 'Rail Lance', icon: 'âŸ¿', color: '#9fd0ff', dur: 8, desc: 'A beam through every foe in a line' },
-  swarm: { name: 'Swarm Launcher', icon: 'â‚', color: '#ffb070', dur: 8, desc: 'Salvos of homing rockets that burst' },
+  plasma: { name: 'Plasma Rifle', icon: '◍', color: '#7dffb0', dur: 8, desc: 'A stream of plasma at the nearest foes' },
+  rail: { name: 'Rail Lance', icon: '⟿', color: '#9fd0ff', dur: 8, desc: 'A beam through every foe in a line' },
+  swarm: { name: 'Swarm Launcher', icon: '⁂', color: '#ffb070', dur: 8, desc: 'Salvos of homing rockets that burst' },
 };
 
 // Elite traits: from stage 2 on, golden elites carry traits that call for a plan, not just damage.
