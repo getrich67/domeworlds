@@ -26,6 +26,8 @@ export function value(g, S) {
     case 'heroes': return S.heroes.length;
     case 'starsWalked': return Object.keys(S.align || {}).filter((w) => STAR[w]).length; // (the stars whose Bargain is won)
     case 'endings': return Object.keys(S.endings || {}).length; // (the endings seen at the Heart of Sol)
+    case 'shadowRoads': return Object.values(S.align || {}).filter((v) => v && v.a === 'shadow').length; // (the stars where the shadow was taken)
+    case 'bossKinds': return ((S.seen && S.seen.b) || []).length; // (the kinds of boss broken)
     case 'ascMax': return Math.max(0, ...Object.values(S.asc || {}));
     case 'asc3': return Object.values(S.asc || {}).filter((v) => v >= 3).length;
     default: return L[g.k] || 0;

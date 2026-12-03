@@ -1812,3 +1812,15 @@ details.about > :last-child { margin-bottom: 10px; }
 #moveHint .mh-dot { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #8ff0ff 55%, rgba(111, 231, 255, 0.2)); box-shadow: 0 0 14px #6fe7ff; animation: mhSweep 1.6s ease-in-out infinite; }
 @keyframes mhSweep { 0% { transform: translateX(0); opacity: 0.4; } 15% { opacity: 1; } 70% { transform: translateX(124px); opacity: 1; } 100% { transform: translateX(124px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #moveHint .mh-dot { animation: none; left: 65px; } }
+/* the Hangar's ship looks (bridge.js shipHTML) */
+.shiprow { display: grid; grid-template-columns: 54px 1fr; gap: 8px; align-items: start; margin: 6px 0 10px; }
+.shiprow > em { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #9fb4d0; padding-top: 9px; }
+.shiprow > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.shipchip { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; padding: 7px 6px 6px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: #e8f0ff; cursor: pointer; font: inherit; }
+.shipchip i { width: 22px; height: 10px; border-radius: 5px; box-shadow: 0 0 8px rgba(255, 255, 255, 0.25); }
+.shipchip b { font-size: 11.5px; font-weight: 700; }
+.shipchip small { font-size: 9.5px; color: #9fb4d0; }
+.shipchip.on { border-color: #6fe7ff; background: rgba(111, 231, 255, 0.12); box-shadow: 0 0 14px -4px #6fe7ff; }
+.shipchip.on small { color: #6fe7ff; }
+.shipchip.locked { opacity: 0.62; }
+.shipchip.locked small { color: #ffc46b; }

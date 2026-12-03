@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { WORLDS, MISSIONS, FACTIONS, HIDDEN, RUBY, STAR, worldStagesWon, stageOpen } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor, softDot } from './util.js';
 import { makeLightShip } from './ships.js';
+import { shipLook } from './shiplook.js';
 import { outerInfo } from './outer.js';
 import { crystalCluster, crystalMaterial } from './crystal.js';
 import { heartbeat } from './solheart.js';
@@ -689,7 +690,7 @@ export class WorldMap {
     this.buildFog();
     this.linkRelics();
     // your light-ship, over the land
-    const L = makeLightShip();
+    const L = makeLightShip(shipLook(this.ow.app.save));
     L.ship.scale.setScalar(10);
     sc.add(L.ship);
     this.ship = L.ship;

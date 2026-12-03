@@ -6,6 +6,7 @@ import { GateRun, GATE } from './gate.js';
 
 const LAND_REWARD = 120; // crystals for the first landing in each dome
 import { makeLightShip, makeTrafficHull } from './ships.js';
+import { shipLook } from './shiplook.js';
 import { InnerMap } from './innermap.js';
 import { makeLightPath, makeLightPathBatch } from './lightpath.js';
 import { WorldMap, earthMapCanvas, earthSky, lemXZ, earthSiteXZ, MAP_HALF } from './worldmap.js';
@@ -3015,7 +3016,7 @@ export class Overworld {
   // ------------------------------------------------------------ ship
   buildShip() {
     // machined ivory-and-gold light-ship (ships.js)
-    const { ship, body, engine } = makeLightShip();
+    const { ship, body, engine } = makeLightShip(shipLook(this.app.save));
     ship.scale.setScalar(0.9); // smaller than the Moon
     this.ship = ship;
     this.shipBody = body;
@@ -4658,6 +4659,22 @@ export class Overworld {
     this.app.sfx.play('portal');
   }
 
+  // a new look for the light-ship (the Hangar on its bridge): its body rebuilt in place, so the map,
+  // its pick target and its flights keep the same ship
+  applyShipLook() {
+    const L = makeLightShip(shipLook(this.app.save));
+    this.ship.remove(this.shipBody);
+    this.shipBody.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    this.ship.add(L.body);
+    this.shipBody = L.body;
+    this.engine = L.engine;
+    this.trailRGB = undefined;
+    this.trailPrism = undefined;
+  }
+
   // aboard the light-ship: its bridge (bridge.js), in the Heart's place like the central sun. Its
   // code loads the first time (or ahead, prewarmBridge); the bridge is then kept for the next time
   async loadBridge() {
@@ -5200,7 +5217,16 @@ export class Overworld {
       const w = 0.12 * k * (fast ? 1.2 : 0.7);
       pa.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
       const b = k * k * (fast ? 0.9 : 0.45);
-      ca.set([0.45 * b, 0.85 * b, 1.2 * b, 0.45 * b, 0.85 * b, 1.2 * b], i * 6);
+      // (the trail's colour is the ship's look; the Prism trail runs through the colours along its length)
+      let [r, g, bl] = this.trailRGB || (this.trailRGB = shipLook(this.app.save).trail.c);
+      if (this.trailPrism === undefined) this.trailPrism = !!shipLook(this.app.save).trail.prism;
+      if (this.trailPrism) {
+        const h = (this.t * 0.15 + i / this.trailN) % 1;
+        r = 0.75 + 0.5 * Math.cos(TAU * h);
+        g = 0.75 + 0.5 * Math.cos(TAU * (h - 1 / 3));
+        bl = 0.75 + 0.5 * Math.cos(TAU * (h - 2 / 3));
+      }
+      ca.set([r * b, g * b, bl * b, r * b, g * b, bl * b], i * 6);
     }
     this.trail.geometry.attributes.position.needsUpdate = true;
     this.trail.geometry.attributes.color.needsUpdate = true;

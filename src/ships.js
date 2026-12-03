@@ -279,24 +279,57 @@ export function makeAbductor() {
 }
 
 // ---------------------------------------------------------------- the player's light-ship (map)
-// Ivory and gold, nose to +z. Returns the parts the map animates: body (banks) and engine (glow).
-export function makeLightShip() {
+// Nose to +z. Returns the parts the map animates: body (banks) and engine (glow). Its look (shiplook.js,
+// data.js SHIP: the paint, the wings, the trail's engine colour) is the player's; none: ivory and gold.
+const mirrorOutline = (half) => [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
+export function makeLightShip(look = null) {
+  const P = (look && look.paint) || { body: 0xeef3fa, trim: 0xe0b85c, glass: 0x6fe7ff };
+  const wing = (look && look.wing) || 'swept';
+  const eng = (look && look.trail && look.trail.engine) || 0xffb86b;
   const ship = new THREE.Group();
   const body = new THREE.Group();
   ship.add(body);
-  const ivory = pbr({ color: 0xeef3fa, roughness: 0.45, metalness: 0.25 });
-  const gold = pbr({ color: 0xe0b85c, roughness: 0.45, metalness: 0.4 });
+  const hull = pbr({ color: P.body, roughness: 0.45, metalness: 0.25 });
+  const trim = pbr({ color: P.trim, roughness: 0.45, metalness: 0.4 });
   // fuselage, turned: nose forward
-  add(body, lathe([[0, -0.5], [0.11, -0.5], [0.16, -0.38], [0.18, -0.08], [0.15, 0.22], [0.08, 0.42], [0, 0.52]], 20).rotateX(Math.PI / 2), ivory, 0, 0, 0, 0.012);
-  // swept wings in one plate, wing-tip nacelles
-  add(body, plate([[0, 0.12], [0.64, -0.3], [0.6, -0.4], [0, -0.26], [-0.6, -0.4], [-0.64, -0.3]], 1, 0.03, 0.012), gold, 0, -0.04, -0.02, 0.012);
-  for (const sx of [-1, 1]) add(body, lathe([[0, -0.14], [0.05, -0.12], [0.05, 0.1], [0, 0.14]], 10).rotateX(Math.PI / 2), ivory, sx * 0.6, -0.02, -0.33, 0.01);
+  add(body, lathe([[0, -0.5], [0.11, -0.5], [0.16, -0.38], [0.18, -0.08], [0.15, 0.22], [0.08, 0.42], [0, 0.52]], 20).rotateX(Math.PI / 2), hull, 0, 0, 0, 0.012);
+  // the wings (one plate each, outlines mirrored), and where their tips carry the nacelles
+  let tips = [[0.6, -0.33]];
+  if (wing === 'delta') {
+    add(body, plate([[0, 0.34], [0.56, -0.4], [0.2, -0.36], [0, -0.3], [-0.2, -0.36], [-0.56, -0.4]], 1, 0.03, 0.012), trim, 0, -0.04, -0.02, 0.012);
+    tips = [[0.52, -0.36]];
+  } else if (wing === 'crescent') {
+    add(body, plate(mirrorOutline([[0, 0.14], [0.3, 0.06], [0.56, -0.12], [0.7, -0.44], [0.52, -0.3], [0.26, -0.24], [0, -0.26]]), 1, 0.03, 0.012), trim, 0, -0.04, -0.02, 0.012);
+    tips = [[0.68, -0.42]];
+  } else if (wing === 'twin') {
+    const half = [[0, 0.1], [0.5, -0.22], [0.47, -0.3], [0, -0.2], [-0.47, -0.3], [-0.5, -0.22]];
+    add(body, plate(half, 1, 0.025, 0.01), trim, 0, -0.08, -0.04, 0.01);
+    add(body, plate(half, 0.82, 0.025, 0.01), trim, 0, 0.08, -0.12, 0.01);
+    for (const sx of [-1, 1]) add(body, new THREE.BoxGeometry(0.025, 0.16, 0.06), hull, sx * 0.34, 0, -0.18, 0.006);
+    tips = [[0.47, -0.3]];
+  } else if (wing === 'halo') {
+    // a ring wing round the fuselage, on four struts, and short fins
+    const ring = add(body, new THREE.TorusGeometry(0.4, 0.035, 8, 40), trim, 0, 0, -0.22, 0.01);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + Math.PI / 4;
+      const st = add(body, new THREE.BoxGeometry(0.02, 0.26, 0.05), hull, Math.cos(a) * 0.27, Math.sin(a) * 0.27, -0.22, 0.004);
+      st.rotation.z = a - Math.PI / 2;
+    }
+    void ring;
+    add(body, plate([[0, 0.05], [0.24, -0.2], [0, -0.16], [-0.24, -0.2]], 1, 0.02, 0.008), trim, 0, -0.02, -0.06, 0.008);
+    tips = [];
+  } else {
+    add(body, plate([[0, 0.12], [0.64, -0.3], [0.6, -0.4], [0, -0.26], [-0.6, -0.4], [-0.64, -0.3]], 1, 0.03, 0.012), trim, 0, -0.04, -0.02, 0.012);
+  }
+  for (const [tx, tz] of tips) for (const sx of [-1, 1]) {
+    add(body, lathe([[0, -0.14], [0.05, -0.12], [0.05, 0.1], [0, 0.14]], 10).rotateX(Math.PI / 2), hull, sx * tx, -0.02, tz, 0.01);
+    add(body, new THREE.SphereGeometry(0.035, 6, 5), glowMat(eng, 3), sx * tx, -0.02, tz - 0.15);
+  }
   // cockpit glass and the engine (the accent)
-  const cockpit = add(body, new THREE.SphereGeometry(0.1, 14, 10), glowMat(0x6fe7ff, 2.2), 0, 0.1, 0.14);
+  const cockpit = add(body, new THREE.SphereGeometry(0.1, 14, 10), glowMat(P.glass, 2.2), 0, 0.1, 0.14);
   cockpit.scale.set(1, 0.7, 1.7);
-  const engine = add(body, new THREE.SphereGeometry(0.13, 12, 8), glowMat(0xffb86b, 3), 0, 0, -0.52);
+  const engine = add(body, new THREE.SphereGeometry(0.13, 12, 8), glowMat(eng, 3), 0, 0, -0.52);
   engine.scale.set(1, 1, 1.5);
-  for (const sx of [-1, 1]) add(body, new THREE.SphereGeometry(0.035, 6, 5), glowMat(0x6fe7ff, 3), sx * 0.6, -0.02, -0.48);
   return { ship, body, engine };
 }
 

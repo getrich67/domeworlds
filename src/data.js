@@ -151,6 +151,36 @@ export const RUBY_WAYS = [
 // Costumes: a new look (palette and a cinematic piece: wings, a crown of light, aurora
 // ribbons, orbiting embers), a glowing trail, and a small power. Bought with rubies, or won
 // through a goal (goal: its id).
+// The light-ship's looks (ships.js makeLightShip; the Hangar on its bridge, bridge.js): paints, wings
+// and engine trails. The first of each is yours from the start; the rest are earned (a goal's
+// measure reaching n: goals.js value) or bought with rubies. They show wherever the ship flies.
+export const SHIP = {
+  paint: {
+    ivory: { name: 'Ivory', body: 0xeef3fa, trim: 0xe0b85c, glass: 0x6fe7ff },
+    dawn: { name: 'Dawn', body: 0xfff1ea, trim: 0xe89a8a, glass: 0xffd0b0, price: 120 },
+    emerald: { name: 'Emerald', body: 0x2f7a5a, trim: 0xe0c46c, glass: 0x9fffd8, price: 150 },
+    nebula: { name: 'Nebula', body: 0x5a4a9a, trim: 0xd8dcf0, glass: 0xc8a8ff, need: { k: 'stars', n: 60, text: 'Earn 60 stars' } },
+    obsidian: { name: 'Obsidian', body: 0x1a1520, trim: 0xff2a48, glass: 0xff6a80, need: { k: 'shadowRoads', n: 1, text: 'Take the shadow road inside any star' } },
+    solar: { name: 'Solar', body: 0xffe6a8, trim: 0xff9a2a, glass: 0xfff6d0, need: { k: 'endings', n: 1, text: 'See an ending at the Heart of Sol' } },
+  },
+  wing: {
+    swept: { name: 'Swept' },
+    delta: { name: 'Delta', price: 100 },
+    crescent: { name: 'Crescent', need: { k: 'stars', n: 40, text: 'Earn 40 stars' } },
+    twin: { name: 'Twin', price: 180 },
+    halo: { name: 'Halo', need: { k: 'starsWalked', n: 3, text: 'Win the Bargain inside 3 stars' } },
+  },
+  trail: {
+    cyan: { name: 'Starlight', c: [0.45, 0.85, 1.2], engine: 0xffb86b },
+    gold: { name: 'Gold', c: [1.2, 0.95, 0.45], engine: 0xffd27a, price: 80 },
+    rose: { name: 'Rose', c: [1.2, 0.55, 0.8], engine: 0xff8fb0, price: 80 },
+    violet: { name: 'Violet', c: [0.8, 0.55, 1.25], engine: 0xc8a8ff, need: { k: 'bossKinds', n: 10, text: 'Break 10 kinds of boss' } },
+    crimson: { name: 'Crimson', c: [1.25, 0.25, 0.35], engine: 0xff2a48, need: { k: 'shadowRoads', n: 1, text: 'Take the shadow road inside any star' } },
+    prism: { name: 'Prism', prism: true, c: [1, 1, 1], engine: 0xffffff, need: { k: 'perfects', n: 20, text: 'Win 20 stages with ★★★' } },
+  },
+};
+export const SHIP_DEFAULT = { paint: 'ivory', wing: 'swept', trail: 'cyan' };
+
 export const COSTUMES = {
   lyra_solar: {
     hero: 'lyra', name: 'Solar Regalia', color: '#ffd27a', price: 120, power: '+15% ultimate charge', pow: { ult: 0.15 },
@@ -2642,6 +2672,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 22, day: '2026-12-04', items: [
+    { icon: '✦', text: '<b>Make your light-ship your own.</b> In the Hangar on its bridge, choose its paint, its wings and the trail it leaves: six paints, five wings, six trails. Some are bought with rubies; others are earned on the road, from your stars, the shadow roads inside the stars, the bosses you break and the endings you see.' },
+  ] },
   { n: 21, day: '2026-12-04', items: [
     { icon: '✦', text: '<b>Go aboard your light-ship.</b> Tap the little ship on the map to walk onto its bridge. Its five stations hold everything in one place: the Hangar for your heroes, the Engine room for the Ark, the Star chart for the great map and your goals, the Captain’s log with the road so far, and the Trophy shelf with an orb for every boss you have broken.' },
   ] },

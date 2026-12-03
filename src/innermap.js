@@ -7,6 +7,7 @@ import { WORLDS, MISSIONS } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor } from './util.js';
 import { part, mergeParts } from './util.js';
 import { makeLightShip } from './ships.js';
+import { shipLook } from './shiplook.js';
 import { makeLightPathBatch } from './lightpath.js';
 
 const S = 12; // world positions spread 12× wider than on the globe
@@ -243,7 +244,7 @@ export class InnerMap {
     this.buildRoutes();
 
     // the player's light-ship, big enough to see at this scale
-    const L = makeLightShip();
+    const L = makeLightShip(shipLook(this.ow.app.save));
     L.ship.scale.setScalar(9);
     sc.add(L.ship);
     this.ship = L.ship;

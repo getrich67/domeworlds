@@ -12,8 +12,9 @@
 // prepared on the map beforehand (overworld.prewarmBridge), so boarding never waits on shaders.
 import * as THREE from 'three';
 import { TAU, clamp, damp, glow, softDot } from './util.js';
-import { pbr, lathe } from './ships.js';
-import { WORLDS, STAR, ENDINGS, LIBERATED_BY, BOSSES, ENEMIES } from './data.js';
+import { pbr, lathe, makeLightShip } from './ships.js';
+import { WORLDS, STAR, ENDINGS, LIBERATED_BY, BOSSES, ENEMIES, SHIP } from './data.js';
+import { shipLook, shipOwns, shipProgress, SLOTS } from './shiplook.js';
 import { ESSENCE } from './bossfx.js';
 
 const IVORY = 0xe8eef6, GOLD = 0xe0b85c;
@@ -22,7 +23,7 @@ const $ = (id) => document.getElementById(id);
 
 // the stations, left to right round the cabin (a: their angle from straight ahead)
 const STATIONS = [
-  { id: 'hangar', name: 'Hangar', icon: '✦', sub: 'Your heroes', col: 0x6fe7ff, a: -1.0 },
+  { id: 'hangar', name: 'Hangar', icon: '✦', sub: 'Your heroes and your ship', col: 0x6fe7ff, a: -1.0 },
   { id: 'engine', name: 'Engine room', icon: '◈', sub: 'The Ark: lasting power', col: 0xffb86b, a: -0.5 },
   { id: 'chart', name: 'Star chart', icon: '✧', sub: 'The great map and your goals', col: 0xb48cff, a: 0 },
   { id: 'log', name: 'Captain’s log', icon: '✎', sub: 'The story so far', col: 0xfff2c8, a: 0.5 },
@@ -163,6 +164,9 @@ export class Bridge {
     sill.position.y = 0.27;
     sc.add(sill);
 
+    // ---- a hologram of the ship itself, turning over the floor: it takes every new look at once
+    this.placeShip();
+
     // ---- the stations
     const padGeo = lathe([[0, 0], [0.55, 0], [0.5, 0.12], [0.3, 0.3], [0.26, 0.85], [0.42, 0.98], [0.5, 1.05], [0, 1.05]], 24);
     this.stations = STATIONS.map((S) => {
@@ -250,6 +254,54 @@ export class Bridge {
     }
   }
 
+  placeShip() {
+    if (this.shipModel) {
+      this.scene.remove(this.shipModel);
+      this.shipModel.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+    }
+    const L = makeLightShip(shipLook(this.app.save));
+    L.ship.scale.setScalar(1.3);
+    L.ship.position.set(0, 0.55, 0.3);
+    this.scene.add(L.ship);
+    this.shipModel = L.ship;
+  }
+
+  // the Hangar's ship looks: each paint, wing and trail, yours to choose, earned on the way, or for rubies
+  shipHTML(S) {
+    const names = { paint: 'Paint', wing: 'Wings', trail: 'Trail' };
+    const cur = shipLook(S).ids;
+    const chip = (slot, id, it) => {
+      const own = shipOwns(S, slot, id), on = cur[slot] === id;
+      const col = slot === 'paint' ? '#' + it.trim.toString(16).padStart(6, '0') : slot === 'trail' ? (it.prism ? 'linear-gradient(90deg,#ff7a7a,#ffd27a,#7dffb2,#6fe7ff,#c8a8ff)' : `rgb(${it.c.map((v) => Math.min(255, Math.round(v * 200))).join(',')})`) : '#9fe8ff';
+      const sub = own ? (on ? 'In use' : 'Yours') : it.price ? '♦ ' + it.price : `🔒 ${shipProgress(S, it)}/${it.need.n}`;
+      const title = own ? it.name : it.price ? `${it.name}: ${it.price} rubies` : `${it.name}: ${it.need.text}`;
+      return `<button class="shipchip ${on ? 'on' : ''} ${own ? '' : 'locked'}" data-slot="${slot}" data-id="${id}" title="${esc(title)}"><i style="background:${col}"></i><b>${esc(it.name)}</b><small>${sub}</small></button>`;
+    };
+    return `<div class="label">Your light-ship · ♦ ${S.rubies} rubies</div>` + SLOTS.map((slot) => `<div class="shiprow"><em>${names[slot]}</em><div>${Object.entries(SHIP[slot]).map(([id, it]) => chip(slot, id, it)).join('')}</div></div>`).join('');
+  }
+
+  // a look chosen (or bought): the ship on the map and its hologram here take it at once
+  pickLook(slot, id, rerender) {
+    const app = this.app, S = app.save, it = SHIP[slot][id];
+    if (!it) return;
+    if (!shipOwns(S, slot, id)) {
+      if (!it.price) return app.ui.toast(`🔒 ${it.name}: ${it.need.text} (${shipProgress(S, it)} of ${it.need.n})`, 3);
+      if (S.rubies < it.price) return app.ui.toast(`${it.name} costs ♦ ${it.price}: you have ♦ ${S.rubies}`, 3);
+      S.rubies -= it.price;
+      S.shipOwned = [...(S.shipOwned || []), slot + ':' + id];
+      app.sfx.play('rare');
+      app.ui.toast(`${it.name} is yours`, 2.5);
+    }
+    S.shipLook = { ...(S.shipLook || {}), [slot]: id };
+    app.saveNow && app.saveNow();
+    if (this.ow.applyShipLook) this.ow.applyShipLook();
+    this.placeShip();
+    rerender();
+  }
+
   // a station touched: its light flares and its card opens
   touch(id) {
     const st = this.stations.find((x) => x.S.id === id);
@@ -272,11 +324,12 @@ export class Bridge {
   openStation(id) {
     const app = this.app, ui = app.ui, S = app.save;
     if (id === 'hangar') {
-      const render = () => this.sheet('✦ Hangar', 'Your heroes wait here. Choose who flies with you, and dress them in the Store.',
-        ui.heroPickHTML(), '<button class="btn ghost" id="brStore">♦ Costumes · the Store</button>',
+      const render = () => this.sheet('✦ Hangar', 'Your heroes wait here, and your ship: choose who flies with you, and how the ship looks.',
+        ui.heroPickHTML() + this.shipHTML(S), '<button class="btn ghost" id="brStore">♦ Costumes · the Store</button>',
         (sh) => {
           ui.bindHeroPick(sh, render);
           $('brStore').onclick = () => ui.openStore();
+          sh.querySelectorAll('.shipchip').forEach((b) => (b.onclick = () => this.pickLook(b.dataset.slot, b.dataset.id, render)));
         });
       return render();
     }
@@ -404,6 +457,10 @@ export class Bridge {
     this.dome.rotation.y = t * 0.02;
     this.domeSun.material.opacity = 0.85 + Math.sin(t * 1.3) * 0.15;
     this.floorStar.rotation.z = t * 0.2;
+    if (this.shipModel) {
+      this.shipModel.rotation.y = t * 0.35;
+      this.shipModel.position.y = 0.55 + Math.sin(t * 1.1) * 0.06;
+    }
     this.floorStar.material.opacity = 0.22 + Math.sin(t * 1.6) * 0.06;
     if (this.engineRings) {
       this.engineRings[0].rotation.set(t * 1.1, t * 0.7, 0);

@@ -1,6 +1,6 @@
 // Progress is kept in localStorage. Inside some iframes storage is blocked,
 // so every access is guarded and the game keeps working from memory.
-import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES, QUESTS, ASC_MAX, STAR, ENDINGS } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, GOALS, WEAPONS, COSTUMES, ENEMIES, BOSSES, QUESTS, ASC_MAX, STAR, ENDINGS, SHIP } from './data.js';
 import { LIFE } from './goals.js';
 
 const KEY = 'domeworlds.save.v1';
@@ -26,6 +26,7 @@ const fresh = () => ({
   asc: {}, // Ascension: the highest level won on each stage
   align: {}, // Inside the Star: the road chosen in each star's last trial ({ a: 'light' or 'shadow', at })
   endings: {}, // the Heart of Sol: the endings seen ({ light | shadow | balance: when first seen })
+  shipLook: {}, shipOwned: [], // the light-ship's look ({ paint, wing, trail }), and the looks bought ('paint:dawn')
   fallen: {}, // stages lost in a row ({ id: 1 to 3 }): the next try is stronger; a win clears it
   // daily quests: the day they were given, the three (id, progress, done; a hero or world when the
   // quest names one), the all-three bonus paid, the day of the last swap, the day they were seen
@@ -161,6 +162,9 @@ export function sanitize(d) {
       if (STAR[w] && v && (v.a === 'light' || v.a === 'shadow')) f.align[w] = { a: v.a, at: int(v.at, 0, 1e15) };
     }
   }
+  f.shipLook = {};
+  if (d.shipLook && typeof d.shipLook === 'object') for (const k of ['paint', 'wing', 'trail']) if (SHIP[k][d.shipLook[k]]) f.shipLook[k] = d.shipLook[k];
+  f.shipOwned = Array.isArray(d.shipOwned) ? [...new Set(d.shipOwned.filter((x) => typeof x === 'string' && SHIP[x.split(':')[0]] && SHIP[x.split(':')[0]][x.split(':')[1]]))] : [];
   f.endings = {};
   if (d.endings && typeof d.endings === 'object' && !Array.isArray(d.endings)) {
     for (const [k, at] of Object.entries(d.endings)) if (ENDINGS[k]) f.endings[k] = int(at, 1, 1e15);
@@ -318,6 +322,9 @@ export function merge(a, b) {
   // a star's road: the one chosen last, on whichever device
   out.align = { ...(a.align || {}) };
   for (const [w, v] of Object.entries(b.align || {})) if (!out.align[w] || v.at > out.align[w].at) out.align[w] = v;
+  // the light-ship: every look bought on either device; the look chosen here
+  out.shipOwned = [...new Set([...(a.shipOwned || []), ...(b.shipOwned || [])])];
+  out.shipLook = { ...(b.shipLook || {}), ...(a.shipLook || {}) };
   // the endings seen: on either device, the first time each was seen
   out.endings = { ...(a.endings || {}) };
   for (const [k, at] of Object.entries(b.endings || {})) out.endings[k] = Math.min(out.endings[k] || at, at);
@@ -348,7 +355,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned'];
 
 function checksum(s) {
   let h = 2166136261;
