@@ -1784,6 +1784,11 @@ export class Overworld {
       this.riftLights.push({ s, k: i / 7, sp: rand(0.05, 0.09) });
       this.universeObjs.push(s);
     }
+    // from far out (the view of every dome and beyond) the wormhole shows exactly as the roads
+    // between the domes do: the same light path, sparks and glow (its own rings and lights are
+    // specks from there); close in, its rings and lights take over again
+    this.riftPath = makeLightPath(this.rift, { core: false, color: 0xff6a3a, alpha: 0.8, width: 0.5, halo: 2.2, comets: 2, spark: 4, speed: 34, anchors: false, segments: 80 });
+    sc.add(this.riftPath.group);
     // solar flash wave
     this.flashRing = new THREE.Mesh(
       new THREE.RingGeometry(0.92, 1, 96).rotateX(-Math.PI / 2),
@@ -1915,7 +1920,11 @@ export class Overworld {
       const s = 1 + 0.12 * Math.sin(t * 3);
       for (const r of D.rings) r.scale.setScalar(s);
     }
+    const riftFar = cp.distanceTo(this.rift.getPoint(0.5, v)) > 450;
+    this.riftPath.group.visible = showFar && riftFar;
+    if (riftFar) this.riftPath.update(t);
     for (const [i, L] of this.riftLights.entries()) {
+      L.s.visible = showFar && !riftFar;
       // flowing in toward Nibiru at the road sparks' pace (34 a second), evenly spaced, at an even
       // speed along the curve
       L.k = 1 - ((i / this.riftLights.length + (t * 34) / this.rift.getLength()) % 1);
@@ -2286,6 +2295,8 @@ export class Overworld {
         orbit.add(s);
       }
       orbit.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.38, 0.018, 6, 160).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: glow(0xc9a0ff, 1.6), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+      // (the shards never move within the crown, which turns as one: one mesh, 16 draws to 1)
+      bakeStatic(orbit, [], [shardMat]);
       crown = orbit;
     }
 
