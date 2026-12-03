@@ -1,17 +1,19 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
 import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
+import * as Saturn from './saturn.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
 import { makeTwist } from './marssky.js';
 import * as VenusSky from './venussky.js';
 import * as MaldekSky from './maldeksky.js';
 import * as OrionSky from './orionsky.js';
+import * as SaturnSky from './saturnsky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -39,6 +41,7 @@ const foeMakers = (world) => ({
   corsair: () => Venus.corsairGeo(), warden: () => Venus.wardenGeo(),
   shade: () => Maldek.shadeGeo(), binder: () => Maldek.binderGeo(),
   hunter: () => Orion.hunterGeo(), hound: () => Orion.houndGeo(), anchor: () => Orion.anchorGeo(),
+  reaver: () => Saturn.reaverGeo(), cradle: () => Saturn.cradleGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
   cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
   vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
@@ -92,6 +95,7 @@ const MIRROR_EVERY = 8, MIRROR_R = 4.5, MIRROR_MUL = 3, MIRROR_MIN = 30, ECLIPSE
 const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
+  cradle: { calls: ['reaver', 'scaleling', 'scaleling'], col: 0xff9a3a, spark: 0xffd0a0, burst: 0xff9a3a, ring: 0xffb070, y: 4.4, verb: 'BREAK THE CRADLES', did: 'Broke', thing: 'fuel cradles', one: 'A CRADLE BURNS', next: 'The fleet guards its next cradle', all: 'The fleet is stranded. Its admiral comes for you…' },
   anchor: { calls: ['hound', 'hound', 'hunter'], col: 0x5c8cff, spark: 0xdfe8ff, burst: 0x8fb0ff, ring: 0xdfe8ff, y: 4.4, verb: 'BREAK THE ANCHORS', did: 'Broke', thing: 'gate anchors', one: 'A GATE SHUTS', next: 'The next gate opens: break its anchor', all: 'The gates are shut. The Magister sends word…' },
 };
 const TOWER_SHIELD = 0.65; // the damage a hero still takes standing in a tower's light
@@ -435,7 +439,13 @@ export class Mission {
     }
     if (this.def.obj.type === 'defend') {
       const b = this.def.obj.beacon;
-      this.beacon = { x: 0, z: 0, hp: b, max: b, r: 1.5, model: Models.makeBeacon() };
+      // (the Ring-Court: the Speaker's Stone, where the Council's votes are counted; every seat the
+      // hero's stars have won makes the count 2 s quicker, at most 40 s)
+      this.beacon = { x: 0, z: 0, hp: b, max: b, r: 1.5, model: this.def.obj.vote ? Saturn.makeSpeaker() : Models.makeBeacon() };
+      if (this.def.obj.vote) {
+        this.vote = this.councilVote();
+        this.voteTime = this.def.obj.time - Math.min(40, this.vote.sway * 2);
+      }
       sc.add(this.beacon.model.group);
     }
     this.corpses = [];
@@ -587,7 +597,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -934,7 +944,7 @@ export class Mission {
       echo: p.echo || 0,
       // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
       armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1) * (this.vaultArmor || 1) * (1 - 0.04 * ((this.app.save.astral && this.app.save.astral.armor) || 0)),
-      xp: 1 + 0.12 * (p.wisdom || 0),
+      xp: (1 + 0.12 * (p.wisdom || 0)) * (this.base.xp ?? 1), // (the Star of Saturn's gift: power.js)
     };
   }
 
@@ -3117,7 +3127,7 @@ export class Mission {
         const want = d > 10 ? 1 : d < 7 ? -0.7 : 0;
         ux = dx * want - dz * 0.55;
         uz = dz * want + dx * 0.55;
-      } else if (e.type === 'stalker' || e.type === 'dusker') { // (Deimos' dust-stalkers pounce like the hive's)
+      } else if (e.type === 'stalker' || e.type === 'dusker' || e.type === 'reaver') { // (Deimos' dust-stalkers pounce like the hive's; Saturn's reavers charge the same way)
         // stalks close, rears up (the wind-up), then pounces through where you stand
         const J = e.leap;
         if (!J) {
@@ -3139,7 +3149,7 @@ export class Mission {
           } else {
             e.leap = null;
             e.tele = false;
-            e.shootCd = rand(3.2, 5);
+            e.shootCd = e.type === 'reaver' ? rand(5, 7) : rand(3.2, 5); // (a reaver charges less often: it comes in numbers)
           }
         }
         e.hop = e.leap && e.leap.t >= 0.65 ? Math.sin(((e.leap.t - 0.65) / 0.3) * Math.PI) * 1.3 : 0;
@@ -3539,8 +3549,24 @@ export class Mission {
 
   // ---------------------------------------------------------------- boss
   // kind: 'mothership' | 'warlord' | 'abductor'; mini-bosses are smaller, drop a chest and don't end the stage
+  // the Council's seats as the vote stands: the Alliance, the undecided, the Coalition. As on the
+  // Council screen: a power whose world you freed joins the Alliance, a free Earth votes with it, and
+  // every few stars you earn sway one undecided seat
+  councilVote() {
+    const S = this.app.save, stars = Object.values(S.stars).reduce((a, b) => a + b, 0);
+    const won = (w) => (S.stars[LIBERATED_BY[w]] || 0) > 0;
+    const T = { left: 0, centre: 0, right: 0 };
+    for (const id in COUNCIL.seats) {
+      const F = FACTIONS[id], side = F.joins && won(F.joins) ? 'left' : { ally: 'left', enemy: 'right' }[F.stance] || 'centre';
+      T[side] += COUNCIL.seats[id];
+    }
+    T[won('earth') ? 'left' : 'right'] += COUNCIL.earthSeats;
+    const sway = Math.min(T.centre, Math.floor(stars / COUNCIL.starsPerSway));
+    return { left: T.left + sway, centre: T.centre - sway, right: T.right, sway };
+  }
+
   buildBossModel(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {
@@ -5453,11 +5479,20 @@ export class Mission {
       else if (T.rescued + T.lost >= T.podTotal) this.win();
       return;
     }
-    if ((o.type === 'survive' || o.type === 'defend') && this.t >= o.time && !this.finalSpawned) {
+    if ((o.type === 'survive' || o.type === 'defend') && this.t >= (this.voteTime || o.time) && !this.finalSpawned) {
       if (o.boss) {
         // the timer is only half the stage: the guardian comes for you
         if (this.boss && !this.boss.dead) return; // a mini-boss is still up; wait for it
         this.finalSpawned = true;
+        if (o.vote) {
+          // the vote is cast: the Alliance wins it, and the Coalition breaks the peace of the rings
+          const V = this.vote;
+          // (if the Coalition holds as many seats, the undecided break for the Alliance: it was the
+          // Coalition that broke the peace)
+          const tip = V.left > V.right ? '' : ` The ${V.centre} undecided break for the Alliance.`;
+          this.app.ui.toast(`<b>The vote is cast:</b> ${V.left} seats for the Alliance, ${V.right} for the Coalition${V.sway ? ` (your stars won ${V.sway})` : ''}.${tip} The Coalition walks out, and Nibiru answers.`, 5);
+          this.rings.spawn(0, 0, 10, Saturn.GOLD, 0.8);
+        }
         this.spawnBoss(o.boss);
         if (this.beacon) {
           // the beacon flares up to face the guardian
@@ -5492,6 +5527,7 @@ export class Mission {
     if (o.type === 'run') return this.runDone ? 'FINISH IT' : this.t < this.gateOpenAt ? `GATE ${this.gateIdx + 1}/${this.runGates.length} LIGHTS IN  ${fmtTime(this.gateOpenAt - this.t)}` : `RUN THE CANYON  GATE ${this.gateIdx + 1}/${this.runGates.length}`;
     if (o.type === 'survive' && o.par) return (this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t)) + '   ' + this.parText();
     if (o.type === 'survive') return this.finalSpawned ? 'FINISH IT' : 'SURVIVE  ' + fmtTime(o.time - this.t);
+    if (o.type === 'defend' && o.vote) return this.finalSpawned ? 'PROTECT THE STONE' : 'THE COUNCIL VOTES  ' + fmtTime((this.voteTime || o.time) - this.t);
     if (o.type === 'defend') return this.finalSpawned ? 'PROTECT THE BEACON' : 'DEFEND THE BEACON  ' + fmtTime(o.time - this.t);
     if (o.type === 'endless') {
       const next = (this.endlessAt ?? o.first) - this.t;
@@ -5520,7 +5556,7 @@ export class Mission {
     switch (o.type) {
       case 'survive':
       case 'defend':
-        return this.finalSpawned ? 1 : clamp(this.t / o.time, 0, 1);
+        return this.finalSpawned ? 1 : clamp(this.t / (this.voteTime || o.time), 0, 1);
       case 'boss':
         return clamp(this.t / o.at, 0, 1);
       case 'rescue':
@@ -6227,8 +6263,8 @@ export class Mission {
       const m = this.beacon.model, k = this.beacon.hp / this.beacon.max;
       m.ring1.rotation.set(Math.PI / 2 + Math.sin(this.clock) * 0.3, this.clock, 0);
       m.ring2.rotation.set(Math.PI / 2, 0, -this.clock * 0.7);
-      m.coreMat.color.set(0x8ff0ff).multiplyScalar(0.5 + 1.3 * k);
-      m.capMat.color.set(k > 0.3 ? 0x8ff0ff : 0xff5470).multiplyScalar(1.4 + Math.sin(this.clock * 6) * 0.4);
+      m.coreMat.color.set(m.col || 0x8ff0ff).multiplyScalar(0.5 + 1.3 * k);
+      m.capMat.color.set(k > 0.3 ? m.col || 0x8ff0ff : 0xff5470).multiplyScalar(1.4 + Math.sin(this.clock * 6) * 0.4);
     }
 
     if (this.beltBeams || (B && B.kind === 'broker')) {

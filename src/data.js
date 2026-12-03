@@ -264,6 +264,9 @@ export const GOALS = [
   G('starO1', 'Off the Trade Road', 'Win The Ascent, inside the Star of Orion', 'mission', 1, { rubies: 12 }, { m: 'SO1' }),
   G('starO2', 'Not for Sale', 'Win The Memory, inside the Star of Orion', 'mission', 1, { rubies: 14 }, { m: 'SO2' }),
   G('starO3', 'The Price Broken', 'Win The Bargain inside the Star of Orion, on either road', 'mission', 1, { rubies: 20 }, { m: 'SO3' }),
+  G('starS1', 'Through the Hexagon', 'Win The Ascent, inside the Star of Saturn', 'mission', 1, { rubies: 12 }, { m: 'SS1' }),
+  G('starS2', 'The Envoys Unbound', 'Win The Memory, inside the Star of Saturn', 'mission', 1, { rubies: 14 }, { m: 'SS2' }),
+  G('starS3', 'Peace Kept', 'Win The Bargain inside the Star of Saturn, on either road', 'mission', 1, { rubies: 20 }, { m: 'SS3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -441,6 +444,10 @@ export const ENEMIES = {
   hunter: { name: 'Syndicate Hunter', hp: 24, speed: 2.9, dmg: 7, xp: 3, r: 0.5, scale: 1.05, cry: 0.12 },
   hound: { name: 'Rift Hound', hp: 9, speed: 4.5, dmg: 5, xp: 1, r: 0.42, scale: 1, cry: 0.04, pack: 5 },
   anchor: { name: 'Gate Anchor', hp: 560, speed: 0, dmg: 0, xp: 25, r: 1.4, scale: 1, cry: 1 },
+  // the Dark Coalition at Saturn: Wanderer reavers of Nibiru close in, crouch and charge through where
+  // the hero stands; on Titan the Coalition's hidden fleet drinks from fuel cradles (fixed: break them)
+  reaver: { name: 'Wanderer Reaver', hp: 22, speed: 2.95, dmg: 6, xp: 3, r: 0.5, scale: 1.05, cry: 0.13 },
+  cradle: { name: 'Fuel Cradle', hp: 600, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   // Inside the Star: the shadows that hunt the lost souls of a world's memory, and the anchors its
   // shadow drives into the floor of the star (the star's own rule sets their health)
   wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
@@ -474,6 +481,7 @@ export const BOSSES = {
   broker: { name: 'THE BROKER', hp: 2350, flying: true, y: 3.0, r: 2.4, sub: 'The Orion Syndicate\'s hand on Venus. Everything has a price' },
   engine: { name: 'THE MOURNING ENGINE', hp: 2450, flying: false, y: 0, r: 2.6, sub: 'The war machine that broke Maldek. It never stopped' },
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
+  herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
 };
 
 export const THEMES = {
@@ -575,6 +583,26 @@ export const THEMES = {
     hemi: [0xb0c4ff, 0x10142c, 1.0], sun: [0xdfe8ff, 1.35], decor: 'docks', pad: 45,
     meteor: ['CARGO DROP', 'The cranes are dropping their loads: dodge the red circles'],
   },
+  // Saturn: the Hexagon at its pole, amber sand under walls of wind; Titan under its orange haze, its
+  // methane lakes black; the Ring-Court, a floor of ring-ice in the dark, Saturn below
+  hexstorm: {
+    sky: 0x2a1a0a, fog: 0x4a3418, fogNear: 30, fogFar: 100,
+    ground: [0x8a6a40, 0xb8925a], accent: 0xffb84d,
+    hemi: [0xffe0b0, 0x2a1a0c, 1.0], sun: [0xffe8c0, 1.3], decor: 'hexstorm', pad: 45,
+    meteor: ['LIGHTNING', 'The Hexagon\'s lightning is striking: dodge the red circles'],
+  },
+  titan: {
+    sky: 0x3a2008, fog: 0x8a5420, fogNear: 24, fogFar: 88,
+    ground: [0x5a4028, 0x7a5a38], accent: 0xff9a3a,
+    hemi: [0xffc890, 0x2a1408, 0.95], sun: [0xffd0a0, 1.15], decor: 'titan', pad: 45,
+    meteor: ['METHANE RAIN', 'Burning methane is falling: dodge the red circles'],
+  },
+  ringcourt: {
+    sky: 0x060814, fog: 0x141a30, fogNear: 36, fogFar: 120,
+    ground: [0xa8a49a, 0xd8d2c4], accent: 0xffd27a,
+    hemi: [0xf0f2ff, 0x1a1c2c, 1.05], sun: [0xfff4e0, 1.4], decor: 'ringcourt', pad: 45,
+    meteor: ['RING-ICE', 'Ice from the rings is falling: dodge the red circles'],
+  },
 };
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
 // colour back as the lost souls are led out)
@@ -591,6 +619,9 @@ THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi
 THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
 THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
+// (Saturn's memory: the Ring-Court drained to silver; Enceladus: white ice over a hidden ocean)
+THEMES.memory_saturn = { ...THEMES.ringcourt, sky: 0x05060c, fog: 0x12141c, hemi: [0xc8ccd8, 0x141620, 1.05], sun: [0xe4e6f0, 1.2], memory: true, memoryOf: 'ringcourt', pad: 45 };
+THEMES.moon_enceladus = { ...THEMES.ice, sky: 0x060a18, fog: 0x1c2a40, ground: [0xb8d0e4, 0xf0f8ff], accent: 0x9fe8ff, hemi: [0xe8f6ff, 0x101828, 1.05], sun: [0xf4f8ff, 1.3], meteor: ['ICE FALL', 'Ice is falling back from the geysers: dodge the red circles'] };
 THEMES.moon_phobos = { ...THEMES.moon, ground: [0x5a4a48, 0xb8a8a0], accent: 0xffc8b0, hemi: [0xffd8c8, 0x1a1010, 0.95], silver: 0xd8c0b8 };
 THEMES.moon_deimos = { ...THEMES.moon, sky: 0x030409, fog: 0x080c18, ground: [0x3a4050, 0x7c8498], hemi: [0xa8b4d0, 0x0a0e1a, 0.8], sun: [0xc0cce0, 0.95] };
 THEMES.memory_mars = { ...THEMES.cydonia, sky: 0x07060a, fog: 0x141216, hemi: [0xb0a8b8, 0x161214, 0.85], sun: [0xd8d0d8, 1.0], memory: true, memoryOf: 'cydonia', pad: 46 };
@@ -1506,6 +1537,80 @@ export const MISSIONS = {
       { t: 70, type: 'gemrain' },
     ],
   },
+  // ---- Saturn: the Ring-Court of the Galactic Council (World VII). Nobody may fight inside the rings;
+  // the Dark Coalition means to win the Council's vote by force, and loses
+  S1: {
+    id: 'S1', world: 'saturn', num: 1, tier: 11, name: 'The Hexagon', theme: 'hexstorm', hpMul: 2.02, requires: 'O3',
+    brief: 'The Council of Saturn is called to vote on the dome\'s war. The Dark Coalition means to win it by force: its raiders ride the Hexagon, the six-sided storm at Saturn\'s pole, toward the rings. Meet them in the storm.',
+    obj: { type: 'survive', time: 150, boss: 'mothership', bossName: 'A COALITION CARRIER', bossHp: 1.0, bossScale: 0.95,
+      bossSub: 'The Draco carry the Wanderers to the rings. Bring it down' },
+    goal: 'Survive 2:30 in the storm, then bring down the Coalition carrier',
+    elites: ['reaver', 'brute'],
+    waves: [
+      { t: 0, rate: 0.99, mix: { reaver: 0.17, scaleling: 0.46, drone: 0.18, swarmer: 0.2 } },
+      { t: 20, rate: 1.35, mix: { reaver: 0.17, scaleling: 0.34, drone: 0.16, spitter: 0.12, swarmer: 0.14 } },
+      { t: 50, rate: 1.67, mix: { reaver: 0.17, scaleling: 0.28, drone: 0.16, spitter: 0.12, brute: 0.06, exploder: 0.12 } },
+      { t: 85, rate: 1.96, mix: { reaver: 0.17, scaleling: 0.26, drone: 0.14, spitter: 0.12, brute: 0.08, guard: 0.12 } },
+      { t: 120, rate: 2.17, mix: { reaver: 0.17, scaleling: 0.24, drone: 0.14, spitter: 0.12, brute: 0.1, guard: 0.12 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 26, type: 'ring', enemy: 'scaleling', count: 18 },
+      { t: 40, type: 'runner' },
+      { t: 52, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'reaver', count: 5 },
+      { t: 90, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'reaver', count: 16 },
+      { t: 116, type: 'meteors' },
+      { t: 132, type: 'pack', enemy: 'brute', count: 4 },
+    ],
+  },
+  S2: {
+    id: 'S2', world: 'saturn', num: 2, tier: 12, name: 'Titan', theme: 'titan', hpMul: 2.05, requires: 'S1',
+    brief: 'The Coalition\'s fleet hides on Titan, Saturn\'s great moon, under its orange haze: its ships drink from fuel cradles by the methane lakes. Break the three cradles and the fleet can never reach the rings.',
+    obj: { type: 'vents', kind: 'cradle', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'warlord', bossName: 'THE COALITION ADMIRAL', bossHp: 0.6, bossScale: 0.9 },
+    goal: 'Break the three fuel cradles, then bring down the Coalition admiral',
+    start: [0, 26], elites: ['reaver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.13, mix: { reaver: 0.3, scaleling: 0.35, drone: 0.15, swarmer: 0.2 } },
+      { t: 25, rate: 1.53, mix: { reaver: 0.3, scaleling: 0.24, drone: 0.14, spitter: 0.14, flamer: 0.06, swarmer: 0.12 } },
+      { t: 60, rate: 1.94, mix: { reaver: 0.3, scaleling: 0.2, drone: 0.14, spitter: 0.14, exploder: 0.08, flamer: 0.06, guard: 0.08 } },
+      { t: 100, rate: 2.3, mix: { reaver: 0.28, scaleling: 0.18, drone: 0.14, spitter: 0.14, exploder: 0.1, brute: 0.06, guard: 0.1 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'reaver', count: 7 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'scaleling', count: 20 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'brute', count: 5 },
+    ],
+  },
+  S3: {
+    id: 'S3', world: 'saturn', num: 3, tier: 13, name: 'The Ring-Court', theme: 'ringcourt', hpMul: 2.1, requires: 'S1',
+    brief: 'In the rings the Council votes on the war, and nobody may fight there. The Coalition breaks that peace: it goes for the Speaker\'s Stone, where the votes are counted. Keep the Stone standing until the vote is cast. Every seat your stars have won makes the count quicker.',
+    obj: { type: 'defend', time: 150, beacon: 3200, vote: true, boss: 'herald' },
+    goal: 'Keep the Speaker\'s Stone standing through the vote, then drive off the Wanderer Herald',
+    raiders: 0.12, mini: { at: 62, kind: 'warlord' }, elites: ['reaver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.16, mix: { reaver: 0.3, scaleling: 0.35, drone: 0.15, swarmer: 0.2 } },
+      { t: 30, rate: 1.72, mix: { reaver: 0.28, scaleling: 0.24, drone: 0.14, spitter: 0.12, flamer: 0.08, guard: 0.14 } },
+      { t: 70, rate: 2.02, mix: { reaver: 0.28, scaleling: 0.2, drone: 0.14, spitter: 0.12, exploder: 0.1, brute: 0.06, guard: 0.1 } },
+      { t: 110, rate: 2.32, mix: { reaver: 0.3, scaleling: 0.18, drone: 0.14, spitter: 0.12, exploder: 0.1, brute: 0.06, guard: 0.1 } },
+    ],
+    portals: [[[-22, -16], [22, 16]]],
+    events: [
+      { t: 14, type: 'ring', enemy: 'scaleling', count: 16 },
+      { t: 40, type: 'runner' },
+      { t: 50, type: 'meteors' },
+      { t: 84, type: 'pack', enemy: 'reaver', count: 7 },
+      { t: 100, type: 'gemrain' },
+      { t: 120, type: 'ring', enemy: 'scaleling', count: 22 },
+      { t: 135, type: 'meteors' },
+    ],
+  },
   // ---- Inside the Star (Earth): open once every stage of Earth is won (see STAR). Three trials
   // unlike any stage: run up the light into the star, lead the lost souls out of the world's
   // memory, then face the shadow the war left in it, and choose (refuse its power, or take it).
@@ -1704,6 +1809,42 @@ export const MISSIONS = {
   },
   // ---- Orion's suns: the three of the Belt, one trial for the three (opened once Orion is free; any of
   // them opens it: lumAll)
+  // ---- Inside the Star (Saturn): the Council's own star, the light its rings keep for every world. Its
+  // beam climbs through the Hexagon's storms while ice from the rings falls across it; its memory is
+  // the day the Coalition first broke the peace of the rings and chained the envoys; at its heart waits
+  // the peace the Coalition broke
+  SS1: {
+    id: 'SS1', world: 'saturn', inStar: 'saturn', num: 1, tier: 11, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Saturn\'s light climbs to its star through the Hexagon, the storm at its pole. Run up the beam with no weapons: your light is your health. The storm\'s walls of wind sweep across the beam, and ice from the rings falls into the lanes.',
+    obj: { type: 'ascent', time: 90, storm: true, debris: true }, goal: 'Run up the beam through the Hexagon\'s storms and the falling ring-ice',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SS2: {
+    id: 'SS2', world: 'saturn', inStar: 'saturn', num: 2, tier: 11, name: 'The Memory', theme: 'memory_saturn', hpMul: 1, requires: 'SS1',
+    brief: 'The star remembers the day the Coalition first broke the peace of the rings: it chained the Council\'s envoys in the court. Lead the lost souls into the light; a Light Step breaks an envoy\'s chains, and a freed envoy counts twice. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 14, time: 190, gate: [0, -8], keep: [[0, -8]], chains: true }, goal: 'Lead 14 lost souls into the light · a freed envoy counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SS3: {
+    id: 'SS3', world: 'saturn', inStar: 'saturn', num: 3, tier: 11, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SS2',
+    brief: 'At the heart of the star waits the shadow the war left in Saturn: the peace the Coalition broke, wearing the Herald\'s crown. Refuse it and break it in the light, or take its power, and face the light of the rings themselves.',
+    obj: { type: 'bargain', boss: 'herald', bossHp: 4.5, duel: false, levels: 13 }, goal: 'Refuse the broken peace and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Saturn's moon Enceladus (opened once Saturn's vote is won): ice geysers burst from its south
+  // pole; foes caught in one are flung and hurt, and the hero in one is sheltered a moment
+  SEN: {
+    id: 'SEN', world: 'saturn', num: 2, tier: 11, trial: 'moon', lum: ['moon', 1], twist: 'geysers', name: 'The Geysers of Enceladus', theme: 'moon_enceladus', hpMul: 2.0, requires: 'S3',
+    brief: 'Under the ice of Enceladus lies an ocean, and at its south pole it bursts out in geysers. A ring of frost marks where the next will break: lure the swarm onto it, and it flings them away. Stand in one yourself, and its spray shelters you a moment.',
+    obj: { type: 'survive', time: 140, boss: 'abductor', bossName: 'A COALITION ICE-HARVESTER', bossHp: 0.75, bossScale: 0.95 }, goal: 'Survive 2:20 among the geysers, then bring down the ice-harvester',
+    shard: '+15 health in every battle', gift: { hpAdd: 15 }, elites: ['reaver', 'brute'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { reaver: 0.2, scaleling: 0.45, swarmer: 0.35 } },
+      { t: 45, rate: 1.6, mix: { reaver: 0.22, scaleling: 0.35, swarmer: 0.25, splitter: 0.18 } },
+      { t: 95, rate: 2.0, mix: { reaver: 0.25, scaleling: 0.3, swarmer: 0.2, splitter: 0.15, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
   OSN: {
     id: 'OSN', world: 'orion', num: 1, tier: 10, trial: 'sun', lum: ['sun', 1], lumAll: true, twist: 'belt', name: 'The Belt', theme: 'plasma_orion', hpMul: 2.0, requires: 'O3',
     brief: 'Inside the Belt its three suns burn in a row, and their light sweeps the floor in one long line, round and round. Foes caught in the line burn; in it, your blows strike true more often. When the three suns align, the line flares white.',
@@ -1736,7 +1877,12 @@ export const WORLDS = [
     lore: 'The luminary of the night: a lamp of cold plasma that mirrors the Earth. Something waits on its far side.',
     opensAfter: 'M3', missions: ['L1', 'L2', 'L3'], trials: ['EM'], teaser: 'Grey bases · the Overseer · Earth in a black sky',
   },
-  { id: 'saturn', name: 'Saturn', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6, lore: 'Hexagon storms and ringed citadels.' },
+  {
+    id: 'saturn', name: 'Saturn', tag: 'World VII · The Ring-Court', color: 0xc9a46a, land: 0xe6cf9a, pos: [-15, 5.5, -6], r: 3.6,
+    opensAfter: 'O3', missions: ['S1', 'S2', 'S3'], trials: ['SEN'], sites: { S1: [0.1, -0.1], S2: [0.8, 1.0], S3: [-0.9, 0.55] },
+    lore: 'Hexagon storms and ringed citadels.',
+    teaser: 'The Hexagon storm · Titan\'s hidden fleet · the Council\'s vote',
+  },
   {
     id: 'maldek', name: 'Maldek Belt', tag: 'World V · The Shattered Belt', color: 0x6f5f55, land: 0x8d7a6c, pos: [12, 4.2, -2], r: 2.6,
     // (the sites stand on the ring of shards: see the Belt in overworld.js)
@@ -1792,7 +1938,7 @@ export const STORY_GIFT = { 1: { hpAdd: 4 }, 2: { magnet: 0.03 }, 3: { dmg: 0.02
 for (const w of WORLDS) for (const id of w.missions || []) if (MISSIONS[id] && !MISSIONS[id].gift) MISSIONS[id].gift = STORY_GIFT[MISSIONS[id].num];
 // a gift in words: "+2% power", "+4 health"
 export const giftLine = (g = {}) => [g.dmg && `+${Math.round(g.dmg * 100)}% power`, g.hpAdd && `+${g.hpAdd} health`, g.speed && `+${Math.round(g.speed * 100)}% speed`,
-  g.magnet && `+${Math.round(g.magnet * 100)}% magnet reach`, g.step && `a Light Step ${Math.round(g.step * 100)}% sooner`, g.crit && `+${Math.round(g.crit * 100)}% critical hit chance`].filter(Boolean).join(', ');
+  g.magnet && `+${Math.round(g.magnet * 100)}% magnet reach`, g.step && `a Light Step ${Math.round(g.step * 100)}% sooner`, g.crit && `+${Math.round(g.crit * 100)}% critical hit chance`, g.xp && `+${Math.round(g.xp * 100)}% experience`].filter(Boolean).join(', ');
 
 // The great map, read as layers. Every place sits in one density: 3, the lower dome, duality, where
 // light and dark live side by side and each soul chooses; 4, the astral sea between the floor and the stars, where each soul chooses its
@@ -1937,8 +2083,9 @@ export const PLACE_INFO = {
   "Council Hall": [
     "Where the Galactic Council meets. No one fights inside the rings."
   ],
-  "Storm Coast": [
-    "Lightning a thousand times brighter than any on Earth."
+  "Titan Gate": [
+    "The road down to Titan, Saturn's great moon, where the Coalition hides its fleet.",
+    "Titan is the only place besides Earth known to have lakes and seas on its surface: of liquid methane and ethane."
   ],
   "The Shattered Belt": [
     "All that is left of a world torn apart in war.",
@@ -2253,13 +2400,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'orion';
+const NEWEST = 'saturn';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -2311,6 +2458,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 18, day: '2026-12-03', items: [
+    { icon: '♄', go: 'world:saturn', text: '<b>World VII: Saturn, the Ring-Court.</b> The Council of Saturn is called to vote on the dome’s war, and the Dark Coalition means to win it by force. Ride out the Hexagon storm at Saturn’s pole, strand the Coalition’s fleet on Titan, and keep the Speaker’s Stone standing through the vote: every seat your stars have won makes the count quicker. New foe: the Wanderer Reavers of Nibiru. New boss: the Wanderer Herald.' },
+    { icon: '✦', go: 'world:saturn', text: '<b>The Star of Saturn.</b> Win Saturn’s vote and every stage, and its star opens: run up the beam through the Hexagon’s storms and the falling ring-ice, free the envoys the Coalition chained in its memory, and face the peace it broke. Its gift is new: more experience in every battle.' },
+    { icon: '☾', go: 'world:saturn', text: '<b>The Geysers of Enceladus.</b> Under Saturn’s moon of ice lies an ocean, bursting out in geysers. A ring of frost marks the next one: lure the swarm onto it and it flings them away; stand in it yourself and its spray shelters you.' },
+  ] },
   { n: 17, day: '2026-12-03', items: [
     { icon: '♦', text: '<b>Goals for the hidden stages.</b> Win a hidden rescue, save every captive in one, and defeat the elder in a hidden lair; then do it on all six worlds. Up to 98 rubies for the hunt.' },
   ] },
@@ -2438,6 +2590,12 @@ export const STAR = {
     shadow: { name: 'THE MAGISTER\'S PRICE', sub: 'The shadow the war left in Orion', offer: 'I am the price the Magister set on every world. Take me, and you will own what others only buy.' },
     light: { name: 'THE LIGHT OF THE BELT', sub: 'The light the Belt\'s three suns kept through the dark years, come to stop you' },
   },
+  saturn: {
+    missions: ['SS1', 'SS2', 'SS3'], col: 0xffd27a,
+    memory: 'the day the Coalition first broke the peace of the rings',
+    shadow: { name: 'THE BROKEN PEACE', sub: 'The shadow the war left in Saturn', offer: 'I am the peace the Coalition broke. Take me, and no one will ever refuse you again.' },
+    light: { name: 'THE LIGHT OF THE RINGS', sub: 'The light the Council\'s rings kept for every world, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -2450,8 +2608,10 @@ export const STAR_GIFTS = {
   maldek: { light: { step: 0.12 }, shadow: { step: 0.2, hp: -0.04 } },
   // (Orion's: the chance of a critical hit, added on to every hero's 8%)
   orion: { light: { crit: 0.04 }, shadow: { crit: 0.07, hp: -0.04 } },
+  // (Saturn's: experience, so a hero levels up sooner in every battle)
+  saturn: { light: { xp: 0.06 }, shadow: { xp: 0.1, hp: -0.04 } },
 };
-const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance' };
+const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance', xp: 'experience' };
 export function starGift(world, road) {
   const G = (STAR_GIFTS[world] || STAR_GIFTS.earth)[road === 'shadow' ? 'shadow' : 'light'];
   const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);

@@ -648,6 +648,7 @@ class App {
     if (MISSIONS[id].world === 'venus') Tel.ev('venus'); // (counted: players who reach World IV)
     if (MISSIONS[id].world === 'maldek') Tel.ev('maldek'); // (and World V)
     if (MISSIONS[id].world === 'orion') Tel.ev('orion'); // (and World VI)
+    if (MISSIONS[id].world === 'saturn') Tel.ev('saturn'); // (and World VII)
     if (MISSIONS[id].inStar) Tel.ev('star'); // (and who go inside a star; the worker counts it once deployed)
     if (MISSIONS[id].trial) Tel.ev('lum'); // (and who play a sun's or moon's trial)
     // (a battle started this visit: the "lost on the maps" signs start over, the frame rate is the run's own)
@@ -950,6 +951,7 @@ class App {
     if (firstClear && r.id === LIBERATED_BY.venus) Tel.ev('free4'); // (counted: players who free Venus)
     if (firstClear && r.id === LIBERATED_BY.maldek) Tel.ev('free5'); // (and who lay Maldek to rest)
     if (firstClear && r.id === LIBERATED_BY.orion) Tel.ev('free6'); // (and who free Orion)
+    if (firstClear && r.id === LIBERATED_BY.saturn) Tel.ev('free7'); // (and who win Saturn's vote)
     if (r.won && !M.mode) S.stars[r.id] = Math.max(S.stars[r.id] || 0, r.stars);
     // the hero's mastery grows from every run they finish (a free trial run of a locked hero never
     // gets here, and a run left early does not finish)
@@ -1231,7 +1233,8 @@ class App {
       L3: 'The Moon is free. On <b>Venus</b>, the Orion Syndicate holds the cloud cities',
       V3: 'Venus is free: the Sentinel towers burn again. In the <b>Maldek Belt</b>, the dead are stirring',
       B3: 'Maldek is at rest, and the Remnant sits with the Alliance. On <b>Orion</b>, the Syndicate waits at home',
-      O3: 'Orion is free: the gates are shut, and the Syndicate has fallen',
+      O3: 'Orion is free: the gates are shut, and the Syndicate has fallen. In the rings of <b>Saturn</b>, the Council is called to vote',
+      S3: 'The Council has voted with the Alliance, and the Coalition walked out of the rings. <b>Nibiru</b> has answered',
     }[r.id];
     // a world freed for the first time: back on the map, it is celebrated (ui.freed), with this line
     const freedWorld = firstClear && Object.keys(LIBERATED_BY).find((w) => LIBERATED_BY[w] === r.id);

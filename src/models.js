@@ -9,6 +9,7 @@ import { decorFarside, farsideGround } from './moon.js';
 import { decorCloudcity, cloudcityGround } from './venus.js';
 import { decorShardbelt, shardGround } from './maldek.js';
 import { decorDocks, docksGround } from './orion.js';
+import { decorHexstorm, decorTitan, decorRingcourt, hexGround, titanGround, ringGround } from './saturn.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -133,6 +134,12 @@ function groundRow(decor, y, data) {
         v = shardGround(n, m, x, y, S);
       } else if (decor === 'docks') {
         v = docksGround(n, m, x, y, S);
+      } else if (decor === 'hexstorm') {
+        v = hexGround(n, m, x, y, S);
+      } else if (decor === 'titan') {
+        v = titanGround(n, m, x, y, S);
+      } else if (decor === 'ringcourt') {
+        v = ringGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -2277,6 +2284,9 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'cloudcity') animated.push(decorCloudcity(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'shardbelt') animated.push(decorShardbelt(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'docks') animated.push(decorDocks(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'hexstorm') animated.push(decorHexstorm(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'titan') animated.push(decorTitan(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'ringcourt') animated.push(decorRingcourt(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

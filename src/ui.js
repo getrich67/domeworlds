@@ -2407,12 +2407,12 @@ export class UI {
     const W = Object.entries(WEAPONS);
     const weapons = W.map(([id, w]) => card(C.w.includes(id), w.color, w.icon, w.name, C.x.includes(id) && w.evo ? 'Evolved: ' + esc(w.evo.name) : esc(w.desc || ''))).join('');
     const evos = W.filter(([, w]) => w.evo).map(([id, w]) => card(C.x.includes(id), '#ffc94d', '✦', w.evo.name, 'From ' + esc(w.name))).join('');
-    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'umbra').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
+    const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'cradle' && k !== 'umbra').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
     const bosses = Object.entries(BOSSES).map(([id, b]) => card(C.b.includes(id), '#ff9a5a', '☠', b.name.charAt(0) + b.name.slice(1).toLowerCase(), esc(b.sub))).join('');
     const heroes = Object.values(HEROES).map((h) => card(S.heroes.includes(h.id), h.color, '★', h.name, esc(h.title))).join('');
     const n = (a, t) => `${a.filter((x) => t[x]).length}/${Object.keys(t).length}`;
     const evoTotal = W.filter(([, w]) => w.evo).length;
-    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'umbra'));
+    const foeTable = Object.fromEntries(Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'cradle' && k !== 'umbra'));
     $('goalsBody').innerHTML = `${this.goalTabs('coll')}
       <p class="muted">Everything you have met on your journey. The rest waits out there.</p>
       <div class="label">Heroes · ${S.heroes.length}/${Object.keys(HEROES).length}</div><div class="cgrid">${heroes}</div>
@@ -3648,9 +3648,9 @@ export class UI {
     const S = this.app.save, P = lastingPower(S, S.hero), H = P.hero, b = P.base, m = P.mastery;
     const pc = (x) => { const v = (x - 1) * 100; return (v >= 0 ? '+' : '') + (Math.abs(v) < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)) + '%'; };
     // each change as [figure, what]: "+12%" "power"
-    const pairs = (d) => [d.dmg !== 1 && [pc(d.dmg), 'power'], d.hp && [`+${Math.round(d.hp)}`, 'health'], d.speed !== 1 && [pc(d.speed), 'speed'], d.magnet !== 1 && [pc(d.magnet), 'magnet reach'], d.step !== 1 && [`−${Math.round((1 - d.step) * 100)}%`, 'Light Step recharge'], d.crit > 0.0001 && [`+${Math.round(d.crit * 100)}%`, 'critical hit chance']].filter(Boolean);
+    const pairs = (d) => [d.dmg !== 1 && [pc(d.dmg), 'power'], d.hp && [`+${Math.round(d.hp)}`, 'health'], d.speed !== 1 && [pc(d.speed), 'speed'], d.magnet !== 1 && [pc(d.magnet), 'magnet reach'], d.step !== 1 && [`−${Math.round((1 - d.step) * 100)}%`, 'Light Step recharge'], d.crit > 0.0001 && [`+${Math.round(d.crit * 100)}%`, 'critical hit chance'], d.xp && Math.abs(d.xp - 1) > 0.0001 && [pc(d.xp), 'experience']].filter(Boolean);
     const bits = (d) => pairs(d).map(([v, w]) => v + ' ' + w);
-    const total = { dmg: b.dmg, hp: b.maxHp - H.hp, speed: b.speed / H.speed, magnet: b.pickR / 3, step: b.stepCd, crit: (b.crit ?? 0.08) - 0.08 };
+    const total = { dmg: b.dmg, hp: b.maxHp - H.hp, speed: b.speed / H.speed, magnet: b.pickR / 3, step: b.stepCd, crit: (b.crit ?? 0.08) - 0.08, xp: b.xp ?? 1 };
     const tot = pairs(total).map(([v, w]) => `<span><b>${v}</b> ${w}</span>`).join('');
     const rows = P.parts.map((d) => `<div class="prow"><b>${d.label}</b><span>${bits(d).join(' · ')}</span></div>`).join('');
     const look = masteryLook(m.lv), nextLook = MASTERY.looks.find(([at]) => at > m.lv);
