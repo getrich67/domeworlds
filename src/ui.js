@@ -783,6 +783,26 @@ export class UI {
     }
   }
 
+  // the move hint for a newcomer who has not moved yet (mission.js watchStill): a finger (or a mouse)
+  // sweeping across, and the words, low on the screen; it stays until the first move
+  moveHint(on) {
+    let el = $('moveHint');
+    if (!on) {
+      if (el) el.classList.remove('on');
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'moveHint';
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    const touch = this.app.isMobile || matchMedia('(pointer: coarse)').matches;
+    el.innerHTML = `<div class="mh-track"><i class="mh-dot"></i></div><b>${touch ? 'Drag anywhere to move' : 'Hold the mouse to move, or use WASD'}</b><small>Your light fights on its own: you only steer</small>`;
+    void el.offsetWidth;
+    el.classList.add('on');
+  }
+
   banner(title, sub = '', dur = 2, big = false) {
     $('bTitle').textContent = title;
     $('bSub').textContent = sub;
@@ -1252,6 +1272,7 @@ export class UI {
 
   // ------------------------------------------------------------ results
   showResults(r, actions, opts = {}) {
+    this.moveHint(false);
     const cls = opts.cls || (r.won ? 'win' : 'lose');
     $('rEmblem').innerHTML = medallionSVG(cls !== 'lose');
     $('rEmblem').className = 'remblem medal ' + cls;

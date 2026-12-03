@@ -138,6 +138,13 @@ export class Mission {
     this.id = id;
     this.def = opts.def || MISSIONS[id];
     this.heroDef = HEROES[heroId];
+    // A newcomer's first battles (fewer than three runs played): on the iPhone, a player who never
+    // touched the screen saw the move hint for three seconds and died 36 s in, and one who moved waited
+    // 29 s for a first level-up. So until the first move a hint stays up and hits land softer; and the
+    // first level comes sooner (a lower first need, light gathered from further off).
+    this.newcomer = (app.save.runs || 0) < 3 && !this.def.mode && !opts.trialHero;
+    this.movedOnce = false;
+    this.stillT = 0;
     // a legendary hero's own gift (Sera's Undertow, Kael's Sunforged)
     this.trait = (this.heroDef.trait && this.heroDef.trait.id) || null;
     this.scorchT = 1;
@@ -178,7 +185,7 @@ export class Mission {
     this.crystalsGot = 0;
     this.level = 1;
     this.xp = 0;
-    this.need = xpNeed(1);
+    this.need = this.firstNeed();
     this.pendingLevels = 0;
     this.ult = 0;
     this.spawnAcc = 0;
@@ -946,7 +953,7 @@ export class Mission {
       maxHp: this.base.maxHp + 20 * (p.vital || 0),
       speed: this.base.speed * (1 + 0.08 * (p.swift || 0)),
       dmg: this.base.dmg * (1 + 0.12 * (p.might || 0)),
-      pickR: this.base.pickR * (1 + 0.35 * (p.magnet || 0)),
+      pickR: this.base.pickR * (1 + 0.35 * (p.magnet || 0)) * (this.newcomer ? 1.5 : 1),
       cd: 1 - 0.08 * (p.focus || 0),
       crit: this.base.crit ?? 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
@@ -972,7 +979,7 @@ export class Mission {
     this.timers = { bolt: 0.6, pulse: 1.2, arc: 0.8, spire: 0.4 };
     this.xp = 0;
     this.level = 1;
-    this.need = xpNeed(1);
+    this.need = this.firstNeed();
     this.pendingLevels = 0;
     this.ult = 0;
     this.phase = 'play';
@@ -1174,6 +1181,7 @@ export class Mission {
     // (the same on a touch screen: answering the thumb at once, 48 and 40, passed on every little
     // wobble of the thumb and the hero felt loose on the iPhone; the user wanted it tight again)
     const steer = Math.hypot(mv.x, mv.z) > 0.05, tx = mv.x * sp, tz = mv.z * sp;
+    this.watchStill(steer, dt);
     const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz);
     if (steer && cs > 0.8 && ts > 0.8 && (P.vx * tx + P.vz * tz) / (cs * ts) < 0.6) {
       // a sharp turn: swing the run round to the new way instead of sliding through a stop
@@ -1457,6 +1465,28 @@ export class Mission {
     return true;
   }
 
+  // the first level's need: lower in a newcomer's first battles, so the first level-up comes early
+  firstNeed() {
+    return this.newcomer ? Math.max(3, xpNeed(1) - 3) : xpNeed(1);
+  }
+
+  // a newcomer who has not moved yet: after 4 s the move hint comes up and stays until the first move
+  watchStill(steer, dt) {
+    if (!this.newcomer || this.movedOnce) return;
+    if (steer) {
+      this.movedOnce = true;
+      if (this.stillHint) this.app.ui.moveHint(false);
+      this.stillHint = false;
+      return;
+    }
+    if (this.phase !== 'play' && this.phase !== 'intro') return;
+    this.stillT += dt;
+    if (this.stillT > 4 && !this.stillHint) {
+      this.stillHint = true;
+      this.app.ui.moveHint(true);
+    }
+  }
+
   // Light Step: a quick streak the way you steer (or face), untouchable for a moment; every foe it
   // passes through burns and is slowed
   dash() {
@@ -1528,6 +1558,7 @@ export class Mission {
   damagePlayer(d, by) {
     const P = this.player;
     if (P.invuln > 0 || P.dead || this.phase !== 'play') return;
+    if (this.newcomer && !this.movedOnce) d *= 0.35; // (a newcomer who has not found the controls yet)
     const B = this.boss;
     by = by || (B && B.active && !B.dead ? B.name : 'The swarm');
     if (this.powers.shield > 0) {
@@ -6562,6 +6593,7 @@ export class Mission {
   }
 
   dispose() {
+    if (this.stillHint) this.app.ui.moveHint(false);
     if (this.vault) this.vault.dispose();
     if (this.twist && this.twist.dispose) this.twist.dispose();
     // (a stage left while a Star's Bargain was still offered, by quitting: its card goes with it)
