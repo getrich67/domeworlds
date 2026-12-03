@@ -1880,8 +1880,11 @@ export class Overworld {
       if (this.portGlow) this.portGlow.uniforms.uTime.value = t;
       this.wormCore.material.opacity = 0.7 + Math.random() * 0.3;
       const d = this._ringD || (this._ringD = new THREE.Object3D());
+      // (paced by the clock, like the sparks on every other road: they used to creep on counters of
+      // their own, about a pixel a second from far out, and looked stuck once the view moved)
+      const rl = this.rift.getLength();
       this.wormRings.forEach((R, i) => {
-        R.k = (R.k + dt * 0.03) % 1;
+        R.k = (i / 16 + (t * 9) / rl) % 1;
         this.rift.getPointAt(R.k, d.position);
         d.lookAt(this.rift.getPointAt(Math.min(1, R.k + 0.002), v));
         d.scale.setScalar(Math.max(0.01, Math.min(1, R.k * 25, (1 - R.k) * 25)));
@@ -1909,10 +1912,11 @@ export class Overworld {
       const s = 1 + 0.12 * Math.sin(t * 3);
       for (const r of D.rings) r.scale.setScalar(s);
     }
-    for (const L of this.riftLights) {
-      L.k -= dt * L.sp; // flowing in toward Nibiru
-      if (L.k < 0) L.k += 1;
-      this.rift.getPoint(L.k, v);
+    for (const [i, L] of this.riftLights.entries()) {
+      // flowing in toward Nibiru at the road sparks' pace (34 a second), evenly spaced, at an even
+      // speed along the curve
+      L.k = 1 - ((i / this.riftLights.length + (t * 34) / this.rift.getLength()) % 1);
+      this.rift.getPointAt(L.k, v);
       L.s.position.copy(v);
       L.s.scale.setScalar(0.6 + Math.sin(t * 8 + L.k * 20) * 0.2);
     }
