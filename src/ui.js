@@ -3392,7 +3392,8 @@ export class UI {
     const inner = this.rulerHTML(w) + this.factHTML(w);
     if (!inner) return '';
     const F = FACTIONS[w.ruler], by = LIBERATED_BY[w.id], freed = by && (this.app.save.stars[by] || 0) > 0;
-    const hint = [F ? (freed ? 'Freed from ' : 'Held by ') + F.name : '', w.fact ? 'a real fact' : '', SKIES[w.id] && SKIES[w.id].note ? 'its sky' : ''].filter(Boolean).join(' · ');
+    // (small tags rather than a sentence: who holds it, then what is inside)
+    const hint = [F ? `<i class="${freed ? 'free' : 'held'}">${freed ? 'Freed from ' : 'Held by '}${F.name}</i>` : '', w.fact ? '<i>Real fact</i>' : '', SKIES[w.id] && SKIES[w.id].note ? '<i>Its sky</i>' : ''].join('');
     let open = false;
     try {
       open = localStorage.getItem('dw.about') === '1';
