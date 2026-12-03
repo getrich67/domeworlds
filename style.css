@@ -640,6 +640,8 @@ body.scan .scanfx { display: block; }
 .camctl { position: absolute; left: calc(var(--safe-l) + 14px); top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: 38px 38px; gap: 6px; pointer-events: none; }
 .camctl .icon-btn { pointer-events: auto; font-size: 16px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .camctl #camN { grid-column: 1 / span 2; width: auto; }
+/* (the turn arrows ⟲ ⟳ draw small at the buttons' size: larger, so they read on a phone) */
+.camctl #camL, .camctl #camR { font-size: 24px; line-height: 1; padding-bottom: 2px; }
 #camNeedle { display: inline-block; font-style: normal; font-weight: 900; color: #ff8a7a; transition: transform 0.1s linear; }
 #owSheet:not(.hidden) ~ .camctl { display: none; }
 
