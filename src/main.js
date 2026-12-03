@@ -939,6 +939,14 @@ class App {
       S.best.endless = Math.max(endless.prev, Math.floor(r.time));
     }
     S.crystals += r.crystals;
+    // a stage lost again and again: each fall in a row makes the next try stronger (mission.js:
+    // fallen), up to three; a win ends it. (Not the Daily Challenge, Endless or an Ascension: those
+    // are trials a player chooses)
+    if (!M.mode && !r.asc) {
+      S.fallen = S.fallen || {};
+      if (r.won) delete S.fallen[r.id];
+      else S.fallen[r.id] = Math.min(3, (S.fallen[r.id] || 0) + 1);
+    }
     const firstClear = r.won && !M.mode && !(S.stars[r.id] > 0);
     if (firstClear && r.id === LIBERATED_BY.venus) Tel.ev('free4'); // (counted: players who free Venus)
     if (firstClear && r.id === LIBERATED_BY.maldek) Tel.ev('free5'); // (and who lay Maldek to rest)
@@ -1046,7 +1054,18 @@ class App {
       // (a star's trial goes back into the star)
       const mapLabel = M.inStar ? '✦ The star' : 'World map';
       if (r.won && !next) actions.push({ label: mapLabel, primary: !(r.asc && r.asc < ASC_MAX), fn: () => this.goOverworld() });
-      actions.push({ label: r.won ? 'Replay' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
+      // (a lost stage: the next try is stronger, and the button says so)
+      const falls = !r.won && !r.asc ? (S.fallen || {})[r.id] || 0 : 0;
+      actions.push({ label: r.won ? 'Replay' : falls ? 'Try again · stronger ✦' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
+      // (and when the crystals already cover an Ark upgrade, the way to it)
+      if (!r.won) {
+        const ark = S.ark || {};
+        const can = Object.entries(ARK).some(([k, A]) => (ark[k] || 0) < A.costs.length && A.costs[ark[k] || 0] <= S.crystals);
+        if (can) actions.push({ label: 'Upgrade at the Ark', fn: () => {
+          this.goOverworld();
+          setTimeout(() => this.ui.openArk(), 400);
+        } });
+      }
       if (!(r.won && !next)) actions.push({ label: mapLabel, fn: () => this.goOverworld() });
     }
     const badges = [];
