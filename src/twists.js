@@ -13,6 +13,19 @@ const swirlFS = `uniform float uTime; uniform vec3 uC; varying vec2 vUv;
     gl_FragColor = vec4(uC * (1.0 + s * 1.2), alpha);
   }`;
 
+// A rescue's captives: who waits in the pods, what holds them, who comes to take them, and how the
+// pod looks. Each world its own; a stage of a world without one (Earth's) keeps the frozen explorers.
+export const RESCUE = {
+  earth: { one: 'explorer', many: 'explorers', pod: 'ice pod', taker: 'the Greys', shape: 'ice', glass: 0xbfeaff, body: 0xff8a3a, beam: 0xffd27a },
+  mars: { one: 'starseed', many: 'starseeds', pod: 'resin cocoon', taker: 'the Mantid', shape: 'cocoon', glass: 0xd8893a, body: 0x9fe0ff, beam: 0x9fe8ff },
+  moon: { one: 'sleeper', many: 'sleepers', pod: 'stasis tube', taker: 'the Greys', shape: 'tube', glass: 0xbfe8ff, body: 0xffd9c0, beam: 0xdfe8ff },
+  venus: { one: 'Sentinel', many: 'Sentinels', pod: 'Syndicate cage', taker: 'the Syndicate', shape: 'cage', glass: 0xffc860, body: 0xfff0c8, beam: 0xffd88a },
+  maldek: { one: 'Maldekian', many: 'Maldekians', pod: 'shard crystal', taker: 'the shades', shape: 'shard', glass: 0xb89aff, body: 0xffe6a0, beam: 0xd6c4ff },
+  orion: { one: 'prisoner', many: 'prisoners', pod: 'cell capsule', taker: 'the Hunters', shape: 'cell', glass: 0x9fb8ff, body: 0xff9a5a, beam: 0xbfd0ff },
+};
+export const rescueOf = (def) => RESCUE[def && def.world] || RESCUE.earth;
+const an = (w) => (/^[aeiou]/i.test(w) ? 'An ' : 'A ') + w;
+
 export class Twists {
   constructor(m) {
     this.m = m;
@@ -30,6 +43,7 @@ export class Twists {
     this.lost = 0;
     this.podTotal = m.def.pods || 0;
     this.podIdx = 0;
+    this.who = rescueOf(m.def);
     this.portalHint = false;
 
     // portals
@@ -125,33 +139,116 @@ export class Twists {
 
   spawnPod() {
     const m = this.m;
-    const a = rand(0, TAU), r = rand(12, 24);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    // (never in a building or a rock: its ring must be reachable all round. And two captives at once
+    // are never side by side: of a few clear places, the one furthest from the others)
+    const obs = m.obstacles || [];
+    let x = 0, z = 0, best = -Infinity;
+    for (let i = 0; i < 24; i++) {
+      const a = rand(0, TAU), r = rand(12, 24), cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+      const clear = obs.every((o) => dist2(cx, cz, o.x, o.z) > (o.r + 2.6) ** 2);
+      const d = (clear ? 0 : -1e6) + this.pods.reduce((s, p) => Math.min(s, dist2(cx, cz, p.x, p.z)), 1e4);
+      if (d > best) [best, x, z] = [d, cx, cz];
+      if (clear && !this.pods.length) break;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    const ice = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.1 }));
-    ice.scale.set(0.9, 1.5, 0.9);
-    ice.position.y = 1.3;
+    const W = this.who;
+    const ice = this.podShell(W);
     g.add(ice);
-    const human = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 4, 8), new THREE.MeshStandardMaterial({ color: 0xff8a3a }));
+    const human = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 4, 8), new THREE.MeshStandardMaterial({ color: W.body }));
     human.position.y = 1.2;
     g.add(human);
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.35, 0.6, 14, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 1.2), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: glow(W.beam, 1.2), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
     );
     beam.position.y = 7;
     g.add(beam);
     const prog = new THREE.Mesh(
       new THREE.RingGeometry(1.6, 1.9, 48, 1, 0, TAU).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: glow(W.beam, 2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     prog.position.y = 0.06;
     g.add(prog);
     m.scene.add(g);
-    this.pods.push({ x, z, g, ice, prog, p: 0, life: 22 });
-    m.app.ui.banner('EXPLORER TRAPPED', 'Stand by the ice pod to free them', 2);
+    this.pods.push({ x, z, g, ice, prog, p: 0, life: m.def.podLife || 22 });
+    // (beyond Earth the takers stand guard: a pack rises round the pod, to be fought through)
+    const G = m.def.podGuard;
+    if (G) {
+      for (let i = 0; i < G.count; i++) {
+        const q = (i / G.count) * TAU + rand(-0.3, 0.3), rr = rand(2.6, 4);
+        m.spawn(G.enemy, x + Math.cos(q) * rr, z + Math.sin(q) * rr);
+      }
+      m.particles.burst(x, 0.5, z, W.glass, 18, 6, 0.16, 0.5, 2);
+    }
+    m.app.ui.banner(`${W.one.toUpperCase()} TRAPPED`, `Stand by the ${W.pod} to free them`, 2);
     m.app.sfx.play('alarm');
+  }
+
+  // what holds a captive, by world: a shell that turns slowly round them (the captive shows through)
+  podShell(W) {
+    const glass = (o = 0.55) => new THREE.MeshStandardMaterial({ color: W.glass, transparent: true, opacity: o, roughness: 0.15, metalness: 0.1, depthWrite: false });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x3a3f4c, roughness: 0.4, metalness: 0.7 });
+    const g = new THREE.Group();
+    g.position.y = 1.3;
+    const add = (geo, mat, y = 0, sc = null, rot = null) => {
+      const me = new THREE.Mesh(geo, mat);
+      me.position.y = y;
+      if (sc) me.scale.set(...sc);
+      if (rot) me.rotation.set(...rot);
+      g.add(me);
+      return me;
+    };
+    if (W.shape === 'cocoon') {
+      // Mars: a lump of amber resin, bound round with strands of the hive
+      add(new THREE.SphereGeometry(0.9, 14, 10), glass(0.62), 0, [0.85, 1.35, 0.85]);
+      const strand = new THREE.MeshStandardMaterial({ color: 0x8a4a1a, roughness: 0.7 });
+      for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(0.72 - Math.abs(i - 1) * 0.12, 0.05, 5, 20), strand, (i - 1) * 0.5, null, [Math.PI / 2 + (i - 1) * 0.3, 0, 0]);
+    } else if (W.shape === 'tube') {
+      // the Moon: a Grey stasis tube, metal at its foot and its head
+      add(new THREE.CylinderGeometry(0.62, 0.62, 2.2, 18, 1, true), glass(0.45));
+      add(new THREE.CylinderGeometry(0.75, 0.8, 0.28, 18), metal, -1.2);
+      add(new THREE.CylinderGeometry(0.72, 0.68, 0.24, 18), metal, 1.15);
+      add(new THREE.TorusGeometry(0.64, 0.04, 6, 24), new THREE.MeshBasicMaterial({ color: glow(W.beam, 1.6) }), 0.6, null, [Math.PI / 2, 0, 0]);
+    } else if (W.shape === 'cage') {
+      // Venus: a Syndicate cage of gold bars
+      const bar = new THREE.MeshStandardMaterial({ color: W.glass, roughness: 0.3, metalness: 0.85 });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        add(new THREE.CylinderGeometry(0.045, 0.045, 2.3, 6), bar, 0).position.set(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7);
+      }
+      add(new THREE.TorusGeometry(0.7, 0.07, 6, 24), bar, 1.15, null, [Math.PI / 2, 0, 0]);
+      add(new THREE.TorusGeometry(0.7, 0.07, 6, 24), bar, -1.15, null, [Math.PI / 2, 0, 0]);
+      add(new THREE.ConeGeometry(0.75, 0.5, 8), bar, 1.45);
+    } else if (W.shape === 'shard') {
+      // Maldek: a tall shard of violet crystal grown round them, glowing from within (plain violet
+      // glass vanished on Maldek's violet dust)
+      const sm = glass(0.66);
+      sm.emissive = new THREE.Color(W.glass);
+      sm.emissiveIntensity = 0.75;
+      add(new THREE.OctahedronGeometry(1, 0), sm, 0.1, [0.7, 1.9, 0.7], [0, 0, 0.08]);
+      add(new THREE.OctahedronGeometry(0.4, 0), sm, -0.7, [0.6, 1.3, 0.6]).position.x = 0.62;
+      add(new THREE.TorusGeometry(0.85, 0.05, 6, 28), new THREE.MeshBasicMaterial({ color: glow(W.beam, 1.8) }), -1.2, null, [Math.PI / 2, 0, 0]);
+    } else if (W.shape === 'cell') {
+      // Orion: a Syndicate cell capsule, a red light on its roof
+      add(new THREE.BoxGeometry(1.25, 2.2, 1.25), glass(0.42));
+      add(new THREE.BoxGeometry(1.45, 0.22, 1.45), metal, -1.2);
+      add(new THREE.BoxGeometry(1.45, 0.22, 1.45), metal, 1.2);
+      add(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: glow(0xff3a3a, 2) }), 1.4);
+    } else {
+      // Earth: a block of ice
+      add(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: W.glass, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.1 }), 0, [0.9, 1.5, 0.9]);
+    }
+    return g;
+  }
+
+  // a pod freed or lost: gone from the scene, its meshes let go
+  dropPod(pod) {
+    this.m.scene.remove(pod.g);
+    pod.g.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
   }
 
   // ------------------------------------------------------------ frame
@@ -219,8 +316,8 @@ export class Twists {
       else if (pod.life <= 0) {
         pod.done = true;
         this.lost++;
-        m.scene.remove(pod.g);
-        m.app.ui.toast('An explorer was taken by the Greys…', 2.5);
+        this.dropPod(pod);
+        m.app.ui.toast(`${an(this.who.one)} was taken by ${this.who.taker}…`, 2.5);
       }
     }
     this.pods = this.pods.filter((p) => !p.done);
@@ -261,14 +358,14 @@ export class Twists {
   rescue(pod) {
     const m = this.m;
     pod.done = true;
-    m.scene.remove(pod.g);
+    this.dropPod(pod);
     this.rescued++;
     m.crystalsGot += 8;
     m.hp = Math.min(m.stats.maxHp, m.hp + 20);
     if (m.beacon) m.beacon.hp = Math.min(m.beacon.max, m.beacon.hp + m.beacon.max * 0.08);
     for (let i = 0; i < 6; i++) m.pickups.push({ kind: 'xp', v: 3, x: pod.x + rand(-1.5, 1.5), z: pod.z + rand(-1.5, 1.5), t: 0, mag: false, sp: 0 });
-    m.particles.burst(pod.x, 1.5, pod.z, 0xffd27a, 30, 7, 0.18, 0.8, 4);
-    m.app.ui.banner(`EXPLORER RESCUED ${this.rescued}/${this.podTotal}`, '+8 ◆ · +20 health · beacon repaired', 2);
+    m.particles.burst(pod.x, 1.5, pod.z, this.who.beam, 30, 7, 0.18, 0.8, 4);
+    m.app.ui.banner(`${this.who.one.toUpperCase()} RESCUED ${this.rescued}/${this.podTotal}`, '+8 ◆ · +20 health' + (m.beacon ? ' · beacon repaired' : ''), 2);
     m.app.sfx.play('rare');
   }
 

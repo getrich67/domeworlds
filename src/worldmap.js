@@ -437,6 +437,15 @@ export class WorldMap {
         x.arc(px, py, 52, 0, TAU);
         x.fill();
       }
+      // a hidden place that asks for it gets an isle of its own (Maldek's shards are few and far:
+      // a site there could find no land near where it was meant to be)
+      for (const H of HIDDEN[this.id] || []) {
+        if (!H.isle || !H.at) continue;
+        const [px, py] = toPx(H.at[0] * HALF * 0.8, H.at[1] * HALF * 0.8);
+        x.beginPath();
+        x.arc(px, py, 30, 0, TAU);
+        x.fill();
+      }
     }
     // soften the coasts
     const b = document.createElement('canvas');

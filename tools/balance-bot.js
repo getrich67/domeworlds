@@ -6,7 +6,8 @@
 // It kites the swarm (circling round it rather than straight into a wall), steps out of red
 // circles, attack lanes and incoming shots, uses the Light Step when cornered, Gather when the
 // ground is full of light, fires the ultimate itself, picks level-ups like the auto-pick option,
-// stands in a tower's light, closes in on vents and relays, and takes one revive, as a player can.
+// stands in a tower's light, closes in on vents and relays, frees a rescue's captives, and takes
+// one revive, as a player can.
 // Profiles: what the Ark holds for a player who has reached the chapter.
 const PROFILES = {
   fresh: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 },
@@ -137,7 +138,12 @@ function steer(m, mv) {
   const T = m.objTarget ? m.objTarget() : null;
   if (T) {
     const ox = T.x - P.x, oz = T.z - P.z, od = Math.hypot(ox, oz) || 0.1;
-    if (m.echoes) {
+    if (T.prog) {
+      // a rescue pod: close by it (it frees within 2.2) until the captive is out
+      const k = od > 1.2 ? Math.min(4, (od - 1.2) * 1.5) : 0;
+      fx = fx * (od < 2.2 ? 0.5 : 0.35) + (ox / od) * k;
+      fz = fz * (od < 2.2 ? 0.5 : 0.35) + (oz / od) * k;
+    } else if (m.echoes) {
       // an echo: well inside its ring (3.4) until it is free
       const k = od > 1.6 ? Math.min(4, (od - 1.6) * 1.5) : 0;
       fx = fx * (od < 3.4 ? 0.5 : 0.35) + (ox / od) * k;
@@ -248,7 +254,7 @@ export async function run(stage, hero, { profile = 'typical', diff = 0, asc = 0,
     }
     if (steps % 600 === 0) await sleep(0); // (let the page breathe)
   }
-  const out = { stage, hero, won: !!(m.done && m.done.won), t: Math.round(m.t), death1, cause, level: m.level, kills: m.kills, hpLow: Math.round(hpLow * 100), boss: m.boss ? Math.round((m.boss.hp / m.boss.max) * 100) : null };
+  const out = { stage, hero, won: !!(m.done && m.done.won), t: Math.round(m.t), death1, cause, level: m.level, kills: m.kills, hpLow: Math.round(hpLow * 100), boss: m.boss ? Math.round((m.boss.hp / m.boss.max) * 100) : null, rescued: m.twists.podTotal ? m.twists.rescued : undefined };
   a.input.move = realMove;
   a.ui.hide('results');
   Object.assign(S, { ark: keep.ark, hero: keep.hero, heroes: keep.heroes, autoPick: keep.autoPick, autoUlt: keep.autoUlt, stars: keep.stars, align: keep.align, mastery: keep.mastery });
@@ -273,6 +279,7 @@ export async function table(stages, heroes, n = 3, opts = {}) {
         lvl: Math.round(rs.reduce((s, r) => s + r.level, 0) / n),
         hpLow: Math.round(rs.reduce((s, r) => s + r.hpLow, 0) / n),
         bossLeft: rs.map((r) => r.boss),
+        rescued: rs[0].rescued !== undefined ? rs.map((r) => r.rescued) : undefined,
       });
     }
   }

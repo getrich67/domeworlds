@@ -617,6 +617,8 @@ export const HIDDEN = {
   ],
   mars: [
     { id: 'MP', kind: 'panic', name: 'The Buried Hive', at: [0.6, 0.55] },
+    { id: 'MR', kind: 'rescue', name: 'The Resin Fields', at: [-0.72, -0.05] },
+    { id: 'ML', kind: 'lair', name: 'The Brood Pit', at: [0.62, -0.62] },
     { id: 'pyramid', kind: 'sanctum', name: 'The Buried Pyramid', at: [-0.55, 0.62], color: '#ff9a5a', rings: 4, steps: 6, couple: 2, reward: 150,
       lore: 'Its tip still shows above the red dust. The Mantid never found the way in. The rings in its door are older than the hive.',
       gift: '+5% power in every battle', pow: { dmg: 0.05 } },
@@ -624,24 +626,33 @@ export const HIDDEN = {
   // (every freed world keeps one sanctum of its own, each harder than the last, each with its gift)
   moon: [
     { id: 'LP', kind: 'panic', name: 'The Dark Side', ll: [58, -140] },
+    { id: 'LR', kind: 'rescue', name: 'The Sleeping Hall', ll: [60, 100] },
+    { id: 'LL', kind: 'lair', name: 'The Harvester’s Hangar', ll: [-30, 117] },
     { id: 'mirror', kind: 'sanctum', name: 'The Silent Mirror', ll: [-52, 128], color: '#dfe8ff', rings: 4, steps: 7, couple: 1, reward: 160,
       lore: 'A lake of black glass on the far side, where the Greys never look. Its rings once turned the Moon’s light back toward the Earth.',
       gift: 'The light reaches you from 10% further', pow: { magnet: 0.1 } },
   ],
   venus: [
     { id: 'VP', kind: 'panic', name: 'The Smothering Fog', at: [0.6, -0.7] },
+    { id: 'VR', kind: 'rescue', name: 'The Cages of Ishtar', at: [-0.7, 0.65] },
+    { id: 'VL', kind: 'lair', name: 'The Gilded Vault', at: [0.75, 0.1] },
     { id: 'shrine', kind: 'sanctum', name: 'The Veiled Shrine', at: [-0.6, -0.55], color: '#ffc68a', rings: 4, steps: 8, couple: 2, reward: 180,
       lore: 'Under the cloud floor an old shrine of the Sentinels still hums with heat. Its rings tuned the towers before the Syndicate came.',
       gift: '+4% power in every battle', pow: { dmg: 0.04 } },
   ],
   maldek: [
     { id: 'BP', kind: 'panic', name: 'The Grave of Maldek', at: [0.3, 0.7] },
+    // (isle: the map raises a shard under it; there was no land near either place)
+    { id: 'BR', kind: 'rescue', name: 'The Sleeping Ark', at: [0.62, -0.55], isle: true },
+    { id: 'BL', kind: 'lair', name: 'The Mourning Deep', at: [-0.65, 0.5], isle: true },
     { id: 'heart', kind: 'sanctum', name: 'The Heart Shard', at: [-0.43, -0.3], color: '#c9b6ff', rings: 5, steps: 8, couple: 2, reward: 200,
       lore: 'The largest shard still holds a piece of the world’s heart. Turn its rings and it beats once more, for you.',
       gift: '+12 health in every battle', pow: { hpAdd: 12 } },
   ],
   orion: [
     { id: 'OP', kind: 'panic', name: 'The Cold Hold', at: [0.7, -0.6] },
+    { id: 'OR', kind: 'rescue', name: 'The Prison Convoy', at: [-0.6, 0.6] },
+    { id: 'OL', kind: 'lair', name: 'The Magister’s Court', at: [0.75, 0.2] },
     { id: 'chart', kind: 'sanctum', name: 'The Star Chart', at: [-0.55, -0.55], color: '#9fb8ff', rings: 5, steps: 9, couple: 3, reward: 220,
       lore: 'The Syndicate charted every road between the stars on one great disc. Set its rings true and the roads open to you instead.',
       gift: 'Your Light Step is ready 8% sooner', pow: { step: 0.08 } },
@@ -867,7 +878,7 @@ export const MISSIONS = {
   // the first panic stage: found under the mist of the Moon's map (HIDDEN.moon), never needed for the
   // story. No weapons, a hunter that cannot be killed, three sigils and a rift; Flee is always open
   LP: {
-    id: 'LP', world: 'moon', num: 5, tier: 7, hidden: 'panic', name: 'The Dark Side', theme: 'panic_moon', hpMul: 1,
+    id: 'LP', world: 'moon', num: 6, tier: 7, hidden: 'panic', name: 'The Dark Side', theme: 'panic_moon', hpMul: 1,
     brief: 'A panic stage. On the far side the Watcher walks in the dark, and nothing you carry can hurt it. Light the three sigils, then reach the rift. Flee whenever you want: what you carry out is yours.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three sigils, reach the rift · no weapons · Flee any time',
     start: [0, 0],
@@ -882,25 +893,25 @@ export const MISSIONS = {
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   MP: {
-    id: 'MP', world: 'mars', num: 4, tier: 5, hidden: 'panic', name: 'The Buried Hive', theme: 'panic_mars', hpMul: 1,
+    id: 'MP', world: 'mars', num: 6, tier: 5, hidden: 'panic', name: 'The Buried Hive', theme: 'panic_mars', hpMul: 1,
     brief: 'A panic stage. Under the red dust the Mantid hive goes down and down, and its Queen moves under the ground. When a red ring marks the dust round you, get out of it: she bursts up there. Light the three hive lamps, then take the tunnel up. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three hive lamps, take the tunnel up · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   VP: {
-    id: 'VP', world: 'venus', num: 4, tier: 8, hidden: 'panic', name: 'The Smothering Fog', theme: 'panic_venus', hpMul: 1,
+    id: 'VP', world: 'venus', num: 6, tier: 8, hidden: 'panic', name: 'The Smothering Fog', theme: 'panic_venus', hpMul: 1,
     brief: 'A panic stage. Below the cloud cities the fog is hot and thick, and the heat frightens too. The Veil Hound hunts in it, seen only as a shimmer: when the line of its strike flares, step aside. Light the three Sentinel lamps, then find the break in the cloud. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three Sentinel lamps, find the break in the cloud · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   BP: {
-    id: 'BP', world: 'maldek', num: 4, tier: 9, hidden: 'panic', name: 'The Grave of Maldek', theme: 'panic_maldek', hpMul: 1,
+    id: 'BP', world: 'maldek', num: 6, tier: 9, hidden: 'panic', name: 'The Grave of Maldek', theme: 'panic_maldek', hpMul: 1,
     brief: 'A panic stage. In the deepest shard lies the grave of a world, and the Grieving Engine still mourns there. It is slow, but it drags you toward it: run against the pull, or stand in a lit grave light. Not every pair of eyes in the dark is real. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three grave lights, find the way out · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   OP: {
-    id: 'OP', world: 'orion', num: 4, tier: 10, hidden: 'panic', name: 'The Cold Hold', theme: 'panic_orion', hpMul: 1,
+    id: 'OP', world: 'orion', num: 6, tier: 10, hidden: 'panic', name: 'The Cold Hold', theme: 'panic_orion', hpMul: 1,
     brief: 'A panic stage. Deep in a Syndicate ship is the hold where they kept their prisoners. The Jailer walks its rounds with a searchlight: be caught in its beam and it charges. Open the three cell locks, then reach the airlock. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Open three cell locks, reach the airlock · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
@@ -948,6 +959,200 @@ export const MISSIONS = {
       { t: 34, type: 'pack', enemy: 'brute', count: 4 },
       { t: 40, type: 'runner' },
       { t: 70, type: 'gemrain' },
+    ],
+  },
+  // ---- the hidden stages of the worlds beyond Earth: each a rescue and a lair, like Earth's,
+  // found under the mist of its map (who waits in the rescue's pods: twists.js RESCUE)
+  MR: {
+    id: 'MR', world: 'mars', num: 4, tier: 5, hidden: 'rescue', name: 'The Resin Fields', theme: 'cydonia', hpMul: 1.5,
+    brief: 'Eight starseeds came to wake the grid of Mars. The Mantid caught them near the Face and sealed them in resin, and the hive is coming to carry them down. Some are taken two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Cut free at least 6 of the 8 cocooned starseeds · ★★★ save all eight',
+    // (harder than Earth's: eight, some two at once, less time for each, and a pack guarding each
+    // pod. With Earth's seven, one at a time, the bot saved every one and never fell under 83% health)
+    pods: 8, podLife: 18, podGuard: { enemy: 'mantling', count: 7 }, elites: ['mantling', 'stalker'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { mantling: 0.8, swarmer: 0.2 } },
+      { t: 22, rate: 2.2, mix: { mantling: 0.58, stalker: 0.14, swarmer: 0.14, spitter: 0.14 } },
+      { t: 48, rate: 2.6, mix: { mantling: 0.48, stalker: 0.15, swarmer: 0.1, spitter: 0.12, burrower: 0.15 } },
+      { t: 70, rate: 3.0, mix: { mantling: 0.42, stalker: 0.17, swarmer: 0.08, spitter: 0.11, burrower: 0.12, exploder: 0.1 } },
+    ],
+    portals: [[[-22, -14], [22, 14]]],
+    events: [
+      { t: 6, type: 'pod' },
+      { t: 17, type: 'pod' },
+      { t: 28, type: 'pod' },
+      { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'mantling', count: 20 },
+      { t: 42, type: 'pod' },
+      { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' },
+      { t: 55, type: 'pod' },
+      { t: 60, type: 'gemrain' },
+      { t: 64, type: 'pack', enemy: 'stalker', count: 5 },
+      { t: 68, type: 'pod' },
+    ],
+  },
+  ML: {
+    id: 'ML', world: 'mars', num: 5, tier: 6, hidden: 'lair', name: 'The Brood Pit', theme: 'olympus', hpMul: 1.55,
+    brief: 'Deep under Olympus Mons the Mantid raise their queens. The oldest still broods there: every swarm on Mars began in her. Wake her, and end it.',
+    obj: { type: 'boss', at: 50, boss: 'queen', arrive: 'THE BROOD MOTHER WAKES IN', label: 'The Brood Mother', bossName: 'THE BROOD MOTHER', bossHp: 1.6, bossScale: 1.15 },
+    goal: 'Break through her guard, then slay the Brood Mother',
+    mini: { at: 22, kind: 'praetor' }, elites: ['stalker', 'mantling'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { mantling: 0.6, stalker: 0.2, swarmer: 0.2 } },
+      { t: 20, rate: 2.1, mix: { mantling: 0.42, stalker: 0.18, hivewing: 0.12, spitter: 0.14, burrower: 0.14 } },
+      { t: 50, rate: 1.2, mix: { mantling: 0.5, stalker: 0.2, swarmer: 0.3 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'mantling', count: 20 },
+      { t: 34, type: 'pack', enemy: 'stalker', count: 4 },
+      { t: 40, type: 'runner' },
+      { t: 70, type: 'gemrain' },
+    ],
+  },
+  LR: {
+    id: 'LR', world: 'moon', num: 4, tier: 7, hidden: 'rescue', name: 'The Sleeping Hall', theme: 'farside', hpMul: 1.65,
+    brief: 'Under a far-side base the Greys keep the people they took from Earth, asleep in tubes of glass. Eight still dream there, and the Greys are moving them out. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Wake at least 6 of the 8 sleepers · ★★★ save all eight',
+    pods: 8, podLife: 18, podGuard: { enemy: 'walker', count: 7 }, elites: ['walker', 'splitter'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { walker: 0.82, drone: 0.18 } },
+      { t: 22, rate: 2.2, mix: { walker: 0.6, drone: 0.18, splitter: 0.12, swarmer: 0.1 } },
+      { t: 48, rate: 2.6, mix: { walker: 0.5, drone: 0.18, splitter: 0.14, exploder: 0.1, spitter: 0.08 } },
+      { t: 70, rate: 3.0, mix: { walker: 0.44, drone: 0.2, splitter: 0.16, exploder: 0.1, spitter: 0.1 } },
+    ],
+    portals: [[[-22, -14], [22, 14]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'walker', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'gemrain' },
+      { t: 64, type: 'pack', enemy: 'splitter', count: 5 }, { t: 68, type: 'pod' },
+    ],
+  },
+  LL: {
+    id: 'LL', world: 'moon', num: 5, tier: 7, hidden: 'lair', name: 'The Harvester’s Hangar', theme: 'farside', hpMul: 1.75,
+    brief: 'The Greys’ great harvester sleeps in a hangar cut into the far side. Every ship that took a sleeper from Earth was launched from it. Wake it, and end it.',
+    obj: { type: 'boss', at: 50, boss: 'abductor', arrive: 'THE GREAT HARVESTER WAKES IN', label: 'The Great Harvester', bossName: 'THE GREAT HARVESTER', bossHp: 1.25, bossScale: 1.25 },
+    goal: 'Break through its guard, then bring down the Great Harvester',
+    mini: { at: 22, kind: 'abductor' }, elites: ['splitter', 'walker'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { walker: 0.6, splitter: 0.2, swarmer: 0.2 } },
+      { t: 20, rate: 2.1, mix: { walker: 0.42, splitter: 0.18, drone: 0.14, spitter: 0.14, exploder: 0.12 } },
+      { t: 50, rate: 1.2, mix: { walker: 0.5, splitter: 0.2, swarmer: 0.3 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'walker', count: 20 }, { t: 34, type: 'pack', enemy: 'splitter', count: 4 },
+      { t: 40, type: 'runner' }, { t: 70, type: 'gemrain' },
+    ],
+  },
+  VR: {
+    id: 'VR', world: 'venus', num: 4, tier: 8, hidden: 'rescue', name: 'The Cages of Ishtar', theme: 'cloudcity', hpMul: 1.8,
+    brief: 'On the heights of Ishtar the Syndicate keeps captured Sentinels in cages of gold, to be sold off-world. Eight are left, and the corsairs are loading them. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 caged Sentinels · ★★★ save all eight',
+    pods: 8, podLife: 18, podGuard: { enemy: 'corsair', count: 6 }, elites: ['corsair', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { corsair: 0.8, swarmer: 0.2 } },
+      { t: 22, rate: 2.2, mix: { corsair: 0.58, spitter: 0.14, drone: 0.14, swarmer: 0.14 } },
+      { t: 48, rate: 2.6, mix: { corsair: 0.5, spitter: 0.12, drone: 0.14, exploder: 0.1, warden: 0.04, guard: 0.1 } },
+      { t: 70, rate: 3.0, mix: { corsair: 0.44, spitter: 0.12, drone: 0.14, exploder: 0.1, guard: 0.14, warden: 0.06 } },
+    ],
+    portals: [[[-22, -14], [22, 14]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'corsair', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'gemrain' },
+      { t: 64, type: 'pack', enemy: 'guard', count: 4 }, { t: 68, type: 'pod' },
+    ],
+  },
+  VL: {
+    id: 'VL', world: 'venus', num: 5, tier: 8, hidden: 'lair', name: 'The Gilded Vault', theme: 'cloudcity', hpMul: 1.9,
+    brief: 'Below the cloud cities lies the vault where the Syndicate counts what it has sold of Venus. The High Broker keeps its key. Break in, and break the Broker.',
+    obj: { type: 'boss', at: 50, boss: 'broker', arrive: 'THE HIGH BROKER COMES IN', label: 'The High Broker', bossName: 'THE HIGH BROKER', bossHp: 1.35, bossScale: 1.2 },
+    goal: 'Break through the vault’s guard, then bring down the High Broker',
+    mini: { at: 22, kind: 'warlord' }, elites: ['guard', 'corsair'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { corsair: 0.55, guard: 0.15, swarmer: 0.3 } },
+      { t: 20, rate: 2.2, mix: { corsair: 0.4, guard: 0.14, spitter: 0.14, exploder: 0.12, drone: 0.16, warden: 0.04 } },
+      { t: 50, rate: 1.2, mix: { corsair: 0.5, guard: 0.2, drone: 0.3 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'corsair', count: 22 }, { t: 34, type: 'pack', enemy: 'guard', count: 4 },
+      { t: 40, type: 'runner' }, { t: 70, type: 'gemrain' },
+    ],
+  },
+  BR: {
+    id: 'BR', world: 'maldek', num: 4, tier: 9, hidden: 'rescue', name: 'The Sleeping Ark', theme: 'shardbelt', hpMul: 1.9,
+    brief: 'When Maldek broke, a few of its people were sealed in crystal to sleep until it was safe. Eight still sleep in the shards, and the shades are coming to drink their light. Some at once: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 sleeping Maldekians · ★★★ save all eight',
+    pods: 8, podLife: 18, podGuard: { enemy: 'shade', count: 7 }, elites: ['shade', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { shade: 0.8, swarmer: 0.2 } },
+      { t: 22, rate: 2.2, mix: { shade: 0.6, spitter: 0.12, drone: 0.12, swarmer: 0.1, binder: 0.06 } },
+      { t: 48, rate: 2.6, mix: { shade: 0.5, spitter: 0.12, drone: 0.14, exploder: 0.1, binder: 0.06, guard: 0.08 } },
+      { t: 70, rate: 3.0, mix: { shade: 0.44, spitter: 0.12, drone: 0.14, exploder: 0.1, binder: 0.06, guard: 0.14 } },
+    ],
+    portals: [[[-22, -14], [22, 14]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'shade', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'gemrain' },
+      { t: 64, type: 'pack', enemy: 'guard', count: 4 }, { t: 68, type: 'pod' },
+    ],
+  },
+  BL: {
+    id: 'BL', world: 'maldek', num: 5, tier: 9, hidden: 'lair', name: 'The Mourning Deep', theme: 'shardbelt', hpMul: 2.0,
+    brief: 'At the bottom of the deepest shard the first of the Mourning Engines still turns, grinding the world’s grief into shades. Every shade in the Belt came out of it. Wake it, and end it.',
+    obj: { type: 'boss', at: 50, boss: 'engine', arrive: 'THE FIRST ENGINE WAKES IN', label: 'The First Engine', bossName: 'THE FIRST ENGINE', bossHp: 1.45, bossScale: 1.2 },
+    goal: 'Break through its guard, then stop the First Engine',
+    mini: { at: 22, kind: 'praetor' }, elites: ['shade', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { shade: 0.6, guard: 0.15, swarmer: 0.25 } },
+      { t: 20, rate: 2.2, mix: { shade: 0.42, guard: 0.14, spitter: 0.14, binder: 0.08, exploder: 0.1, drone: 0.12 } },
+      { t: 50, rate: 1.2, mix: { shade: 0.5, guard: 0.2, swarmer: 0.3 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'shade', count: 22 }, { t: 34, type: 'pack', enemy: 'guard', count: 4 },
+      { t: 40, type: 'runner' }, { t: 70, type: 'gemrain' },
+    ],
+  },
+  OR: {
+    id: 'OR', world: 'orion', num: 4, tier: 9, hidden: 'rescue', name: 'The Prison Convoy', theme: 'docks', hpMul: 2.05,
+    brief: 'A Syndicate convoy waits at the docks to carry its prisoners to the markets of Orion. Eight are still in their cells on the landing field, and the Hunters are loading them. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 prisoners · ★★★ save all eight',
+    pods: 8, podLife: 18, podGuard: { enemy: 'hunter', count: 5 }, elites: ['hunter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { hunter: 0.25, corsair: 0.3, hound: 0.06, swarmer: 0.39 } },
+      { t: 22, rate: 2.1, mix: { hunter: 0.22, corsair: 0.22, hound: 0.07, spitter: 0.12, drone: 0.17, warden: 0.04, swarmer: 0.16 } },
+      { t: 48, rate: 2.5, mix: { hunter: 0.2, corsair: 0.2, hound: 0.08, spitter: 0.12, exploder: 0.1, drone: 0.18, warden: 0.04, swarmer: 0.08 } },
+      { t: 70, rate: 2.85, mix: { hunter: 0.2, corsair: 0.18, hound: 0.08, spitter: 0.12, exploder: 0.1, guard: 0.1, warden: 0.04, drone: 0.18 } },
+    ],
+    portals: [[[-22, -14], [22, 14]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'corsair', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'gemrain' },
+      { t: 64, type: 'pack', enemy: 'hunter', count: 5 }, { t: 68, type: 'pod' },
+    ],
+  },
+  OL: {
+    id: 'OL', world: 'orion', num: 5, tier: 10, hidden: 'lair', name: 'The Magister’s Court', theme: 'docks', hpMul: 2.15,
+    brief: 'On Alnilam the Syndicate holds court over every world it has sold. The Grand Magister sits in judgement there and names the price of each. Break into the court, and end its judgement.',
+    obj: { type: 'boss', at: 50, boss: 'magister', arrive: 'THE GRAND MAGISTER COMES IN', label: 'The Grand Magister', bossName: 'THE GRAND MAGISTER', bossHp: 1.1, bossScale: 1.15 },
+    goal: 'Break through the court’s guard, then bring down the Grand Magister',
+    mini: { at: 22, kind: 'warlord' }, elites: ['hunter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { hunter: 0.3, corsair: 0.5, hound: 0.08, swarmer: 0.12 } },
+      { t: 20, rate: 2.2, mix: { hunter: 0.26, corsair: 0.36, hound: 0.1, spitter: 0.1, exploder: 0.06, warden: 0.04, guard: 0.08 } },
+      { t: 50, rate: 1.2, mix: { hunter: 0.3, corsair: 0.5, drone: 0.2 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'corsair', count: 22 }, { t: 34, type: 'pack', enemy: 'hunter', count: 6 },
+      { t: 40, type: 'runner' }, { t: 70, type: 'gemrain' },
     ],
   },
   // ---- Mars: the Mantid hive (World II)
@@ -2098,6 +2303,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 16, day: '2026-12-03', items: [
+    { icon: '✚', go: 'world:mars', text: '<b>Hidden rescues on every world.</b> Under the mist of Mars, the Moon, Venus, Maldek and Orion wait captives to save: starseeds sealed in resin, sleepers in Grey stasis tubes, Sentinels in Syndicate cages, Maldekians asleep in crystal, prisoners waiting for a convoy. A pack guards each one, and some are taken two at a time.' },
+    { icon: '⚔', text: '<b>Five new lairs.</b> The Brood Mother under Olympus Mons, the Great Harvester in its far-side hangar, the High Broker in the Gilded Vault, the First Engine at the bottom of Maldek, the Grand Magister in the court on Alnilam. Fly low over each world to find them.' },
+  ] },
   { n: 15, day: '2026-12-03', items: [
     { icon: '☾', go: 'hero:selen', text: '<b>Selen, the Moon\'s own keeper.</b> Free the Moon and she joins you: the Moon\'s pull and its light are her weapons. Every 8 seconds a mirror of moonlight forms round her and turns the next hit back on the foes near her. Her ultimate, Earth\'s Shadow, lets night fall over the battle: every foe slows and takes more from every blow.' },
   ] },

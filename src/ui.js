@@ -1193,7 +1193,7 @@ export class UI {
       if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    $('rTip').textContent = opts.tip !== undefined ? opts.tip : !r.won && r.tip ? 'Tip: ' + r.tip : r.pods ? `Explorers rescued: ${r.rescued}/${r.pods}` : '';
+    $('rTip').textContent = opts.tip !== undefined ? opts.tip : !r.won && r.tip ? 'Tip: ' + r.tip : r.pods ? `${(r.podWho || 'explorers').replace(/^./, (c) => c.toUpperCase())} rescued: ${r.rescued}/${r.pods}` : '';
     // what took you down, plainly
     const rc = $('rRecap');
     rc.classList.toggle('hidden', !r.recap);

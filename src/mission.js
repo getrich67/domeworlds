@@ -683,7 +683,7 @@ export class Mission {
       this.echoesFreed = 0;
       this.echoNext = ECHO_FIRST;
     }
-    if (O.type === 'vents' || O.type === 'run' || O.type === 'towers' || O.type === 'echoes') {
+    if (O.type === 'vents' || O.type === 'run' || O.type === 'towers' || O.type === 'echoes' || O.type === 'rescue') {
       this.guide = Mars.guideArrow(this.theme.accent);
       this.guide.visible = false;
       sc.add(this.guide);
@@ -706,6 +706,9 @@ export class Mission {
       }
       return best;
     }
+    // (a rescue: the captive with the least time left, or one already half freed)
+    const pods = this.twists && this.twists.pods;
+    if (pods && pods.length) return pods.reduce((a, b) => (b.life - b.p * 30 < a.life - a.p * 30 ? b : a));
     return null;
   }
 
@@ -5403,7 +5406,7 @@ export class Mission {
     // a rescue: free enough of the frozen explorers; it ends when every pod is freed or lost
     if (o.type === 'rescue') {
       const T = this.twists;
-      if (T.podTotal - T.lost < o.need) this.lose('Too many explorers were taken');
+      if (T.podTotal - T.lost < o.need) this.lose(`Too many ${T.who.many} were taken`);
       else if (T.rescued + T.lost >= T.podTotal) this.win();
       return;
     }
@@ -5428,7 +5431,7 @@ export class Mission {
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
     if (B && !B.dead) return B.mini ? 'MINI-BOSS · ' + B.name : 'DEFEAT ' + (/^THE /.test(B.name) ? '' : 'THE ') + B.name;
     if (this.special) return this.special.text();
-    if (o.type === 'rescue') return `FREE THE EXPLORERS  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
+    if (o.type === 'rescue') return `FREE THE ${this.twists.who.many.toUpperCase()}  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
     if (o.type === 'vents') return this.finalSpawned ? 'FINISH IT' : `${(FIXED[o.kind] || FIXED.vent).verb}  ${this.ventsSealed}/${this.vents.length}`;
     if (o.type === 'towers') {
       if (this.finalSpawned) return 'FINISH IT';
@@ -5814,7 +5817,7 @@ export class Mission {
       } else if (o.type === 'echoes') {
         progress = { label: `Freed ${this.echoesFreed || 0} of ${o.need} echoes`, v: ((this.echoesFreed || 0) + (this.boss && this.boss.dead ? 2 : 0)) / (o.need + 2) };
       } else if (o.type === 'rescue') {
-        progress = { label: `Freed ${Tw.rescued} of ${Tw.podTotal} explorers`, v: clamp(Tw.rescued / o.need, 0, 1) };
+        progress = { label: `Freed ${Tw.rescued} of ${Tw.podTotal} ${Tw.who.many}`, v: clamp(Tw.rescued / o.need, 0, 1) };
       } else if (o.type === 'run') {
         const n = this.runGates.length;
         progress = { label: `Reached ${this.gateIdx} of ${n} gates`, v: (this.gateIdx + (this.boss && this.boss.dead ? 1 : 0)) / (n + 1) };
@@ -5837,7 +5840,7 @@ export class Mission {
         rubies: this.rubiesGot,
         godMode: !!this.godMode, bossKills: this.bossKills, eliteKills: this.eliteKills, dashes: this.dashes, ults: this.ultsUsed, arms: this.armsTaken, synCount: this.syn.size,
         reason: this.reason || '', combo: this.bestCombo, evolutions: this.evolutions,
-        crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal,
+        crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal, podWho: this.twists.who.many,
         dmgBy: Object.entries(this.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6),
         // (a stage of its own rules says in its own words what took you down, and what to try)
         recap: !won && this.special && this.special.recapText ? (this.special.recapText() ? { text: this.special.recapText() } : null) : !won && this.lastHit ? { last: this.lastHit, most: Object.entries(this.takenBy).sort((a, b) => b[1] - a[1])[0] } : null,
