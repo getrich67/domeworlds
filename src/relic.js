@@ -239,7 +239,7 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
 
 const BEAM_FRAG = `uniform float uTime; uniform float uOn; uniform vec3 uAura; varying vec2 vUv;
   void main(){
-    float a = pow(1.0 - vUv.y, 1.7) * (0.08 + 0.26 * uOn);
+    float a = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.7) * (0.08 + 0.26 * uOn);
     float pulse = smoothstep(0.88, 1.0, sin(vUv.y * 9.0 - uTime * 2.4)) * (1.0 - vUv.y) * uOn;
     gl_FragColor = vec4(uAura * (0.9 + pulse), a + pulse * 0.22);
   }`;

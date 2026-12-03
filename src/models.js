@@ -2095,7 +2095,7 @@ export function buildArena(scene, th, R, avoid = []) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(th.accent) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){ float a = pow(1.0 - vUv.y, 2.2) * 0.5; a *= 0.55 + 0.45 * sin(vUv.x * 260.0 + uTime * 2.0); gl_FragColor = vec4(uColor * 1.8, a); }',
+    fragmentShader: 'uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){ float a = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 2.2) * 0.5; a *= 0.55 + 0.45 * sin(vUv.x * 260.0 + uTime * 2.0); gl_FragColor = vec4(uColor * 1.8, a); }',
   });
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 3.2, 160, 1, true), wallMat);
   wall.position.y = 1.6;

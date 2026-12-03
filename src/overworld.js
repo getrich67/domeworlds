@@ -643,7 +643,7 @@ function wormholeMaterial(len) {
         float s = vUv.x * uLen, sw = vUv.y * 6.2831853;
         float st = fract(s * 0.12 - uTime * 0.7 + sin(sw * 3.0 + s * 0.05) * 0.06);
         float band = smoothstep(0.0, 0.08, st) * (1.0 - smoothstep(0.08, 0.55, st));
-        float rim = pow(vF, 2.2);
+        float rim = pow(max(vF, 0.0), 2.2); // (never below zero: an anti-aliased edge sample can be, and that drew black)
         vec3 c = mix(vec3(1.0, 0.18, 0.08), vec3(1.0, 0.62, 0.25), band);
         // (about half as bright as it was: seen along its length its layers added up to a white glare
         // that hid Saturn and Orion)
@@ -1693,7 +1693,7 @@ export class Overworld {
         this.portGlow = new THREE.ShaderMaterial({
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { uTime: { value: 0 } },
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: 'uniform float uTime; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; float g = exp(-pow((r - 0.27) * 9.0, 2.0)) * (0.8 + 0.2 * sin(uTime * 3.0)); gl_FragColor = vec4(vec3(1.0, 0.4, 0.15) * g * 1.6, g * 0.7); }',
+          fragmentShader: 'uniform float uTime; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; float q = (r - 0.27) * 9.0; float g = exp(-q * q) * (0.8 + 0.2 * sin(uTime * 3.0)); gl_FragColor = vec4(vec3(1.0, 0.4, 0.15) * g * 1.6, g * 0.7); }',
         });
         const halo = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), this.portGlow);
         halo.position.z = -0.02;

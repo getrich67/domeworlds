@@ -100,8 +100,10 @@ export function makeSourceOrb(NOISE_GLSL, glowTex) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv;
       void main(){
-        float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        float a = pow(across, 2.2) * pow(1.0 - vUv.y, 1.6) * (0.75 + 0.25 * sin(vUv.y * 22.0 - uTime * 3.0));
+        // (kept at zero or above: with anti-aliasing a sample just past the blade's edge has a uv a
+        // hair outside 0..1, and a power of a negative number is no number: it drew black rays)
+        float across = max(0.0, 1.0 - abs(vUv.x - 0.5) * 2.0);
+        float a = pow(across, 2.2) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6) * (0.75 + 0.25 * sin(vUv.y * 22.0 - uTime * 3.0));
         gl_FragColor = vec4(vec3(1.0, 0.93, 0.8) * a * 0.38 * uA, 1.0);
       }`,
   });
