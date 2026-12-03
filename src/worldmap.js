@@ -2071,7 +2071,8 @@ export class WorldMap {
     const k = L ? 5 : 3.2;
     this.focus.x = damp(this.focus.x, this.focusTarget.x, k, dt);
     this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
-    this.h = damp(this.h, this.hTarget, k, dt);
+    // (a pinch is answered at once; a glide to a place stays soft)
+    this.h = damp(this.h, this.hTarget, !L && this.pointers.size >= 2 ? 24 : k, dt);
     this.pitch = damp(this.pitch ?? pitch, pitch, 4, dt);
     const cam = this.camera;
     const cp = Math.cos(this.pitch) * this.h;

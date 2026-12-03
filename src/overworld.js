@@ -92,7 +92,9 @@ function buildGate(st, runeTex) {
   top.position.y = 1.62;
   g.add(top);
   const metal = new THREE.MeshStandardMaterial({ color: st.metal, roughness: 0.35, metalness: 0.75 });
-  const trim = new THREE.MeshStandardMaterial({ color: st.trim, roughness: 0.3, metalness: 0.8, emissive: new THREE.Color(st.trim).multiplyScalar(0.08) });
+  // (the trim has the metal's finish, a touch brighter in place of its faint glow, so the two merge
+  // into one draw call: see the bake at the end)
+  const trim = new THREE.MeshStandardMaterial({ color: new THREE.Color(st.trim).multiplyScalar(1.08), roughness: 0.35, metalness: 0.75 });
   const stone = new THREE.MeshStandardMaterial({ color: st.stone, roughness: 0.9, flatShading: true });
   const nodeMat = new THREE.MeshBasicMaterial({ color: glow(st.node, 0.5) });
   const spin = [];
@@ -311,6 +313,14 @@ function buildGate(st, runeTex) {
   const horizon = add(horizonGeo, swirl);
   horizon.visible = false;
   const flare = add(horizonGeo.clone(), new THREE.MeshBasicMaterial({ color: glow(st.sw[1], 2.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  flare.visible = false; // (shown only while it flares: see the gates' update)
+  // Its still pieces are drawn as one per material: a gate was 6 to 40 draw calls, the map has twelve,
+  // and phones choke on draw calls (the gates were a fifth of the map's). The parts that turn keep
+  // turning, their own pieces merged inside them; the lights keep their one material (nodeMat), which
+  // brightens as the gate dials.
+  for (const s of spin) bakeStatic(s.o, [], [nodeMat]);
+  bakeStatic(top, [horizon, flare, ...spin.map((s) => s.o)], [nodeMat]);
+  bakeStatic(g, [], [nodeMat]);
   return { g, top, spin, horizon, swirl, flare, nodeMat, nodeColor: st.node };
 }
 
@@ -662,7 +672,9 @@ function sealedTint(own) {
 function holeShell(mat) {
   mat.uniforms.uHoles = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) };
   const vs = mat.vertexShader.replace('void main(){', 'varying vec3 vHN; void main(){ vHN = normalize(mat3(modelMatrix) * normal);');
-  const fs = mat.fragmentShader.replace('void main(){', 'uniform vec4 uHoles[8]; varying vec3 vHN; void main(){ for (int i = 0; i < 8; i++) { if (uHoles[i].w > 0.0 && dot(normalize(vHN), uHoles[i].xyz) > uHoles[i].w) discard; }');
+  // (the holes fill the list from its start, so the test stops at the first empty one: a shell with
+  // three doors pays for three)
+  const fs = mat.fragmentShader.replace('void main(){', 'uniform vec4 uHoles[8]; varying vec3 vHN; void main(){ vec3 hn = normalize(vHN); for (int i = 0; i < 8; i++) { if (uHoles[i].w <= 0.0) break; if (dot(hn, uHoles[i].xyz) > uHoles[i].w) discard; }');
   if (vs === mat.vertexShader || fs === mat.fragmentShader) console.warn('holeShell: no main() to patch');
   mat.vertexShader = vs;
   mat.fragmentShader = fs;
@@ -677,8 +689,8 @@ function farDoor(kind, col) {
   const lit = (k) => new THREE.MeshBasicMaterial({ color: glow(col, k) });
   if (kind === 'iron') {
     const iron = new THREE.MeshStandardMaterial({ color: 0x2a1e22, roughness: 0.4, metalness: 0.75, emissive: 0x100608 });
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.4, 10, 48), iron));
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.1, 6, 48), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.8) })));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.4, 6, 32), iron));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.1, 4, 32), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.8) })));
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU, long = i % 2 === 0, d = 3.0 + (long ? 1.1 : 0.65);
       const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, long ? 2.2 : 1.3, 5), new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(0xff3a1a).multiplyScalar(long ? 0.4 : 0.2) }));
@@ -687,7 +699,7 @@ function farDoor(kind, col) {
       g.add(sp);
     }
   } else if (kind === 'crystal') {
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.1, 6, 48), lit(2.8)));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.1, 4, 32), lit(2.8)));
     const cm = new THREE.MeshStandardMaterial({ color: 0xc9b2ff, roughness: 0.15, metalness: 0.1, emissive: new THREE.Color(col).multiplyScalar(0.7), transparent: true, opacity: 0.9 });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU, L = 1.2 + (i % 3) * 0.6;
@@ -713,34 +725,34 @@ function farDoor(kind, col) {
       pulse.push(c);
     }
   } else if (kind === 'vine') {
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.26, 8, 48), new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.9, emissive: 0x0a1a06 })));
-    g.add(new THREE.Mesh(new THREE.TorusKnotGeometry(2.6, 0.08, 160, 6, 1, 9), new THREE.MeshStandardMaterial({ color: 0x2e7a3a, roughness: 0.7, emissive: 0x0c3a14 })));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.26, 6, 32), new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.9, emissive: 0x0a1a06 })));
+    g.add(new THREE.Mesh(new THREE.TorusKnotGeometry(2.6, 0.08, 96, 4, 1, 9), new THREE.MeshStandardMaterial({ color: 0x2e7a3a, roughness: 0.7, emissive: 0x0c3a14 })));
     const leaf = new THREE.MeshStandardMaterial({ color: 0x4ad06a, roughness: 0.6, emissive: 0x1a5a24, side: THREE.DoubleSide });
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * TAU;
-      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), leaf);
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 4), leaf);
       lf.scale.set(1, 0.4, 0.12);
       lf.position.set(Math.cos(a) * 3.2, Math.sin(a) * 3.2, 0.1);
       lf.rotation.z = a + 0.6;
       g.add(lf);
       if (i % 3 === 0) {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lit(2.6));
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), lit(2.6));
         s.position.set(Math.cos(a + 0.17) * 3.7, Math.sin(a + 0.17) * 3.7, 0.15);
         g.add(s);
         pulse.push(s);
       }
     }
   } else {
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.32, 10, 48), new THREE.MeshStandardMaterial({ color: 0xd8eef8, roughness: 0.35, metalness: 0.2, emissive: 0x18384a })));
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.08, 6, 48), lit(2.6)));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.32, 6, 32), new THREE.MeshStandardMaterial({ color: 0xd8eef8, roughness: 0.35, metalness: 0.2, emissive: 0x18384a })));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.08, 4, 32), lit(2.6)));
     const bm = new THREE.MeshStandardMaterial({ color: 0xbfeaff, roughness: 0.1, metalness: 0.3, emissive: 0x2a6a8a, transparent: true, opacity: 0.85 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU, s = 0.18 + (i % 4) * 0.08, d = 3.2 + (i % 2) * 0.4;
-      const b = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), bm);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(s, 7, 5), bm);
       b.position.set(Math.cos(a) * d, Math.sin(a) * d, 0.15);
       g.add(b);
     }
-    const rip = new THREE.Mesh(new THREE.TorusGeometry(3.9, 0.05, 6, 64), lit(1.8));
+    const rip = new THREE.Mesh(new THREE.TorusGeometry(3.9, 0.05, 4, 48), lit(1.8));
     g.add(rip);
     pulse.push(rip);
   }
@@ -788,11 +800,15 @@ function nibiruShell(uniforms) {
     transparent: true, depthWrite: false, side: THREE.FrontSide, uniforms,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
     fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; uniform vec3 uHole; uniform float uHoleC; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      // (hashes with no sine in them, one for all three of a cell's numbers, and storms of three
+      // octaves: the shell cost an iPhone about seven times the plain grid's, every pixel it covered,
+      // and warmed the phone on the map)
+      float h(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+      vec3 h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
       float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
                    mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
+      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ v += a * n3(p); p *= 2.03; a *= 0.5; } return v * 1.14; }
       // the distance to the nearest crack: the edges between the cells of a broken surface (3D, so
       // the cracks run on round the shell without a seam)
       float crackEdge(vec3 x){
@@ -800,7 +816,7 @@ function nibiruShell(uniforms) {
         float d1 = 8.0, d2 = 8.0;
         for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int xx = -1; xx <= 1; xx++) {
           vec3 g = vec3(float(xx), float(y), float(z));
-          vec3 o = vec3(h(i + g), h(i + g + vec3(7.1, 3.3, 1.7)), h(i + g + vec3(2.9, 8.1, 5.3)));
+          vec3 o = h3(i + g);
           vec3 r = g + o - f;
           float d = dot(r, r);
           if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
@@ -871,7 +887,9 @@ function dracoShell(uniforms) {
         // the crossings flare gold, one after another
         float node = l1 * l2 * pole;
         float nid = floor(d1 + 0.5) * 13.0 + floor(d2 + 0.5);
-        float flare = node * (0.4 + 0.6 * pow(0.5 + 0.5 * sin(uTime * 2.0 + nid * 1.7), 4.0));
+        float fs = 0.5 + 0.5 * sin(uTime * 2.0 + nid * 1.7);
+        fs *= fs;
+        float flare = node * (0.4 + 0.6 * fs * fs);
         // the belt of runes turning round its middle
         float band = exp(-pow(p.y * 7.0, 2.0));
         float runes = band * step(0.55, fract(lo * 5.0 + uTime * 0.35)) * step(0.35, fract(lo * 23.0)) * (1.0 - smoothstep(0.06, 0.09, abs(p.y)));
@@ -1620,12 +1638,14 @@ export class Overworld {
       const len = this.rift.getLength();
       this.wormMat = wormholeMaterial(len);
       const wg = new THREE.Group();
-      wg.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.8, 22, false), this.wormMat));
+      // (240 x 12 segments, not 600 x 22: the same tube at any distance the map shows it, a fifth of
+      // the triangles; phones warmed on the map)
+      wg.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 240, 0.8, 12, false), this.wormMat));
       // a white-hot thread down its middle, flickering
-      this.wormCore = new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.06, 6, false), new THREE.MeshBasicMaterial({ color: glow(0xffe0c0, 1.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      this.wormCore = new THREE.Mesh(new THREE.TubeGeometry(this.rift, 240, 0.06, 4, false), new THREE.MeshBasicMaterial({ color: glow(0xffe0c0, 1.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       wg.add(this.wormCore);
       // the funnel: the tube flares wide over Nibiru's portal
-      const fun = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.9, 2.4, 28, 1, true), this.wormMat);
+      const fun = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.9, 2.4, 16, 1, true), this.wormMat);
       fun.geometry.rotateX(Math.PI / 2);
       fun.position.copy(gc).addScaledVector(out, 0.9);
       fun.lookAt(gc.clone().addScaledVector(out, -5));
@@ -1633,11 +1653,11 @@ export class Overworld {
       // rings of light gliding along it toward the mouth (growing in at each end)
       const ringMat = new THREE.MeshBasicMaterial({ color: glow(0xff6a3a, 2.2), fog: false });
       this.wormRings = [];
-      for (let i = 0; i < 16; i++) {
-        const m = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 32), ringMat);
-        wg.add(m);
-        this.wormRings.push({ m, k: i / 16 });
-      }
+      // (sixteen rings, one draw call: an instanced mesh, its matrices set each frame)
+      this.wormRingMesh = new THREE.InstancedMesh(new THREE.TorusGeometry(0.9, 0.06, 4, 20), ringMat, 16);
+      this.wormRingMesh.frustumCulled = false;
+      wg.add(this.wormRingMesh);
+      for (let i = 0; i < 16; i++) this.wormRings.push({ k: i / 16 });
       // the port: where the wormhole passes through our dome's glass, an iron ring set in it, red-hot
       // inside, clamps bolted round it and small lights (it used to pass through the glass as if
       // there were none; the user chose the port over a torn breach and a rippling seal)
@@ -1654,17 +1674,18 @@ export class Overworld {
         port.position.copy(hit).addScaledVector(N, 0.05);
         port.lookAt(hit.clone().addScaledVector(N, 1));
         const iron = new THREE.MeshStandardMaterial({ color: 0x2a1a1c, roughness: 0.4, metalness: 0.75, emissive: 0x120404 });
-        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.28, 12, 48), iron));
-        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.07, 6, 48), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
-        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.08, 6, 64), iron));
+        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.28, 8, 32), iron));
+        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.07, 4, 32), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
+        port.add(new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.08, 4, 40), iron));
         const lamp = new THREE.MeshBasicMaterial({ color: glow(0xff8a4a, 2.6), fog: false });
+        const boltGeo = new THREE.BoxGeometry(0.5, 0.95, 0.3), lampGeo = new THREE.SphereGeometry(0.1, 6, 4);
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * TAU;
-          const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.95, 0.3), iron);
+          const bolt = new THREE.Mesh(boltGeo, iron);
           bolt.position.set(Math.cos(a) * 1.75, Math.sin(a) * 1.75, 0);
           bolt.rotation.z = a + Math.PI / 2;
           port.add(bolt);
-          const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), lamp);
+          const l = new THREE.Mesh(lampGeo, lamp);
           l.position.set(Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0.05);
           port.add(l);
         }
@@ -1677,6 +1698,7 @@ export class Overworld {
         const halo = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), this.portGlow);
         halo.position.z = -0.02;
         port.add(halo);
+        bakeStatic(port); // (19 pieces drawn as 3, and the glow)
         wg.add(port);
       }
       sc.add(wg);
@@ -1695,42 +1717,44 @@ export class Overworld {
         ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
         const rr = R * Math.sin(ang) + 0.05;
         const iron = new THREE.MeshStandardMaterial({ color: 0x2a1a1c, roughness: 0.4, metalness: 0.75, emissive: 0x120404 });
-        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr, 0.15, 12, 64), iron));
-        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr - 0.18, 0.05, 6, 64), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6) })));
-        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr + 0.28, 0.05, 6, 64), iron));
+        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr, 0.15, 8, 40), iron));
+        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr - 0.18, 0.05, 4, 40), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6) })));
+        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr + 0.28, 0.05, 4, 40), iron));
         const lamp = new THREE.MeshBasicMaterial({ color: glow(0xff8a4a, 2.6) });
+        const rivet = new THREE.SphereGeometry(0.07, 6, 4), bulb = new THREE.SphereGeometry(0.08, 6, 4);
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * TAU;
-          const rv = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), iron);
+          const rv = new THREE.Mesh(rivet, iron);
           rv.position.set(Math.cos(a) * (rr + 0.14), Math.sin(a) * (rr + 0.14), 0.06);
           ring.add(rv);
           if (i % 3 === 0) {
-            const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), lamp);
+            const l = new THREE.Mesh(bulb, lamp);
             l.position.set(Math.cos(a + 0.26) * (rr + 0.42), Math.sin(a + 0.26) * (rr + 0.42), 0.04);
             ring.add(l);
           }
         }
+        bakeStatic(ring); // (its pieces drawn as one per material: 19 draw calls became 3)
         door.add(ring);
         // the stream: from the gate's heart, through the door, down to the land
         const g0 = gc.clone().sub(np).addScaledVector(dir, -0.3);
         const land = new THREE.Vector3(0, 0.35, 0).addScaledVector(dir, 0.6);
         const curve = new THREE.CatmullRomCurve3([g0, dir.clone().multiplyScalar(R), dir.clone().multiplyScalar(R - 1.2), land.clone().setY(land.y + 0.9), land], false, 'centripetal');
         const mat = wormholeMaterial(curve.getLength() * 4);
-        door.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.5, 22, false), mat));
-        door.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.045, 6, false), new THREE.MeshBasicMaterial({ color: glow(0xffc0a0, 1.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
-        const lights = [];
-        for (let i = 0; i < 4; i++) {
-          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff8a40, 1.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+        door.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.5, 12, false), mat));
+        const lights = [], lightMat = new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff8a40, 1.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        for (let i = 0; i < 2; i++) {
+          const s = new THREE.Sprite(lightMat);
           s.scale.setScalar(0.55);
           door.add(s);
-          lights.push({ s, k: i / 4 });
+          lights.push({ s, k: i / 2 });
         }
-        // the well where it lands: two red rings, breathing, and a glow
+        // the well where it lands: two red rings, breathing, and a glow (the two rings one mesh)
         const well = new THREE.Group();
         well.position.copy(land);
         const wm = new THREE.MeshBasicMaterial({ color: glow(0xff5a2a, 2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-        const rings = [new THREE.Mesh(new THREE.RingGeometry(0.5, 0.64, 48).rotateX(-Math.PI / 2), wm), new THREE.Mesh(new THREE.RingGeometry(0.92, 0.98, 48).rotateX(-Math.PI / 2), wm)];
-        well.add(...rings);
+        well.add(new THREE.Mesh(new THREE.RingGeometry(0.5, 0.64, 32).rotateX(-Math.PI / 2), wm), new THREE.Mesh(new THREE.RingGeometry(0.92, 0.98, 32).rotateX(-Math.PI / 2), wm));
+        bakeStatic(well);
+        const rings = [well.children[0]];
         const wg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff6a2a, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
         wg2.scale.setScalar(2.4);
         wg2.position.y = 0.2;
@@ -1779,6 +1803,13 @@ export class Overworld {
       return l.y < 0 ? 1 : (l.x * l.x + l.z * l.z) / D.r ** 2 + (l.y * l.y) / (0.62 * D.r) ** 2 - 1;
     };
     const used = this.outer.map(() => 0), z = new THREE.Vector3(0, 0, 1);
+    // (each dome's doors and ring in a group of their own, drawn only while that dome is near: from
+    // our own dome they are a few pixels, and cost the map fourteen draw calls. See updateUniverse.)
+    for (const O of this.outer) {
+      O.fine = new THREE.Group();
+      O.fine.visible = false;
+      this.scene.add(O.fine);
+    }
     for (const R of roads) {
       for (const di of R.ends) {
         const O = this.outer[di], D = O.D;
@@ -1791,11 +1822,11 @@ export class Overworld {
         if (!hit || used[di] >= 3) continue;
         const l = hit.clone().sub(D.pos), N = new THREE.Vector3(l.x / D.r ** 2, l.y / (0.62 * D.r) ** 2, l.z / D.r ** 2).normalize();
         const door = farDoor(D.door, D.col);
+        bakeStatic(door.g, door.pulse); // (its still pieces drawn as one per material; the breathing ones apart)
         door.g.scale.setScalar(1.35);
         door.g.position.copy(hit).addScaledVector(N, 0.1);
         door.g.quaternion.setFromUnitVectors(z, N);
-        this.scene.add(door.g);
-        this.universeObjs.push(door.g);
+        O.fine.add(door.g);
         this.farDoors.pulse.push(...door.pulse);
         O.mat.uniforms.uHoles.value[used[di]++].set(hit.x, hit.y, hit.z, 2.9);
       }
@@ -1803,15 +1834,15 @@ export class Overworld {
     for (const O of this.outer) {
       const hub = new THREE.Group();
       hub.position.copy(O.D.pos).setY(O.D.pos.y + O.D.r * 0.31); // (half way up the dome, over its middle world)
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(6, 0.12, 6, 96), new THREE.MeshBasicMaterial({ color: glow(O.D.col, 2.4) }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(6, 0.12, 4, 64), new THREE.MeshBasicMaterial({ color: glow(O.D.col, 2.4) }));
       ring.rotation.x = Math.PI / 2;
       hub.add(ring);
       hub.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), new THREE.MeshBasicMaterial({ color: glow(O.D.col, 2.2) })));
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(O.D.col, 1.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       halo.scale.setScalar(7);
+      bakeStatic(hub); // (ring and gem one mesh)
       hub.add(halo);
-      this.scene.add(hub);
-      this.universeObjs.push(hub);
+      O.fine.add(hub);
       this.farDoors.spin.push(hub);
     }
   }
@@ -1821,9 +1852,16 @@ export class Overworld {
     const cp = this.camera.position;
     const showFar = !(cp.y < -0.5 && cp.length() < 90 && this.domeView === null && !this.trip);
     for (const o of this.universeObjs) o.visible = showFar;
-    for (const o of this.outer) {
+    for (const [oi, o] of this.outer.entries()) {
       o.sol.pulse = Math.max(0, (o.sol.pulse || 0) - dt * 0.8);
       o.sol.update(t + o.D.r, o.sol.pulse);
+      // its doors and heart ring: only while the dome is near (within 3.2 of its own radii; a
+      // little further before they rest again, so they do not flicker at the edge)
+      if (o.fine) {
+        // (and always for the dome being looked at or visited, however far the view is pulled back)
+        o.fineOn = this.domeView === oi || this.atDome === oi || cp.distanceTo(o.D.pos) < o.D.r * (o.fineOn ? 3.6 : 3.2);
+        o.fine.visible = showFar && o.fineOn;
+      }
     }
     this.tunMat.uniforms.uTime.value = t;
     this.riftSwirl.uniforms.uTime.value = t;
@@ -1841,12 +1879,16 @@ export class Overworld {
       this.wormMat.uniforms.uTime.value = t;
       if (this.portGlow) this.portGlow.uniforms.uTime.value = t;
       this.wormCore.material.opacity = 0.7 + Math.random() * 0.3;
-      for (const R of this.wormRings) {
+      const d = this._ringD || (this._ringD = new THREE.Object3D());
+      this.wormRings.forEach((R, i) => {
         R.k = (R.k + dt * 0.03) % 1;
-        this.rift.getPointAt(R.k, R.m.position);
-        R.m.lookAt(this.rift.getPointAt(Math.min(1, R.k + 0.002), v));
-        R.m.scale.setScalar(Math.max(0.01, Math.min(1, R.k * 25, (1 - R.k) * 25)));
-      }
+        this.rift.getPointAt(R.k, d.position);
+        d.lookAt(this.rift.getPointAt(Math.min(1, R.k + 0.002), v));
+        d.scale.setScalar(Math.max(0.01, Math.min(1, R.k * 25, (1 - R.k) * 25)));
+        d.updateMatrix();
+        this.wormRingMesh.setMatrixAt(i, d.matrix);
+      });
+      this.wormRingMesh.instanceMatrix.needsUpdate = true;
     }
     // the far domes' doors breathe, the rings at their hearts turn
     if (this.farDoors) {
@@ -2379,10 +2421,33 @@ export class Overworld {
     const suns = SK.suns.slice(0, 3).map((S, i) => {
       const col = S.col ?? 0xffc35c, size = S.size ?? 1, d = disc * size, k = clamp(size, 0.6, 1.4);
       const grp = new THREE.Group();
-      grp.add(new THREE.Mesh(new THREE.SphereGeometry(d, 20, 14), new THREE.MeshBasicMaterial({ color: glow(col, earth ? 1.4 : 1.1) })));
-      const rays = add(grp, sunRaysTexture(), col, S.haze ? 0.22 : earth ? 0.5 : 0.8, d * (earth ? 6 : 7.5));
-      add(grp, tex, col, 0.16, r * 0.65 * k * (S.haze ? 1.5 : 1));
-      add(grp, tex, col, S.haze ? 1.0 : 0.85, r * 0.36 * k * (S.haze ? 1.7 : 1));
+      // (its disc, its rays and its two glows painted into one picture, one sprite: a sun was four draw calls,
+      // the map has fifteen suns, and phones choke on draw calls. The glows are round, so the whole
+      // still turns with the rays.)
+      const layers = [[S.haze ? 0.22 : earth ? 0.5 : 0.8, d * (earth ? 6 : 7.5)], [0.16, r * 0.65 * k * (S.haze ? 1.5 : 1)], [S.haze ? 1.0 : 0.85, r * 0.36 * k * (S.haze ? 1.7 : 1)]];
+      const full = Math.max(...layers.map((q) => q[1])), K = 1.3, cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      const cx = cv.getContext('2d');
+      cx.globalCompositeOperation = 'lighter';
+      cx.globalAlpha = Math.min(1, layers[0][0] / K);
+      const rs = (layers[0][1] / full) * 256;
+      cx.drawImage(sunRaysTexture().image, 128 - rs / 2, 128 - rs / 2, rs, rs);
+      cx.globalAlpha = 1;
+      for (const [gk, gs] of layers.slice(1)) {
+        const gr = cx.createRadialGradient(128, 128, 0, 128, 128, (gs / full) * 128);
+        gr.addColorStop(0, `rgba(255,255,255,${Math.min(1, (0.9 * gk) / K)})`);
+        gr.addColorStop(0.25, `rgba(255,255,255,${(0.35 * gk) / K})`);
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
+        cx.fillStyle = gr;
+        cx.fillRect(0, 0, 256, 256);
+      }
+      // the disc itself, soft at its edge
+      const dr = (d / full) * 256, dg = cx.createRadialGradient(128, 128, dr * 0.86, 128, 128, dr * 1.04);
+      dg.addColorStop(0, 'rgba(255,255,255,1)');
+      dg.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = dg;
+      cx.fillRect(0, 0, 256, 256);
+      const rays = add(grp, new THREE.CanvasTexture(cv), col, K, full);
       g.add(grp);
       U.uSunK.value[i] = clamp(0.55 + size * 0.45, 0.6, 1.25);
       if (earth) U.uSunC.value[i].setRGB(1.0, 0.8, 0.48);
@@ -2748,6 +2813,7 @@ export class Overworld {
       s.rotation.set(Math.PI + rand(-0.4, 0.4), rand(0, TAU), 0); // hanging from the rock
       veins.add(s);
     }
+    bakeStatic(veins); // (the three clusters one mesh: two draw calls fewer a world)
     const vl = new THREE.LOD();
     vl.position.set(p.x, p.y, p.z);
     vl.addLevel(veins, 0);
@@ -2828,9 +2894,10 @@ export class Overworld {
     }
     const n = ports.length;
     if (!n) return;
-    const collar = new THREE.InstancedMesh(new THREE.TorusGeometry(0.37, 0.065, 8, 32), new THREE.MeshStandardMaterial({ color: 0x6a5a66, roughness: 0.35, metalness: 0.7, emissive: 0x221820 }), n);
-    const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(0.3, 0.035, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
-    const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 4);
+    // (few segments: each is a few pixels across on the map; 35k triangles became under 10k)
+    const collar = new THREE.InstancedMesh(new THREE.TorusGeometry(0.37, 0.065, 5, 18), new THREE.MeshStandardMaterial({ color: 0x6a5a66, roughness: 0.35, metalness: 0.7, emissive: 0x221820 }), n);
+    const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(0.3, 0.035, 4, 18), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+    const lamps = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 4);
     for (let i = 0; i < n; i++) {
       const c = glow(ports[i].col, 2.6);
       ring.setColorAt(i, c);
@@ -3460,7 +3527,20 @@ export class Overworld {
       R[key] = free && px < (was ? 32 : 28);
       return R[key] !== was;
     };
-    if (judge('home', this._home0 || (this._home0 = new THREE.Vector3()), 34)) for (const isl of this.islands) isl.g.visible = !R.home;
+    judge('home', this._home0 || (this._home0 = new THREE.Vector3()), 34);
+    // (and a world on the far side of the solid sea, well inside its rim, is not drawn at all: from
+    // above, the hollow realm's worlds cost sixty draw calls nobody could see; from below, the same
+    // for the worlds above. One near the rim still shows through the glass, and stays.)
+    const c = cam.position;
+    for (const isl of this.islands) {
+      const q = isl.g.position;
+      let hid = false;
+      if (c.y > 0 !== q.y > 0) {
+        const t = c.y / (c.y - q.y);
+        hid = Math.hypot(c.x + (q.x - c.x) * t, c.z + (q.z - c.z) * t) < 34 - (isl.w.r * 2 + 4);
+      }
+      isl.g.visible = !R.home && !hid;
+    }
     this.outer.forEach((o, i) => {
       if (judge(i, o.D.pos, o.D.r)) o.wg.visible = !R[i];
     });
@@ -4754,6 +4834,7 @@ export class Overworld {
       G.horizon.visible = surf > 0.01;
       G.horizon.scale.setScalar(Math.max(0.01, surf));
       G.flare.material.opacity = G.open && surf > 0 && surf < 0.9 ? (1 - surf) * 0.9 : Math.max(0, G.flare.material.opacity - dt * 3);
+      G.flare.visible = G.flare.material.opacity > 0.01; // (not drawn while it is dark: twelve draw calls)
       G.flare.scale.setScalar(1 + (1 - surf) * 0.6);
       if (was < 0.4 && G.lv >= 0.4 && G.open && this.flight && (this.flight.from === isl || this.flight.to === isl)) this.app.sfx.play('portal');
     }
@@ -4886,7 +4967,8 @@ export class Overworld {
     if (farPad) this.app.ui.camNeedle(this.yaw);
     // the drag eases in over a few frames: smooth, but still right under your hand
     if (this.yawDrag) {
-      const take = this.yawDrag * (1 - Math.exp(-dt * 16));
+      // (under a finger it keeps right up: the screen is already a few frames behind the touch)
+      const take = this.yawDrag * (1 - Math.exp(-dt * (this.app.isMobile && this.dragging ? 45 : 16)));
       this.yaw += take;
       this.yawDrag -= take;
       if (Math.abs(this.yawDrag) < 1e-4) this.yawDrag = 0;
@@ -4916,8 +4998,9 @@ export class Overworld {
     this.focus.y = damp(this.focus.y, this.focusTarget.y, k, dt);
     this.focus.z = damp(this.focus.z, this.focusTarget.z, k, dt);
     // your own pinch or wheel follows the hand closely; a tap's zoom glide stays slow and cinematic
-    this.dist = damp(this.dist, distGoal * this.zoom * (this.portrait ? 1.25 : 1), chase ? 3 : this.zoomGoal != null ? 2.2 : 9, dt);
-    this.pitch = damp(this.pitch, this.pitchTarget, 6, dt);
+    const held = this.app.isMobile && this.dragging; // (a finger on the glass: answered at once)
+    this.dist = damp(this.dist, distGoal * this.zoom * (this.portrait ? 1.25 : 1), chase ? 3 : this.zoomGoal != null ? 2.2 : held ? 24 : 9, dt);
+    this.pitch = damp(this.pitch, this.pitchTarget, held ? 22 : 6, dt);
 
     const cam = this.camera;
     const sheetOpen = !!this.sel && !chase && !L;

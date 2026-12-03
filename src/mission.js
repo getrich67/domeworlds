@@ -1120,16 +1120,19 @@ export class Mission {
     const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (this.chainSlow > 0 ? CHAIN_SLOW : 1) * (this.rootT > 0 ? 0 : 1);
     if (this.powers.haste > 0 && Math.random() < 0.5) this.particles.burst(P.x - P.vx * 0.04, 0.9, P.z - P.vz * 0.04, 0x7fe8ff, 1, 0.6, 0.1, 0.35, 0.2);
     // snappy: up to speed almost at once and quick to stop (a hint of weight, no slide)
+    // (on a touch screen the thumb is answered at once: the screen itself is already a few frames
+    // behind the finger, and the mouse's little ease on top of that felt like lag)
+    const touch = this.app.isMobile;
     const steer = Math.hypot(mv.x, mv.z) > 0.05, tx = mv.x * sp, tz = mv.z * sp;
     const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz);
     if (steer && cs > 0.8 && ts > 0.8 && (P.vx * tx + P.vz * tz) / (cs * ts) < 0.6) {
       // a sharp turn: swing the run round to the new way instead of sliding through a stop
-      const k = 1 - Math.exp(-dt * 16), ux = lerp(P.vx / cs, tx / ts, k), uz = lerp(P.vz / cs, tz / ts, k), ul = Math.hypot(ux, uz) || 1;
+      const k = 1 - Math.exp(-dt * (touch ? 40 : 16)), ux = lerp(P.vx / cs, tx / ts, k), uz = lerp(P.vz / cs, tz / ts, k), ul = Math.hypot(ux, uz) || 1;
       P.vx = (ux / ul) * cs;
       P.vz = (uz / ul) * cs;
     }
-    P.vx = damp(P.vx, tx, steer ? 22 : 16, dt);
-    P.vz = damp(P.vz, tz, steer ? 22 : 16, dt);
+    P.vx = damp(P.vx, tx, steer ? (touch ? 48 : 22) : touch ? 24 : 16, dt);
+    P.vz = damp(P.vz, tz, steer ? (touch ? 48 : 22) : touch ? 24 : 16, dt);
     this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
     if (this.dashQueued && this.dashCd <= 0) {
       this.dashQueued = false;
