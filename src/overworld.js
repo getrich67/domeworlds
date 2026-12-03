@@ -670,12 +670,17 @@ function underGlass(col, solPos, solR) {
 // Nibiru's shell: black glass tinted over the world, broken all over by cracks of molten light, dark
 // storm bands rolling through, pulses racing out from its rift (a jagged crack of light), and a slow
 // heartbeat (Sol's beat quickens it). The same uniforms as every shell (time, flash, beat). (The user
-// chose the cracks and the wormhole rift over a lattice of hexagons and a red ribbon.)
+// chose the cracks and the wormhole rift over a lattice of hexagons and a red ribbon.) Its door: a
+// round opening facing the gate (uHole, a world direction; uHoleC the cosine of its half-angle, 2 for
+// none), a red glow round its edge, where the iron door sits (the user chose it over a burned breach
+// and an iris)
 function nibiruShell(uniforms) {
+  if (!uniforms.uHole) uniforms.uHole = { value: new THREE.Vector3(0, -1, 0) };
+  if (!uniforms.uHoleC) uniforms.uHoleC = { value: 2 };
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.FrontSide, uniforms,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; uniform vec3 uHole; uniform float uHoleC; varying vec3 vN; varying vec3 vV; varying vec3 vP;
       float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
@@ -696,6 +701,10 @@ function nibiruShell(uniforms) {
         return sqrt(d2) - sqrt(d1);
       }
       void main(){
+        // the door: no glass inside it, a red-hot ring of light round its edge
+        float hd = dot(normalize(vN), uHole);
+        if (hd > uHoleC) discard;
+        float hr = exp(-pow((uHoleC - hd) * 26.0, 2.0)), hs = exp(-pow((uHoleC - hd) * 7.0, 2.0));
         vec3 p = normalize(vP);
         float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.6);
         float la = asin(clamp(p.y, -1.0, 1.0)), lo = atan(p.z, p.x);
@@ -719,6 +728,8 @@ function nibiruShell(uniforms) {
         float lines = (vein + spill) * pole * (0.45 + wave * 1.4) * beat;
         vec3 c = mix(black, red * 0.35, deep * (1.0 - storm) * 0.8) + red * lines * 1.4 + hot * crack * (1.2 + wave) * beat + hot * sweep * 1.5;
         float a = clamp(0.22 + f * 0.55 + storm * 0.12 + lines * 0.5 + crack * 0.7 + sweep * 0.5, 0.0, 0.92);
+        c += vec3(1.0, 0.32, 0.1) * (hr * 2.2 + hs * 0.6);
+        a = clamp(a + hr * 0.8 + hs * 0.25, 0.0, 0.95);
         gl_FragColor = vec4(c, a);
       }`,
   });
@@ -1535,6 +1546,65 @@ export class Overworld {
         wg.add(port);
       }
       sc.add(wg);
+      // the door in Nibiru's shell, facing its gate: what the wormhole brings runs on from the gate
+      // through it, down into a red well on Nibiru's land (the user chose the iron door over a burned
+      // breach and an iris). It rides up and down with Nibiru, but does not turn with it (the gate
+      // does not turn); the gate bobs with Nibiru, so the door stays facing it
+      {
+        const dir = gc.clone().sub(np).normalize(), R = nib.shield.geometry.parameters.radius, ang = 0.31;
+        nib.shield.material.uniforms.uHole.value.copy(dir);
+        nib.shield.material.uniforms.uHoleC.value = Math.cos(ang);
+        const door = new THREE.Group();
+        door.position.copy(np);
+        const ring = new THREE.Group();
+        ring.position.copy(dir).multiplyScalar(R * Math.cos(ang));
+        ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+        const rr = R * Math.sin(ang) + 0.05;
+        const iron = new THREE.MeshStandardMaterial({ color: 0x2a1a1c, roughness: 0.4, metalness: 0.75, emissive: 0x120404 });
+        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr, 0.15, 12, 64), iron));
+        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr - 0.18, 0.05, 6, 64), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6) })));
+        ring.add(new THREE.Mesh(new THREE.TorusGeometry(rr + 0.28, 0.05, 6, 64), iron));
+        const lamp = new THREE.MeshBasicMaterial({ color: glow(0xff8a4a, 2.6) });
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * TAU;
+          const rv = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), iron);
+          rv.position.set(Math.cos(a) * (rr + 0.14), Math.sin(a) * (rr + 0.14), 0.06);
+          ring.add(rv);
+          if (i % 3 === 0) {
+            const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), lamp);
+            l.position.set(Math.cos(a + 0.26) * (rr + 0.42), Math.sin(a + 0.26) * (rr + 0.42), 0.04);
+            ring.add(l);
+          }
+        }
+        door.add(ring);
+        // the stream: from the gate's heart, through the door, down to the land
+        const g0 = gc.clone().sub(np).addScaledVector(dir, -0.3);
+        const land = new THREE.Vector3(0, 0.35, 0).addScaledVector(dir, 0.6);
+        const curve = new THREE.CatmullRomCurve3([g0, dir.clone().multiplyScalar(R), dir.clone().multiplyScalar(R - 1.2), land.clone().setY(land.y + 0.9), land], false, 'centripetal');
+        const mat = wormholeMaterial(curve.getLength() * 4);
+        door.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.5, 22, false), mat));
+        door.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.045, 6, false), new THREE.MeshBasicMaterial({ color: glow(0xffc0a0, 1.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+        const lights = [];
+        for (let i = 0; i < 4; i++) {
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff8a40, 1.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+          s.scale.setScalar(0.55);
+          door.add(s);
+          lights.push({ s, k: i / 4 });
+        }
+        // the well where it lands: two red rings, breathing, and a glow
+        const well = new THREE.Group();
+        well.position.copy(land);
+        const wm = new THREE.MeshBasicMaterial({ color: glow(0xff5a2a, 2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const rings = [new THREE.Mesh(new THREE.RingGeometry(0.5, 0.64, 48).rotateX(-Math.PI / 2), wm), new THREE.Mesh(new THREE.RingGeometry(0.92, 0.98, 48).rotateX(-Math.PI / 2), wm)];
+        well.add(...rings);
+        const wg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff6a2a, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+        wg2.scale.setScalar(2.4);
+        wg2.position.y = 0.2;
+        well.add(wg2);
+        door.add(well);
+        sc.add(door);
+        this.nibDoor = { g: door, isl: nib, mat, curve, lights, rings };
+      }
       this.universeObjs.push(wg);
     }
     // the rift plunges straight into the face of the torn mouth; a short bridge of light joins it to its dome
@@ -1595,6 +1665,19 @@ export class Overworld {
         R.m.scale.setScalar(Math.max(0.01, Math.min(1, R.k * 25, (1 - R.k) * 25)));
       }
     }
+    // Nibiru's door: riding with Nibiru, its stream flowing in, its lights running down to the well
+    if (this.nibDoor) {
+      const D = this.nibDoor;
+      D.g.visible = D.isl.g.visible && D.isl.shield.visible;
+      D.isl.g.getWorldPosition(D.g.position);
+      D.mat.uniforms.uTime.value = t;
+      for (const L of D.lights) {
+        L.k = (L.k + dt * 0.25) % 1;
+        D.curve.getPoint(L.k, L.s.position);
+      }
+      const s = 1 + 0.12 * Math.sin(t * 3);
+      for (const r of D.rings) r.scale.setScalar(s);
+    }
     for (const L of this.riftLights) {
       L.k -= dt * L.sp; // flowing in toward Nibiru
       if (L.k < 0) L.k += 1;
@@ -1653,21 +1736,33 @@ export class Overworld {
     this.runeTex = runeTexture();
     // the dome's inner radius at a given height (it is a squashed hemisphere)
     const domeR = (y) => 34 * Math.sqrt(Math.max(0, 1 - (y / (34 * 0.62)) ** 2));
+    // a gate must also stand clear of every other world's shell and of the gates already placed
+    // (Sirius' and Lyra's gates stood 3 apart, each poking into the other's shell; so did Saturn's and
+    // Orion's)
+    const shells = this.islands.filter((q) => q.shield && !q.w.vortex && !q.w.under && !q.w.onEarth);
+    const placed = [];
+    const clear = (isl, c) => shells.every((q) => q === isl || c.distanceTo(q.base) > q.w.r * 1.32 + 1.6) && placed.every((p) => c.distanceTo(p) > 5);
     for (const isl of this.islands) {
       if (isl.w.vortex || isl.w.under || isl.w.onEarth) continue;
       const radial = new THREE.Vector3(isl.base.x, 0, isl.base.z);
       if (radial.lengthSq() < 0.01) radial.set(1, 0, 0);
       radial.normalize();
-      // try outward, then inward, then sideways: the gate must stand inside the dome
+      // try outward, then inward, then sideways, then the slants between: the gate must stand inside
+      // the dome, and clear; if no way is clear, the first inside the dome
       const tries = [radial, radial.clone().negate(), new THREE.Vector3(-radial.z, 0, radial.x), new THREE.Vector3(radial.z, 0, -radial.x)];
-      let out = tries[1];
+      for (const k of [1, -1, 3, -3]) tries.push(radial.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (k * Math.PI) / 4));
+      let out = null, inDome = null;
       for (const dir of tries) {
         const p = isl.base.clone().addScaledVector(dir, isl.w.r + 2.8);
-        if (Math.hypot(p.x, p.z) + 2 < domeR(p.y + 2.6)) {
+        if (Math.hypot(p.x, p.z) + 2 >= domeR(p.y + 2.6)) continue;
+        inDome = inDome || dir;
+        if (clear(isl, p.setY(p.y - 0.9 + 1.62 * 0.85))) {
           out = dir;
           break;
         }
       }
+      out = out || inDome || tries[1];
+      placed.push(isl.base.clone().addScaledVector(out, isl.w.r + 2.8).setY(isl.base.y - 0.9 + 1.62 * 0.85));
       const style = GATE_STYLES[isl.w.id] || GATE_STYLES.earth;
       const G = buildGate(style, this.runeTex);
       const base = isl.base.clone().addScaledVector(out, isl.w.r + 2.8);
