@@ -2040,6 +2040,9 @@ export class Overworld {
       shield.visible = false;
       halo.visible = false;
       this.moonPick = pick;
+      // on the orb itself (moonOrb lifts it 1.0 over the group): the pick used to sit under it, so a
+      // pointer on the Moon's face found a stage pin there instead
+      pick.position.y = 1.0;
       // its light on Earth's land comes from Earth's own day and night now, not from a lamp
       g.traverse((o) => o.isPointLight && (o.visible = false));
     }
@@ -3281,6 +3284,82 @@ export class Overworld {
   }
 
   // a sun or moon over another world: its card, with its trial (once the world has one)
+  // What a mouse over the dome points at, tested in the order a click tests them (a world's sun and
+  // moon hang inside its own pick sphere, so they come first: the tip used to name the world over
+  // them). null: nothing to click here.
+  hoverAt(x, y) {
+    if (this.trip || this.flight || this.atDome !== null || this.inSource) return null;
+    if (this.cosmos && this.cosmos.u > 0.3 && this.domeView === null && !this.sel) return null;
+    if (this.zoom > 4.5) return null; // (far out a click first brings the dome close)
+    const rect = this.app.canvas.getBoundingClientRect(), rc = this.raycaster;
+    rc.setFromCamera((this._hv || (this._hv = new THREE.Vector2())).set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
+    const near = this.nearPick();
+    if (near) {
+      const o = near.o, d = o.userData;
+      if (near.kind === 'pin') return `${MISSIONS[d.mission].name} · see the stage`;
+      if (near.kind === 'core') return 'The Central Sun · see it';
+      if (near.kind === 'sun') return 'The Sun · Earth’s luminary';
+      if (near.kind === 'lum') {
+        const W = this.island(d.world);
+        return `${d.name} · ${d.kind === 'sun' ? 'a sun' : 'a moon'} of ${W ? W.w.name : 'its world'}`;
+      }
+      return `${(this.island(d.id) || { w: { name: 'It' } }).w.name} · look closer`;
+    }
+    const picks = this.pickables.filter((p) => !this.seaBlocks(this.island(p.userData.id).g.position));
+    const hit = rc.intersectObjects(picks, false)[0];
+    if (hit) {
+      const isl = this.island(hit.object.userData.id);
+      return isl ? `${isl.w.name} · look closer` : null;
+    }
+    if (rc.intersectObject(this.solPick, false)[0]) return 'Sol · the heart of the dome';
+    return null;
+  }
+
+  // The small things in front of the worlds (stage pins, the central sun, Earth's Sun, Moon and inner
+  // well, the other worlds' suns and moons), for the ray already cast: the one the pointer is really
+  // on. They used to be tested one kind after another, so a pin's post behind the Sun, or the Sun
+  // behind the Moon, took the click and the tip. null: none of them (then the worlds themselves).
+  nearPick() {
+    const rc = this.raycaster, cand = [];
+    const earthUp = !this.seaBlocks(this.island('earth').g.position);
+    if (earthUp) {
+      for (const o of this.pinPicks || []) cand.push([o, 'pin']);
+      for (const [o, k] of [[this.sunPick, 'sun'], [this.moonPick, 'world'], [this.innerPick, 'world']]) if (o) cand.push([o, k]);
+    }
+    if (this.atDome === null && this.domeView === null && this.zoom <= 4.5 && this.camera.position.y > 0) cand.push([this.corePick, 'core']);
+    for (const o of this.lumPicks || []) if (!this.seaBlocks(this.island(o.userData.world).g.position)) cand.push([o, 'lum']);
+    // the picks are wider than what they stand for, and a pin's tall hit post reaches up past the Sun
+    // and Moon when seen from the side. So: a pointer on a sun's or moon's own face (the inner 60% of
+    // its pick) names that body, the one whose middle it is nearest (Orion's belt suns overlap); else
+    // one on a pin's own beam names the pin whose beam it is nearest (a thin beam crossing a moon's
+    // face, or a gem behind another pin's post, must not steal it), but a pin standing in FRONT of the
+    // body, with the pointer right on its beam, is that pin; elsewhere the nearest pick
+    const c = this._npC || (this._npC = new THREE.Vector3()), s = this._npS || (this._npS = new THREE.Vector3());
+    const p = this._npP || (this._npP = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+    let best = null, body = null, pin = null;
+    for (const [o, kind] of cand) {
+      const h = rc.intersectObject(o, false)[0];
+      if (!h) continue;
+      if (!best || h.distance < best.d) best = { o, kind, d: h.distance };
+      o.getWorldScale(s);
+      if (kind === 'pin') {
+        o.localToWorld(p[0].set(0, -1.2, 0));
+        o.localToWorld(p[1].set(0, 1.4, 0));
+        // (max: right on the beam the squared distance can come out a hair below zero)
+        const q = Math.sqrt(Math.max(0, rc.ray.distanceSqToSegment(p[0], p[1], p[2]))) / s.x;
+        if (q < 0.28 && (!pin || q < pin.q)) pin = { o, kind, q, z: p[2].distanceTo(rc.ray.origin) };
+      } else if (kind === 'sun' || kind === 'lum' || kind === 'core' || o === this.moonPick) {
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.getWorldPosition(c);
+        const R = o.geometry.boundingSphere.radius * Math.max(s.x, s.y, s.z);
+        const q = rc.ray.distanceToPoint(c) / R;
+        if (q < 0.6 && (!body || q < body.q)) body = { o, kind, q, z: c.distanceTo(rc.ray.origin) - R * 0.4 };
+      }
+    }
+    if (body && pin && pin.q < 0.08 && pin.z < body.z) return pin; // the pin's own gem, in front of the body
+    return body || pin || best;
+  }
+
   inspectLum(d) {
     if (this.atDome !== null || this.trip) return;
     if (this.sel !== d.world) this.inspect(d.world);
@@ -3620,9 +3699,7 @@ export class Overworld {
       }
       // a mouse with no button down over the dome: a pointer and a name over what can be clicked
       if (e.pointerType === 'mouse' && !down) {
-        const id = this.trip || this.flight ? null : this.pickAt(e.clientX, e.clientY);
-        const isl = id && id !== 'sol' ? this.island(id) : null;
-        this.app.ui.hoverTip(id === 'sol' ? 'Sol · the heart of the dome' : isl ? `${isl.w.name} · look closer` : null, e.clientX, e.clientY);
+        this.app.ui.hoverTip(this.hoverAt(e.clientX, e.clientY), e.clientX, e.clientY);
         return;
       }
       if (touches.has(e.pointerId) && touches.size >= 2) {
@@ -3807,40 +3884,23 @@ export class Overworld {
       this.app.sfx.play('whoosh');
       return;
     }
-    const pinHit = this.pinPicks && !this.seaBlocks(this.island('earth').g.position) ? this.raycaster.intersectObjects(this.pinPicks, false)[0] : null;
-    if (pinHit) {
-      const { id, mission } = pinHit.object.userData;
-      this.app.selMission = mission;
-      if (this.sel === id) {
-        this.clearLum();
-        this.app.ui.openWorld(id);
-      } else this.goTo(id);
-      this.app.sfx.play('click');
-      return;
-    }
-    // the central sun, high over the worlds
-    if (this.atDome === null && this.domeView === null && this.zoom <= 4.5 && this.camera.position.y > 0 && this.raycaster.intersectObject(this.corePick, false).length) {
-      this.inspectCore();
-      return;
-    }
-    // Inner Earth's well sits inside Earth's own pick sphere, so it is tested first
-    if (!this.seaBlocks(this.island('earth').g.position)) {
-      if (this.sunPick && this.raycaster.intersectObject(this.sunPick, false).length) {
-        this.inspectSun();
-        return;
-      }
-      for (const pk of [this.moonPick, this.innerPick]) {
-        if (pk && this.raycaster.intersectObject(pk, false).length) {
-          this.goTo(pk.userData.id);
-          return;
-        }
-      }
-    }
-    // a sun or moon over another world: its card (tested before the worlds: it hangs in front of them)
-    const lps = (this.lumPicks || []).filter((p) => !this.seaBlocks(this.island(p.userData.world).g.position));
-    const lh = lps.length ? this.raycaster.intersectObjects(lps, false)[0] : null;
-    if (lh) {
-      this.inspectLum(lh.object.userData);
+    // pins, the central sun, Earth's Sun, Moon and inner well, other worlds' suns and moons: the
+    // nearest under the finger (they hang in front of the worlds, and Inner Earth's well sits inside
+    // Earth's own pick sphere, so all of them are tested before the worlds)
+    const near = this.nearPick();
+    if (near) {
+      const d = near.o.userData;
+      if (near.kind === 'pin') {
+        this.app.selMission = d.mission;
+        if (this.sel === d.id) {
+          this.clearLum();
+          this.app.ui.openWorld(d.id);
+        } else this.goTo(d.id);
+        this.app.sfx.play('click');
+      } else if (near.kind === 'core') this.inspectCore();
+      else if (near.kind === 'sun') this.inspectSun();
+      else if (near.kind === 'lum') this.inspectLum(d);
+      else this.goTo(d.id);
       return;
     }
     // the sea is solid: from above you can only tap upper worlds, from below only the hollow realm
