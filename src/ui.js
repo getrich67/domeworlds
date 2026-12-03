@@ -560,7 +560,8 @@ export class UI {
     document.body.classList.toggle('sheet-mini', on);
     const mb = el.querySelector('.minbtn');
     if (mb) {
-      mb.textContent = on ? '▴' : '▾';
+      // (a drawn chevron: the ▾ ▴ characters stayed tiny at any size)
+      mb.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${on ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
       mb.title = on ? 'Open the card' : 'Minimise: see the world';
     }
   }

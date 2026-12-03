@@ -912,7 +912,8 @@ body.scan .scanfx { display: block; }
 
 /* ---- minimise any card: only its title bar stays, the world is all in view ---- */
 .headbtns { display: flex; gap: 8px; flex: none; }
-.minbtn { font-size: 15px; }
+#ui .minbtn { padding: 0; } /* (its chevron is drawn: ui.js sheetMini) */
+#ui .minbtn svg { display: block; }
 .sheet.mini { max-height: none !important; overflow: hidden; cursor: pointer; }
 .sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns):not(.placecard) { display: none !important; }
 .sheet.mini .sheet-btns { margin-top: 8px; padding-top: 4px; background: none; }
