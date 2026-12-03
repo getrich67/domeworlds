@@ -1,7 +1,7 @@
 // The Heart of Sol: what you find inside the black sun. The life force of every dome is shown
 // as a living torus of light: it rises through the centre, pours out over the top, falls round
 // the outside and is drawn back in at the bottom, over and over, round a radiant heart that
-// beats. Streams carry it out to every dome. Drag to look round, zoom out to leave.
+// beats. Streams carry it out to every dome. Drag to look round, zoom in and out; the Leave button goes out.
 import * as THREE from 'three';
 import { TAU, clamp, damp, glow, wheelFactor } from './util.js';
 
@@ -231,7 +231,7 @@ export class SolHeart {
     this.app.ui.openHeart(this.ow.journey());
   }
 
-  // ---------------------------------------------------------------- input: drag to look round, zoom out to leave
+  // ---------------------------------------------------------------- input: drag to look round, zoom in and out (the Leave button goes out)
   down(e) {
     // a new gesture starts clean: fingers lifted in another view never reached this one
     if (e.isPrimary) this.pointers.clear();
@@ -276,11 +276,9 @@ export class SolHeart {
 
   zoomBy(f) {
     this.distT *= f;
-    if (this.distT > 46) {
-      this.distT = 46;
-      this.ow.exitHeart();
-      return;
-    }
+    // zoomed out to the edge, the Heart stays (a wheel spun a little too far used to throw the player
+    // out, as the world maps once did): the way out is the Leave button, and a note shows it
+    if (this.distT > 46 * 1.02 && f > 1) this.app.ui.nudgeLeave();
     this.distT = clamp(this.distT, 7, 46);
   }
 

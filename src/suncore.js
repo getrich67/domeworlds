@@ -1,7 +1,7 @@
 // Inside the Central Sun: where the light of the dome is born. A shell of boiling plasma all
 // round (granules rising and sinking), a white-hot core, photons streaming out of it on their long
 // random walk, loops of plasma arching over the core along the magnetic field, and the Photon
-// Gate: the way into the sun's special stage. Drag to look round, zoom out to leave.
+// Gate: the way into the sun's special stage. Drag to look round, zoom in and out; the Leave button goes out.
 import * as THREE from 'three';
 import { TAU, clamp, damp, glow, wheelFactor, softDot } from './util.js';
 
@@ -165,7 +165,7 @@ export class SunCore {
     setTimeout(() => this.ow.heart === this && this.app.ui.openSpecial('CS'), 1400);
   }
 
-  // ---------------------------------------------------------------- input: drag to look round, zoom out to leave
+  // ---------------------------------------------------------------- input: drag to look round, zoom in and out (the Leave button goes out)
   down(e) {
     if (e.isPrimary) this.pointers.clear();
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
@@ -208,11 +208,9 @@ export class SunCore {
 
   zoomBy(f) {
     this.distT *= f;
-    if (this.distT > 52) {
-      this.distT = 52;
-      this.ow.exitHeart();
-      return;
-    }
+    // zoomed out to the edge, the Sun stays (a wheel spun a little too far used to throw the player
+    // out, as the world maps once did): the way out is the Leave button, and a note shows it
+    if (this.distT > 52 * 1.02 && f > 1) this.app.ui.nudgeLeave();
     this.distT = clamp(this.distT, 9, 52);
   }
 

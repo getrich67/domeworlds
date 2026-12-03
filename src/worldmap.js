@@ -1,7 +1,7 @@
 // Inside one world: zoom into a world (or Sol) and it opens up as a big map of its own, in 3D
 // or as a flat 2D map. Earth is drawn from real continent outlines in the dome style: the north
 // pole in the middle, Antarctica as the ice wall round the rim. Other places are generated from
-// their own palette and named regions. Drag to pan, wheel or pinch to zoom; zoom out to leave.
+// their own palette and named regions. Drag to pan, wheel or pinch to zoom; the Leave button goes out.
 import * as THREE from 'three';
 import { WORLDS, MISSIONS, FACTIONS, HIDDEN, RUBY, STAR, worldStagesWon, stageOpen } from './data.js';
 import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor, softDot } from './util.js';

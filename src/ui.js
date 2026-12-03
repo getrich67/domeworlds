@@ -1598,7 +1598,7 @@ export class UI {
       $('camCtl').classList.add('hidden');
       $('owDome').classList.remove('hidden');
       $('owDome').textContent = '⤴ Leave ' + (world || 'the Heart');
-      this.hint('Drag to look round · pinch or scroll to zoom · zoom out to leave', 'Drag to look · pinch to zoom');
+      this.hint('Drag to look round · pinch or scroll to zoom', 'Drag to look · pinch to zoom');
       return;
     }
     $('owMap2d').classList.toggle('hidden', !world);
