@@ -1921,6 +1921,11 @@ export class Overworld {
         // (and always for the dome being looked at or visited, however far the view is pulled back)
         o.fineOn = this.domeView === oi || this.atDome === oi || cp.distanceTo(o.D.pos) < o.D.r * (o.fineOn ? 3.6 : 3.2);
         o.fine.visible = showFar && o.fineOn;
+        // (the holes in its glass come and go with its doors: from far off an empty hole with no door
+        // in it read as a fault, and drawing the doors there would cost the phones their draws)
+        const H = o.mat.uniforms.uHoles.value;
+        if (!o.holeW) o.holeW = H.map((h) => h.w);
+        for (const [i, h] of H.entries()) h.w = o.fine.visible ? o.holeW[i] : 0;
       }
     }
     this.tunMat.uniforms.uTime.value = t;
