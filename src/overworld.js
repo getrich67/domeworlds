@@ -1587,9 +1587,9 @@ export class Overworld {
     // the rift: Nibiru's gate to the red dome, a wormhole. It leaves through the gate's portal, rises
     // beside Nibiru and arcs over it (the red dome lies right behind Nibiru, seen from its gate: a
     // straight rift ran through the world), then on to the torn mouth
-    const gc = this.gateCenter(nib, new THREE.Vector3());
+    const gc = this.gateCenter(nib, new THREE.Vector3(), nib.riftGate);
     {
-      const out = nib.gate.out.clone().normalize(), up = new THREE.Vector3(0, 1, 0);
+      const out = nib.riftGate.out.clone().normalize(), up = new THREE.Vector3(0, 1, 0);
       const np = nib.g.getWorldPosition(new THREE.Vector3()), r = nib.w.r;
       const toM = mouthPos.clone().sub(np).setY(0).normalize();
       const P4 = np.clone().addScaledVector(up, r * 2.4).addScaledVector(toM, r * 1.2);
@@ -1915,8 +1915,8 @@ export class Overworld {
     const shells = this.islands.filter((q) => q.shield && !q.w.vortex && !q.w.under && !q.w.onEarth);
     const placed = [];
     const clear = (isl, c) => shells.every((q) => q === isl || c.distanceTo(q.base) > q.w.r * 1.32 + 1.6) && placed.every((p) => c.distanceTo(p) > 5);
-    for (const isl of this.islands) {
-      if (isl.w.vortex || isl.w.under || isl.w.onEarth) continue;
+    // the way a world's gate faces out (avoid: a way already taken, kept 60 degrees clear of)
+    const choose = (isl, avoid) => {
       const radial = new THREE.Vector3(isl.base.x, 0, isl.base.z);
       if (radial.lengthSq() < 0.01) radial.set(1, 0, 0);
       radial.normalize();
@@ -1924,8 +1924,9 @@ export class Overworld {
       // the dome, and clear; if no way is clear, the first inside the dome
       const tries = [radial, radial.clone().negate(), new THREE.Vector3(-radial.z, 0, radial.x), new THREE.Vector3(radial.z, 0, -radial.x)];
       for (const k of [1, -1, 3, -3]) tries.push(radial.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (k * Math.PI) / 4));
+      const free = tries.filter((d) => !avoid || d.dot(avoid) < 0.5);
       let out = null, inDome = null;
-      for (const dir of tries) {
+      for (const dir of free) {
         const p = isl.base.clone().addScaledVector(dir, isl.w.r + 2.8);
         if (Math.hypot(p.x, p.z) + 2 >= domeR(p.y + 2.6)) continue;
         inDome = inDome || dir;
@@ -1934,8 +1935,11 @@ export class Overworld {
           break;
         }
       }
-      out = out || inDome || tries[1];
+      out = out || inDome || free[0];
       placed.push(isl.base.clone().addScaledVector(out, isl.w.r + 2.8).setY(isl.base.y - 0.9 + 1.62 * 0.85));
+      return out;
+    };
+    const make = (isl, out) => {
       const style = GATE_STYLES[isl.w.id] || GATE_STYLES.earth;
       const G = buildGate(style, this.runeTex);
       const base = isl.base.clone().addScaledVector(out, isl.w.r + 2.8);
@@ -1944,7 +1948,19 @@ export class Overworld {
       G.g.lookAt(isl.base.x, base.y, isl.base.z);
       G.g.scale.setScalar(0.85);
       this.scene.add(G.g);
-      isl.gate = { ...G, out, base, open: 0, lv: style.open ? 1 : 0, always: !!style.open };
+      return { ...G, out, base, open: 0, lv: style.open ? 1 : 0, always: !!style.open };
+    };
+    for (const isl of this.islands) {
+      if (isl.w.vortex || isl.w.under || isl.w.onEarth) continue;
+      const out = choose(isl, null);
+      isl.gate = make(isl, out);
+      // Nibiru's first gate is the rift's: the wormhole leaves through it, its funnel wraps it, and
+      // ships came out into the funnel. So Nibiru has a stargate of its own as well, on another side,
+      // for the ships that come and go (the user asked how ships went in and out with no gate)
+      if (isl.w.id === 'nibiru') {
+        isl.riftGate = isl.gate;
+        isl.gate = make(isl, choose(isl, out));
+      }
     }
     // gate traffic: ships of other races travel the network
     this.traffic = [];
@@ -1981,8 +1997,9 @@ export class Overworld {
     return g;
   }
 
-  gateCenter(isl, out) {
-    return out.copy(isl.gate.base).setY(isl.gate.base.y + 1.62 * 0.85 + Math.sin(this.t * 0.8 + isl.phase) * 0.25);
+  // (G: which of a world's gates; only Nibiru has two, its stargate and the rift's gate)
+  gateCenter(isl, out, G = isl.gate) {
+    return out.copy(G.base).setY(G.base.y + 1.62 * 0.85 + Math.sin(this.t * 0.8 + isl.phase) * 0.25);
   }
 
   // ambient traffic: a small ship leaves one gate and enters another
@@ -2103,8 +2120,8 @@ export class Overworld {
     }
     this.traffic = this.traffic.filter((t) => !t.done);
   }
-  gateFront(isl, out) {
-    return this.gateCenter(isl, out).addScaledVector(isl.gate.out, -2.2);
+  gateFront(isl, out, G = isl.gate) {
+    return this.gateCenter(isl, out, G).addScaledVector(G.out, -2.2);
   }
 
   makeIsland(w) {
@@ -3018,8 +3035,8 @@ export class Overworld {
     if (a === null && rift) {
       const nib = this.island('nibiru');
       return [
-        { cam: 'chase', speed: 16, min: 1.0, max: 2.6, start: () => (nib.gate.open = 1), make: () => this.arc(ship.position, this.gateFront(nib, new THREE.Vector3()), 3) },
-        { cam: 'chase', dur: 0.45, ease: 'in', make: () => new THREE.LineCurve3(ship.position.clone(), this.gateCenter(nib, new THREE.Vector3())) },
+        { cam: 'chase', speed: 16, min: 1.0, max: 2.6, start: () => (nib.riftGate.open = 1), make: () => this.arc(ship.position, this.gateFront(nib, new THREE.Vector3(), nib.riftGate), 3) },
+        { cam: 'chase', dur: 0.45, ease: 'in', make: () => new THREE.LineCurve3(ship.position.clone(), this.gateCenter(nib, new THREE.Vector3(), nib.riftGate)) },
       ];
     }
     if (a === null) {
@@ -3080,10 +3097,10 @@ export class Overworld {
     };
     if (b === null && rift) {
       const nib = this.island('nibiru');
-      const gc = this.gateCenter(nib, new THREE.Vector3());
-      return [{ cam: 'chase', dur: 1.7, start: () => { chaseFrom(gc); nib.gate.open = 1; },
-        make: () => new THREE.QuadraticBezierCurve3(gc.clone(), this.gateFront(nib, new THREE.Vector3()), this.hoverPoint(this.shipAt, this.t + 1.7, new THREE.Vector3())),
-        end: () => (nib.gate.open = 0) }];
+      const gc = this.gateCenter(nib, new THREE.Vector3(), nib.riftGate);
+      return [{ cam: 'chase', dur: 1.7, start: () => { chaseFrom(gc); nib.riftGate.open = 1; },
+        make: () => new THREE.QuadraticBezierCurve3(gc.clone(), this.gateFront(nib, new THREE.Vector3(), nib.riftGate), this.hoverPoint(this.shipAt, this.t + 1.7, new THREE.Vector3())),
+        end: () => (nib.riftGate.open = 0) }];
     }
     if (b === null) {
       const vp = this.island('inner').g.position;
@@ -4707,8 +4724,7 @@ export class Overworld {
     let chase = false;
     if (this.vortexSwirls) for (const s of this.vortexSwirls) s.uniforms.uTime.value = t * 0.6;
     this.updateUniverse(dt, t);
-    for (const isl of this.islands) {
-      const G = isl.gate;
+    for (const isl of this.islands) for (const G of [isl.gate, isl.riftGate]) {
       if (!G) continue;
       G.g.position.y = G.base.y + Math.sin(t * 0.8 + isl.phase) * 0.25;
       G.swirl.uniforms.uTime.value = t + isl.phase;
