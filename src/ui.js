@@ -1943,8 +1943,16 @@ export class UI {
   // the controls, for this device: a card that passes (first stages), or a panel (pause menu)
   controlsHTML() {
     const m = this.app.mission, ult = (m && m.heroDef.ultLabel) || 'Ultimate';
+    // (a touch screen that may have a keyboard too, a tablet or a touch laptop: its keys as well)
+    let kb = false;
+    try {
+      kb = matchMedia('(any-pointer: fine)').matches || innerWidth >= 700;
+    } catch (e) {
+      /* (no media queries: touch only) */
+    }
+    const key = (k) => (kb ? `, or <kbd>${k}</kbd>` : '');
     const rows = this.app.isMobile
-      ? [['Move', 'Drag anywhere on the screen'], ['Light Step', 'Tap <b>STEP</b>, or double-tap the screen: streak through the swarm, burning and slowing it'], ['Gather', 'Tap <b>GATHER</b>: every gem on screen flies to you'], [ult, 'Tap the big round button when it glows'], ['Pause', 'The <b>❚❚</b> button, top right']]
+      ? [['Move', 'Drag anywhere on the screen' + (kb ? ', or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>' : '')], ['Light Step', `Tap <b>STEP</b>, or double-tap the screen${key('Shift')}: streak through the swarm, burning and slowing it`], ['Gather', `Tap <b>GATHER</b>${key('E')}: every gem on screen flies to you`], [ult, `Tap the big round button when it glows${key('Space')}`], ['Pause', `The <b>❚❚</b> button, top right${key('Esc')}`]]
       : [['Move', 'Hold the <kbd>left mouse</kbd> button, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>'], ['Light Step', '<kbd>Shift</kbd>'], ['Gather', '<kbd>E</kbd>'], [ult, '<kbd>Space</kbd>, or double right-click'], ['Pause', '<kbd>Esc</kbd>']];
     return '<div class="ctlrows">' + rows.map(([a, b]) => `<div><span>${a}</span><em>${b}</em></div>`).join('') + '</div>';
   }
