@@ -113,6 +113,8 @@ class App {
     this.sfx.voiceOff = this.save.announcer === false;
     this.ui = new UI(this);
     this.input = new Input(this.canvas, this);
+    // the owner's ?me link (telemetry.js): say what it did, once the game is on screen
+    if (Tel.ME_SET) setTimeout(() => this.ui.toast(Tel.ME_SET === 'on' ? '✓ This device is marked as yours: your play no longer counts in the stats.' : '✓ This device counts in the stats again.', 5), 2500);
 
     const q = params.get('q') || this.save.quality;
     this.autoQuality = !QUALITY[q];

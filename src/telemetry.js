@@ -40,7 +40,20 @@ if (!id) {
   put('lw.vid', id);
 }
 const stored = get('lw.vid') === id;
-const ON = !!API && !DNT && stored;
+// The owner's own devices: open the game once with ?me and this browser sends no play statistics
+// from then on, so the owner's own play never counts as a player's (?me=0 counts it again). Nothing
+// is recorded to tell it apart: it simply stays quiet. The boards and the Daily still work.
+export const ME_SET = params.has('me') ? (params.get('me') === '0' ? 'off' : 'on') : null;
+if (ME_SET) {
+  put('dw.me', ME_SET === 'on' ? '1' : '0');
+  // (the mark leaves the address at once: a shared or bookmarked link never carries it)
+  try {
+    params.delete('me');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  } catch (e) { /* no history API */ }
+}
+export const ME = get('dw.me') === '1';
+const ON = !!API && !DNT && stored && !ME;
 
 function post(path, x, beacon) {
   const body = JSON.stringify({ id, ...x });
