@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission } from './mission.js';
-import { setGroundAniso } from './models.js';
+import { setGroundAniso, preGround } from './models.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -457,6 +457,13 @@ class App {
     }
     if (this.mode === 'overworld' && this.overworld) {
       this.overworld.update(dt);
+      // the stage chosen on the map: its ground is painted ahead, a little each frame, so its
+      // battle starts without that pause
+      if (this.selMission !== this._preSel) {
+        this._preSel = this.selMission;
+        const d = MISSIONS[this.selMission], th = d && THEMES[d.theme];
+        if (th) preGround(th.decor);
+      }
       // two minutes on the maps this visit without starting a battle (counted: a player may be lost)
       if (!this.playedVisit) {
         this.mapTime = (this.mapTime || 0) + dt;

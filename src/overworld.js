@@ -1545,6 +1545,9 @@ export class Overworld {
       const wg = new THREE.Group();
       g.add(wg);
       this.buildDomeWorlds(D, wg, this.outer.length, g);
+      // (nothing in them moves: their rock, landmarks and halos merged per look, so a far dome seen
+      // close, as the Crimson Reach is from Nibiru on a tall phone screen, is a few draws, not 34)
+      bakeStatic(wg);
       g.lookAt(0, D.pos.y, 0);
       sc.add(g);
       // the side facing home, for hovering and for the rift mouth
@@ -1573,6 +1576,8 @@ export class Overworld {
       sp.rotation.z = a - Math.PI / 2;
       mouth.add(sp);
     }
+    // (the frame and its spikes never move within the mouth: merged per look, 16 draws to a few)
+    bakeStatic(mouth, [], [this.riftSwirl]);
     const mGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff5a2a, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     mGlow.scale.setScalar(18);
     mouth.add(mGlow);

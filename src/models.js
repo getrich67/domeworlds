@@ -55,13 +55,61 @@ export function setGroundAniso(n) {
   groundAniso = Math.max(1, Math.min(16, n || 4));
 }
 
+// Each kind of ground's detail is the same picture every time, yet it was painted afresh at the
+// start of every battle: 160 to 200 ms on a desktop, about three times that on a phone, the
+// longest part of the pause before a battle. Now each is painted once (kept for the visit), and
+// painted ahead in small slices while a stage is chosen on the map, so the battle finds it ready.
+const GROUND_S = 512;
+const groundJobs = new Map();
+function groundJob(decor) {
+  let J = groundJobs.get(decor);
+  if (!J) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = GROUND_S;
+    const ctx = cv.getContext('2d');
+    J = { cv, ctx, img: ctx.createImageData(GROUND_S, GROUND_S), y: 0, done: false, busy: false };
+    groundJobs.set(decor, J);
+  }
+  return J;
+}
+// paint rows until the picture is done or the time is up
+function paintGround(decor, J, until) {
+  while (J.y < GROUND_S) {
+    groundRow(decor, J.y, J.img.data);
+    J.y++;
+    if (performance.now() > until) break;
+  }
+  if (J.y >= GROUND_S && !J.done) {
+    J.ctx.putImageData(J.img, 0, 0);
+    J.img = null;
+    J.done = true;
+  }
+}
+// on the map: paint a ground ahead, a few milliseconds at a time (never a hitch)
+export function preGround(decor) {
+  if (!decor) return;
+  const J = groundJob(decor);
+  if (J.done || J.busy) return;
+  J.busy = true;
+  const step = () => {
+    if (!J.done) paintGround(decor, J, performance.now() + 4);
+    if (J.done) J.busy = false;
+    else setTimeout(step, 30);
+  };
+  setTimeout(step, 0);
+}
 export function groundDetail(decor) {
-  const S = 512;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(S, S);
-  for (let y = 0; y < S; y++) {
+  const J = groundJob(decor);
+  if (!J.done) paintGround(decor, J, Infinity);
+  const tex = new THREE.CanvasTexture(J.cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = groundAniso;
+  return tex;
+}
+function groundRow(decor, y, data) {
+  const S = GROUND_S;
+  {
     for (let x = 0; x < S; x++) {
       const n = tileNoise(x, y, S, 4, 4);
       const m = tileNoise(x + 37, y + 91, S, 16, 2);
@@ -98,16 +146,10 @@ export function groundDetail(decor) {
       if (pHash(x * 7, y * 13, 9973) > 0.985) v += 0.18; // sparkle grains
       const c = Math.max(0, Math.min(255, v * 255));
       const i = (y * S + x) * 4;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = c;
-      img.data[i + 3] = 255;
+      data[i] = data[i + 1] = data[i + 2] = c;
+      data[i + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = groundAniso;
-  return tex;
 }
 
 export function sigilTexture() {
@@ -2049,9 +2091,10 @@ export function makeBeacon() {
 // ---------------------------------------------------------------------------
 // Arena: ground, light wall, sacred-geometry sigil, sky and themed decor.
 // ---------------------------------------------------------------------------
-export function buildArena(scene, th, R, avoid = []) {
-  const animated = [];
-  const size = R * 2 + 110;
+// the ground's shape and colours: the same each time for a world's theme, so shaped once per visit
+// and copied after (18 to 49 ms a battle on a desktop)
+const groundGeos = new Map();
+function shapeGround(th, R, size) {
   const geo = new THREE.PlaneGeometry(size, size, 120, 120);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -2081,6 +2124,17 @@ export function buildArena(scene, th, R, avoid = []) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
+  return geo;
+}
+export function buildArena(scene, th, R, avoid = []) {
+  const animated = [];
+  const size = R * 2 + 110;
+  let gk = groundGeos.get(th);
+  if (!gk || gk.size !== size) {
+    if (groundGeos.size >= 8) groundGeos.clear(); // (a few worlds kept, not every one ever played)
+    groundGeos.set(th, (gk = { size, geo: shapeGround(th, R, size) }));
+  }
+  const geo = gk.geo.clone();
   // fine surface detail: a tiling texture painted once at load (no per-frame cost)
   const detail = groundDetail(th.decor);
   detail.repeat.set(size / 8, size / 8);
