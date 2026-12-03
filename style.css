@@ -1335,6 +1335,9 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 }
 /* the card's minimise and close icons: half a pixel higher in their boxes */
 #ui .headbtns .icon-btn { padding-bottom: 2px; }
+/* a card's ✕ as big as the chevron beside it, half a pixel higher; the chevron (drawn) stays centred */
+#ui .headbtns .x { font-size: 20px; padding-bottom: 3px; }
+#ui .headbtns .minbtn { padding: 0; }
 /* the pause icon: half a pixel higher in its box */
 #ui #hPause { padding-bottom: 2px; }
 
