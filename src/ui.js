@@ -3648,9 +3648,9 @@ export class UI {
     const S = this.app.save, P = lastingPower(S, S.hero), H = P.hero, b = P.base, m = P.mastery;
     const pc = (x) => { const v = (x - 1) * 100; return (v >= 0 ? '+' : '') + (Math.abs(v) < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)) + '%'; };
     // each change as [figure, what]: "+12%" "power"
-    const pairs = (d) => [d.dmg !== 1 && [pc(d.dmg), 'power'], d.hp && [`+${Math.round(d.hp)}`, 'health'], d.speed !== 1 && [pc(d.speed), 'speed'], d.magnet !== 1 && [pc(d.magnet), 'magnet reach'], d.step !== 1 && [`−${Math.round((1 - d.step) * 100)}%`, 'Light Step recharge'], d.crit > 0.0001 && [`+${Math.round(d.crit * 100)}%`, 'critical hit chance']].filter(Boolean);
+    const pairs = (d) => [d.dmg !== 1 && [pc(d.dmg), 'power'], d.hp && [`+${Math.round(d.hp)}`, 'health'], d.speed !== 1 && [pc(d.speed), 'speed'], d.magnet !== 1 && [pc(d.magnet), 'magnet reach'], d.step !== 1 && [`−${Math.round((1 - d.step) * 100)}%`, 'Light Step recharge'], d.crit > 0.0001 && [`+${Math.round(d.crit * 100)}%`, 'critical hit chance'], d.xp && Math.abs(d.xp - 1) > 0.0001 && [pc(d.xp), 'experience']].filter(Boolean);
     const bits = (d) => pairs(d).map(([v, w]) => v + ' ' + w);
-    const total = { dmg: b.dmg, hp: b.maxHp - H.hp, speed: b.speed / H.speed, magnet: b.pickR / 3, step: b.stepCd, crit: (b.crit ?? 0.08) - 0.08 };
+    const total = { dmg: b.dmg, hp: b.maxHp - H.hp, speed: b.speed / H.speed, magnet: b.pickR / 3, step: b.stepCd, crit: (b.crit ?? 0.08) - 0.08, xp: b.xp ?? 1 };
     const tot = pairs(total).map(([v, w]) => `<span><b>${v}</b> ${w}</span>`).join('');
     const rows = P.parts.map((d) => `<div class="prow"><b>${d.label}</b><span>${bits(d).join(' · ')}</span></div>`).join('');
     const look = masteryLook(m.lv), nextLook = MASTERY.looks.find(([at]) => at > m.lv);

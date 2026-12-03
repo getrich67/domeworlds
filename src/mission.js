@@ -13,6 +13,7 @@ import { makeTwist } from './marssky.js';
 import * as VenusSky from './venussky.js';
 import * as MaldekSky from './maldeksky.js';
 import * as OrionSky from './orionsky.js';
+import * as SaturnSky from './saturnsky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -587,7 +588,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -934,7 +935,7 @@ export class Mission {
       echo: p.echo || 0,
       // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
       armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1) * (this.vaultArmor || 1) * (1 - 0.04 * ((this.app.save.astral && this.app.save.astral.armor) || 0)),
-      xp: 1 + 0.12 * (p.wisdom || 0),
+      xp: (1 + 0.12 * (p.wisdom || 0)) * (this.base.xp ?? 1), // (the Star of Saturn's gift: power.js)
     };
   }
 

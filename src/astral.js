@@ -34,6 +34,7 @@ function sideDecor(world, col) {
   if (world === 'venus') return venusSide();
   if (world === 'maldek') return maldekSide();
   if (world === 'orion') return orionSide();
+  if (world === 'saturn') return saturnSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -308,7 +309,71 @@ function orionRing() {
   }
   return g;
 }
+// Saturn: the Council's pale pillars along the beam, a ring of gold on each, between shards of
+// ring-ice; round the arena the pillars stand in a circle, and Saturn's rings arch over the far side
+const S_GOLD = 0xffd27a, S_ICE = 0xe8f0ff;
+function saturnSide() {
+  const out = [];
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd8ccb0, roughness: 0.6, metalness: 0.1 });
+  const ice = new THREE.MeshStandardMaterial({ color: 0xcfe2f4, roughness: 0.15, metalness: 0.3, emissive: new THREE.Color(S_ICE).multiplyScalar(0.06) });
+  const gold = new THREE.MeshBasicMaterial({ color: glow(S_GOLD, 1.9) });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (s > 0 ? 1 : 0)) % 2 === 0) {
+        const h = rand(6, 10);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, h, 8), stone);
+        col.position.y = h / 2;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 1.7), stone);
+        cap.position.y = h + 0.17;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 24), gold);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = h + 0.6;
+        g.add(col, cap, ring);
+      } else {
+        // shards of ring-ice, leaning out
+        for (let k = 0; k < 3; k++) {
+          const h = rand(2.5, 5.5);
+          const sh = new THREE.Mesh(new THREE.ConeGeometry(rand(0.35, 0.6), h, 5), ice);
+          sh.position.set(rand(-1, 1), h / 2 - 0.3, rand(-1, 1));
+          sh.rotation.z = s * rand(0.1, 0.4);
+          g.add(sh);
+        }
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function saturnRing() {
+  const g = new THREE.Group(), n = 12;
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd8ccb0, roughness: 0.6, metalness: 0.1 });
+  const gold = new THREE.MeshBasicMaterial({ color: glow(S_GOLD, 1.8) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(6, 9);
+    const p = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, h, 8), stone);
+    col.position.y = h / 2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 6, 24), gold);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = h + 0.3;
+    p.add(col, ring);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  // Saturn's rings, a great pale arch over the far side, and the planet's glow under them
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(70, 2.2, 4, 96), new THREE.MeshBasicMaterial({ color: glow(0xf0dcab, 0.9), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  arch.position.set(0, -10, -95);
+  arch.rotation.x = 1.35;
+  g.add(arch);
+  const planet = addSprite(new THREE.Color(0xf0dcab), 0.55, 46);
+  planet.position.set(0, 6, -110);
+  g.add(planet);
+  return g;
+}
 function ringDecor(world, col) {
+  if (world === 'saturn') return saturnRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
   if (world === 'maldek') return maldekRing();
