@@ -3283,16 +3283,29 @@ export class Overworld {
     return this._moonMark;
   }
 
-  // a sun or moon over another world: its card, with its trial (once the world has one)
-  // What a mouse over the dome points at, tested in the order a click tests them (a world's sun and
-  // moon hang inside its own pick sphere, so they come first: the tip used to name the world over
-  // them). null: nothing to click here.
+  // What a mouse over the dome (or far out: the domes, the Source, every universe) points at, tested
+  // in the order tap() tests them, so the tip names what a click will do. null: nothing to click.
   hoverAt(x, y) {
-    if (this.trip || this.flight || this.atDome !== null || this.inSource) return null;
-    if (this.cosmos && this.cosmos.u > 0.3 && this.domeView === null && !this.sel) return null;
-    if (this.zoom > 4.5) return null; // (far out a click first brings the dome close)
+    if (this.launching || this.trip || this.flight || this.inSource) return null;
     const rect = this.app.canvas.getBoundingClientRect(), rc = this.raycaster;
     rc.setFromCamera((this._hv || (this._hv = new THREE.Vector2())).set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
+    const outerName = (h) => {
+      const [di, wi] = h.object.userData.outer, O = this.outerWorlds.find((q) => q.di === di && q.wi === wi);
+      return O ? `${O.name} · look closer` : null;
+    };
+    // away in another dome: its own worlds, or the dome itself (its card, and the way home)
+    if (this.atDome !== null) {
+      const own = rc.intersectObjects(this.outerWorlds.filter((q) => q.di === this.atDome).map((q) => q.pick), false)[0];
+      if (own) return outerName(own);
+      return rc.intersectObject(this.domePicks[this.atDome], false)[0] ? `${this.outer[this.atDome].D.name} · the way home` : null;
+    }
+    // All That Is: our universe, and the others round the Source
+    if (this.cosmos && this.cosmos.u > 0.3 && this.domeView === null && !this.sel) {
+      if (rc.intersectObjects(this.domePicks, false)[0] || rc.ray.intersectsSphere(this._uniSphere || (this._uniSphere = new THREE.Sphere(this.uniCentre.clone(), 330)))) return 'Our universe · see its domes';
+      if (this.cosmos.others.some((q) => rc.ray.intersectsSphere(new THREE.Sphere(q.pos, q.R)))) return 'Another universe · its gate is closed';
+    }
+    // far out, our own dome comes close first
+    if (this.zoom > 4.5 && this.domeView === null && rc.ray.intersectsSphere(this._homeSphere || (this._homeSphere = new THREE.Sphere(new THREE.Vector3(), 36)))) return 'Your dome · come close';
     const near = this.nearPick();
     if (near) {
       const o = near.o, d = o.userData;
@@ -3311,8 +3324,14 @@ export class Overworld {
       const isl = this.island(hit.object.userData.id);
       return isl ? `${isl.w.name} · look closer` : null;
     }
+    if (this.srcView && this.srcView.g.visible && this.srcView.u > 0.5 && rc.intersectObject(this.srcView.pick, false)[0]) return 'The Source · the way home';
     if (rc.intersectObject(this.solPick, false)[0]) return 'Sol · the heart of the dome';
-    return null;
+    if (this.domeView !== null) {
+      const ph = rc.intersectObjects(this.outerWorlds.filter((q) => q.di === this.domeView).map((q) => q.pick), false)[0];
+      if (ph) return outerName(ph);
+    }
+    const dh = this.outer[0].g.visible ? rc.intersectObjects(this.domePicks, false)[0] : null;
+    return dh ? `${this.outer[dh.object.userData.dome].D.name} · look inside` : null;
   }
 
   // The small things in front of the worlds (stage pins, the central sun, Earth's Sun, Moon and inner
@@ -3360,6 +3379,7 @@ export class Overworld {
     return body || pin || best;
   }
 
+  // a sun or moon over another world: its card, with its trial (once the world has one)
   inspectLum(d) {
     if (this.atDome !== null || this.trip) return;
     if (this.sel !== d.world) this.inspect(d.world);
