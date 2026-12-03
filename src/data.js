@@ -194,6 +194,12 @@ export const GOALS = [
   G('panicV', 'Through the Fog', 'Escape the Smothering Fog', 'mission', 1, { rubies: 20 }, { m: 'VP' }),
   G('panicB', 'Against the Pull', 'Escape the Grave of Maldek', 'mission', 1, { rubies: 20 }, { m: 'BP' }),
   G('panicO', 'Unseen', 'Escape the Cold Hold', 'mission', 1, { rubies: 25 }, { m: 'OP' }),
+  // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
+  G('rescue1', 'Not Left Behind', 'Win a hidden rescue', 'rescues', 1, { rubies: 8 }),
+  G('rescueAll3', 'Every Last One', 'Save every captive in a hidden rescue (★★★)', 'rescuePerfect', 1, { rubies: 12 }),
+  G('rescue6', 'No One Left Behind', 'Win the hidden rescue on all six worlds', 'rescues', 6, { rubies: 35 }),
+  G('lair1', 'Into the Lair', 'Win a hidden lair', 'lairs', 1, { rubies: 8 }),
+  G('lair6', 'Slayer of Elders', 'Defeat the elder in the hidden lair of all six worlds', 'lairs', 6, { rubies: 35 }),
   G('stars36', 'Nebula', 'Earn 36 stars', 'stars', 36, { rubies: 20 }),
   G('stars54', 'Every Light', 'Earn 54 stars', 'stars', 54, { rubies: 30 }),
   G('found3', 'Under the Mist', 'Find 3 hidden places', 'found', 3, { rubies: 6 }),
@@ -2305,6 +2311,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 17, day: '2026-12-03', items: [
+    { icon: '♦', text: '<b>Goals for the hidden stages.</b> Win a hidden rescue, save every captive in one, and defeat the elder in a hidden lair; then do it on all six worlds. Up to 98 rubies for the hunt.' },
+  ] },
   { n: 16, day: '2026-12-03', items: [
     { icon: '✚', go: 'world:mars', text: '<b>Hidden rescues on every world.</b> On Mars, the Moon, Venus, Maldek and Orion wait captives to save: starseeds sealed in resin, sleepers in Grey stasis tubes, Sentinels in Syndicate cages, Maldekians asleep in crystal, prisoners waiting for a convoy. A pack guards each one, and some are taken two at a time.' },
     { icon: '⚔', text: '<b>Five new lairs.</b> The Brood Mother under Olympus Mons, the Great Harvester in its far-side hangar, the High Broker in the Gilded Vault, the First Engine at the bottom of Maldek, the Grand Magister in the court on Alnilam. Fly low over each world to find them.' },

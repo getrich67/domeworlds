@@ -12,7 +12,12 @@ export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 
 export function value(g, S) {
   const L = S.life;
   const journey = (id) => MISSIONS[id] && !MISSIONS[id].mode;
+  // the hidden stages of a kind (rescue, lair) won, or won with ★★★
+  const hidden = (kind, min = 1) => Object.keys(MISSIONS).filter((id) => MISSIONS[id].hidden === kind && (S.stars[id] || 0) >= min).length;
   switch (g.k) {
+    case 'rescues': return hidden('rescue');
+    case 'rescuePerfect': return hidden('rescue', 3);
+    case 'lairs': return hidden('lair');
     case 'stars': return Object.entries(S.stars).filter(([id]) => journey(id)).reduce((a, [, v]) => a + v, 0);
     case 'perfects': return Object.entries(S.stars).filter(([id, v]) => journey(id) && v === 3).length;
     case 'mission': return (S.stars[g.m] || 0) > 0 ? 1 : 0;
@@ -41,7 +46,7 @@ export function rewardText(r, WEAPONS) {
 const UNIT = { kills: 'foe', runs: 'run', wins: 'win', bosses: 'boss', elites: 'golden elite', evolutions: 'evolution', chests: 'chest',
   dashes: 'Light Step', ults: 'ultimate', arms: 'alien arm', synergies: 'synergy', crystals: 'crystal', rubies: 'ruby', vault: 'vault raid',
   rushWins: 'Gauntlet win', hard: 'win on Hard', nightmare: 'win on Nightmare', godModes: 'God Mode', stars: 'star', perfects: 'perfect stage',
-  found: 'hidden place', solved: 'sanctum', heroes: 'hero', asc3: 'stage at Ascension 3' };
+  found: 'hidden place', solved: 'sanctum', heroes: 'hero', asc3: 'stage at Ascension 3', rescues: 'hidden rescue', lairs: 'hidden lair' };
 const PLURAL = { boss: 'bosses', synergy: 'synergies', ruby: 'rubies', 'hidden place': 'hidden places', hero: 'heroes', 'win on Hard': 'wins on Hard',
   'win on Nightmare': 'wins on Nightmare', 'stage at Ascension 3': 'stages at Ascension 3' };
 const many = (u, n) => (n === 1 ? u : PLURAL[u] || u + 's');
