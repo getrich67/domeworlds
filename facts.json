@@ -163,6 +163,42 @@
       "kind": "special"
     },
     {
+      "id": "LP",
+      "name": "The Dark Side",
+      "world": "moon",
+      "kind": "secret"
+    },
+    {
+      "id": "EP",
+      "name": "The Tomb Under the Sand",
+      "world": "earth",
+      "kind": "secret"
+    },
+    {
+      "id": "MP",
+      "name": "The Buried Hive",
+      "world": "mars",
+      "kind": "secret"
+    },
+    {
+      "id": "VP",
+      "name": "The Smothering Fog",
+      "world": "venus",
+      "kind": "secret"
+    },
+    {
+      "id": "BP",
+      "name": "The Grave of Maldek",
+      "world": "maldek",
+      "kind": "secret"
+    },
+    {
+      "id": "OP",
+      "name": "The Cold Hold",
+      "world": "orion",
+      "kind": "secret"
+    },
+    {
       "id": "ER",
       "name": "The Lost Expedition",
       "world": "earth",
@@ -473,6 +509,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-02T19:13:45.533Z",
-  "version": "69bf18d526"
+  "updated": "2026-12-03T00:07:37.769Z",
+  "version": "60edc2e930"
 }
