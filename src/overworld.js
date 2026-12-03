@@ -640,6 +640,84 @@ function wormholeMaterial(len) {
   });
 }
 
+// A far dome's door, where a road of light comes in through its glass: each dome its own kind (iron
+// with spikes for the war-forges, a crystal collar, a golden hexagon, a wreath of vines, a shell ring
+// with bubbles). Facing +z, about 5 across; pulse: the parts that breathe.
+function farDoor(kind, col) {
+  const g = new THREE.Group(), pulse = [];
+  const lit = (k) => new THREE.MeshBasicMaterial({ color: glow(col, k) });
+  if (kind === 'iron') {
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2a1e22, roughness: 0.4, metalness: 0.75, emissive: 0x100608 });
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.4, 10, 48), iron));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.1, 6, 48), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.8) })));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, long = i % 2 === 0, d = 3.0 + (long ? 1.1 : 0.65);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, long ? 2.2 : 1.3, 5), new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(0xff3a1a).multiplyScalar(long ? 0.4 : 0.2) }));
+      sp.position.set(Math.cos(a) * d, Math.sin(a) * d, 0);
+      sp.rotation.z = a - Math.PI / 2;
+      g.add(sp);
+    }
+  } else if (kind === 'crystal') {
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.1, 6, 48), lit(2.8)));
+    const cm = new THREE.MeshStandardMaterial({ color: 0xc9b2ff, roughness: 0.15, metalness: 0.1, emissive: new THREE.Color(col).multiplyScalar(0.7), transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU, L = 1.2 + (i % 3) * 0.6;
+      const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), cm);
+      s.scale.set(0.6, L * 1.6, 0.6);
+      s.position.set(Math.cos(a) * (2.7 + L * 0.5), Math.sin(a) * (2.7 + L * 0.5), 0.1);
+      s.rotation.z = a - Math.PI / 2;
+      g.add(s);
+    }
+  } else if (kind === 'hex') {
+    const hex = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.28, 4, 6), new THREE.MeshStandardMaterial({ color: 0x6a4a10, roughness: 0.3, metalness: 0.9, emissive: 0x3a2400 }));
+    hex.rotation.z = Math.PI / 6;
+    g.add(hex);
+    const inner = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.08, 4, 6), lit(2.8));
+    inner.rotation.z = Math.PI / 6;
+    g.add(inner);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      const c = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.1, 4, 6), lit(2.2));
+      c.position.set(Math.cos(a) * 3.9, Math.sin(a) * 3.9, 0);
+      c.rotation.z = Math.PI / 6;
+      g.add(c);
+      pulse.push(c);
+    }
+  } else if (kind === 'vine') {
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.26, 8, 48), new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.9, emissive: 0x0a1a06 })));
+    g.add(new THREE.Mesh(new THREE.TorusKnotGeometry(2.6, 0.08, 160, 6, 1, 9), new THREE.MeshStandardMaterial({ color: 0x2e7a3a, roughness: 0.7, emissive: 0x0c3a14 })));
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x4ad06a, roughness: 0.6, emissive: 0x1a5a24, side: THREE.DoubleSide });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU;
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), leaf);
+      lf.scale.set(1, 0.4, 0.12);
+      lf.position.set(Math.cos(a) * 3.2, Math.sin(a) * 3.2, 0.1);
+      lf.rotation.z = a + 0.6;
+      g.add(lf);
+      if (i % 3 === 0) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lit(2.6));
+        s.position.set(Math.cos(a + 0.17) * 3.7, Math.sin(a + 0.17) * 3.7, 0.15);
+        g.add(s);
+        pulse.push(s);
+      }
+    }
+  } else {
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.32, 10, 48), new THREE.MeshStandardMaterial({ color: 0xd8eef8, roughness: 0.35, metalness: 0.2, emissive: 0x18384a })));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.08, 6, 48), lit(2.6)));
+    const bm = new THREE.MeshStandardMaterial({ color: 0xbfeaff, roughness: 0.1, metalness: 0.3, emissive: 0x2a6a8a, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU, s = 0.18 + (i % 4) * 0.08, d = 3.2 + (i % 2) * 0.4;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), bm);
+      b.position.set(Math.cos(a) * d, Math.sin(a) * d, 0.15);
+      g.add(b);
+    }
+    const rip = new THREE.Mesh(new THREE.TorusGeometry(3.9, 0.05, 6, 64), lit(1.8));
+    g.add(rip);
+    pulse.push(rip);
+  }
+  return { g, pulse };
+}
+
 // the lower half of a globe: darker glass, warmed from inside by Sol
 function underGlass(col, solPos, solR) {
   return new THREE.ShaderMaterial({
@@ -1346,26 +1424,40 @@ export class Overworld {
   // to a red dome beyond ours, and the invasion fleets come through it.
   buildUniverse() {
     const sc = this.scene;
+    // (uHoles: up to three doors cut in the glass where a road of light passes through, each a world
+    // point and a radius; w 0 for none. The glass glows round each.)
     const domeShader = (col) => new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-      uniforms: { uC: { value: new THREE.Color(col) }, uTime: { value: 0 } },
-      vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `uniform vec3 uC; uniform float uTime; varying vec3 vN; varying vec3 vV;
-        void main(){ float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.2); gl_FragColor = vec4(uC * (0.8 + f * 1.6), f * 0.55 + 0.03); }`,
+      uniforms: { uC: { value: new THREE.Color(col) }, uTime: { value: 0 }, uHoles: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform vec3 uC; uniform float uTime; uniform vec4 uHoles[3]; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+        void main(){
+          float rim = 0.0;
+          for (int i = 0; i < 3; i++) {
+            if (uHoles[i].w <= 0.0) continue;
+            float d = distance(vW, uHoles[i].xyz);
+            if (d < uHoles[i].w) discard;
+            rim += exp(-pow((d - uHoles[i].w) * 2.5, 2.0));
+          }
+          float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.2);
+          gl_FragColor = vec4(uC * (0.8 + f * 1.6 + rim * 2.0), f * 0.55 + 0.03 + rim * 0.5);
+        }`,
     });
     // outward direction of Nibiru: the rift dome sits beyond it
     const nib = this.island('nibiru');
     const nd = new THREE.Vector3(nib.base.x, 0, nib.base.z).normalize();
     const domes = [
-      { pos: nd.clone().multiplyScalar(190).setY(18), r: 34, col: 0xff3a2a, rift: true,
+      // (door: the door each dome has where a road of light comes in through its glass, its own kind;
+      // the user chose a door of each dome's own over one iron port for all and rings of light)
+      { pos: nd.clone().multiplyScalar(190).setY(18), r: 34, col: 0xff3a2a, rift: true, door: 'iron',
         name: 'The Crimson Reach', sub: 'Beyond the rift, where the invasion fleets gather.', teaser: 'War-forges · a burning sky · the fleet that hunts Earth' },
-      { pos: new THREE.Vector3(-210, 28, 60), r: 40, col: 0x9a6aff,
+      { pos: new THREE.Vector3(-210, 28, 60), r: 40, col: 0x9a6aff, door: 'crystal',
         name: 'The Violet Deep', sub: 'A drowned dome of dreaming giants.', teaser: 'Sunken temples · living crystal · the Dreamers' },
-      { pos: new THREE.Vector3(170, 40, 150), r: 28, col: 0xffc44d,
+      { pos: new THREE.Vector3(170, 40, 150), r: 28, col: 0xffc44d, door: 'hex',
         name: 'The Golden Hive', sub: 'A dome of a thousand towers.', teaser: 'Sky-cities · light engines · the great archive' },
-      { pos: new THREE.Vector3(-90, 55, 230), r: 30, col: 0x5affb0,
+      { pos: new THREE.Vector3(-90, 55, 230), r: 30, col: 0x5affb0, door: 'vine',
         name: 'The Verdant Halo', sub: 'Gardens grown by an elder race.', teaser: 'Giant forests · seed-ships · the Gardeners' },
-      { pos: new THREE.Vector3(240, 22, -60), r: 46, col: 0x7fd6ff,
+      { pos: new THREE.Vector3(240, 22, -60), r: 46, col: 0x7fd6ff, door: 'shell',
         name: 'The Azure Expanse', sub: 'The largest dome. Almost all ocean.', teaser: 'Endless seas · floating arks · the Wardens of water' },
     ];
     this.outer = [];
@@ -1465,7 +1557,20 @@ export class Overworld {
       }
       return curve;
     };
-    for (let i = 1; i < domes.length; i++) link(domes[i].pos.clone().setY(domes[i].pos.y + 8), domes[(i % (domes.length - 1)) + 1].pos.clone().setY(domes[(i % (domes.length - 1)) + 1].pos.y + 8), domes[i].col, 0.5, 0.5, 0);
+    // each dome's roads end on a ring of light at its heart, one each side of it, so its two doors
+    // stand apart in the glass (both roads to the Verdant Halo came in from one side, side by side)
+    const nb = domes.length - 1, next = (i) => (i % nb) + 1, prev = (i) => ((i + nb - 2) % nb) + 1;
+    const flat = (a, b) => b.pos.clone().sub(a.pos).setY(0).normalize();
+    const heart = (d, toward, away) => {
+      const D = domes[d], off = flat(D, domes[toward]).sub(flat(D, domes[away]));
+      if (off.lengthSq() < 1e-6) off.copy(flat(D, domes[toward]));
+      return D.pos.clone().setY(D.pos.y + D.r * 0.31).addScaledVector(off.normalize(), 6);
+    };
+    const roads = [];
+    for (let i = 1; i < domes.length; i++) {
+      const j = next(i);
+      roads.push({ curve: link(heart(i, j, prev(i)), heart(j, i, next(j)), domes[i].col, 0.5, 0.5, 0), ends: [i, j] });
+    }
     // the rift: Nibiru's gate to the red dome, a wormhole. It leaves through the gate's portal, rises
     // beside Nibiru and arcs over it (the red dome lies right behind Nibiru, seen from its gate: a
     // straight rift ran through the world), then on to the torn mouth
@@ -1607,10 +1712,13 @@ export class Overworld {
       }
       this.universeObjs.push(wg);
     }
-    // the rift plunges straight into the face of the torn mouth; a short bridge of light joins it to its dome
+    // the rift plunges straight into the face of the torn mouth; a short bridge of light joins it to its
+    // dome, in through its own door in the glass to the ring at its heart (it used to stop at the rim)
     const tEnd = this.rift.getPoint(1).sub(this.rift.getPoint(0.94)).normalize();
     mouth.lookAt(mouthPos.clone().sub(tEnd));
-    link(mouthPos.clone(), C.D.pos.clone().addScaledVector(C.toHome, C.D.r * 0.98).setY(C.D.pos.y + 1), 0xff5a2a, 0.3, 0.8, 0);
+    const toMouth = mouthPos.clone().sub(C.D.pos).setY(0).normalize();
+    roads.push({ curve: link(mouthPos.clone(), C.D.pos.clone().setY(C.D.pos.y + C.D.r * 0.31).addScaledVector(toMouth, 6), 0xff5a2a, 0.3, 0.8, 0), ends: [0] });
+    this.buildFarDoors(roads);
     // lights travelling along the rift: the incoming fleet
     this.riftLights = [];
     const lm = new THREE.MeshBasicMaterial({ color: glow(0xffb070, 3), fog: false });
@@ -1631,6 +1739,52 @@ export class Overworld {
     // comets
     this.comets = [];
     this.cometT = 3;
+  }
+
+  // Where each road of light goes in through a far dome's glass: a door of that dome's own kind, the
+  // glass cut open inside it; and at each dome's heart the ring of light its roads end on
+  buildFarDoors(roads) {
+    this.farDoors = { spin: [], pulse: [] };
+    const outside = (D, p) => {
+      const l = p.clone().sub(D.pos);
+      return l.y < 0 ? 1 : (l.x * l.x + l.z * l.z) / D.r ** 2 + (l.y * l.y) / (0.62 * D.r) ** 2 - 1;
+    };
+    const used = this.outer.map(() => 0), z = new THREE.Vector3(0, 0, 1);
+    for (const R of roads) {
+      for (const di of R.ends) {
+        const O = this.outer[di], D = O.D;
+        let prev = outside(D, R.curve.getPoint(0)), hit = null;
+        for (let k = 1; k <= 2000 && !hit; k++) {
+          const p = R.curve.getPoint(k / 2000), s = outside(D, p);
+          if (prev < 0 !== s < 0) hit = p;
+          prev = s;
+        }
+        if (!hit || used[di] >= 3) continue;
+        const l = hit.clone().sub(D.pos), N = new THREE.Vector3(l.x / D.r ** 2, l.y / (0.62 * D.r) ** 2, l.z / D.r ** 2).normalize();
+        const door = farDoor(D.door, D.col);
+        door.g.scale.setScalar(1.35);
+        door.g.position.copy(hit).addScaledVector(N, 0.1);
+        door.g.quaternion.setFromUnitVectors(z, N);
+        this.scene.add(door.g);
+        this.universeObjs.push(door.g);
+        this.farDoors.pulse.push(...door.pulse);
+        O.mat.uniforms.uHoles.value[used[di]++].set(hit.x, hit.y, hit.z, 2.9);
+      }
+    }
+    for (const O of this.outer) {
+      const hub = new THREE.Group();
+      hub.position.copy(O.D.pos).setY(O.D.pos.y + O.D.r * 0.31); // (half way up the dome, over its middle world)
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(6, 0.12, 6, 96), new THREE.MeshBasicMaterial({ color: glow(O.D.col, 2.4) }));
+      ring.rotation.x = Math.PI / 2;
+      hub.add(ring);
+      hub.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), new THREE.MeshBasicMaterial({ color: glow(O.D.col, 2.2) })));
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(O.D.col, 1.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      halo.scale.setScalar(7);
+      hub.add(halo);
+      this.scene.add(hub);
+      this.universeObjs.push(hub);
+      this.farDoors.spin.push(hub);
+    }
   }
 
   updateUniverse(dt, t) {
@@ -1664,6 +1818,12 @@ export class Overworld {
         R.m.lookAt(this.rift.getPointAt(Math.min(1, R.k + 0.002), v));
         R.m.scale.setScalar(Math.max(0.01, Math.min(1, R.k * 25, (1 - R.k) * 25)));
       }
+    }
+    // the far domes' doors breathe, the rings at their hearts turn
+    if (this.farDoors) {
+      for (const h of this.farDoors.spin) h.rotation.y = t * 0.3;
+      const s = 1 + 0.12 * Math.sin(t * 3);
+      for (const p of this.farDoors.pulse) p.scale.setScalar(s);
     }
     // Nibiru's door: riding with Nibiru, its stream flowing in, its lights running down to the well
     if (this.nibDoor) {
