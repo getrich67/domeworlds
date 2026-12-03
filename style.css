@@ -1764,3 +1764,9 @@ details.about > :last-child { margin-bottom: 10px; }
 /* the cloud (save & account) turns gold while signed in */
 #ui #owSave.on { border-color: rgba(255, 210, 122, 0.8); box-shadow: 0 0 10px rgba(255, 196, 90, 0.45), inset 0 0 8px rgba(255, 196, 90, 0.18); }
 #ui #owSave.on .cl { filter: sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.1) drop-shadow(0 0 4px rgba(255, 196, 80, 0.75)); }
+
+/* gems on a cyan (primary) button: the cyan crystal and the blue ruby vanished into it (the Ark's
+   prices); there they turn dark, the ruby deep red, each with a faint light edge */
+#ui .btn.primary .ic-cry { color: #04203a; text-shadow: 0 0 3px rgba(255, 255, 255, 0.7); }
+#ui .btn.primary .ic-rub { color: #a80f2a; text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
+#ui .btn.primary .t-blue { color: #0b2a8a; text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
