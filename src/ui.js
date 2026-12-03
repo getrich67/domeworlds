@@ -803,6 +803,16 @@ export class UI {
     el.classList.add('on');
   }
 
+  // the move hint steps aside for a choice or the pause menu; back in play it comes again
+  // (mission.js watchStill shows it once more if the player has still not moved)
+  stillHintAside() {
+    const m = this.app.mission;
+    if (m && m.stillHint) {
+      m.stillHint = false;
+      this.moveHint(false);
+    }
+  }
+
   banner(title, sub = '', dur = 2, big = false) {
     $('bTitle').textContent = title;
     $('bSub').textContent = sub;
@@ -977,6 +987,7 @@ export class UI {
   // ------------------------------------------------------------ level up
   showLevelUp(choices, h, m) {
     this.banishMode = false;
+    this.stillHintAside();
     const draw = (list) => {
       const wrap = $('cards');
       wrap.innerHTML = '';
@@ -1349,6 +1360,7 @@ export class UI {
   // ------------------------------------------------------------ pause
   showPause(v) {
     if (v) {
+      this.stillHintAside();
       this.settingsMode(false);
       this.refreshPause();
     }
