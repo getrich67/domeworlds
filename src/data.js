@@ -2674,6 +2674,7 @@ export const QUESTS = [
 export const NEWS = [
   { n: 22, day: '2026-12-04', items: [
     { icon: '✦', text: '<b>Make your light-ship your own.</b> In the Hangar on its bridge, choose its paint, its wings and the trail it leaves: six paints, five wings, six trails. Some are bought with rubies; others are earned on the road, from your stars, the shadow roads inside the stars, the bosses you break and the endings you see.' },
+    { icon: '✈', text: '<b>The Asteroid Run.</b> From the Star chart on your bridge, fly your ship through an asteroid field: steer through twenty-four rings of light for crystals and bursts of speed, and miss the rocks, or your shields go. Finish for a time to beat, and rubies the first time through.' },
   ] },
   { n: 21, day: '2026-12-04', items: [
     { icon: '✦', text: '<b>Go aboard your light-ship.</b> Tap the little ship on the map to walk onto its bridge. Its five stations hold everything in one place: the Hangar for your heroes, the Engine room for the Ark, the Star chart for the great map and your goals, the Captain’s log with the road so far, and the Trophy shelf with an orb for every boss you have broken.' },

@@ -1688,7 +1688,7 @@ export class UI {
   // the Enter / Leave the dome button and the hint under it
   domeButton(inside, world, heart) {
     const awayNow = this.app.overworld && this.app.overworld.atDome !== null && this.app.overworld.atDome !== undefined;
-    $('owOut').classList.toggle('hidden', !(inside || world || heart) || awayNow || world === 'the Sun' || world === 'the ship');
+    $('owOut').classList.toggle('hidden', !(inside || world || heart) || awayNow || world === 'the Sun' || world === 'the ship' || world === 'the run');
     if (heart) {
       $('owMap2d').classList.add('hidden');
       $('camCtl').classList.add('hidden');

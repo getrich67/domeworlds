@@ -1824,3 +1824,18 @@ details.about > :last-child { margin-bottom: 10px; }
 .shipchip.on small { color: #6fe7ff; }
 .shipchip.locked { opacity: 0.62; }
 .shipchip.locked small { color: #ffc46b; }
+/* the Asteroid Run's HUD (flight.js) */
+#flightHud { position: fixed; inset: 0; z-index: 40; pointer-events: none; color: #eaf4ff; font-family: inherit; }
+#flightHud .fh-top { position: absolute; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 14px; padding: 6px 14px; border-radius: 12px; background: rgba(4, 10, 26, 0.6); border: 1px solid rgba(159, 232, 255, 0.25); font-weight: 800; font-size: 15px; letter-spacing: 0.05em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#flightHud #fhShield { color: #9fe8ff; letter-spacing: 0.15em; }
+#flightHud .fh-bar { position: absolute; top: calc(104px + env(safe-area-inset-top)); left: 50%; width: min(60vw, 320px); transform: translateX(-50%); height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#flightHud .fh-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6fe7ff, #ffd27a); }
+#flightHud .fh-big { position: absolute; top: 38%; left: 0; right: 0; text-align: center; font-size: 64px; font-weight: 900; letter-spacing: 0.06em; text-shadow: 0 0 24px rgba(111, 231, 255, 0.8); }
+#flightHud .fh-end { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(360px, 90vw); padding: 20px 18px 16px; border-radius: 18px; text-align: center; background: rgba(6, 10, 26, 0.88); border: 1px solid rgba(159, 232, 255, 0.3); pointer-events: auto; }
+#flightHud .fh-end.hidden { display: none; }
+#flightHud .fh-end > b { display: block; font-size: 22px; letter-spacing: 0.12em; color: #ffd27a; margin-bottom: 8px; }
+#flightHud .fh-end p { margin: 4px 0; font-size: 14px; color: #cfdcf0; }
+#flightHud .fh-end em { font-style: normal; font-weight: 800; color: #fff; }
+#flightHud .fh-end .fh-best { color: #7dffb2; }
+#flightHud .fh-btns { display: flex; gap: 8px; margin-top: 14px; }
+#flightHud .fh-btns .btn { flex: 1; }

@@ -25,7 +25,7 @@ const $ = (id) => document.getElementById(id);
 const STATIONS = [
   { id: 'hangar', name: 'Hangar', icon: '✦', sub: 'Your heroes and your ship', col: 0x6fe7ff, a: -1.0 },
   { id: 'engine', name: 'Engine room', icon: '◈', sub: 'The Ark: lasting power', col: 0xffb86b, a: -0.5 },
-  { id: 'chart', name: 'Star chart', icon: '✧', sub: 'The great map and your goals', col: 0xb48cff, a: 0 },
+  { id: 'chart', name: 'Star chart', icon: '✧', sub: 'The Asteroid Run, the great map, your goals', col: 0xb48cff, a: 0 },
   { id: 'log', name: 'Captain’s log', icon: '✎', sub: 'The story so far', col: 0xfff2c8, a: 0.5 },
   { id: 'trophy', name: 'Trophy shelf', icon: '☠', sub: 'Every boss you have broken', col: 0xff9a5a, a: 1.0 },
 ];
@@ -340,7 +340,7 @@ export class Bridge {
     }
     if (id === 'chart') {
       return this.sheet('✧ Star chart', 'Every world of the dome, and the way on from here.',
-        '', `<button class="btn primary big" id="brMap">✧ The great map</button><button class="btn ghost" id="brGoals">Goals and today’s quests</button>${ui.openCouncil ? '<button class="btn ghost" id="brCouncil">⚖ The Galactic Council</button>' : ''}`,
+        '', `<button class="btn primary big" id="brRun">✈ The Asteroid Run${S.flight && S.flight.best ? ` · best ${S.flight.best} s` : ''}</button><button class="btn ghost" id="brMap">✧ The great map</button><button class="btn ghost" id="brGoals">Goals and today’s quests</button>${ui.openCouncil ? '<button class="btn ghost" id="brCouncil">⚖ The Galactic Council</button>' : ''}`,
         () => {
           $('brMap').onclick = () => {
             ui.closeSheet();
@@ -348,6 +348,10 @@ export class Bridge {
             if (this.ow.flyOut) this.ow.flyOut();
           };
           $('brGoals').onclick = () => ui.openGoals();
+          $('brRun').onclick = () => {
+            ui.closeSheet();
+            this.ow.enterFlight();
+          };
           if ($('brCouncil')) $('brCouncil').onclick = () => ui.openCouncil();
         });
     }

@@ -27,6 +27,7 @@ const fresh = () => ({
   align: {}, // Inside the Star: the road chosen in each star's last trial ({ a: 'light' or 'shadow', at })
   endings: {}, // the Heart of Sol: the endings seen ({ light | shadow | balance: when first seen })
   shipLook: {}, shipOwned: [], // the light-ship's look ({ paint, wing, trail }), and the looks bought ('paint:dawn')
+  flight: { best: 0, runs: 0, done: false }, // the Asteroid Run: the best time (s), runs flown, finished once
   fallen: {}, // stages lost in a row ({ id: 1 to 3 }): the next try is stronger; a win clears it
   // daily quests: the day they were given, the three (id, progress, done; a hero or world when the
   // quest names one), the all-three bonus paid, the day of the last swap, the day they were seen
@@ -165,6 +166,8 @@ export function sanitize(d) {
   f.shipLook = {};
   if (d.shipLook && typeof d.shipLook === 'object') for (const k of ['paint', 'wing', 'trail']) if (SHIP[k][d.shipLook[k]]) f.shipLook[k] = d.shipLook[k];
   f.shipOwned = Array.isArray(d.shipOwned) ? [...new Set(d.shipOwned.filter((x) => typeof x === 'string' && SHIP[x.split(':')[0]] && SHIP[x.split(':')[0]][x.split(':')[1]]))] : [];
+  const fl = d.flight && typeof d.flight === 'object' ? d.flight : {};
+  f.flight = { best: Math.max(0, Math.min(999, +fl.best || 0)), runs: int(fl.runs, 0, 1e6), done: !!fl.done };
   f.endings = {};
   if (d.endings && typeof d.endings === 'object' && !Array.isArray(d.endings)) {
     for (const [k, at] of Object.entries(d.endings)) if (ENDINGS[k]) f.endings[k] = int(at, 1, 1e15);
@@ -325,6 +328,9 @@ export function merge(a, b) {
   // the light-ship: every look bought on either device; the look chosen here
   out.shipOwned = [...new Set([...(a.shipOwned || []), ...(b.shipOwned || [])])];
   out.shipLook = { ...(b.shipLook || {}), ...(a.shipLook || {}) };
+  // the Asteroid Run: the better best time, the runs added up as the larger count, finished on either
+  const fa = a.flight || {}, fb = b.flight || {};
+  out.flight = { best: fa.best && fb.best ? Math.min(fa.best, fb.best) : fa.best || fb.best || 0, runs: Math.max(fa.runs || 0, fb.runs || 0), done: !!(fa.done || fb.done) };
   // the endings seen: on either device, the first time each was seen
   out.endings = { ...(a.endings || {}) };
   for (const [k, at] of Object.entries(b.endings || {})) out.endings[k] = Math.min(out.endings[k] || at, at);
@@ -355,7 +361,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight'];
 
 function checksum(s) {
   let h = 2166136261;

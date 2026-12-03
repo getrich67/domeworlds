@@ -4718,8 +4718,38 @@ export class Overworld {
     });
   }
 
+  // the Asteroid Run (flight.js), from the Star chart on the bridge: it takes the bridge's place, and
+  // its way out goes back aboard
+  async enterFlight() {
+    if (!this.bridgeView || this.flightView) return;
+    const { FlightRun } = await import('./flight.js');
+    if (!this.bridgeView || this.disposed) return;
+    this.heart.leave();
+    this.bridgeView = false;
+    this.flightView = true;
+    this.heart = new FlightRun(this);
+    this.heart.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.app.ui.domeButton(false, 'the run', true);
+    this.heart.enter();
+    this.app.ui.warp();
+  }
+
+  leaveFlight() {
+    if (!this.flightView) return;
+    this.flightView = false;
+    this.heart.dispose();
+    this.heart = this._bridge;
+    this.bridgeView = true;
+    this.heart.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.app.ui.domeButton(false, 'the ship', true);
+    this.heart.enter();
+    this.app.ui.warp();
+    this.app.sfx.play('whoosh');
+  }
+
   exitHeart() {
     if (!this.inHeart) return;
+    if (this.flightView) return this.leaveFlight(); // (out of the run: back on the bridge)
     this.inHeart = false;
     if (this.bridgeView) {
       // off the ship: the bridge is kept, the map comes back as it was
@@ -5395,7 +5425,8 @@ export class Overworld {
     this.gate = null;
     this.disposed = true;
     clearTimeout(this._bridgeWarm);
-    if (this.heart && this.heart !== this._bridge) this.heart.dispose();
+    if (this.flightView && this.heart) this.heart.dispose(); // (a run in flight: its HUD goes too)
+    else if (this.heart && this.heart !== this._bridge) this.heart.dispose();
     this.heart = null;
     if (this._bridge) this._bridge.dispose();
     this._bridge = null;
