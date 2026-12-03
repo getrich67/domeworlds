@@ -52,7 +52,7 @@ export async function writeFacts(root = ROOT, version = null) {
     worlds: WORLDS.filter((w) => !w.under).map((w) => ({ id: w.id, name: READS[w.id] || w.name, open: !!w.open, layer: (COSMOS[w.id] || {}).d || null })),
     layers: Object.fromEntries(Object.entries(DENSITY).map(([d, L]) => [d, { name: L.name, tag: L.tag }])),
     stages: Object.values(MISSIONS).map((m) => ({ id: m.id, name: m.name, world: m.world, kind: kind(m) })),
-    heroes: Object.values(HEROES).map((h) => ({ id: h.id, name: h.name, title: h.title, lineage: h.lineage || null, legendary: h.tier === 'legend' })),
+    heroes: Object.values(HEROES).map((h) => ({ id: h.id, name: h.name, title: h.title, lineage: h.lineage || null, tier: h.tier || 'common', legendary: h.tier === 'legend' || h.tier === 'mythic' })),
     weapons: Object.keys(WEAPONS).length,
     domes: OUTER.map((o) => o.dome.replace(/^The /, 'the ')),
     // (the Star line names every world whose star is open, from the data, so it never goes stale)

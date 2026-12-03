@@ -1770,3 +1770,11 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui .btn.primary .ic-cry { color: #04203a; text-shadow: 0 0 3px rgba(255, 255, 255, 0.7); }
 #ui .btn.primary .ic-rub { color: #a80f2a; text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
 #ui .btn.primary .t-blue { color: #0b2a8a; text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
+
+/* hero rarity: epic (the heroes of the worlds) in violet; legendary and mythic (the endgame's) keep the
+   gold; mythic's label shines white-gold */
+.hcard.epic { border-color: color-mix(in srgb, #b48cff 55%, transparent); }
+.hcard.epic.sel { border-color: #c9a8ff; }
+.epic .legtag { color: #c9a8ff; text-shadow: 0 0 6px rgba(180, 140, 255, 0.6); }
+.srow.epic { border-color: color-mix(in srgb, #b48cff 40%, transparent); }
+.mythic .legtag { color: #fff6dc; text-shadow: 0 0 6px rgba(255, 230, 170, 0.9), 0 0 12px rgba(255, 200, 120, 0.6); }

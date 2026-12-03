@@ -14,6 +14,9 @@ import { fmtNum, fmtInt, fmtTime, clamp } from './util.js';
 const $ = (id) => document.getElementById(id);
 // a star's world as its name reads: "the Star of Mars", but "the Star of the Moon"
 const starOfName = (w) => (w.id === 'moon' ? 'the Moon' : w.name);
+// a hero's rarity: its class on the cards and its label (data.js HEROES tier). Epic: the heroes of the
+// worlds; legendary and mythic: the heroes of the endgame, truly stronger
+const tierOf = (h) => ({ epic: ['epic', 'EPIC'], legend: ['legend', 'LEGENDARY'], mythic: ['legend mythic', 'MYTHIC'] })[h.tier] || ['', ''];
 
 // the results emblem: a gilded medallion (an engraved rim of fine ticks, a glass orb, a crisp
 // eight-pointed star), gold on a win, rose on a fall
@@ -1414,7 +1417,7 @@ export class UI {
     if (this.heroGrid) return `<div class="label hlabel">Hero <button class="hchange" id="heroDone">Done ▴</button></div><div class="heroes">${this.heroCardsHTML()}</div>`;
     const more = Object.keys(HEROES).length - 1, m = masteryOf(S, h.id);
     return `<div class="label">Hero</div>
-      <div class="heropick ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${(cos || h).color}"><i></i>
+      <div class="heropick ${tierOf(h)[0]}" style="--c:${(cos || h).color}"><i></i>
         <span><b>${h.name} <em class="mlv" title="Mastery ${m.lv}${m.need ? `: ${m.into} of ${m.need} experience to the next level` : ', the highest'}">Lv ${m.lv}</em></b><small>${cos ? '✦ ' + cos.name : h.trait ? '✦ ' + h.trait.name : h.title}</small><span class="mbar"><span style="width:${m.need ? Math.round((m.into / m.need) * 100) : 100}%"></span></span></span>
         <button class="btn ghost hchange" id="heroChange" title="${more} other heroes">Change ›</button></div>`;
   }
@@ -1443,10 +1446,10 @@ export class UI {
     const S = this.app.save;
     return Object.values(HEROES).map((h) => {
       const have = S.heroes.includes(h.id);
-      const leg = h.tier === 'legend';
+      const [tcls, tlab] = tierOf(h), leg = !!tlab;
       // (a locked hero opens its preview: its gameplay, and a free trial run a day)
-      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${leg ? 'legend' : ''}" data-h="${h.id}" style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" title="${h.name}, ${h.title}: a ${h.lineage}${h.trait ? `. ${h.trait.name}: ${h.trait.text}` : ''}">
-        ${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<i></i><b>${h.name}${have ? ` <em class="mlv">Lv ${masteryOf(S, h.id).lv}</em>` : ''}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span>${have ? '' : `<span class="hctry">${this.app.trialReady(h.id) ? '▶ Try free' : '▶ Preview'}</span>`}</button>`;
+      return `<button class="hcard ${have ? '' : 'locked'} ${S.hero === h.id ? 'sel' : ''} ${tcls}" data-h="${h.id}" style="--c:${(COSTUMES[S.costume[h.id]] || h).color}" title="${h.name}, ${h.title}: a ${h.lineage}${h.trait ? `. ${h.trait.name}: ${h.trait.text}` : ''}">
+        ${tlab ? `<em class="legtag">${tlab}</em>` : ''}<i></i><b>${h.name}${have ? ` <em class="mlv">Lv ${masteryOf(S, h.id).lv}</em>` : ''}</b><small>${have ? (COSTUMES[S.costume[h.id]] ? '✦ ' + COSTUMES[S.costume[h.id]].name : leg && h.trait ? '✦ ' + h.trait.name : h.title) : '🔒 ' + h.unlock.text + (h.price ? ` · or ♦${h.price}` : '')}</small><span class="lin">${h.lineage}</span>${have ? '' : `<span class="hctry">${this.app.trialReady(h.id) ? '▶ Try free' : '▶ Preview'}</span>`}</button>`;
     }).join('');
   }
 
@@ -2478,7 +2481,7 @@ export class UI {
   openHeroPreview(id, then) {
     const app = this.app, S = app.save, H = HEROES[id];
     if (!H) return;
-    const have = S.heroes.includes(id), leg = H.tier === 'legend', u = H.unlock || {};
+    const have = S.heroes.includes(id), tlab = tierOf(H)[1], leg = !!tlab, u = H.unlock || {};
     const g = u.goal ? GOALS.find((x) => x.id === u.goal) : null;
     let prog = 0, progText = esc(u.text || '');
     if (u.mission) {
@@ -2501,7 +2504,7 @@ export class UI {
     const buyBtn = have || !H.price ? '' : `<button class="btn ${can ? 'primary' : 'ghost'}" id="hpBuy" ${can ? '' : 'disabled'}>${can ? `Unlock now · ♦${H.price}` : `♦${H.price} to unlock · you have ♦${fmtNum(S.rubies)}`}</button>`;
     $('heroPBody').innerHTML = `
       <button class="icon-btn x" id="hpClose" aria-label="Close">✕</button>
-      <div class="hphead" style="--c:${H.color}">${leg ? '<em class="legtag">LEGENDARY</em>' : ''}<h3>${esc(H.name)}</h3><small>${esc(H.title)} · ${esc(H.lineage)}</small></div>
+      <div class="hphead ${tierOf(H)[0]}" style="--c:${H.color}">${tlab ? `<em class="legtag">${tlab}</em>` : ''}<h3>${esc(H.name)}</h3><small>${esc(H.title)} · ${esc(H.lineage)}</small></div>
       <div class="hpclip" id="hpClip" style="--c:${H.color}"><video id="hpVideo" src="media/heroes/${id}.mp4?v=${CLIP_V}" poster="media/heroes/${id}.jpg?v=${CLIP_V}" muted autoplay loop playsinline preload="auto"></video></div>
       <p class="hpdesc">${esc(H.desc)}</p>
       <div class="hpstats">${bar('Health', H.hp, maxHp, H.hp)}${bar('Speed', H.speed, maxSp, H.speed.toFixed(1))}</div>
@@ -2552,7 +2555,7 @@ export class UI {
     const app = this.app, S = app.save;
     const heroes = Object.values(HEROES).filter((h) => h.price).map((h) => {
       const have = S.heroes.includes(h.id), can = S.rubies >= h.price;
-      return `<div class="srow ${h.tier === 'legend' ? 'legend' : ''}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${h.tier === 'legend' ? ' <em class="legtag">LEGENDARY</em>' : ''}</b><small>${h.title} · ${h.lineage}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
+      return `<div class="srow ${tierOf(h)[0]}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${tierOf(h)[1] ? ` <em class="legtag">${tierOf(h)[1]}</em>` : ''}</b><small>${h.title} · ${h.lineage}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
         <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
     }).join('');
     const costumes = Object.entries(COSTUMES).map(([id, c]) => {
