@@ -34,6 +34,8 @@ const THEMES = {
   orion: { core: 'gate', sigil: 6, aura: 0x5c8cff, edge: 0xe6ecff, base: 0x2a3270, metal: 0.6, stone: 0x6a72a0, stone2: 0x4a5280 },
   // Saturn: a ringed world crowned with its Hexagon, over the Hexagon held in the rings, in the
   // Council's warm gold (amber, so a won stage's gold still stands out)
+  // Nibiru: the Wanderer's iron crown, over its long wandering orbit round a far sun, in ember
+  nibiru: { core: 'crown', sigil: 8, aura: 0xff7a3a, edge: 0xffd0b0, base: 0x3a1610, metal: 0.6, stone: 0x5a2a20, stone2: 0x3a1a14 },
   saturn: { core: 'ringed', sigil: 7, aura: 0xffb84d, edge: 0xfff2d0, base: 0x6a4a22, metal: 0.7, stone: 0xb89a6a, stone2: 0x8a7048 },
 };
 export function relicTheme(id, col) {
@@ -186,6 +188,15 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 7.5) {
+      // the wandering orbit: a long ellipse round a small far sun at one end, the wanderer on it
+      vec2 q = vec2((p.x - 0.28) / 0.66, p.y / 0.3);
+      L += ring(length(q), 1.0, w * 2.2);
+      L += ring(length(p - vec2(-0.32, 0.0)), 0.07, w) + ring(length(p - vec2(-0.32, 0.0)), 0.13, w * 0.6) * 0.6;
+      float wa = uTime * 0.15;
+      vec2 wp = vec2(0.28 + cos(wa) * 0.66, sin(wa) * 0.3);
+      L += ring(length(p - wp), 0.05, w) * 1.2;
+      L += ring(r, 0.8, w * 0.7) * 0.6;
     } else if (uKind > 6.5) {
       // the Hexagon: Saturn's six-sided storm, two hexagons turning against each other, held in its
       // rings (flattened circles round it)
@@ -408,6 +419,19 @@ export function makeRelic(theme, x, z, floorAt) {
     }
     core.add(gate);
     spin.push([gate, 0.3]);
+  } else if (T.core === 'crown') {
+    // the Wanderer's iron crown: a band of iron, a ring of spikes, an ember at its heart
+    const cr = new THREE.Group();
+    cr.add(new THREE.Mesh(withEdges(new THREE.CylinderGeometry(1.6, 1.8, 0.7, 9, 1, true), false), relicMat));
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU, long = i % 2 === 0;
+      const s = new THREE.Mesh(withEdges(new THREE.ConeGeometry(0.28, long ? 1.6 : 1.0, 4)), relicMat);
+      s.position.set(Math.cos(a) * 1.65, 0.35 + (long ? 0.8 : 0.5), Math.sin(a) * 1.65);
+      cr.add(s);
+    }
+    cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
+    core.add(cr);
+    spin.push([cr, 0.3]);
   } else if (T.core === 'ringed') {
     // a ringed world, its rings tilted, the Hexagon crowning its pole
     const sat = new THREE.Group();

@@ -10,6 +10,7 @@ import { decorCloudcity, cloudcityGround } from './venus.js';
 import { decorShardbelt, shardGround } from './maldek.js';
 import { decorDocks, docksGround } from './orion.js';
 import { decorHexstorm, decorTitan, decorRingcourt, hexGround, titanGround, ringGround } from './saturn.js';
+import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, throneGround } from './nibiru.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -140,6 +141,12 @@ function groundRow(decor, y, data) {
         v = titanGround(n, m, x, y, S);
       } else if (decor === 'ringcourt') {
         v = ringGround(n, m, x, y, S);
+      } else if (decor === 'redwastes') {
+        v = wastesGround(n, m, x, y, S);
+      } else if (decor === 'riftgate') {
+        v = riftGround(n, m, x, y, S);
+      } else if (decor === 'throne') {
+        v = throneGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -2477,6 +2484,9 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'hexstorm') animated.push(decorHexstorm(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'titan') animated.push(decorTitan(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'ringcourt') animated.push(decorRingcourt(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'redwastes') animated.push(decorRedwastes(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'riftgate') animated.push(decorRiftgate(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'throne') animated.push(decorThrone(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

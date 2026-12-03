@@ -470,6 +470,10 @@ export const ENEMIES = {
   // the hero stands; on Titan the Coalition's hidden fleet drinks from fuel cradles (fixed: break them)
   reaver: { name: 'Wanderer Reaver', hp: 22, speed: 2.95, dmg: 6, xp: 3, r: 0.5, scale: 1.05, cry: 0.13 },
   cradle: { name: 'Fuel Cradle', hp: 600, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
+  // Nibiru: the Lords' thralls, hulks of rusted iron with an ember in the chest (slow, very tough);
+  // the Rift Gate's keystones hold the rift to the Crimson Reach open (fixed: break them)
+  thrall: { name: 'Wanderer Thrall', hp: 60, speed: 1.6, dmg: 10, xp: 6, r: 0.75, scale: 1.1, cry: 0.3 },
+  keystone: { name: 'Rift Keystone', hp: 680, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   // Inside the Star: the shadows that hunt the lost souls of a world's memory, and the anchors its
   // shadow drives into the floor of the star (the star's own rule sets their health)
   wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
@@ -503,6 +507,7 @@ export const BOSSES = {
   broker: { name: 'THE BROKER', hp: 2350, flying: true, y: 3.0, r: 2.4, sub: 'The Orion Syndicate\'s hand on Venus. Everything has a price' },
   engine: { name: 'THE MOURNING ENGINE', hp: 2450, flying: false, y: 0, r: 2.6, sub: 'The war machine that broke Maldek. It never stopped' },
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
+  wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
 };
 
@@ -624,6 +629,26 @@ export const THEMES = {
     ground: [0xa8a49a, 0xd8d2c4], accent: 0xffd27a,
     hemi: [0xf0f2ff, 0x1a1c2c, 1.05], sun: [0xfff4e0, 1.4], decor: 'ringcourt', pad: 45,
     meteor: ['RING-ICE', 'Ice from the rings is falling: dodge the red circles'],
+  },
+  // Nibiru: no sun, only the Ember moon; deserts of iron dust, the black iron of the Rift Gate cracked
+  // with red, the iron court of the Wanderer's Throne
+  redwastes: {
+    sky: 0x14060a, fog: 0x3a1410, fogNear: 28, fogFar: 96,
+    ground: [0x3e2a24, 0x5e4032], accent: 0xff7a3a,
+    hemi: [0xffb090, 0x1a0806, 0.85], sun: [0xff9a70, 1.05], decor: 'redwastes', pad: 45,
+    meteor: ['IRON RAIN', 'Iron is falling from the dark: dodge the red circles'],
+  },
+  riftgate: {
+    sky: 0x10040a, fog: 0x2a0c10, fogNear: 30, fogFar: 100,
+    ground: [0x2a1a1a, 0x4a2a24], accent: 0xff3a2a,
+    hemi: [0xff9a8a, 0x140608, 0.85], sun: [0xff8a70, 1.0], decor: 'riftgate', pad: 45,
+    meteor: ['RIFT-FIRE', 'The rift is spitting fire: dodge the red circles'],
+  },
+  throne: {
+    sky: 0x0e0408, fog: 0x2a1010, fogNear: 32, fogFar: 110,
+    ground: [0x3a2420, 0x5a3a2e], accent: 0xff8c6a,
+    hemi: [0xffa890, 0x140806, 0.9], sun: [0xffa080, 1.1], decor: 'throne', pad: 45,
+    meteor: ['EMBER FALL', 'Embers are falling from the braziers: dodge the red circles'],
   },
 };
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
@@ -1831,6 +1856,87 @@ export const MISSIONS = {
   },
   // ---- Orion's suns: the three of the Belt, one trial for the three (opened once Orion is free; any of
   // them opens it: lumAll)
+  // ---- Nibiru: the wandering world, the end of the road (World VIII). It answered the Coalition's
+  // call: the Wanderer Lords hold its Red Wastes, its Rift Gate to the Crimson Reach and their Throne
+  N1: {
+    id: 'N1', world: 'nibiru', num: 1, tier: 14, name: 'The Red Wastes', theme: 'redwastes', hpMul: 2.1, requires: 'S3',
+    brief: 'When the Council voted against the Coalition, Nibiru answered. Land on the wandering world, where no sun shines: only its Ember moon, red over deserts of iron dust. The Wanderer Lords\' thralls are waiting. Hold the waste.',
+    obj: { type: 'survive', time: 150, boss: 'mothership', bossName: 'A WANDERER DREADNOUGHT', bossHp: 1.05, bossScale: 1.0,
+      bossSub: 'Nibiru\'s own warship, black iron and ember. Bring it down' },
+    goal: 'Survive 2:30 in the Red Wastes, then bring down the dreadnought',
+    elites: ['thrall', 'reaver'],
+    waves: [
+      { t: 0, rate: 0.98, mix: { reaver: 0.22, thrall: 0.08, scaleling: 0.45, swarmer: 0.25 } },
+      { t: 20, rate: 1.35, mix: { reaver: 0.22, thrall: 0.1, scaleling: 0.32, drone: 0.14, spitter: 0.1, swarmer: 0.12 } },
+      { t: 50, rate: 1.67, mix: { reaver: 0.22, thrall: 0.12, scaleling: 0.26, drone: 0.14, spitter: 0.12, exploder: 0.14 } },
+      { t: 85, rate: 1.95, mix: { reaver: 0.22, thrall: 0.14, scaleling: 0.24, drone: 0.12, spitter: 0.12, brute: 0.06, guard: 0.1 } },
+      { t: 120, rate: 2.14, mix: { reaver: 0.22, thrall: 0.16, scaleling: 0.22, drone: 0.12, spitter: 0.12, brute: 0.06, guard: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 26, type: 'ring', enemy: 'scaleling', count: 18 },
+      { t: 40, type: 'runner' },
+      { t: 52, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'thrall', count: 4 },
+      { t: 90, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'reaver', count: 14 },
+      { t: 118, type: 'meteors' },
+    ],
+  },
+  N2: {
+    id: 'N2', world: 'nibiru', num: 2, tier: 15, name: 'The Rift Gate', theme: 'riftgate', hpMul: 2.15, requires: 'N1',
+    brief: 'At Nibiru\'s Rift Gate, three keystones of black iron hold open the rift to the Crimson Reach: the road every invasion fleet has taken to our dome. Break the keystones and the rift closes for good. Reavers and thralls pour through while it stands open.',
+    obj: { type: 'vents', kind: 'keystone', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'herald', bossName: 'THE HERALD RETURNS', bossHp: 0.6, bossScale: 0.85 },
+    goal: 'Break the three keystones, then drive off the Herald',
+    start: [0, 26], elites: ['thrall', 'reaver'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { reaver: 0.3, thrall: 0.08, scaleling: 0.4, swarmer: 0.22 } },
+      { t: 25, rate: 1.5, mix: { reaver: 0.3, thrall: 0.1, scaleling: 0.26, drone: 0.12, spitter: 0.12, swarmer: 0.1 } },
+      { t: 60, rate: 1.9, mix: { reaver: 0.28, thrall: 0.12, scaleling: 0.22, drone: 0.12, spitter: 0.12, exploder: 0.08, guard: 0.06 } },
+      { t: 100, rate: 2.25, mix: { reaver: 0.28, thrall: 0.14, scaleling: 0.2, drone: 0.12, spitter: 0.12, exploder: 0.08, guard: 0.06 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'reaver', count: 7 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'scaleling', count: 20 },
+      { t: 130, type: 'meteors' },
+      { t: 150, type: 'pack', enemy: 'thrall', count: 4 },
+    ],
+  },
+  N3: {
+    id: 'N3', world: 'nibiru', num: 3, tier: 16, name: 'The Wanderer\'s Throne', theme: 'throne', hpMul: 2.2, requires: 'N1',
+    brief: 'In his iron court under the Ember moon, the Wanderer King waits on his throne: the lord of Nibiru, who sent every fleet that ever came through the rift. Hold his court against his thralls, then break the King, and the wandering world is free.',
+    obj: { type: 'boss', at: 55, boss: 'wanderking', arrive: 'THE WANDERER KING RISES IN', label: 'The Wanderer King' }, goal: 'Hold the court, then break the Wanderer King',
+    mini: { at: 24, kind: 'warlord' }, elites: ['thrall', 'reaver'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { reaver: 0.3, thrall: 0.1, scaleling: 0.45, swarmer: 0.15 } },
+      { t: 24, rate: 2.0, mix: { reaver: 0.28, thrall: 0.12, scaleling: 0.3, spitter: 0.1, exploder: 0.08, guard: 0.12 } },
+      { t: 55, rate: 1.2, mix: { reaver: 0.3, thrall: 0.1, scaleling: 0.6 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'scaleling', count: 20 },
+      { t: 36, type: 'pack', enemy: 'thrall', count: 4 },
+      { t: 44, type: 'runner' },
+      { t: 75, type: 'gemrain' },
+    ],
+  },
+  // ---- Nibiru's Ember moon (opened once the King has fallen): its light walks the waste
+  NEM: {
+    id: 'NEM', world: 'nibiru', num: 2, tier: 14, trial: 'moon', lum: ['moon', 0], twist: 'ember', name: 'The Ember Moon', theme: 'redwastes', hpMul: 1.95, requires: 'N3',
+    brief: 'Nibiru has no sun: only its Ember moon, and its light walks the waste in one slow pool of red. Foes caught in it burn, and in it your blows strike harder. Fight in the light, and move with it.',
+    obj: { type: 'survive', time: 140, boss: 'mothership', bossName: 'THE LAST DREADNOUGHT', bossHp: 0.8, bossScale: 0.95 }, goal: 'Survive 2:20 in the Ember moon\'s light, then bring down the last dreadnought',
+    shard: '+6% power in every battle', gift: { dmg: 0.06 }, elites: ['thrall', 'reaver'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { reaver: 0.25, thrall: 0.08, scaleling: 0.42, swarmer: 0.25 } },
+      { t: 45, rate: 1.47, mix: { reaver: 0.25, thrall: 0.1, scaleling: 0.35, swarmer: 0.2, splitter: 0.1 } },
+      { t: 95, rate: 1.85, mix: { reaver: 0.25, thrall: 0.12, scaleling: 0.3, swarmer: 0.15, splitter: 0.1, brute: 0.08 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
   // ---- Inside the Star (Saturn): the Council's own star, the light its rings keep for every world. Its
   // beam climbs through the Hexagon's storms while ice from the rings falls across it; its memory is
   // the day the Coalition first broke the peace of the rings and chained the envoys; at its heart waits
@@ -1937,7 +2043,12 @@ export const WORLDS = [
   },
   // (lower and further in than it was: at [-7, 9.5, -24.5] its shell and its seal stood out through
   // the dome's glass)
-  { id: 'nibiru', name: 'Nibiru', color: 0x6a1e1e, land: 0xa8452f, pos: [-6.04, 7.0, -21.15], seed: -33.2, r: 3.8, lore: 'The wandering world. The end of the road.' },
+  {
+    id: 'nibiru', name: 'Nibiru', tag: 'World VIII · The End of the Road', color: 0x6a1e1e, land: 0xa8452f, pos: [-6.04, 7.0, -21.15], seed: -33.2, r: 3.8,
+    opensAfter: 'S3', missions: ['N1', 'N2', 'N3'], trials: ['NEM'], sites: { N1: [-0.9, 0.6], N2: [0.9, -0.7], N3: [0.05, 0.05] },
+    lore: 'The wandering world. The end of the road.',
+    teaser: 'The Red Wastes · the Rift Gate · the Wanderer King',
+  },
   // the hollow realm: five peoples live in the lower half of the globe, around Sol
   { id: 'crystal', under: true, name: 'Crystal Spires', color: 0x3a8aa8, land: 0x9ff0ff, pos: [16, -8, 0], r: 2.4,
     lore: 'Cities grown from living crystal, lit by Sol.', teaser: 'Singing towers · light-forges · the Crystal Folk' },
@@ -2422,13 +2533,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'saturn';
+const NEWEST = 'nibiru';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -2480,6 +2591,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 19, day: '2026-12-03', items: [
+    { icon: '☾', go: 'world:nibiru', text: '<b>World VIII: Nibiru, the end of the road.</b> When the Council voted against the Coalition, the wandering world answered. Hold the Red Wastes under its Ember moon, break the keystones of the Rift Gate and shut the road every invasion took, then face the Wanderer King on his throne. New foe: the Wanderer Thrall. New boss: the Wanderer King.' },
+    { icon: '☾', go: 'world:nibiru', text: '<b>The Ember Moon.</b> Nibiru has no sun: only its Ember moon, whose light walks the waste in one slow pool. Foes in it burn, and in it your blows strike harder.' },
+  ] },
   { n: 18, day: '2026-12-03', items: [
     { icon: '♄', go: 'world:saturn', text: '<b>World VII: Saturn, the Ring-Court.</b> The Council of Saturn is called to vote on the dome’s war, and the Dark Coalition means to win it by force. Ride out the Hexagon storm at Saturn’s pole, strand the Coalition’s fleet on Titan, and keep the Speaker’s Stone standing through the vote: every seat your stars have won makes the count quicker. New foe: the Wanderer Reavers of Nibiru. New boss: the Wanderer Herald.' },
     { icon: '✦', go: 'world:saturn', text: '<b>The Star of Saturn.</b> Win Saturn’s vote and every stage, and its star opens: run up the beam through the Hexagon’s storms and the falling ring-ice, free the envoys the Coalition chained in its memory, and face the peace it broke. Its gift is new: more experience in every battle.' },

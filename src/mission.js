@@ -7,6 +7,7 @@ import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
+import * as Nibiru from './nibiru.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
 import { makeTwist } from './marssky.js';
@@ -42,6 +43,7 @@ const foeMakers = (world) => ({
   shade: () => Maldek.shadeGeo(), binder: () => Maldek.binderGeo(),
   hunter: () => Orion.hunterGeo(), hound: () => Orion.houndGeo(), anchor: () => Orion.anchorGeo(),
   reaver: () => Saturn.reaverGeo(), cradle: () => Saturn.cradleGeo(),
+  thrall: () => Nibiru.thrallGeo(), keystone: () => Nibiru.keystoneGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
   cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
   vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
@@ -95,6 +97,7 @@ const MIRROR_EVERY = 8, MIRROR_R = 4.5, MIRROR_MUL = 3, MIRROR_MIN = 30, ECLIPSE
 const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
+  keystone: { calls: ['reaver', 'thrall', 'reaver'], col: 0xff3a2a, spark: 0xffb070, burst: 0xff5a2a, ring: 0xff7a3a, y: 5.7, verb: 'BREAK THE KEYSTONES', did: 'Broke', thing: 'keystones', one: 'A KEYSTONE FALLS', next: 'The rift holds on its next keystone', all: 'The rift is closing. Its Herald comes back for you…' },
   cradle: { calls: ['reaver', 'scaleling', 'scaleling'], col: 0xff9a3a, spark: 0xffd0a0, burst: 0xff9a3a, ring: 0xffb070, y: 4.4, verb: 'BREAK THE CRADLES', did: 'Broke', thing: 'fuel cradles', one: 'A CRADLE BURNS', next: 'The fleet guards its next cradle', all: 'The fleet is stranded. Its admiral comes for you…' },
   anchor: { calls: ['hound', 'hound', 'hunter'], col: 0x5c8cff, spark: 0xdfe8ff, burst: 0x8fb0ff, ring: 0xdfe8ff, y: 4.4, verb: 'BREAK THE ANCHORS', did: 'Broke', thing: 'gate anchors', one: 'A GATE SHUTS', next: 'The next gate opens: break its anchor', all: 'The gates are shut. The Magister sends word…' },
 };
@@ -602,7 +605,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -3621,7 +3624,7 @@ export class Mission {
   }
 
   buildBossModel(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {
@@ -3708,7 +3711,7 @@ export class Mission {
       return;
     }
     B.active = true;
-    if (B.kind === 'warlord') return this.updateWarlord(B, dt);
+    if (B.kind === 'warlord' || B.kind === 'wanderking') return this.updateWarlord(B, dt); // (the Wanderer King fights as the warlord does)
     if (B.kind === 'abductor') return this.updateAbductor(B, dt);
     if (B.kind === 'praetor') return this.updatePraetor(B, dt);
     if (B.kind === 'sentinel') return this.updateSentinel(B, dt);
