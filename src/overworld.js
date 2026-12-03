@@ -635,7 +635,9 @@ function wormholeMaterial(len) {
         float band = smoothstep(0.0, 0.08, st) * (1.0 - smoothstep(0.08, 0.55, st));
         float rim = pow(vF, 2.2);
         vec3 c = mix(vec3(1.0, 0.18, 0.08), vec3(1.0, 0.62, 0.25), band);
-        gl_FragColor = vec4(c * (0.6 + band * 1.6 + rim), 0.05 + band * 0.4 + rim * 0.45);
+        // (about half as bright as it was: seen along its length its layers added up to a white glare
+        // that hid Saturn and Orion)
+        gl_FragColor = vec4(c * (0.5 + band * 1.2 + rim * 0.6), 0.04 + band * 0.3 + rim * 0.3);
       }`,
   });
 }
@@ -1606,7 +1608,7 @@ export class Overworld {
       const wg = new THREE.Group();
       wg.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.8, 22, false), this.wormMat));
       // a white-hot thread down its middle, flickering
-      this.wormCore = new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.06, 6, false), new THREE.MeshBasicMaterial({ color: glow(0xffe0c0, 2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      this.wormCore = new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.06, 6, false), new THREE.MeshBasicMaterial({ color: glow(0xffe0c0, 1.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       wg.add(this.wormCore);
       // the funnel: the tube flares wide over Nibiru's portal
       const fun = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.9, 2.4, 28, 1, true), this.wormMat);
@@ -5033,11 +5035,33 @@ export class Overworld {
       sv.project(this.camera);
       const vis = !hidden && sv.z < 1 && Math.abs(sv.x) < 1.1 && Math.abs(sv.y) < 1.1;
       this.sunTag.style.display = vis ? 'block' : 'none';
-      if (vis) this.sunTag.style.transform = `translate(${(sv.x * 0.5 + 0.5) * this.vw}px, ${(-sv.y * 0.5 + 0.5) * this.vh}px) translate(18px, -50%)`;
+      this._sunAt = vis ? [(sv.x * 0.5 + 0.5) * this.vw, (-sv.y * 0.5 + 0.5) * this.vh] : null;
+      if (vis) this.sunTag.style.transform = `translate(${this._sunAt[0]}px, ${this._sunAt[1]}px) translate(18px, -50%)`;
       this.sunTag.classList.toggle('ghost', !!this.sel && (this.sel === 'earth' || !!this.island(this.sel).w.onEarth));
     }
     // compact labels (name only) when the whole globe is small on screen
     this.labels.classList.toggle('far', this.dist > 110);
+    // where each label lies on screen, so the small tags beside Earth (the Moon's, the Sun's) step
+    // aside when they would sit on another label: seen from afar, Earth, Moon and Sun piled into one
+    // unreadable heap. (A label's size is measured once, and again when its text or size changes.)
+    // (measured again when its text or its look changes, and once a second: a label measured in its
+    // compact form, or before the font arrived, kept a size far too small)
+    const now = performance.now();
+    const size = (el) => {
+      const key = this.labels.className + '|' + el.className + '|' + el.textContent;
+      if (!el._sz || el._sz.key !== key || now - el._sz.at > 1000) {
+        const w = el.offsetWidth, h = el.offsetHeight;
+        if (!w) return { w: 0, h: 0 };
+        el._sz = { key, at: now, w, h };
+      }
+      return el._sz;
+    };
+    const rectOf = (el, x, y, mode) => {
+      const s = size(el);
+      return mode === 'side' ? [x + 18, y - s.h / 2, x + 18 + s.w, y + s.h / 2] : mode === 'below' ? [x - s.w / 2, y + 14, x + s.w / 2, y + 14 + s.h] : [x - s.w / 2, y - s.h, x + s.w / 2, y];
+    };
+    const hits = (r, q) => r[0] < q[2] - 4 && q[0] < r[2] - 4 && r[1] < q[3] - 2 && q[1] < r[3] - 2;
+    const taken = [], sides = [];
     for (const isl of this.islands) {
       if (this.seaBlocks(isl.g.position) || (this.sel && isl.w.id === this.sel)) {
         isl.label.style.display = 'none';
@@ -5058,7 +5082,20 @@ export class Overworld {
         isl.label.classList.toggle('ghost', ghost);
         isl.label.classList.toggle('sel', isl.w.id === this.sel);
         isl.label.classList.toggle('below', below);
+        if (side) sides.push([isl.label, x, y]);
+        else taken.push(rectOf(isl.label, x, y, below ? 'below' : 'top'));
       }
+    }
+    // the Moon's tag, then the Sun's: shown only where nothing else is
+    if (this._sunAt && this.sunTag.style.display !== 'none') sides.push([this.sunTag, this._sunAt[0], this._sunAt[1]]);
+    for (const [el, x, y] of sides) {
+      const r = rectOf(el, x, y, 'side');
+      // (a tag that stepped aside comes back only with room to spare, so it does not flicker as the
+      // Moon circles Earth)
+      const m = el._aside ? 8 : 0, rm = [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
+      el._aside = taken.some((q) => hits(rm, q));
+      if (el._aside) el.style.display = 'none';
+      else taken.push(r);
     }
   }
 

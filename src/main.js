@@ -230,6 +230,16 @@ class App {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
+    // the glow pass draws the scene into a buffer of its own, which the canvas' antialias never
+    // reached: every edge and thin line (shells, grids, roads, the dome rim) stair-stepped and broke
+    // into dashes. On a computer that buffer now smooths them itself (2x on a sharp screen, where the
+    // steps are finer); phones stay as they were, as the canvas does
+    const samples = this.isMobile ? 0 : dpr > 1.5 ? 2 : 4;
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (rt.samples === samples) continue;
+      rt.samples = samples;
+      rt.dispose();
+    }
     this.composer.setSize(w, h);
     const bk = this.isMobile ? 0.35 : 0.5;
     this.bloom.resolution.set(w * bk, h * bk);
