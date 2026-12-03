@@ -329,8 +329,9 @@ body.portal #owHome, body.portal #owSave, body.portal #owBoards, body.portal .bt
 .atwists span { padding: 3px 8px; border-radius: 999px; background: rgba(196, 160, 255, 0.1); border: 1px solid rgba(196, 160, 255, 0.25); font-size: 11px; color: #e8d9ff; }
 .atwists span i { font-style: normal; margin-right: 4px; color: #c4a0ff; }
 .atwists small { flex-basis: 100%; color: #9fb3d8; font-size: 9.5px; line-height: 1.35; }
-/* crystals and rubies in a line of text, in their own colours (as on the counters at the top) */
-.ic-cry, .ic-rub { font-weight: 400; }
+/* crystals and rubies in a line of text, in their own colours (as on the counters at the top; ui.js
+   colourGems finds them in every screen) */
+.ic-cry, .ic-rub, i.deco { font-weight: inherit; font-style: normal; }
 .ic-cry { color: #58e6ff; text-shadow: 0 0 6px rgba(88, 230, 255, 0.55); }
 .ic-rub { color: #ff4d6d; text-shadow: 0 0 6px rgba(255, 77, 109, 0.55); }
 .ascb { font-style: normal; margin-left: 6px; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #1a1030; background: #c4a0ff; vertical-align: middle; }

@@ -211,7 +211,7 @@ export class UI {
           <button class="btn link web" id="pFb">✉ Feedback ↗</button>
           <button class="btn link" id="pAcct">☁ Account &amp; save</button>
           <button class="btn link" id="pCtl">✥ Controls</button>
-          <button class="btn link" id="pGuide">◆ How power works</button>
+          <button class="btn link" id="pGuide"><i class="deco">◆</i> How power works</button>
         </div>
       </div></div>
       <div class="layer modal hidden" id="ark"><div class="panel">
@@ -455,6 +455,44 @@ export class UI {
     this.root.addEventListener('click', (e) => {
       if (e.target.closest('button')) app.sfx.play('click');
     });
+    this.colourGems();
+  }
+
+  // Crystals (◆) and rubies (♦) in any text of the game's screens, in their own colours, as on the
+  // counters at the top: every card, goal, result and note, wherever its text comes from (they showed
+  // in the text's own grey). Text in an option list or a field stays as it is, and a ◆ that is only a
+  // bullet (class deco) is not a crystal.
+  colourGems() {
+    const RX = /[◆♦]/, skip = (p) => !p || p.closest('.ic-cry, .ic-rub, .deco, option, select, textarea, input, svg');
+    const wrap = (t) => {
+      const p = t.parentElement;
+      if (!RX.test(t.nodeValue) || skip(p)) return;
+      const f = document.createDocumentFragment();
+      for (const part of t.nodeValue.split(/([◆♦])/)) {
+        if (!part) continue;
+        if (part === '◆' || part === '♦') {
+          const b = document.createElement('b');
+          b.className = part === '◆' ? 'ic-cry' : 'ic-rub';
+          b.textContent = part;
+          f.appendChild(b);
+        } else f.appendChild(document.createTextNode(part));
+      }
+      p.replaceChild(f, t);
+    };
+    const scan = (n) => {
+      if (n.nodeType === 3) return wrap(n);
+      if (n.nodeType !== 1 || !RX.test(n.textContent)) return;
+      const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), list = [];
+      while (w.nextNode()) list.push(w.currentNode);
+      list.forEach(wrap);
+    };
+    scan(this.root);
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        if (m.type === 'characterData') wrap(m.target);
+        else m.addedNodes.forEach(scan);
+      }
+    }).observe(this.root, { childList: true, subtree: true, characterData: true });
   }
 
   show(id) {
