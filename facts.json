@@ -419,6 +419,30 @@
       "name": "Mirror of Deimos",
       "world": "mars",
       "kind": "trial"
+    },
+    {
+      "id": "SO1",
+      "name": "The Ascent",
+      "world": "orion",
+      "kind": "star"
+    },
+    {
+      "id": "SO2",
+      "name": "The Memory",
+      "world": "orion",
+      "kind": "star"
+    },
+    {
+      "id": "SO3",
+      "name": "The Bargain",
+      "world": "orion",
+      "kind": "star"
+    },
+    {
+      "id": "OSN",
+      "name": "The Belt",
+      "world": "orion",
+      "kind": "trial"
     }
   ],
   "heroes": [
@@ -501,7 +525,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus and the Maldek Belt each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt and Orion each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -509,6 +533,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-03T00:07:37.769Z",
-  "version": "60edc2e930"
+  "updated": "2026-12-03T00:31:52.060Z",
+  "version": "f77969f334"
 }
