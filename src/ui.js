@@ -1408,7 +1408,7 @@ export class UI {
     // its own difficulty, as on any stage (Hard opens on a win, Nightmare on a Hard win)
     const md = app.maxDiff(mid);
     if ((app.selDiff || 0) > md) app.selDiff = md;
-    const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');
+    const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} <b class="ic-cry">◆</b></small>` : ''}</button>`).join('');
     const sheet = $('owSheet');
     $('owHint').classList.add('hidden');
     const place = sun
@@ -1841,10 +1841,10 @@ export class UI {
       const ascHTML = !ao ? '' : `<div class="label">Ascension <small>${aBest ? `best ${aBest} of ${ASC_MAX}` : 'the stage is won: climb higher'}</small></div>
         <div class="apills"><button class="apill ${selA ? '' : 'sel'}" data-a="0">Off</button>${Array.from({ length: ao }, (_, i) => `<button class="apill ${selA === i + 1 ? 'sel' : ''} ${i + 1 <= aBest ? 'won' : ''}" data-a="${i + 1}">${i + 1}</button>`).join('')}${ao < ASC_MAX ? `<span class="apill lock">🔒 ${ao + 1}${ao + 1 < ASC_MAX ? '–' + ASC_MAX : ''}</span>` : ''}</div>
         ${selA ? `<div class="atwists">${ASCENSION.slice(0, selA).map((A) => `<span title="${A.desc}"><i>${A.icon}</i>${A.name}</span>`).join('')}
-          <small>Adds: ${ASCENSION[selA - 1].desc} · plays on Normal · ◆ ×${(1 + 0.2 * selA).toFixed(1)}${aBest < selA ? ` · first win +${ascRuby(selA)} ♦` : ''}</small></div>` : ''}`;
+          <small>Adds: ${ASCENSION[selA - 1].desc} · plays on Normal · <b class="ic-cry">◆</b> ×${(1 + 0.2 * selA).toFixed(1)}${aBest < selA ? ` · first win +${ascRuby(selA)} <b class="ic-rub">♦</b>` : ''}</small></div>` : ''}`;
       const md = app.maxDiff(app.selMission);
       if ((app.selDiff || 0) > md) app.selDiff = md;
-      const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} ◆</small>` : ''}</button>`).join('');
+      const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} <b class="ic-cry">◆</b></small>` : ''}</button>`).join('');
       sheet.innerHTML = `
         <div class="sheet-head"><div><h3>${w.name}</h3>${this.layerHTML(w)}<p class="wlore">${w.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
         <div class="aboutTop">${this.rulerHTML(w)}${this.factHTML(w)}</div>
