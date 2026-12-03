@@ -141,7 +141,7 @@ export class Mission {
     // A newcomer's first battles (fewer than three runs played): on the iPhone, a player who never
     // touched the screen saw the move hint for three seconds and died 36 s in, and one who moved waited
     // 29 s for a first level-up. So until the first move a hint stays up and hits land softer; and the
-    // first level comes sooner (a lower first need, light gathered from further off).
+    // first level comes sooner (a lower first need, light gathered from twice as far until level 4).
     this.newcomer = (app.save.runs || 0) < 3 && !this.def.mode && !opts.trialHero;
     this.movedOnce = false;
     this.stillT = 0;
@@ -953,7 +953,7 @@ export class Mission {
       maxHp: this.base.maxHp + 20 * (p.vital || 0),
       speed: this.base.speed * (1 + 0.08 * (p.swift || 0)),
       dmg: this.base.dmg * (1 + 0.12 * (p.might || 0)),
-      pickR: this.base.pickR * (1 + 0.35 * (p.magnet || 0)) * (this.newcomer ? 1.5 : 1),
+      pickR: this.base.pickR * (1 + 0.35 * (p.magnet || 0)),
       cd: 1 - 0.08 * (p.focus || 0),
       crit: this.base.crit ?? 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
@@ -5190,7 +5190,9 @@ export class Mission {
   }
 
   updatePickups(dt) {
-    const P = this.player, R = this.stats.pickR;
+    // (a newcomer gathers light from twice as far until level 4: on the iPhone the light of kills
+    // lay out of reach, and the first level-up waited 30 s)
+    const P = this.player, R = this.stats.pickR * (this.newcomer && this.level < 4 ? 2 : 1);
     for (const p of this.pickups) {
       if (p.done) continue;
       p.t += dt;
