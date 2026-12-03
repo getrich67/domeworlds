@@ -96,6 +96,17 @@ export const HEROES = {
     unlock: { mission: 'S3', text: 'Win the Council’s vote' },
     price: 400,
   },
+  // the mythic hero of the endgame: he comes only to one who has walked every star, and is truly
+  // stronger (three weapons from the start, +15% power and health, healed by every level-up). Not for
+  // sale
+  aurel: {
+    id: 'aurel', name: 'Aurel', title: 'The Source-Born', lineage: 'First light of the Source', color: '#fff2c8',
+    desc: 'The first light the Source ever sent out, older than any dome. He comes only to one who has walked every star and faced every shadow, and he fights with all the light of the worlds at once: when he calls, everything returns to the Source.',
+    hp: 135, speed: 7.5, start: { bolt: 1, halo: 1, chakram: 1 },
+    tier: 'mythic', trait: { id: 'alllight', name: 'All Light', text: '+15% power and health, and every level-up heals 15%' },
+    ult: 'source', ultName: 'RETURN TO<br>THE SOURCE', ultLabel: 'Return to the Source',
+    unlock: { goal: 'heroAurel', text: 'Win the Bargain inside all seven stars' },
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -219,6 +230,7 @@ export const GOALS = [
   // new heroes join through goals (or rubies in the Store)
   G('heroSera', 'Tide Call', 'Defeat 5 bosses', 'bosses', 5, { hero: 'sera' }),
   G('heroKael', 'Sun Oath', 'Win 10 stages', 'wins', 10, { hero: 'kael' }),
+  G('heroAurel', 'Every Star Walked', 'Win the Bargain inside all seven stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
   // challenges
   G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),
@@ -2472,6 +2484,7 @@ export const NEWS = [
     { icon: '♄', go: 'world:saturn', text: '<b>World VII: Saturn, the Ring-Court.</b> The Council of Saturn is called to vote on the dome’s war, and the Dark Coalition means to win it by force. Ride out the Hexagon storm at Saturn’s pole, strand the Coalition’s fleet on Titan, and keep the Speaker’s Stone standing through the vote: every seat your stars have won makes the count quicker. New foe: the Wanderer Reavers of Nibiru. New boss: the Wanderer Herald.' },
     { icon: '✦', go: 'world:saturn', text: '<b>The Star of Saturn.</b> Win Saturn’s vote and every stage, and its star opens: run up the beam through the Hexagon’s storms and the falling ring-ice, free the envoys the Coalition chained in its memory, and face the peace it broke. Its gift is new: more experience in every battle.' },
     { icon: '☾', go: 'world:saturn', text: '<b>The Geysers of Enceladus.</b> Under Saturn’s moon of ice lies an ocean, bursting out in geysers. A ring of frost marks the next one: lure the swarm onto it and it flings them away; stand in it yourself and its spray shelters you.' },
+    { icon: '✺', text: '<b>A mythic hero: Aurel, the Source-Born.</b> Win the Bargain inside all seven stars and the first light of the Source comes to you: three weapons from the start, more power and health, healed by every level-up, and Return to the Source, which strikes every foe on screen. He cannot be bought. The heroes of the worlds are now marked EPIC; LEGENDARY and MYTHIC are kept for the endgame.' },
     { icon: '◎', text: '<b>New hero: Tethys, the Envoy.</b> Win the Council’s vote and she joins you. Her Star Chakram throws one ring more and every ring that comes home heals her; her ultimate, the Council’s Verdict, strikes every foe in reach and holds them still.' },
   ] },
   { n: 17, day: '2026-12-03', items: [

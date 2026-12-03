@@ -1877,7 +1877,99 @@ export function makeTethys(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: gown, anim } };
 }
 
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys };
+// Aurel, the Source-Born (mythic): a figure of white light in pale gold armour, a cape of light, eyes
+// of pure white, and a halo set with a gem of every world's colour
+export function makeAurel(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xfff2c8;
+  const C = { light: 0xfffaf0, light2: 0xf0e6d0, gold: P.gold ?? 0xead29a, gold2: 0xc8a860, boot: 0xb89a60 };
+  const M = legendMats(glowCol, P.gglow ?? 0xffffff);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45, emissive: 0x3a3020 });
+  M.matte.emissive = new THREE.Color(0x605848); // (he is light: his body glows of itself)
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+  // a body of light under a breastplate of pale gold, a belt of gold
+  S.matte.push(paint(place(G.cap(0.14, 0.12, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.light2));
+  S.matte.push(paint(place(G.cap(0.17, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.74]), C.light2, C.light, 1.0, 1.4));
+  S.metal.push(paint(place(G.cap(0.15, 0.16, 6, 14), [0, 1.28, 0.03], [0, 0, 0], [1, 1, 0.7]), C.gold2, C.gold, 1.15, 1.45));
+  S.metal.push(paint(place(G.torus(0.17, 0.025, 6, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.gold));
+  // the Source's light at his heart
+  S.light.push(paint(place(G.oct(0.05), [0, 1.32, 0.13], [0, 0, 0], [1, 1.4, 1]), 0xffffff));
+  // great pauldrons of gold, tiered
+  for (const sx of [-1, 1]) for (let i = 0; i < 2; i++) S.metal.push(paint(place(new THREE.SphereGeometry(0.13 - i * 0.03, 16, 8, 0, TAU, 0, Math.PI / 2), [sx * (0.26 + i * 0.03), 1.43 - i * 0.06, 0], [0, 0, -sx * (0.5 + i * 0.2)], [1.15, 0.7, 1]), i ? C.gold2 : C.gold, C.light, 1.3, 1.5));
+  // neck, a head of light, eyes of pure white, a crest of light rising from the brow
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.light));
+  S.matte.push(paint(place(G.sphere(0.15, 20, 14), [0, 1.69, 0], [0, 0, 0], [0.92, 1.05, 1]), C.light));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.022, 8, 6), [sx * 0.055, 1.695, 0.142], [0, 0, 0], [1.5, 0.7, 0.6]), 0xffffff));
+  S.metal.push(paint(place(G.torus(0.155, 0.016, 4, 30), [0, 1.76, 0], [Math.PI / 2 - 0.15, 0, 0]), C.gold));
+  S.light.push(paint(place(G.cone(0.03, 0.22, 4), [0, 1.86, 0.1], [-0.3, 0, 0]), 0xffffff));
+  kit(body, M, S);
+
+  // the cape: long plates of light falling behind, edged in gold
+  const cape = limb(body, 0, 1.46, -0.06);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI + (i - 3) * 0.28;
+      const g = new THREE.PlaneGeometry(0.18, 1.3, 1, 6);
+      g.translate(0, -0.65, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 1.3;
+        p.setX(j, p.getX(j) * (1 + k * 0.5));
+        p.setZ(j, 0.16 + 0.18 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.light, C.light2, -1.3, 0));
+      K.light.push(paint(place(G.box(0.2, 0.016, 0.016), [Math.sin(a) * 0.36, -1.28, Math.cos(a) * 0.36], [0, a, 0]), 0xffffff));
+    }
+    kit(cape, M, K);
+  }
+  // legs in gold greaves
+  const legL = limb(body, -0.1, 0.92, 0), legR = limb(body, 0.1, 0.92, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.068, 0.36), [0, -0.24, 0]), C.light2)],
+      metal: [paint(place(G.cyl(0.074, 0.06, 0.42, 12), [0, -0.65, 0]), C.gold2, C.gold, -0.86, -0.44), paint(place(G.box(0.1, 0.07, 0.22), [0, -0.875, 0.04]), C.boot)],
+      light: [paint(place(G.torus(0.064, 0.008, 4, 18), [0, -0.46, 0.01], [Math.PI / 2, 0, 0]), 0xffffff)],
+    });
+  }
+  // arms of light, gold vambraces, a star of light in each hand
+  const armL = limb(body, -0.27, 1.4, 0), armR = limb(body, 0.27, 1.4, 0);
+  const stars = [];
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.054, 0.24), [0, -0.18, 0]), C.light), paint(place(G.sphere(0.048, 10, 8), [0, -0.57, 0]), C.light)],
+      metal: [paint(place(G.cyl(0.064, 0.054, 0.18, 12), [0, -0.44, 0]), C.gold2, C.gold, -0.53, -0.35)],
+    });
+    const st = limb(A, 0, -0.66, 0.06);
+    kit(st, M, { light: [paint(place(G.oct(0.07), [0, 0, 0], [0, 0, 0], [1, 1.5, 1]), 0xffffff)] });
+    stars.push(st);
+  }
+  // the halo: a ring of white gold set with a gem of every world's colour
+  const WORLD_C = [0x4ff0c8, 0xff5a2e, 0xb8d4ff, 0xff8fa0, 0xb59bff, 0x5c8cff, 0xffb84d];
+  const hs = [place(G.torus(0.27, 0.008, 4, 56), [0, 0, 0])];
+  const halo = new THREE.Mesh(fuse([...hs.map((g) => paint(g, 0xffffff)), ...WORLD_C.map((c, i) => paint(place(G.oct(0.035), [Math.cos((i / 7) * TAU) * 0.27, Math.sin((i / 7) * TAU) * 0.27, 0]), c))]), M.halo);
+  halo.position.set(0, 1.92, -0.2);
+  body.add(halo);
+  const crystal = new THREE.Mesh(place(G.oct(0.12), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.8) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    cape.rotation.x = run * 0.35 + Math.sin(t * 2.2) * 0.04;
+    halo.rotation.z = t * 0.25;
+    for (const [i, s] of stars.entries()) s.rotation.y = t * (i ? -2 : 2);
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: cape, anim } };
+}
+
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, aurel: makeAurel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

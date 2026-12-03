@@ -2,7 +2,7 @@
 // something (a weapon now; heroes, costumes and modes as they arrive). The first ones come
 // almost at once, so a new player unlocks things in their first session; the long ones keep
 // players returning.
-import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES, HEROES, WEAPONS } from './data.js';
+import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES, HEROES, WEAPONS, STAR } from './data.js';
 
 // lifetime tallies kept in the save (sums, and best-in-one-run marks)
 export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 'chests', 'dashes', 'ults', 'arms', 'synergies',
@@ -24,6 +24,7 @@ export function value(g, S) {
     case 'found': return S.found.length;
     case 'solved': return S.solved.length;
     case 'heroes': return S.heroes.length;
+    case 'starsWalked': return Object.keys(S.align || {}).filter((w) => STAR[w]).length; // (the stars whose Bargain is won)
     case 'ascMax': return Math.max(0, ...Object.values(S.asc || {}));
     case 'asc3': return Object.values(S.asc || {}).filter((v) => v >= 3).length;
     default: return L[g.k] || 0;

@@ -205,6 +205,11 @@ export class Mission {
     const P = lastingPower(app.save, heroId);
     this.base = P.base;
     this.mastery = P.mastery;
+    // Aurel's All Light (the mythic hero): +15% power and health in every battle
+    if (this.heroDef.trait && this.heroDef.trait.id === 'alllight') {
+      this.base.maxHp *= 1.15;
+      this.base.dmg *= 1.15;
+    }
     // a stage lost before, in a row: the light returns stronger, +10% health and +8% power for each
     // fall, up to three (main.js counts them; a win ends it)
     this.fallen = (!this.def.mode && !opts.asc && (app.save.fallen || {})[id]) || 0;
@@ -2132,6 +2137,7 @@ export class Mission {
     else if (this.heroDef.ult === 'fleet') this.remnantFleet();
     else if (this.heroDef.ult === 'volley') this.huntersVolley();
     else if (this.heroDef.ult === 'verdict') this.councilVerdict();
+    else if (this.heroDef.ult === 'source') this.returnToSource();
     else if (this.heroDef.ult === 'moonfall') this.moonfall();
     else if (this.heroDef.ult === 'eclipse') this.earthsShadow();
     else this.solarFlash(false);
@@ -2380,6 +2386,26 @@ export class Mission {
     this.app.flash(0.3);
     this.shake = Math.max(this.shake, 0.4);
     this.app.ui.banner('THE COUNCIL’S VERDICT', 'Every foe in reach is held still', 1.3);
+    this.app.sfx.play('flash');
+  }
+
+  // Aurel's ultimate, Return to the Source: the battle floods with white light; every foe on screen is
+  // struck hard (a boss harder), and Aurel cannot be hurt for 3 s
+  returnToSource() {
+    this.src = 'ult';
+    const P = this.player, B = this.boss, R = 26, WHITE = 0xfff6e0;
+    for (const e of this.enemies) {
+      if (e.dead || e.under || dist2(e.x, e.z, P.x, P.z) > R * R) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+      this.hit(e, 120, (dx / d) * 6, (dz / d) * 6);
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (R + B.r) ** 2) this.hitBoss(260);
+    P.invuln = Math.max(P.invuln, 3);
+    for (const [k, d] of [[R, 0.9], [R * 0.66, 0.7], [R * 0.33, 0.5]]) this.rings.spawn(P.x, P.z, k, WHITE, d);
+    this.particles.burst(P.x, 2, P.z, WHITE, 60, 14, 0.2, 0.9, 6);
+    this.app.flash(0.75);
+    this.shake = Math.max(this.shake, 0.55);
+    this.app.ui.banner('RETURN TO THE SOURCE', 'All light comes home · nothing can touch you', 1.5);
     this.app.sfx.play('flash');
   }
 
@@ -5205,6 +5231,8 @@ export class Mission {
       this.pendingLevels++;
       this.kick(0.06);
       this.levelBurst();
+      // (Aurel's All Light: every level-up heals 15%)
+      if (this.trait === 'alllight' && !this.player.dead) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.15);
     }
   }
 
