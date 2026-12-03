@@ -1498,8 +1498,8 @@ export class Mission {
       if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (MIRROR_R + B.r) ** 2) this.hitBoss(back * 0.5);
       this.src = src;
       P.invuln = 0.4;
-      this.rings.spawn(P.x, P.z, MIRROR_R, 0xe8e2ff, 0.4);
-      this.particles.burst(P.x, 1.2, P.z, 0xe8e2ff, 24, 6, 0.12, 0.5, 2);
+      this.rings.spawn(P.x, P.z, MIRROR_R, 0xffe8b0, 0.4);
+      this.particles.burst(P.x, 1.2, P.z, 0xffe8b0, 24, 6, 0.12, 0.5, 2);
       this.app.ui.multikill('MIRRORED', null, 0.8);
       this.app.sfx.play('crit');
       return;
@@ -2492,7 +2492,7 @@ export class Mission {
     if (this.trait === 'mirror') {
       if (!this.mirrorFx) {
         // (soft: a bright ring at her waist washed the close camera out)
-        const mat = new THREE.MeshBasicMaterial({ color: 0xd8d0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const mat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
         this.mirrorFx = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.032, 6, 40), mat);
         this.mirrorFx.rotation.x = Math.PI / 2;
         this.scene.add(this.mirrorFx);
@@ -2501,7 +2501,7 @@ export class Mission {
         this.mirrorT = (this.mirrorT ?? 2) - dt;
         if (this.mirrorT <= 0) {
           this.mirrorUp = true;
-          this.rings.spawn(P.x, P.z, 1.6, 0xe8e2ff, 0.3);
+          this.rings.spawn(P.x, P.z, 1.6, 0xffe8b0, 0.3);
           this.app.sfx.play('zap');
         }
       }

@@ -2520,7 +2520,7 @@ export class UI {
         <span class="minfo"><b>${H.name}</b><small>${what}</small></span><span class="mstars">${done ? '✦' : '›'}</span></button>`;
     }).join('');
     const left = G.hidden - G.found;
-    const more = left ? `<div class="mrow ghostrow"><span class="mnum">?</span><span class="minfo"><b>${left} more under the mist</b><small>Fly low over the map to find ${left === 1 ? 'it' : 'them'}</small></span></div>` : '';
+    const more = left ? `<div class="mrow ghostrow"><span class="mnum">?</span><span class="minfo"><b>${left} more hidden</b><small>Fly low over the map to find ${left === 1 ? 'it' : 'them'}</small></span></div>` : '';
     return `<div class="gridstat"><div class="label">The grid · ${G.pct}% lit</div><div class="gbar"><i style="width:${G.pct}%"></i></div>
       <small>${G.lit.size} of ${G.regions} regions lit · ${Math.round(G.explored * 100)}% explored · ${G.found}/${G.hidden} hidden places found</small></div>
       ${rows || more ? `<div class="label">Discovered</div><div class="missions secret">${rows}${more}</div>` : ''}`;

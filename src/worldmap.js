@@ -86,39 +86,9 @@ const ROUTE_FRAG = `uniform float uTime; uniform float uLit; uniform float uDone
     gl_FragColor = vec4(uC * a, 1.0);
   }`;
 
-// Fog of war: the land you have not explored lies under drifting mist. uFogTex holds the explored
-// cells (white = seen); the mist is soft-edged and always moving.
-const FOG_GLSL = `
-  uniform sampler2D uFogTex; uniform float uFogT;
-  float fogHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float fogNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(fogHash(i), fogHash(i + vec2(1.0, 0.0)), f.x), mix(fogHash(i + vec2(0.0, 1.0)), fogHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float fogAt(vec2 xz){
-    float seen = texture2D(uFogTex, (xz + ${HALF.toFixed(1)}) / ${W.toFixed(1)}).r;
-    float n = fogNoise(xz * 0.012 + vec2(uFogT * 0.05, uFogT * 0.03)) * 0.6 + fogNoise(xz * 0.031 - uFogT * 0.04) * 0.4;
-    return (1.0 - smoothstep(0.2, 0.8, seen + (n - 0.5) * 0.4)) * (1.0 - smoothstep(${(HALF * 0.99).toFixed(1)}, ${(HALF * 1.02).toFixed(1)}, length(xz)));
-  }
-  vec3 fogMix(vec3 c, vec2 xz){
-    float f = fogAt(xz);
-    float n = fogNoise(xz * 0.02 + uFogT * 0.06);
-    float lit = smoothstep(0.015, 0.22, dot(c, vec3(0.3, 0.59, 0.11)));
-    return mix(c, vec3(0.56, 0.62, 0.72) * (0.72 + 0.4 * n) * mix(0.16, 1.0, lit), f * 0.9);
-  }
-`;
-function fogPatch(mat, U) {
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec2 vFogXZ;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      #ifdef USE_INSTANCING
-        vFogXZ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;
-      #else
-        vFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
-      #endif`);
-    sh.fragmentShader = 'varying vec2 vFogXZ;\n' + FOG_GLSL + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = fogMix(outgoingLight, vFogXZ);\n#include <opaque_fragment>');
-  };
-  mat.customProgramCacheKey = () => 'fog';
-  mat.needsUpdate = true;
-}
+// (the map once drew a drifting mist over the land not yet explored: noise worked out for every
+// pixel of the land, the sea and every relic, which weighed on phones and read as a fault. The
+// explored cells are still kept, unseen: flying low over a hidden place is how it is found)
 
 // Earth's sky, shared by the map inside and the small Earth on the globe: the sun and the Moon
 // dance along a figure-eight (the infinity path, A wide) that slowly turns. One loop a minute, one
@@ -502,11 +472,9 @@ export class WorldMap {
       uShore: { value: this.shoreTex },
     };
     mat.onBeforeCompile = (sh) => {
-      const fog = this.fog;
-      Object.assign(sh.uniforms, U, fog ? fog.U : {});
+      Object.assign(sh.uniforms, U);
       sh.vertexShader = 'attribute float aIce; varying float vIce; varying vec3 vTP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vIce = aIce; vTP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'uniform sampler2D uNoise; uniform sampler2D uShore; uniform float uSO; uniform vec3 uSand; uniform vec3 uHigh; uniform vec3 uPeak; uniform vec3 uRock; uniform vec3 uIce; varying float vIce; varying vec3 vTP;\n'
-        + (fog ? FOG_GLSL : '')
         + sh.fragmentShader.replace('#include <color_fragment>', `
           // (the land stops where the outline of the coasts says sea: the sea, cut where it says land,
           // fills the rest; so the shore is the outline's curve on every screen)
@@ -525,9 +493,8 @@ export class WorldMap {
           }
           tc = mix(tc, uIce, vIce * smoothstep(0.2, 0.8, y));
           diffuseColor.rgb *= tc;`);
-      if (fog) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = fogMix(outgoingLight, vTP.xz);\n#include <opaque_fragment>');
     };
-    mat.customProgramCacheKey = () => 'terrain' + (this.fog ? 'F' : '');
+    mat.customProgramCacheKey = () => 'terrain';
   }
 
   maskAt(wx, wz) {
@@ -1406,9 +1373,10 @@ export class WorldMap {
     this.app.canvas.addEventListener('contextmenu', this.onCtx);
   }
 
-  // ---------------------------------------------------------------- fog of war
-  // On the open home worlds the land starts under mist. Flying low clears it (the expedition),
-  // and each open stage clears the land round itself. Explored land is saved as 32×32 cells.
+  // ---------------------------------------------------------------- explored land
+  // On the open home worlds the land flown low over is kept as explored (32×32 cells, saved), and
+  // each open stage counts the land round itself. Nothing is drawn for it: it finds the hidden
+  // places, and the grid counts it.
   buildFog() {
     if (this.O || !this.w.open || !homeWorld(this.id)) return;
     const S = this.app.save, N = 32;
@@ -1418,24 +1386,11 @@ export class WorldMap {
       const v = parseInt(hex[i], 16);
       for (let b = 0; b < 4; b++) bits[i * 4 + b] = (v >> b) & 1;
     }
-    const data = new Uint8Array(N * N * 4);
-    const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-    tex.magFilter = tex.minFilter = THREE.LinearFilter;
-    this.fog = { N, bits, data, tex, U: { uFogTex: { value: tex }, uFogT: { value: 0 } }, dirty: true, saveT: 0 };
+    this.fog = { N, bits, saveT: 0 };
     for (const p of this.pins) {
       const M = MISSIONS[p.mid];
       if (!M.requires || (S.stars[M.requires] || 0) > 0) this.reveal(p.p.x, p.p.z, 75);
     }
-    this.fogTex();
-    this.scene.traverse((o) => {
-      const m = o.material;
-      if (!o.isMesh || !m || !m.isMeshStandardMaterial || m.transparent) return;
-      if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
-      fogPatch(m, this.fog.U);
-    });
-    Object.assign(this.seaMat.uniforms, this.fog.U);
-    this.seaMat.fragmentShader = FOG_GLSL + this.seaMat.fragmentShader.replace('gl_FragColor = vec4(c, 1.0);', 'c = fogMix(c, vP.xz);\n          gl_FragColor = vec4(c, 1.0);');
-    this.seaMat.needsUpdate = true;
     this.buildHidden();
     this.grid = gridStats(this.id, S);
   }
@@ -1545,22 +1500,8 @@ export class WorldMap {
       F.bits[j * N + i] = 1;
       added++;
     }
-    if (added) {
-      F.dirty = true;
-      F.unsaved = true;
-    }
+    if (added) F.unsaved = true;
     return added;
-  }
-
-  fogTex() {
-    const F = this.fog;
-    for (let k = 0; k < F.N * F.N; k++) {
-      const v = F.bits[k] ? 255 : 0;
-      F.data[k * 4] = F.data[k * 4 + 1] = F.data[k * 4 + 2] = v;
-      F.data[k * 4 + 3] = 255;
-    }
-    F.tex.needsUpdate = true;
-    F.dirty = false;
   }
 
   saveFog() {
@@ -1601,17 +1542,15 @@ export class WorldMap {
 
   updateFog(dt, t) {
     const F = this.fog;
-    F.U.uFogT.value = t;
-    // flying low clears the mist under you: the lower, the wider
+    // flying low explores the land under you: the lower, the wider
     if (this.active && !this.launching && !this.heartDive && this.h < 300 && this.reveal(this.focus.x, this.focus.z, 40 + (300 - this.h) * 0.15) && !this.fogHint) {
       this.fogHint = true;
-      this.app.ui.toast('The mist lifts where you fly low. Hidden places wait under it.', 3.5);
+      if (this.hidden.some((s) => !s.found)) this.app.ui.toast('Fly low over the land: hidden places wait to be found.', 3.5);
     }
-    if (F.dirty) this.fogTex();
     const S = this.app.save;
     for (const s of this.hidden) {
       if (!s.found) {
-        // found once the mist over it lifts (the Moon Well also needs the Moon over it)
+        // found once you have flown low over it (the Moon Well also needs the Moon over it)
         if (this.seenAt(s.x, s.z) && (!s.H.night || this.moonOver(s.x, s.z))) {
           s.found = true;
           this.showHidden(s, true);
@@ -1633,9 +1572,11 @@ export class WorldMap {
       if (this.grid && G) for (const name of G.lit) if (!this.grid.lit.has(name)) this.app.ui.toast(`✦ <b>${name}</b> is lit · the grid of ${this.w.name} is ${G.pct}% lit`, 3.5);
       this.grid = G;
     }
+    // (saved now and then, and on leaving the map: a save every second and a half while flying
+    // low wrote the whole save game each time)
     F.saveT -= dt;
     if (F.unsaved && F.saveT <= 0) {
-      F.saveT = 1.5;
+      F.saveT = 8;
       this.saveFog();
     }
   }
@@ -1838,6 +1779,7 @@ export class WorldMap {
       p.moved += 99;
       return;
     }
+    const px = p.x, py = p.y;
     p.x = e.clientX;
     p.y = e.clientY;
     p.moved += Math.abs(dx) + Math.abs(dy);
@@ -1847,9 +1789,25 @@ export class WorldMap {
       this.goal = null;
       return;
     }
-    // pan along the view: right and forward turn with the map
-    const k = this.h * 0.0019, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), fz = dy * k * (this.mode2d ? 1 : 1.3);
-    const mx = -(dx * k * cy + fz * sy), mz = -(-dx * k * sy + fz * cy);
+    // pan: the ground under the finger stays under it, however the view is tilted (the old pan moved
+    // the land half as fast again as the hand, and felt slippery on a phone). A step is capped, so a
+    // finger near the horizon cannot throw the map; off the ground, the plain pan along the view
+    const k = this.h * 0.0019, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    let mx, mz;
+    const A = this.groundAt(px, py, this._pa || (this._pa = new THREE.Vector3())), B = A && this.groundAt(e.clientX, e.clientY, this._pb || (this._pb = new THREE.Vector3()));
+    if (A && B) {
+      mx = A.x - B.x;
+      mz = A.z - B.z;
+      const cap = (Math.abs(dx) + Math.abs(dy)) * k * 3, len = Math.hypot(mx, mz);
+      if (len > cap && len > 0) {
+        mx *= cap / len;
+        mz *= cap / len;
+      }
+    } else {
+      const fz = dy * k * (this.mode2d ? 1 : 1.3);
+      mx = -(dx * k * cy + fz * sy);
+      mz = -(-dx * k * sy + fz * cy);
+    }
     this.focusTarget.x += mx;
     this.focusTarget.z += mz;
     this.focus.x += mx;
@@ -1889,7 +1847,7 @@ export class WorldMap {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
     if (!p || p.turn || p.moved < 8 || performance.now() - (this.lastPanT || 0) > 90) this.glide.set(0, 0);
-    if (p && p.moved < 8 && this.pointers.size === 0) this.tap(e.clientX, e.clientY);
+    if (p && p.moved < 8 && this.pointers.size === 0) this.tap(e.clientX, e.clientY, e.pointerType === 'touch');
   }
 
   wheel(e) {
@@ -1920,7 +1878,7 @@ export class WorldMap {
     if (this.solCore && f < 1 && this.hTarget <= 75 && Math.hypot(this.focus.x, this.focus.z) < 110) this.diveHeart();
   }
 
-  tap(x, y) {
+  tap(x, y, touch = false) {
     if (this.launching) return;
     const rect = this.app.canvas.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
@@ -1966,8 +1924,9 @@ export class WorldMap {
       this.app.sfx.play('rare');
       return;
     }
-    // anywhere else: glide there
-    this.focusTarget.set(hit.x, 0, hit.z);
+    // anywhere else: glide there (with a mouse only: on a phone a light touch to stop the map, or a
+    // tap that just missed a relic, sent it sliding away)
+    if (!touch) this.focusTarget.set(hit.x, 0, hit.z);
   }
 
   resize(w, h) {
@@ -2153,10 +2112,7 @@ export class WorldMap {
       if (vis) {
         L.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
         L.el.classList.toggle('small', !big);
-        if (this.fog && L.kind === 'region') {
-          L.el.classList.toggle('fogged', !this.seenAt(L.p.x, L.p.z));
-          L.el.classList.toggle('lit', !!this.grid && this.grid.lit.has(L.info.name));
-        }
+        if (this.fog && L.kind === 'region') L.el.classList.toggle('lit', !!this.grid && this.grid.lit.has(L.info.name));
       }
     }
   }

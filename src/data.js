@@ -76,7 +76,7 @@ export const HEROES = {
   },
   // the hero of the Moon: freeing the Moon frees her
   selen: {
-    id: 'selen', name: 'Selen', title: 'The Far-Side Keeper', lineage: 'Daughter of the Moon', color: '#c9c0ff',
+    id: 'selen', name: 'Selen', title: 'The Far-Side Keeper', lineage: 'Daughter of the Moon', color: '#ffd77a',
     desc: 'The Moon’s own keeper, who watched from the far side while the Greys built their bases. She bends the Moon’s pull and throws its light; a mirror of moonlight guards her, and at her call Earth’s shadow falls over the battle.',
     // (gravity and bolts: with the frost field the bot won only 13 of 21 Moon runs, short of the
     // boss each time it lost; with bolts, 12 of 12, close to Vesper)
@@ -2304,7 +2304,7 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 16, day: '2026-12-03', items: [
-    { icon: '✚', go: 'world:mars', text: '<b>Hidden rescues on every world.</b> Under the mist of Mars, the Moon, Venus, Maldek and Orion wait captives to save: starseeds sealed in resin, sleepers in Grey stasis tubes, Sentinels in Syndicate cages, Maldekians asleep in crystal, prisoners waiting for a convoy. A pack guards each one, and some are taken two at a time.' },
+    { icon: '✚', go: 'world:mars', text: '<b>Hidden rescues on every world.</b> On Mars, the Moon, Venus, Maldek and Orion wait captives to save: starseeds sealed in resin, sleepers in Grey stasis tubes, Sentinels in Syndicate cages, Maldekians asleep in crystal, prisoners waiting for a convoy. A pack guards each one, and some are taken two at a time.' },
     { icon: '⚔', text: '<b>Five new lairs.</b> The Brood Mother under Olympus Mons, the Great Harvester in its far-side hangar, the High Broker in the Gilded Vault, the First Engine at the bottom of Maldek, the Grand Magister in the court on Alnilam. Fly low over each world to find them.' },
   ] },
   { n: 15, day: '2026-12-03', items: [
@@ -2319,7 +2319,7 @@ export const NEWS = [
     { icon: '◉', text: '<b>Each world its own fear.</b> On the Moon the Watcher lunges from the dark. Under Earth\'s sand a Draco stalker hunts by sound. On Mars the Burrower Queen bursts up from below. In Venus\' hot fog the Veil Hound is only a shimmer. In Maldek\'s grave the Grieving Engine drags you in. In Orion\'s Cold Hold the Jailer\'s searchlight sweeps for you.' },
   ] },
   { n: 12, day: '2026-12-02', items: [
-    { icon: '◈', go: 'world:venus', text: '<b>Every world has a map to explore.</b> The Moon, Venus, Maldek and Orion now lie under mist like Earth and Mars: fly low to clear it, light up their regions, and find what they hide.' },
+    { icon: '◈', go: 'world:venus', text: '<b>Every world has a map to explore.</b> The Moon, Venus, Maldek and Orion can be explored like Earth and Mars: fly low over them, light up their regions, and find what they hide.' },
     { icon: '✦', text: '<b>Four new sanctums.</b> The Silent Mirror on the Moon, the Veiled Shrine on Venus, the Heart Shard on Maldek and the Star Chart on Orion: each a ring puzzle harder than the last, each with a lasting gift.' },
     { icon: '♦', text: '<b>New goals.</b> Free the Moon, Venus, Maldek and Orion for rubies of their own, and earn 36 and 54 stars.' },
   ] },

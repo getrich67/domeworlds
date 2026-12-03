@@ -1613,22 +1613,26 @@ export function makeVael(cos = null) {
 // and the plates of her Mirror Ward circling her waist
 export function makeSelen(cos = null) {
   const P = (cos && cos.pal) || {};
-  const glowCol = P.glow ?? 0xd6ccff;
-  const C = { gown: P.suit ?? 0x1a2150, gown2: 0x0c1030, silver: P.armor ?? 0xe6e8f6, trim: P.gold ?? 0xffffff, skin: 0xeadfd8, hair: P.hair ?? 0xf2f2ff, boot: 0x10142e };
-  const M = legendMats(glowCol, P.gglow ?? 0xf4f0ff);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.55, emissive: 0x141a3c });
-  M.matte.emissive = new THREE.Color(0x0e1438);
+  // white and gold, lit a little from within: the Moon's arenas are dark grey under a black sky, and
+  // in navy she vanished into them (the user could not see her)
+  const glowCol = P.glow ?? 0xffe2a0;
+  // (white alone matched the Moon's pale ground and its grey walkers: the gold is what sets her
+  // apart, a hue none of them has)
+  const C = { gown: P.suit ?? 0xfff6e2, gown2: 0xe2a434, silver: P.armor ?? 0xffc23a, trim: P.gold ?? 0xffd36a, skin: 0xeadfd8, hair: P.hair ?? 0xffe08a, boot: 0xb8801e };
+  const M = legendMats(glowCol, P.gglow ?? 0xfff2cc);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6, emissive: 0x4a3008 });
+  M.matte.emissive = new THREE.Color(0x3e3018);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
-  // the torso in the gown, a silver gorget at the collar, a belt of silver
+  // the torso in the gown, a gold gorget at the collar, a belt of gold
   S.matte.push(paint(place(G.cap(0.14, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.gown2));
   S.matte.push(paint(place(G.cap(0.155, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.74]), C.gown2, C.gown, 1.0, 1.4));
   S.metal.push(paint(place(G.torus(0.15, 0.032, 6, 22), [0, 1.44, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.silver));
   S.metal.push(paint(place(G.torus(0.15, 0.02, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.silver));
   // a full moon at the breast
   S.light.push(paint(place(G.sphere(0.036, 10, 8), [0, 1.3, 0.12]), 0xffffff));
-  // neck, head, long silver hair falling down her back, two pale eyes
+  // neck, head, long pale-gold hair falling down her back, two pale eyes
   S.matte.push(paint(place(G.cap(0.045, 0.06), [0, 1.53, 0]), C.skin));
   S.matte.push(paint(place(G.sphere(0.135, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.9, 1.05, 1]), C.skin));
   S.matte.push(paint(place(new THREE.SphereGeometry(0.152, 18, 12, 0, TAU, 0, Math.PI * 0.6), [0, 1.71, -0.01], [-0.22, 0, 0], [1.02, 1.05, 1.05]), C.hair));
@@ -1637,12 +1641,12 @@ export function makeSelen(cos = null) {
     S.matte.push(paint(place(G.box(0.05, 0.34, 0.05), [sx * 0.13, 1.5, 0.02], [0, 0, sx * 0.08]), C.hair));
     S.light.push(paint(place(G.sphere(0.016, 8, 6), [sx * 0.05, 1.69, 0.125], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffffff));
   }
-  // seams of silver down the front of the gown, small crescents of light along them
+  // seams of gold light down the front of the gown, small crescents of light along them
   for (const sx of [-1, 1]) {
     S.light.push(paint(place(G.box(0.012, 0.5, 0.012), [sx * 0.065, 1.2, 0.12], [0, 0, sx * 0.06]), 0xffffff));
     for (let i = 0; i < 2; i++) S.light.push(paint(place(new THREE.TorusGeometry(0.022, 0.006, 4, 12, Math.PI * 1.2), [sx * 0.07, 1.3 - i * 0.18, 0.13], [0, 0, sx > 0 ? 0.6 : Math.PI - 0.6]), 0xffffff));
   }
-  // a silver crescent at each shoulder
+  // a gold crescent at each shoulder
   for (const sx of [-1, 1]) S.metal.push(paint(place(new THREE.TorusGeometry(0.1, 0.022, 5, 18, Math.PI * 1.1), [sx * 0.24, 1.47, 0], [Math.PI / 2, 0, sx > 0 ? -0.5 : Math.PI + 0.5]), C.silver));
   kit(body, M, S);
   // the gown falls to the ground, wide at the hem, a seam of light round it
@@ -1660,15 +1664,15 @@ export function makeSelen(cos = null) {
       }
       g.computeVertexNormals();
       g.rotateY(a);
-      K.matte.push(paint(g, C.gown, C.gown2, -0.78, 0));
-      K.light.push(paint(place(G.box(0.18, 0.014, 0.014), [Math.sin(a) * 0.36, -0.75, Math.cos(a) * 0.36], [0, a, 0]), 0xe8e2ff));
+      K.matte.push(paint(g, C.gown2, C.gown, -0.78, 0)); // (white at the waist, deepening to gold at the hem)
+      K.light.push(paint(place(G.box(0.18, 0.014, 0.014), [Math.sin(a) * 0.36, -0.75, Math.cos(a) * 0.36], [0, a, 0]), 0xfff0c8));
     }
     kit(gown, M, K);
   }
   // legs under the gown
   const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
   for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.gown2), paint(place(G.cyl(0.062, 0.052, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.095, 0.07, 0.2), [0, -0.875, 0.04]), C.boot)] });
-  // arms in long sleeves, silver cuffs
+  // arms in long sleeves, gold cuffs
   const armL = limb(body, -0.24, 1.4, 0), armR = limb(body, 0.24, 1.4, 0);
   for (const A of [armL, armR]) {
     kit(A, M, {
@@ -1683,7 +1687,7 @@ export function makeSelen(cos = null) {
     light: [paint(place(new THREE.CircleGeometry(0.09, 24), [0, 0.2, 0.004]), 0xffffff), paint(place(new THREE.CircleGeometry(0.09, 24), [0, 0.2, -0.004], [0, Math.PI, 0]), 0xffffff)],
   });
   mirror.rotation.set(0.2, 0.5, 0.15);
-  // the eclipse behind her head: a black disc, a burning silver rim, a soft corona round it
+  // the eclipse behind her head: a black disc, a burning gold rim, a soft corona round it
   const eclipse = new THREE.Group();
   eclipse.position.set(0, 1.74, -0.17);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), new THREE.MeshBasicMaterial({ color: 0x05060c }));
@@ -1696,7 +1700,7 @@ export function makeSelen(cos = null) {
   // the plates of her Mirror Ward, circling her waist
   const ward = new THREE.Group();
   ward.position.set(0, 1.05, 0);
-  const plateMat = new THREE.MeshBasicMaterial({ color: glow(0xe8e2ff, 1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const plateMat = new THREE.MeshBasicMaterial({ color: glow(0xffe8b0, 1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const plates = [];
   for (let i = 0; i < 5; i++) {
     const pl = new THREE.Mesh(new THREE.CircleGeometry(0.085, 6), plateMat);
