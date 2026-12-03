@@ -1636,13 +1636,15 @@ button.lchip:active { transform: scale(0.96); }
 .nextline small { font-size: 10px; font-weight: 800; letter-spacing: 0.28em; color: #ffd27a; }
 .nextline div { min-width: 0; flex: 1; }
 .nextline b { display: block; font-size: 14px; letter-spacing: 0.02em; }
-.nextline span { display: block; font-size: 12px; color: #cfe0ff; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (the goal wraps onto a second line: beside a gift chip, "Survive 2:30, then free the Bound
+   Sentinel" was cut short) */
+.nextline span { display: block; font-size: 12px; line-height: 1.3; color: #cfe0ff; opacity: 0.85; }
 .nextline em { font-style: normal; color: #ffd27a; font-size: 20px; line-height: 1; }
 details.about { margin: 10px 0; border: 1px solid rgba(111, 231, 255, 0.22); border-radius: 12px; background: rgba(10, 20, 44, 0.5); }
 details.about > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 details.about > summary::-webkit-details-marker { display: none; }
 details.about > summary span { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #bfe9ff; white-space: nowrap; }
-details.about > summary small { flex: 1; min-width: 0; font-size: 11px; color: #9fb3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.about > summary small { flex: 1; min-width: 0; font-size: 11px; line-height: 1.3; color: #9fb3d4; } /* (wraps: on a phone it was cut short) */
 details.about > summary::after { content: '▾'; color: #9fe9ff; }
 details.about[open] > summary::after { content: '▴'; }
 details.about .alore { padding: 0 12px 8px; font-size: 13px; line-height: 1.5; color: #d4e6ff; }

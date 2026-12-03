@@ -687,12 +687,28 @@ export class UI {
 
   // an announcement: a small line near the top, out of the fight's way; big moments (a stage
   // opening, a boss arriving, the end) keep the large title across the screen
+  // A big name never runs past its box. These titles are filled with a gradient that only shows
+  // inside the box, so a long word (Whispering, say) was simply cut off at its edge: it is set
+  // smaller until it fits. (Measure before the show starts: the opening letter-spacing is wider.)
+  fit(el, min = 18) {
+    if (!el) return;
+    el.style.fontSize = '';
+    const w = el.clientWidth;
+    if (!w) return;
+    let fs = parseFloat(getComputedStyle(el).fontSize);
+    for (let i = 0; i < 10 && el.scrollWidth > w + 1 && fs > min; i++) {
+      fs = Math.max(min, Math.floor(fs * (w / el.scrollWidth) * 0.97));
+      el.style.fontSize = fs + 'px';
+    }
+  }
+
   banner(title, sub = '', dur = 2, big = false) {
     $('bTitle').textContent = title;
     $('bSub').textContent = sub;
     const b = $('banner');
     b.classList.toggle('big', !!big);
     b.classList.remove('on');
+    this.fit($('bTitle'));
     void b.offsetWidth;
     b.classList.add('on');
     clearTimeout(this.bannerTimer);
@@ -1676,6 +1692,7 @@ export class UI {
     $('riseTag').textContent = L.tag.split(' · ')[1];
     $('riseNote').textContent = L.note;
     el.className = 'rise l' + d;
+    this.fit($('riseName'), 26);
     void el.offsetWidth;
     el.classList.add('on');
     this.app.sfx.play('rise');
@@ -1699,6 +1716,7 @@ export class UI {
     const rest = (note || '').replace(/^(The )?[A-Z][a-z]+ is (free|at rest)(, and | — |: |\. )/, '');
     $('riseNote').innerHTML = rest.charAt(0).toUpperCase() + rest.slice(1);
     el.className = 'rise freed';
+    this.fit($('riseName'), 26);
     void el.offsetWidth;
     el.classList.add('on');
     this.app.sfx.play('freed');
@@ -1718,6 +1736,7 @@ export class UI {
     $('owtLore').textContent = w.lore;
     const el = $('owTitle');
     el.className = 'owtitle ' + (w.open ? 'open' : w.next ? 'next' : 'sealed') + (w.small ? ' small' : '');
+    this.fit($('owtName'), 26);
     void el.offsetWidth;
     el.classList.add('on');
     this.titleShown = true;
