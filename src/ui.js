@@ -169,7 +169,7 @@ export class UI {
             <button class="cry ruby" id="owRubyBtn" title="Rubies · the Store" aria-label="Rubies and the Store"><b>♦</b><span id="owRuby">0</span></button>
             <button class="icon-btn" id="owBoards" aria-label="Boards" title="Boards: today, this week, fastest clears">🏆</button>
             <button class="icon-btn" id="owCouncil" aria-label="Galactic Council" title="Galactic Council">⚖</button>
-            <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account">☁</button>
+            <button class="icon-btn" id="owSave" aria-label="Save and account" title="Save &amp; account"><span class="cl">☁</span></button>
             <button class="icon-btn" id="owSound" aria-label="Sound"></button>
             <button class="icon-btn" id="owSet" aria-label="Settings" title="Settings">⚙</button>
           </div>
@@ -329,6 +329,15 @@ export class UI {
     };
     $('arkClose').onclick = () => this.hide('ark');
     $('owSave').onclick = () => this.openAccount();
+    // the cloud turns gold while you are signed in (your save is kept in your account)
+    const cloudGold = () => {
+      const C = this.app.cloud, on = !!(C && C.state === 'signed'), b = $('owSave');
+      if (!b || b.classList.contains('on') === on) return;
+      b.classList.toggle('on', on);
+      b.title = on ? 'Signed in · save & account' : 'Save & account';
+    };
+    cloudGold();
+    setInterval(cloudGold, 1000);
     $('owRubyBtn').onclick = () => this.openStore();
     $('storeClose').onclick = () => this.hide('store');
     $('boardClose').onclick = () => this.hide('boardP');

@@ -1760,3 +1760,7 @@ details.about > :last-child { margin-bottom: 10px; }
 /* the tip by the mouse over the maps: what a click on it opens (ui.js hoverTip) */
 .hovertip { position: fixed; left: 0; top: 0; z-index: 300; pointer-events: none; padding: 5px 10px; border-radius: 8px; background: rgba(6, 10, 26, 0.92); border: 1px solid rgba(111, 231, 255, 0.35); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); color: #eaf6ff; font: 600 12.5px/1.25 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0.02em; white-space: nowrap; opacity: 0; transition: opacity 0.12s; }
 .hovertip.on { opacity: 1; }
+
+/* the cloud (save & account) turns gold while signed in */
+#ui #owSave.on { border-color: rgba(255, 210, 122, 0.8); box-shadow: 0 0 10px rgba(255, 196, 90, 0.45), inset 0 0 8px rgba(255, 196, 90, 0.18); }
+#ui #owSave.on .cl { filter: sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.1) drop-shadow(0 0 4px rgba(255, 196, 80, 0.75)); }
