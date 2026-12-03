@@ -490,14 +490,19 @@ export class WorldMap {
       uNoise: { value: noiseTexture() }, uSO: { value: (this.so % 1) },
       uSand: { value: pal[1].clone() }, uHigh: { value: pal[3].clone() }, uPeak: { value: pal[4].clone() },
       uRock: { value: pal[3].clone().lerp(new THREE.Color(0x857a68), 0.65) }, uIce: { value: new THREE.Color(0xeef4f8) },
+      uShore: { value: this.shoreTex },
     };
     mat.onBeforeCompile = (sh) => {
       const fog = this.fog;
       Object.assign(sh.uniforms, U, fog ? fog.U : {});
       sh.vertexShader = 'attribute float aIce; varying float vIce; varying vec3 vTP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vIce = aIce; vTP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'uniform sampler2D uNoise; uniform float uSO; uniform vec3 uSand; uniform vec3 uHigh; uniform vec3 uPeak; uniform vec3 uRock; uniform vec3 uIce; varying float vIce; varying vec3 vTP;\n'
+      sh.fragmentShader = 'uniform sampler2D uNoise; uniform sampler2D uShore; uniform float uSO; uniform vec3 uSand; uniform vec3 uHigh; uniform vec3 uPeak; uniform vec3 uRock; uniform vec3 uIce; varying float vIce; varying vec3 vTP;\n'
         + (fog ? FOG_GLSL : '')
         + sh.fragmentShader.replace('#include <color_fragment>', `
+          // (the land stops where the outline of the coasts says sea: the sea, cut where it says land,
+          // fills the rest; so the shore is the outline's curve on every screen)
+          vec2 muv = vec2((vTP.x + ${HALF.toFixed(1)}) / ${W.toFixed(1)}, 1.0 - (vTP.z + ${HALF.toFixed(1)}) / ${W.toFixed(1)});
+          if (max(abs(muv.x - 0.5), abs(muv.y - 0.5)) < 0.5 && texture2D(uShore, muv).r < 0.27) discard;
           float y = vTP.y;
           float n = texture2D(uNoise, vTP.xz * 0.0045 + uSO).r * 0.6 + texture2D(uNoise, vTP.xz * 0.019 - uSO).g * 0.4;
           vec3 tc = uSand * (0.72 + 0.28 * smoothstep(-0.4, 1.2, y));
@@ -601,6 +606,9 @@ export class WorldMap {
       }
     }
     this.makeMask();
+    // (the picture of the coasts: the sea reads it, and the land too, so both cut the shore from the
+    // smooth outline rather than from the land's grid)
+    this.shoreTex = this.shoreTexture();
 
     // the terrain
     const segs = (this.segs = this.app.isMobile ? 170 : 300);
@@ -641,13 +649,17 @@ export class WorldMap {
     // the light on them (one read of the picture of the shallows, three of a small noise picture),
     // and the map grid
     this.seaMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uMask: { value: this.shoreTexture() }, uNoise: { value: noiseTexture() }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : this.P?.deep ?? 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : this.P?.shallow ?? 0x1f8fa0) },
+      uniforms: { uTime: { value: 0 }, uMask: { value: this.shoreTex }, uNoise: { value: noiseTexture() }, u2D: { value: 0 }, uDeep: { value: new THREE.Color(T ? T.deep : sol ? 0xff6a1a : lum ? 0x0c1430 : this.P?.deep ?? 0x082848) }, uShallow: { value: new THREE.Color(T ? T.shallow : sol ? 0xffd07a : lum ? 0x8fb4ff : this.P?.shallow ?? 0x1f8fa0) },
         uSun: { value: new THREE.Vector2() }, uMoonP: { value: new THREE.Vector2() }, uDN: { value: this.dn ? 1 : 0 }, uLightDir: { value: sun.position.clone().normalize() } },
       vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `uniform float uTime; uniform sampler2D uMask; uniform sampler2D uNoise; uniform float u2D; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec2 uSun; uniform vec2 uMoonP; uniform float uDN; uniform vec3 uLightDir; varying vec3 vP; varying vec2 vUv;
         void main(){
           vec4 sh = texture2D(uMask, vUv);
           float m = sh.r, near = sh.g, wide = sh.b;
+          // (no sea over the land: the land itself is cut where the outline says sea, so the coast is
+          // the outline's own curve, never the steps of the land's grid, nor the two flickering
+          // through each other where a beach lies almost at the water's height)
+          if (m > 0.29 && max(abs(vUv.x - 0.5), abs(vUv.y - 0.5)) < 0.5) discard;
           // ripples: two layers of the noise picture drifting across each other
           vec2 q = vP.xz * 0.012;
           float n1 = texture2D(uNoise, q + vec2(uTime * 0.011, uTime * 0.006)).r;
