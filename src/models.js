@@ -1779,7 +1779,105 @@ export function makeSelen(cos = null) {
 }
 
 // every hero's model by id
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen };
+// Tethys, the Envoy of the Council of Saturn: a gown of white and gold plates, a gold sash, long
+// silver hair under a diadem with the Hexagon on it, a gold ring of the Council in each hand, and a
+// halo of Saturn and its rings
+export function makeTethys(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xf5b84d;
+  const C = { gown: P.suit ?? 0xf2ece0, gown2: 0xd8ccb4, gold: P.gold ?? 0xe8c070, sash: P.armor ?? 0xc89a4a, hair: P.hair ?? 0xe8e8f0, skin: 0xead6c6, boot: 0x8a7458 };
+  const M = legendMats(glowCol, P.gglow ?? 0xffe6b0);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35, emissive: 0x2a1e08 });
+  M.matte.emissive = new THREE.Color(0x2a2418);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+  // the bodice of white, a gold collar and a sash of gold across it
+  S.matte.push(paint(place(G.cap(0.13, 0.12, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.gown2));
+  S.matte.push(paint(place(G.cap(0.16, 0.25, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.72]), C.gown2, C.gown, 1.0, 1.4));
+  S.metal.push(paint(place(G.torus(0.13, 0.03, 6, 24), [0, 1.47, 0], [Math.PI / 2, 0, 0], [1, 1, 0.85]), C.gold)); // the collar
+  S.metal.push(paint(place(G.box(0.06, 0.5, 0.02), [0, 1.24, 0.12], [0, 0, 0.55]), C.sash)); // the sash
+  S.metal.push(paint(place(G.torus(0.16, 0.022, 6, 30), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.78]), C.gold)); // the girdle
+  // the Council's seal over her heart: a small hexagon of light
+  S.light.push(paint(place(G.cyl(0.04, 0.04, 0.01, 6), [-0.06, 1.33, 0.115], [Math.PI / 2, 0, 0]), 0xffffff));
+  // shoulder pieces of gold, like the curve of a ring
+  for (const sx of [-1, 1]) S.metal.push(paint(place(new THREE.SphereGeometry(0.1, 16, 8, 0, TAU, 0, Math.PI / 2), [sx * 0.24, 1.42, 0], [0, 0, -sx * 0.5], [1.1, 0.6, 1]), C.gold, C.sash, 1.3, 1.5));
+  // neck, head, eyes of gold light, long silver hair falling behind, a diadem with the Hexagon
+  S.matte.push(paint(place(G.cap(0.048, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.145, 20, 14), [0, 1.69, 0], [0, 0, 0], [0.9, 1.05, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.02, 8, 6), [sx * 0.053, 1.695, 0.138], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffe6b0));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.155, 20, 12, 0, TAU, 0, Math.PI * 0.5), [0, 1.71, -0.02], [-0.25, 0, 0]), C.hair));
+  S.matte.push(paint(place(G.cap(0.11, 0.42, 4, 12), [0, 1.44, -0.11], [0.12, 0, 0], [1.1, 1, 0.6]), C.hair)); // the long hair
+  S.metal.push(paint(place(G.torus(0.15, 0.012, 4, 30), [0, 1.78, 0], [Math.PI / 2 - 0.2, 0, 0]), C.gold)); // the diadem
+  S.light.push(paint(place(G.cyl(0.03, 0.03, 0.008, 6), [0, 1.8, 0.14], [Math.PI / 2 - 0.2, 0, 0]), 0xffffff));
+  kit(body, M, S);
+
+  // the gown: long plates of white edged in gold, falling to the ground
+  const gown = limb(body, 0, 1.02, 0);
+  {
+    const K = { matte: [], light: [] };
+    const plate = (w, len, r0, flare, a, c1, c2) => {
+      const g = new THREE.PlaneGeometry(w, len, 1, 6);
+      g.translate(0, -len / 2, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = -p.getY(i) / len;
+        p.setX(i, p.getX(i) * (1 + k * 0.5));
+        p.setZ(i, r0 + flare * k * k + 0.02 * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      return paint(g, c1, c2, -len, 0);
+    };
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU;
+      K.matte.push(plate(0.15, 0.86, 0.15, 0.2, a, C.gown, C.gown2));
+      K.light.push(paint(place(G.box(0.17, 0.016, 0.016), [Math.sin(a) * 0.42, -0.82, Math.cos(a) * 0.42], [0, a, 0]), 0xffe6b0));
+    }
+    kit(gown, M, K);
+  }
+  // legs under the gown, gold slippers
+  const legL = limb(body, -0.09, 0.92, 0), legR = limb(body, 0.09, 0.92, 0);
+  for (const L of [legL, legR]) {
+    kit(L, M, {
+      matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.gown2), paint(place(G.box(0.09, 0.06, 0.2), [0, -0.875, 0.04]), C.boot)],
+      metal: [paint(place(G.torus(0.06, 0.012, 4, 18), [0, -0.84, 0], [Math.PI / 2, 0, 0]), C.gold)],
+    });
+  }
+  // arms in long sleeves, gold bracelets, and a Council ring of light floating at each hand
+  const armL = limb(body, -0.25, 1.4, 0), armR = limb(body, 0.25, 1.4, 0);
+  const rings = [];
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.05, 0.26), [0, -0.19, 0]), C.gown), paint(place(G.sphere(0.045, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [paint(place(G.torus(0.052, 0.014, 4, 16), [0, -0.48, 0], [Math.PI / 2, 0, 0]), C.gold)],
+    });
+    const hand = limb(A, 0, -0.66, 0.06);
+    kit(hand, M, { light: [paint(place(G.torus(0.13, 0.018, 6, 32), [0, 0, 0]), 0xffffff)], metal: [paint(place(G.torus(0.105, 0.012, 4, 28), [0, 0, 0]), C.gold)] });
+    rings.push(hand);
+  }
+  // the halo: Saturn and its rings, turning slowly behind her head
+  const hs = [place(G.sphere(0.06, 12, 8), [0, 0, 0]), place(G.torus(0.2, 0.008, 4, 48), [0, 0, 0], [0.35, 0, 0], [1, 1, 0.35]), place(G.torus(0.27, 0.006, 4, 48), [0, 0, 0])];
+  const halo = new THREE.Mesh(fuse(hs.map((g) => paint(g, 0xffffff))), M.halo);
+  halo.position.set(0, 1.92, -0.2);
+  body.add(halo);
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.7;
+    legR.rotation.x *= 0.7;
+    gown.rotation.x = run * 0.22 + Math.sin(t * 2.6) * 0.02;
+    halo.rotation.z = t * 0.3;
+    rings[0].rotation.set(t * 1.6, 0, t * 0.9);
+    rings[1].rotation.set(-t * 1.4, 0, -t * 0.8);
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: gown, anim } };
+}
+
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

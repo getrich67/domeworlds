@@ -1705,7 +1705,7 @@ export class Mission {
       if (this.timers.chakram <= 0 && this.chakrams.length === 0) {
         const tgt = this.nearest(P.x, P.z, 14);
         this.timers.chakram = s.cd * cdm;
-        const n = s.n + echo;
+        const n = s.n + echo + (this.trait === 'rings' ? 1 : 0); // (Tethys's Rings of the Council: one more)
         const base = tgt ? Math.atan2(tgt.x - P.x, tgt.z - P.z) : P.yaw;
         for (let i = 0; i < n; i++) {
           const a = base + (i - (n - 1) / 2) * (TAU / Math.max(3, n));
@@ -1879,7 +1879,11 @@ export class Mission {
         const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz) || 1;
         c.x += (dx / d) * sp * 1.15 * dt;
         c.z += (dz / d) * sp * 1.15 * dt;
-        if (d < 0.8) c.done = true;
+        if (d < 0.8) {
+          c.done = true;
+          // (Tethys's Rings of the Council: a ring that comes home heals her 1)
+          if (this.trait === 'rings' && !P.dead && this.phase === 'play') this.hp = Math.min(this.stats.maxHp, this.hp + 1);
+        }
       }
       const rr = 0.6 * c.size;
       for (const e of this.query(c.x, c.z, rr + 1).slice()) {
@@ -2127,6 +2131,7 @@ export class Mission {
     else if (this.heroDef.ult === 'rose') this.roseOfVenus();
     else if (this.heroDef.ult === 'fleet') this.remnantFleet();
     else if (this.heroDef.ult === 'volley') this.huntersVolley();
+    else if (this.heroDef.ult === 'verdict') this.councilVerdict();
     else if (this.heroDef.ult === 'moonfall') this.moonfall();
     else if (this.heroDef.ult === 'eclipse') this.earthsShadow();
     else this.solarFlash(false);
@@ -2357,6 +2362,25 @@ export class Mission {
     }
     this.moonfallList = this.moonfallList.filter((M) => !M.hit);
     if (!this.moonfallList.length) this.moonfallList = null;
+  }
+
+  // Tethys's ultimate, the Council's Verdict: a great ring of gold spreads out from her; every foe it
+  // reaches is struck and held still (frozen, at no pace) to hear the verdict; a boss is struck harder
+  councilVerdict() {
+    this.src = 'ult';
+    const P = this.player, B = this.boss, R = 17, GOLD = 0xffd27a;
+    for (const e of this.enemies) {
+      if (e.dead || e.under || dist2(e.x, e.z, P.x, P.z) > R * R) continue;
+      this.hit(e, 60, 0, 0);
+      if (!e.dead && !e.fixed) e.heldT = 2; // (held still: see the foes' pace)
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (R + B.r) ** 2) this.hitBoss(140);
+    for (const [k, d] of [[R, 0.7], [R * 0.72, 0.55], [R * 0.45, 0.4]]) this.rings.spawn(P.x, P.z, k, GOLD, d);
+    this.particles.burst(P.x, 1.2, P.z, GOLD, 40, 10, 0.16, 0.7, 4);
+    this.app.flash(0.3);
+    this.shake = Math.max(this.shake, 0.4);
+    this.app.ui.banner('THE COUNCIL’S VERDICT', 'Every foe in reach is held still', 1.3);
+    this.app.sfx.play('flash');
   }
 
   huntersVolley() {
@@ -3251,6 +3275,11 @@ export class Mission {
       }
       // the Stasis power-up slows every foe to a crawl
       if (this.powers.stasis > 0) sp *= 0.35;
+      // Tethys's Council's Verdict holds a foe still a moment
+      if (e.heldT > 0) {
+        e.heldT -= dt;
+        sp = 0;
+      }
       // Selen's Earth's Shadow: every foe at half its pace
       if (this.eclipseT > 0) sp *= ECLIPSE_SLOW;
       // Sera's Undertow: the sea round her drags at every foe that comes near

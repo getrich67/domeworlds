@@ -86,6 +86,16 @@ export const HEROES = {
     unlock: { mission: 'L3', text: 'Free the Moon' },
     price: 300,
   },
+  // the hero of World VII: winning the Council's vote brings her to your side
+  tethys: {
+    id: 'tethys', name: 'Tethys', title: 'The Envoy', lineage: 'Envoy of the Council of Saturn', color: '#f5b84d',
+    desc: 'An envoy of the Galactic Council, sworn to keep the peace of the rings. When the Coalition broke it, she took up the Council’s rings of light: they fly from her hands and come home to her, and at her word every foe is held still to hear the verdict.',
+    hp: 112, speed: 7.3, start: { chakram: 1, halo: 1 },
+    tier: 'legend', trait: { id: 'rings', name: 'Rings of the Council', text: 'Her Star Chakram throws one ring more, and every ring that comes home heals her 1' },
+    ult: 'verdict', ultName: 'THE COUNCIL’S<br>VERDICT', ultLabel: 'The Council’s Verdict',
+    unlock: { mission: 'S3', text: 'Win the Council’s vote' },
+    price: 400,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -2462,6 +2472,7 @@ export const NEWS = [
     { icon: '♄', go: 'world:saturn', text: '<b>World VII: Saturn, the Ring-Court.</b> The Council of Saturn is called to vote on the dome’s war, and the Dark Coalition means to win it by force. Ride out the Hexagon storm at Saturn’s pole, strand the Coalition’s fleet on Titan, and keep the Speaker’s Stone standing through the vote: every seat your stars have won makes the count quicker. New foe: the Wanderer Reavers of Nibiru. New boss: the Wanderer Herald.' },
     { icon: '✦', go: 'world:saturn', text: '<b>The Star of Saturn.</b> Win Saturn’s vote and every stage, and its star opens: run up the beam through the Hexagon’s storms and the falling ring-ice, free the envoys the Coalition chained in its memory, and face the peace it broke. Its gift is new: more experience in every battle.' },
     { icon: '☾', go: 'world:saturn', text: '<b>The Geysers of Enceladus.</b> Under Saturn’s moon of ice lies an ocean, bursting out in geysers. A ring of frost marks the next one: lure the swarm onto it and it flings them away; stand in it yourself and its spray shelters you.' },
+    { icon: '◎', text: '<b>New hero: Tethys, the Envoy.</b> Win the Council’s vote and she joins you. Her Star Chakram throws one ring more and every ring that comes home heals her; her ultimate, the Council’s Verdict, strikes every foe in reach and holds them still.' },
   ] },
   { n: 17, day: '2026-12-03', items: [
     { icon: '♦', text: '<b>Goals for the hidden stages.</b> Win a hidden rescue, save every captive in one, and defeat the elder in a hidden lair; then do it on all six worlds. Up to 98 rubies for the hunt.' },
