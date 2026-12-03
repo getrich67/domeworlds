@@ -640,6 +640,19 @@ function wormholeMaterial(len) {
   });
 }
 
+// Doors in a world's shell, where the roads of light pass through it: up to eight round holes (uHoles:
+// a world direction from the shell's middle and the cosine of the hole's half-angle; w 0 for none). Any
+// shell material can take them: its shaders are patched before they first compile.
+function holeShell(mat) {
+  mat.uniforms.uHoles = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) };
+  const vs = mat.vertexShader.replace('void main(){', 'varying vec3 vHN; void main(){ vHN = normalize(mat3(modelMatrix) * normal);');
+  const fs = mat.fragmentShader.replace('void main(){', 'uniform vec4 uHoles[8]; varying vec3 vHN; void main(){ for (int i = 0; i < 8; i++) { if (uHoles[i].w > 0.0 && dot(normalize(vHN), uHoles[i].xyz) > uHoles[i].w) discard; }');
+  if (vs === mat.vertexShader || fs === mat.fragmentShader) console.warn('holeShell: no main() to patch');
+  mat.vertexShader = vs;
+  mat.fragmentShader = fs;
+  return mat;
+}
+
 // A far dome's door, where a road of light comes in through its glass: each dome its own kind (iron
 // with spikes for the war-forges, a crystal collar, a golden hexagon, a wreath of vines, a shell ring
 // with bubbles). Facing +z, about 5 across; pulse: the parts that breathe.
@@ -2243,6 +2256,7 @@ export class Overworld {
       // Draco, the coiled one: a shell of black-green scales, venom light along their edges, a coil
       // sliding round it, and a slit eye that opens now and then
       if (w.id === 'draco') shield.material = dracoShell(shield.material.uniforms);
+      holeShell(shield.material); // (the roads of light come in through doors: see buildRouteDoors)
       g.add(shield);
     }
 
@@ -2753,6 +2767,65 @@ export class Overworld {
     const batch = makeLightPathBatch(items);
     this.scene.add(batch.group);
     this.routePaths = [batch];
+    this.buildRouteDoors(items);
+  }
+
+  // Where a road of light passes through a world's shell: a small iron port lit in the road's own
+  // colour (like the port in our dome's glass), the shell cut open inside it; the roads used to run
+  // through the shells as if there were none. The ports ride up and down with their world. Three
+  // instanced meshes for all of them: collars, rings and lamps.
+  buildRouteDoors(items) {
+    const shells = this.islands.filter((q) => q.shield && q.shield.visible && !q.w.under && !q.w.vortex);
+    const ports = [], z = new THREE.Vector3(0, 0, 1);
+    for (const it of items) {
+      for (const q of shells) {
+        const R = q.shield.geometry.parameters.radius;
+        let prev = it.curve.getPoint(0).distanceTo(q.base) - R;
+        for (let k = 1; k <= 600; k++) {
+          const p = it.curve.getPoint(k / 600), s = p.distanceTo(q.base) - R;
+          const slot = prev < 0 !== s < 0 ? q.shield.material.uniforms.uHoles.value.find((h) => h.w <= 0) : null;
+          if (slot) {
+            const dir = p.clone().sub(q.base).normalize();
+            slot.set(dir.x, dir.y, dir.z, Math.cos(0.3 / R));
+            ports.push({ isl: q, off: dir.clone().multiplyScalar(R), quat: new THREE.Quaternion().setFromUnitVectors(z, dir), col: it.o.color });
+          }
+          prev = s;
+        }
+      }
+    }
+    const n = ports.length;
+    if (!n) return;
+    const collar = new THREE.InstancedMesh(new THREE.TorusGeometry(0.37, 0.065, 8, 32), new THREE.MeshStandardMaterial({ color: 0x6a5a66, roughness: 0.35, metalness: 0.7, emissive: 0x221820 }), n);
+    const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(0.3, 0.035, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+    const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 4);
+    for (let i = 0; i < n; i++) {
+      const c = glow(ports[i].col, 2.6);
+      ring.setColorAt(i, c);
+      for (let j = 0; j < 4; j++) lamps.setColorAt(i * 4 + j, c);
+    }
+    for (const m of [collar, ring, lamps]) {
+      m.frustumCulled = false;
+      this.scene.add(m);
+    }
+    this.routeDoors = { ports, collar, ring, lamps };
+    this.updateRouteDoors();
+  }
+
+  updateRouteDoors() {
+    const D = this.routeDoors;
+    if (!D) return;
+    const M = this._rdM || (this._rdM = new THREE.Matrix4()), K = this._rdK || (this._rdK = new THREE.Matrix4());
+    const L = this._rdL || (this._rdL = Array.from({ length: 4 }, (_, j) => new THREE.Matrix4().makeTranslation(Math.cos((j / 4) * TAU + Math.PI / 4) * 0.5, Math.sin((j / 4) * TAU + Math.PI / 4) * 0.5, 0.02)));
+    const p = this._rdP || (this._rdP = new THREE.Vector3()), s = this._rdS || (this._rdS = new THREE.Vector3());
+    D.ports.forEach((P, i) => {
+      P.isl.g.getWorldPosition(p).add(P.off);
+      s.setScalar(P.isl.g.visible && P.isl.shield.visible ? 1 : 0);
+      M.compose(p, P.quat, s);
+      D.collar.setMatrixAt(i, M);
+      D.ring.setMatrixAt(i, M);
+      for (let j = 0; j < 4; j++) D.lamps.setMatrixAt(i * 4 + j, K.multiplyMatrices(M, L[j]));
+    });
+    for (const m of [D.collar, D.ring, D.lamps]) m.instanceMatrix.needsUpdate = true;
   }
 
   // ------------------------------------------------------------ ship
@@ -4551,6 +4624,7 @@ export class Overworld {
     this.skyMat.uniforms.uTime.value = t;
     const dbh = this.app.renderer.getDrawingBufferSize(this._dbs || (this._dbs = new THREE.Vector2())).y;
     for (const p of this.routePaths) p.update(t, dbh);
+    this.updateRouteDoors();
 
     for (const isl of this.islands) {
       if (isl.w.vortex) {
