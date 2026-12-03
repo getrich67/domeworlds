@@ -1794,3 +1794,12 @@ details.about > :last-child { margin-bottom: 10px; }
 .brlog .brshadow { color: #ff5a72; }
 @media (max-width: 420px) { .brlog { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .wlabel.bridge small { display: none; } }
+/* the map card's PLAY: on a narrow screen only its play icon, so the row of buttons always fits */
+.playbtn svg { display: none; width: 20px; height: 20px; fill: currentColor; vertical-align: middle; }
+@media (max-width: 340px) {
+  .sheet-btns .btn.playbtn { min-width: 48px; padding: 10px 8px; letter-spacing: 0; }
+  .playbtn span { display: none; }
+  .playbtn svg { display: inline-block; }
+  .sheet-btns { gap: 4px; }
+  .sheet-btns .btn.ghost.ico { min-width: 42px; }
+}
