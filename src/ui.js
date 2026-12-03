@@ -460,10 +460,17 @@ export class UI {
 
   // Crystals (◆) and rubies (♦) in any text of the game's screens, in their own colours, as on the
   // counters at the top: every card, goal, result and note, wherever its text comes from (they showed
-  // in the text's own grey). Text in an option list or a field stays as it is, and a ◆ that is only a
-  // bullet (class deco) is not a crystal.
+  // in the text's own grey). The whole page is watched: the screens, the floating notes, the labels,
+  // anything added later. Text in an option list or a field stays as it is, a ◆ that is only a
+  // bullet (class deco) is not a crystal, and text whose colour the game chose itself (an inline
+  // colour or --c close above it: the vault's blue ruby, a gain line) keeps it.
   colourGems() {
-    const RX = /[◆♦]/, skip = (p) => !p || p.closest('.ic-cry, .ic-rub, .deco, option, select, textarea, input, svg');
+    const RX = /[◆♦]/;
+    const owned = (p) => {
+      for (let e = p, k = 0; e && k < 3; e = e.parentElement, k++) if (e.style && (e.style.color || e.style.getPropertyValue('--c'))) return true;
+      return false;
+    };
+    const skip = (p) => !p || !!p.closest('.ic-cry, .ic-rub, .deco, option, select, textarea, input, svg, script, style') || owned(p);
     const wrap = (t) => {
       const p = t.parentElement;
       if (!RX.test(t.nodeValue) || skip(p)) return;
@@ -486,13 +493,13 @@ export class UI {
       while (w.nextNode()) list.push(w.currentNode);
       list.forEach(wrap);
     };
-    scan(this.root);
+    scan(document.body);
     new MutationObserver((ms) => {
       for (const m of ms) {
         if (m.type === 'characterData') wrap(m.target);
         else m.addedNodes.forEach(scan);
       }
-    }).observe(this.root, { childList: true, subtree: true, characterData: true });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   show(id) {
