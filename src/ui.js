@@ -194,23 +194,24 @@ export class UI {
         <h2 id="pTitle">PAUSED</h2>
         <div class="btns col">
           <div class="prow" id="pRow"><button class="btn ghost" id="pQuit">Leave mission</button><button class="btn primary" id="pResume">Resume</button><button class="btn primary" id="pDone" hidden>Done</button></div>
-          <button class="btn" id="pSound"></button>
-          <button class="btn" id="pQuality"></button>
-          <button class="btn" id="pAuto"></button>
-          <button class="btn" id="pView"></button>
-          <button class="btn" id="pShake"></button>
-          <button class="btn" id="pNums"></button>
-          <button class="btn" id="pGlow"></button>
-          <button class="btn" id="pAutoUlt"></button>
-          <button class="btn" id="pMouse"></button>
-          <button class="btn" id="pVoice"></button>
-          <button class="btn" id="pSpeed"></button>
-          <button class="btn" id="pFps"></button>
-          <button class="btn" id="pNews">What's new</button>
-          <button class="btn web" id="pFb">Send feedback ↗</button>
-          <button class="btn" id="pAcct">Account &amp; save</button>
-          <button class="btn" id="pCtl">Controls</button>
-          <button class="btn" id="pGuide">How power works</button>
+          <button class="btn set" id="pSound"></button>
+          <button class="btn set" id="pQuality"></button>
+          <button class="btn set" id="pAuto"></button>
+          <button class="btn set" id="pView"></button>
+          <button class="btn set" id="pShake"></button>
+          <button class="btn set" id="pNums"></button>
+          <button class="btn set" id="pGlow"></button>
+          <button class="btn set" id="pAutoUlt"></button>
+          <button class="btn set" id="pMouse"></button>
+          <button class="btn set" id="pVoice"></button>
+          <button class="btn set" id="pSpeed"></button>
+          <button class="btn set" id="pFps"></button>
+          <small class="pmore">MORE</small>
+          <button class="btn link" id="pNews">✦ What's new</button>
+          <button class="btn link web" id="pFb">✉ Feedback ↗</button>
+          <button class="btn link" id="pAcct">☁ Account &amp; save</button>
+          <button class="btn link" id="pCtl">✥ Controls</button>
+          <button class="btn link" id="pGuide">◆ How power works</button>
         </div>
       </div></div>
       <div class="layer modal hidden" id="ark"><div class="panel">
@@ -1249,19 +1250,28 @@ export class UI {
     $('pDone').hidden = !on;
   }
 
+  // each setting a tile: what it is, small, over its value (greyed when it is off); the longer word
+  // for each value rides in its title
   refreshPause() {
-    $('pSound').textContent = 'Sound & music' + (this.app.sfx.muted ? ' (muted)' : '');
-    $('pQuality').textContent = 'Graphics: ' + this.app.qualityLabel();
-    $('pAuto').textContent = 'Upgrades: ' + (this.app.save.autoPick ? 'Auto-pick (no pause)' : 'Choose (pauses)');
-    $('pView').textContent = 'Camera: ' + ({ normal: 'Normal', wide: 'Wide', close: 'Close' }[this.app.save.view || 'normal']);
-    $('pShake').textContent = 'Screen shake: ' + (this.app.save.noShake ? 'Off' : 'On');
-    $('pNums').textContent = 'Damage numbers: ' + (this.app.save.noNums ? 'Off' : 'On');
-    $('pAutoUlt').textContent = 'Ultimate: ' + (this.app.save.autoUlt ? 'Auto (when it counts)' : 'Manual');
-    $('pMouse').textContent = 'Mouse: ' + (this.app.save.mouseFollow ? 'Follow (no click)' : 'Hold to move');
-    $('pVoice').textContent = 'Announcer: ' + (this.app.save.announcer === false ? 'Off' : 'On');
-    $('pFps').textContent = 'Show FPS: ' + (this.app.save.showFps ? 'On' : 'Off');
-    $('pSpeed').textContent = 'Game pace: ' + ({ 1: 'Normal', 1.15: 'Quick (×1.15)', 1.3: 'Swift (×1.3)' }[this.app.save.pace || 1]);
-    $('pGlow').textContent = 'Glow: ' + ({ full: 'Full', balanced: 'Balanced', soft: 'Soft (clearest)' }[this.app.save.glow || 'balanced']);
+    const S = this.app.save;
+    const set = (id, label, value, title, off = false) => {
+      const b = $(id);
+      b.innerHTML = `<small>${label}</small><b>${value}</b>`;
+      b.title = title;
+      b.classList.toggle('off', off);
+    };
+    set('pSound', 'Sound & music', this.app.sfx.muted ? 'Muted' : 'On', 'Music, effects and the announcer\'s volume', this.app.sfx.muted);
+    set('pQuality', 'Graphics', this.app.qualityLabel().replace(/\s*\((.+)\)/, ' · $1'), 'Graphics quality (Auto picks for your device)');
+    set('pAuto', 'Upgrades', S.autoPick ? 'Auto-pick' : 'You choose', S.autoPick ? 'Upgrades are picked for you: no pause' : 'You choose each upgrade: the battle pauses');
+    set('pView', 'Camera', { normal: 'Normal', wide: 'Wide', close: 'Close' }[S.view || 'normal'], 'How far the camera sits');
+    set('pShake', 'Screen shake', S.noShake ? 'Off' : 'On', 'The screen shakes on big hits', !!S.noShake);
+    set('pNums', 'Damage numbers', S.noNums ? 'Off' : 'On', 'Numbers float up from every hit', !!S.noNums);
+    set('pGlow', 'Glow', { full: 'Full', balanced: 'Balanced', soft: 'Soft' }[S.glow || 'balanced'], 'How brightly the light effects bloom (Soft is the clearest)');
+    set('pAutoUlt', 'Ultimate', S.autoUlt ? 'Auto' : 'Manual', S.autoUlt ? 'Your ultimate fires by itself, when it counts' : 'You fire your ultimate');
+    set('pMouse', 'Mouse', S.mouseFollow ? 'Follow' : 'Hold to move', S.mouseFollow ? 'The hero follows the mouse, no click' : 'Hold the mouse to move');
+    set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
+    set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
+    set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';

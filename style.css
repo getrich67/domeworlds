@@ -1282,9 +1282,19 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 #pause .panel { position: relative; }
 #pause .btns.col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 #pause .btns.col > .prow { grid-column: 1 / -1; }
-#pause .btns.col > .btn { margin: 0; min-width: 0; padding: 10px 8px; font-size: 14px; line-height: 1.25; white-space: normal; }
+#pause .btns.col > .btn { margin: 0; min-width: 0; }
 #ui #pause .pclose { position: absolute; top: 12px; right: 12px; }
-@media (max-width: 500px) { #pause .btns.col > .btn { font-size: 13px; padding: 9px 6px; } #pause .prow .btn { padding-top: 11px; padding-bottom: 11px; } }
+#pause .prow .btn { padding-top: 11px; padding-bottom: 11px; }
+/* a setting: its name small over its value, every tile the same height */
+#pause .btn.set { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 52px; padding: 8px 12px; text-align: left; border-radius: 12px; }
+#pause .btn.set small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #8fa6c8; }
+#pause .btn.set b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 700; color: #bff3ff; }
+#pause .btn.set.off b { color: #8893a8; font-weight: 600; }
+#pause .btn.set:hover { border-color: rgba(111, 231, 255, 0.5); }
+/* MORE: the pages, smaller, under a line */
+#pause .pmore { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(111, 231, 255, 0.14); text-align: left; font-size: 9.5px; font-weight: 700; letter-spacing: 0.22em; color: #8fa6c8; }
+#pause #pGuide { grid-column: 1 / -1; }
+#pause .btn.link { min-height: 38px; padding: 8px 10px; font-size: 13px; font-weight: 600; line-height: 1.2; letter-spacing: 0.01em; color: #dce8f8; background: rgba(255, 255, 255, 0.035); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #owSet { font-size: 17px; }
 @media (max-width: 500px) { #ui .ow-right #owSet { font-size: 15px; } }
 
