@@ -517,6 +517,54 @@
       "kind": "star"
     },
     {
+      "id": "N1",
+      "name": "The Red Wastes",
+      "world": "nibiru",
+      "kind": "stage"
+    },
+    {
+      "id": "N2",
+      "name": "The Rift Gate",
+      "world": "nibiru",
+      "kind": "stage"
+    },
+    {
+      "id": "N3",
+      "name": "The Wanderer's Throne",
+      "world": "nibiru",
+      "kind": "stage"
+    },
+    {
+      "id": "NEM",
+      "name": "The Ember Moon",
+      "world": "nibiru",
+      "kind": "trial"
+    },
+    {
+      "id": "SS1",
+      "name": "The Ascent",
+      "world": "saturn",
+      "kind": "star"
+    },
+    {
+      "id": "SS2",
+      "name": "The Memory",
+      "world": "saturn",
+      "kind": "star"
+    },
+    {
+      "id": "SS3",
+      "name": "The Bargain",
+      "world": "saturn",
+      "kind": "star"
+    },
+    {
+      "id": "SEN",
+      "name": "The Geysers of Enceladus",
+      "world": "saturn",
+      "kind": "trial"
+    },
+    {
       "id": "OSN",
       "name": "The Belt",
       "world": "orion",
@@ -529,6 +577,7 @@
       "name": "Lyra",
       "title": "Star Guardian",
       "lineage": "Pleiadian starseed",
+      "tier": "common",
       "legendary": false
     },
     {
@@ -536,6 +585,7 @@
       "name": "Oru",
       "title": "Ancient Builder",
       "lineage": "Venusian starseed",
+      "tier": "common",
       "legendary": false
     },
     {
@@ -543,48 +593,71 @@
       "name": "Sera",
       "title": "Tide Singer",
       "lineage": "Sirian starseed",
-      "legendary": true
+      "tier": "epic",
+      "legendary": false
     },
     {
       "id": "kael",
       "name": "Kael",
       "title": "Sun Warden",
       "lineage": "Lyran starseed",
-      "legendary": true
+      "tier": "epic",
+      "legendary": false
     },
     {
       "id": "vesper",
       "name": "Vesper",
       "title": "Evening Star",
       "lineage": "Venusian sentinel",
-      "legendary": true
+      "tier": "epic",
+      "legendary": false
     },
     {
       "id": "tarn",
       "name": "Tarn",
       "title": "The Last Navigator",
       "lineage": "Maldekian navigator",
-      "legendary": true
+      "tier": "epic",
+      "legendary": false
     },
     {
       "id": "rigel",
       "name": "Rigel",
       "title": "The Deserter",
       "lineage": "Orion hunter",
-      "legendary": true
+      "tier": "epic",
+      "legendary": false
     },
     {
       "id": "vael",
       "name": "Vael",
       "title": "The Twin Watcher",
       "lineage": "Watcher of Mars’ sky",
-      "legendary": true
+      "tier": "epic",
+      "legendary": false
     },
     {
       "id": "selen",
       "name": "Selen",
       "title": "The Far-Side Keeper",
       "lineage": "Daughter of the Moon",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
+      "id": "tethys",
+      "name": "Tethys",
+      "title": "The Envoy",
+      "lineage": "Envoy of the Council of Saturn",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
+      "id": "aurel",
+      "name": "Sunel",
+      "title": "The Source-Born",
+      "lineage": "First light of the Source",
+      "tier": "mythic",
       "legendary": true
     }
   ],
@@ -610,7 +683,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt and Orion each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt, Orion and Saturn each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -618,6 +691,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-03T18:22:53.685Z",
-  "version": "f862e246eb"
+  "updated": "2026-12-03T20:29:50.840Z",
+  "version": "c517e02d8c"
 }
