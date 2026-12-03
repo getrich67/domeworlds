@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { STAR, ENEMIES, THEMES, WORLDS } from './data.js';
 import { TAU, clamp, rand, lerp, damp, glow, softDot, fmtTime, part, mergeParts, angleLerp } from './util.js';
+import { houndGeo } from './orion.js';
 
 // the shadow's colour: a crimson edge on black glass (never gold, never a world's own aura)
 export const SHADOW = 0xff2a48;
@@ -32,6 +33,7 @@ function sideDecor(world, col) {
   if (world === 'moon') return moonSide();
   if (world === 'venus') return venusSide();
   if (world === 'maldek') return maldekSide();
+  if (world === 'orion') return orionSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -234,10 +236,83 @@ function maldekRing() {
   }
   return g;
 }
+// Orion's star: the Syndicate's trade road. Along its beam, dock gantries with a crate hung from each
+// and gate anchors, tall spikes ringed with the Belt's blue; round its Bargain, the anchors in a ring,
+// and the Belt's three suns in a row low over its far side
+const O_BLUE = 0x5c8cff, O_STAR = 0xdfe8ff, O_CRATE = 0x3a4266;
+function orionSide() {
+  const out = [];
+  const steel = new THREE.MeshStandardMaterial({ color: 0x2a3050, roughness: 0.45, metalness: 0.7 });
+  const crate = new THREE.MeshStandardMaterial({ color: O_CRATE, roughness: 0.6, metalness: 0.4 });
+  const lamp = new THREE.MeshBasicMaterial({ color: glow(O_BLUE, 2) });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (s > 0 ? 1 : 0)) % 3 === 0) {
+        // a gate anchor: a tall spike of dark steel, a ring of blue light round its waist
+        const h = rand(7, 11);
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.7, h, 6), steel);
+        spike.position.y = h / 2;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 6, 24), lamp);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = h * 0.45;
+        g.add(spike, ring);
+      } else {
+        // a dock gantry: two posts and a beam, a crate hung from it, a blue lamp at each end
+        const h = rand(5, 7.5), w = 3.2;
+        for (const k of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.3), steel);
+          post.position.set((k * w) / 2, h / 2, 0);
+          g.add(post);
+          const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lamp);
+          l.position.set((k * w) / 2, h + 0.15, 0);
+          g.add(l);
+        }
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.3, 0.4), steel);
+        beam.position.y = h;
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.4, 0.04), steel);
+        line.position.y = h - 0.7;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.3), crate);
+        box.position.y = h - 1.95;
+        box.rotation.y = rand(-0.4, 0.4);
+        g.add(beam, line, box);
+        g.rotation.y = Math.PI / 2;
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function orionRing() {
+  const g = new THREE.Group(), n = 10;
+  const steel = new THREE.MeshStandardMaterial({ color: 0x2a3050, roughness: 0.45, metalness: 0.7 });
+  const lamp = new THREE.MeshBasicMaterial({ color: glow(O_BLUE, 1.8) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(6, 10);
+    const p = new THREE.Group();
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.9, h, 6), steel);
+    spike.position.y = h / 2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.09, 6, 24), lamp);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = h * 0.42;
+    p.add(spike, ring);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  // the Belt's three suns in a row, low over the far side
+  for (let k = -1; k <= 1; k++) {
+    const sun = addSprite(new THREE.Color(O_STAR), 0.75, k === 0 ? 11 : 9);
+    sun.position.set(k * 13, 16 + (k === 0 ? 1.2 : 0), -70);
+    g.add(sun);
+  }
+  return g;
+}
 function ringDecor(world, col) {
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
   if (world === 'maldek') return maldekRing();
+  if (world === 'orion') return orionRing();
   const g = new THREE.Group(), mars = world === 'mars', n = mars ? 12 : 9;
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x4a2a1e, emissive: 0x140604 }) : new THREE.MeshStandardMaterial({ color: 0x20262e, roughness: 0.6, metalness: 0.2 });
   const lit = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xff8a40 : col, 1.8) });
@@ -377,6 +452,9 @@ const SILVER = 0xe8eeff; // (a mote in Earth's shadow)
 const RIDE_T = 2.4, RIDE_H = 4.4, HAZE_T = 4.5, HAZE_C = 0xffcf7a;
 // (Maldek's beam: gaps of void across it to leap, pieces of the world tumbling across it)
 const GAP_D = 3.0, DEBRIS_C = 0xb59bff;
+// (Orion's: a crate CRATE_W wide drops once it is nearer than CRATE_DROP_Z; a hound runs HOUND_RUN
+// faster than the beam)
+const CRATE_W = 2.6, CRATE_H = 2.4, CRATE_DROP_Z = -34, HOUND_RUN = 7;
 class Ascent {
   constructor(m) {
     this.m = m;
@@ -387,7 +465,7 @@ class Ascent {
     m.arenaRoot.visible = false; // (the beam is the ground here)
     if (m.pool) m.pool.visible = false;
     this.items = [];
-    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22, updraft: 7, gap: 10, debris: 8 };
+    this.timers = { mote: 0.4, shard: 2.2, ring: 4, wall: 16, bar: 22, updraft: 7, gap: 10, debris: 8, cargo: 8, hound: 11 };
     this.speed = SPEED[0];
     this.ran = 0;
     this.light = 0;
@@ -623,6 +701,54 @@ class Ascent {
         g.add(p);
         it.puffs.push(p);
       }
+    } else if (kind === 'cargo') {
+      // the Syndicate's cargo (Orion): a ring of cold light marks the beam where a crate will fall; it
+      // drops out of the sky well ahead of the hero and stays, blocking that part of the lane
+      if (!this.crateMat) {
+        this.crateMat = new THREE.MeshStandardMaterial({ color: O_CRATE, roughness: 0.55, metalness: 0.45, emissive: new THREE.Color(O_BLUE).multiplyScalar(0.08) });
+        this.crateGeo = new THREE.BoxGeometry(CRATE_W, CRATE_H, 1.6);
+        this.crateEdge = new THREE.MeshBasicMaterial({ color: glow(O_BLUE, 2.2) });
+        this.crateEdgeGeo = new THREE.BoxGeometry(CRATE_W + 0.06, 0.08, 1.66);
+        this.dropMat = new THREE.MeshBasicMaterial({ color: glow(O_STAR, 1.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        this.dropGeo = new THREE.RingGeometry(CRATE_W * 0.62, CRATE_W * 0.72, 32).rotateX(-Math.PI / 2);
+      }
+      // (half of them where the hero is running: never settle in one lane)
+      it.x = Math.random() < 0.5 ? clamp(m.player.x + rand(-0.6, 0.6), -LANE + 1.2, LANE - 1.2) : rand(-LANE + 1.2, LANE - 1.2);
+      const ring = new THREE.Mesh(this.dropGeo, this.dropMat);
+      ring.position.y = 0.06;
+      const box = new THREE.Group();
+      const b = new THREE.Mesh(this.crateGeo, this.crateMat);
+      b.position.y = CRATE_H / 2;
+      const e = new THREE.Mesh(this.crateEdgeGeo, this.crateEdge);
+      e.position.y = CRATE_H;
+      box.add(b, e);
+      box.position.y = 16;
+      box.visible = false;
+      g.add(ring, box);
+      it.ring = ring;
+      it.box = box;
+      it.fall = 0;
+    } else if (kind === 'hound') {
+      // a rift hound of the Syndicate running down the beam at the hero, its eyes red; close in, it
+      // veers into the hero's lane
+      if (!this.houndGeo) {
+        const H = houndGeo();
+        this.houndGeo = H.body;
+        this.houndGlowGeo = H.glow;
+        this.houndMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+        this.houndGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+      }
+      it.x = rand(-LANE + 0.8, LANE - 0.8);
+      const body = new THREE.Mesh(this.houndGeo, this.houndMat);
+      const gl = new THREE.Mesh(this.houndGlowGeo, this.houndGlowMat);
+      const hg = new THREE.Group();
+      hg.add(body, gl);
+      hg.scale.setScalar(1.25);
+      hg.rotation.y = 0; // (it faces +z: down the beam, at the hero)
+      const eyes = addSprite(new THREE.Color(0xff4a3a), 0.8, 1.2);
+      eyes.position.set(0, 0.9, 0.7);
+      g.add(hg, eyes);
+      it.mesh = hg;
     } else if (kind === 'bar') {
       // a low barrier of shadow across the whole beam, light-chevrons over it: leap it
       const H = 1.25;
@@ -699,6 +825,26 @@ class Ascent {
     if (this.o.debris && m.t > 5 && (T.debris -= dt) <= 0) {
       T.debris = Math.max(3.5, 6.5 - k * 2.5) * rand(0.8, 1.2);
       this.spawn('debris');
+    }
+    // Orion's beam: cargo dropped across it (never on a wall's heels), and rift hounds running down it,
+    // in pairs later on
+    if (this.o.cargo && m.t > 6 && (T.cargo -= dt) <= 0) {
+      T.cargo = Math.max(5.5, 9 - k * 3) * rand(0.85, 1.15);
+      if (T.wall > 1.5) this.spawn('cargo');
+      else T.cargo = 1.5;
+      if (!this.cargoTold) {
+        this.cargoTold = true;
+        m.app.ui.banner('CARGO DROP', 'A ring marks where it falls · steer round the crate, or Light Step through it', 2.2);
+      }
+    }
+    if (this.o.hounds && m.t > 10 && (T.hound -= dt) <= 0) {
+      T.hound = Math.max(4, 7.5 - k * 3) * rand(0.8, 1.2);
+      this.spawn('hound');
+      if (k > 0.55 && Math.random() < 0.3) this.spawn('hound');
+      if (!this.houndTold) {
+        this.houndTold = true;
+        m.app.ui.banner('RIFT HOUNDS', 'They run down the beam at you · a Light Step breaks them', 2.2);
+      }
     }
     // Venus' beam: updrafts of warm cloud now and then (never on a wall's heels), and banks of golden
     // haze rolling down it that hide what comes until it is close
@@ -850,6 +996,30 @@ class Ascent {
       if (it.kind === 'ring') it.mesh.rotation.z = m.clock * 0.8;
       if (it.chevs) for (let i = 0; i < it.chevs.length; i++) it.chevs[i].position.y = 2.0 + Math.sin(m.clock * 6 + i) * 0.15;
       if (it.puffs) for (let i = 0; i < it.puffs.length; i++) it.puffs[i].position.y = ((m.clock * 3 + i * 2.2) % 8.8) + 0.3;
+      // (a crate falls into its ring well ahead of the hero; a hound runs on down the beam, faster than
+      // it, veering into the hero's lane as it nears)
+      if (it.kind === 'cargo') {
+        if (!it.box.visible && it.z > CRATE_DROP_Z) {
+          it.box.visible = true;
+          m.app.sfx.play('whoosh');
+        }
+        if (it.box.visible && it.fall < 1) {
+          it.fall = Math.min(1, it.fall + dt / 0.55);
+          it.box.position.y = 16 * (1 - it.fall * it.fall);
+          if (it.fall >= 1) {
+            it.ring.visible = false;
+            m.particles.burst(it.x, 0.4, it.z, O_STAR, 14, 5, 0.14, 0.5, 2);
+            if (it.z > -40) m.shake = Math.max(m.shake, 0.25);
+          }
+        } else if (!it.box.visible) it.ring.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(m.clock * 7));
+      }
+      if (it.kind === 'hound' && m.phase === 'play') {
+        it.z += HOUND_RUN * dt;
+        it.g.position.z = it.z;
+        if (P.z - it.z < 16) it.x = damp(it.x, clamp(P.x, -LANE, LANE), 1.4, dt);
+        it.g.position.x = it.x;
+        it.mesh.position.y = Math.abs(Math.sin(m.clock * 14 + it.z)) * 0.18;
+      }
       // (a tumbling piece of the dead world crosses the beam as it comes down it)
       if (it.kind === 'debris') {
         it.x += it.vx * dt;
@@ -947,6 +1117,41 @@ class Ascent {
           m.shake = Math.max(m.shake, 0.5);
           this.chain = 0;
         }
+      } else if (it.kind === 'cargo' && it.fall >= 1 && dz < 1.1 && dx < CRATE_W / 2 + 0.45) {
+        // a landed crate: steer round it, or a Light Step bursts it open (its cargo spills as light)
+        it.hit = true;
+        it.box.visible = false;
+        m.particles.burst(it.x, 1.1, P.z, O_BLUE, 22, 6, 0.14, 0.6, 2);
+        if (m.dashT > 0) {
+          m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.03);
+          this.light += 1;
+          m.app.ui.multikill('CARGO BURST', null, 0.8);
+          m.app.sfx.play('zap');
+        } else {
+          m.damagePlayer(m.stats.maxHp * 0.17, 'A Syndicate crate');
+          m.shake = Math.max(m.shake, 0.5);
+          this.chain = 0;
+        }
+      } else if (it.kind === 'hound' && dz < 0.9 && dx < 1.05 && !air && !(this.rideT > 0)) {
+        it.hit = true;
+        it.g.visible = false;
+        m.particles.burst(it.x, 0.9, P.z, 0xff4a3a, 14, 5, 0.12, 0.5, 2);
+        if (m.dashT > 0) {
+          // broken by a Light Step: a little light back; three in a row, THE PACK BROKEN
+          m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.02);
+          this.houndRun = (this.houndRun || 0) + 1;
+          if (this.houndRun % 3 === 0) {
+            m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * 0.05);
+            this.light += 2;
+            m.app.ui.multikill(`THE PACK BROKEN ×${this.houndRun}`, null, 1.1);
+            m.rings.spawn(P.x, P.z, 3, O_BLUE, 0.4);
+          }
+          m.app.sfx.play('zap');
+        } else {
+          m.damagePlayer(m.stats.maxHp * 0.09, 'A rift hound');
+          this.houndRun = 0;
+          this.chain = 0;
+        }
       } else if (it.kind === 'wall' && dz < 0.5) {
         it.hit = true;
         if (dx > 1.55 && !(m.dashT > 0) && !(this.rideT > 0)) {
@@ -960,6 +1165,8 @@ class Ascent {
     if (this.draftMat && !this.keep.has(this.draftMat)) for (const x of [this.draftMat, this.draftGeo, this.draftRingGeo]) this.keep.add(x);
     if (this.gapMat && !this.keep.has(this.gapMat)) for (const x of [this.gapMat, this.gapEdge, this.gapGeo, this.gapEdgeGeo]) this.keep.add(x);
     if (this.debrisMat && !this.keep.has(this.debrisMat)) for (const x of [this.debrisMat, this.debrisGeo]) this.keep.add(x);
+    if (this.crateMat && !this.keep.has(this.crateMat)) for (const x of [this.crateMat, this.crateGeo, this.crateEdge, this.crateEdgeGeo, this.dropMat, this.dropGeo]) this.keep.add(x);
+    if (this.houndMat && !this.keep.has(this.houndMat)) for (const x of [this.houndMat, this.houndGeo, this.houndGlowMat, this.houndGlowGeo]) this.keep.add(x);
     for (const it of this.items) if (it.done) drop(this.g, it.g, this.keep);
     this.items = this.items.filter((x) => !x.done);
     // a dust storm: the view closes in, red dust blows across, the streaks go with the wind
@@ -1096,6 +1303,8 @@ class Ascent {
         if (it.kind === 'debris' && Math.abs(it.x + it.vx * Math.max(0, ahead / this.speed) - cx) < 1.6) s -= 8 * w;
         if (it.kind === 'shard' && d < 1.5) s -= 7 * w;
         if (it.kind === 'wall' && d > 1.3) s -= 12 * w;
+        if (it.kind === 'cargo' && d < CRATE_W / 2 + 0.9) s -= 10 * w;
+        if (it.kind === 'hound' && d < 1.3) s -= 5 * w;
       }
       if (s > bs) {
         bs = s;
@@ -1104,11 +1313,16 @@ class Ascent {
     }
     mv.x = clamp((best - P.x) * 0.9, -1, 1);
     mv.z = 0;
-    // leap a barrier as it comes, or a shard right ahead that can no longer be stepped round
+    // leap a barrier as it comes, or a shard right ahead that can no longer be stepped round; a hound
+    // or a crate right ahead and in the way: a Light Step through it
     const soon = this.speed * 0.42;
     for (const it of this.items) {
       if (it.hit) continue;
       const ahead = P.z - it.z;
+      if ((it.kind === 'hound' || it.kind === 'cargo') && ahead > 0 && ahead < 2.4 && Math.abs(it.x - P.x) < (it.kind === 'cargo' ? CRATE_W / 2 + 0.4 : 1.0)) {
+        this.m.dash();
+        break;
+      }
       if (ahead > 0 && ahead < soon && (it.kind === 'bar' || it.kind === 'gap' || (it.kind === 'shard' && Math.abs(it.x - P.x) < 1.1 && ahead < soon * 0.6))) {
         this.m.gather();
         break;
@@ -1123,6 +1337,8 @@ class Ascent {
 
 // ================================================================ the Memory
 const SOUL_R = 0.42, GATHER_CD = 9, QUAKE_WARN = 2.4, QUAKE_OPEN = 2.0;
+// (Orion's memory: a soul is lifted LIFT_H high in LIFT_T seconds)
+const LIFT_T = 4.2, LIFT_H = 7;
 class Memory {
   constructor(m) {
     this.m = m;
@@ -1294,6 +1510,97 @@ class Memory {
     }
     if (C.edgeMat) C.edgeMat.dispose();
     this.crack = null;
+  }
+
+  // The Syndicate's ships (Orion's memory): now and then one hangs over a soul, wandering or in the
+  // line, and lifts it in a beam of cold light; LIFT_T seconds and it is gone. Reach it before then
+  // (stand under it) and it comes back down, into the line: SNATCHED BACK
+  updateTractor(dt) {
+    const m = this.m, P = m.player;
+    if (m.phase === 'play' && !this.lifting) {
+      this.liftIn = (this.liftIn ?? 9) - dt;
+      if (this.liftIn <= 0) {
+        this.liftIn = rand(11, 15);
+        // (a soul the hero can see and reach: not right beside them, not across the memory; none in
+        // reach, the ship tries again soon)
+        const pool = this.souls.filter((s) => (s.state === 'wander' || s.state === 'line') && Math.hypot(s.x - P.x, s.z - P.z) > 4 && Math.hypot(s.x - P.x, s.z - P.z) < 13);
+        if (pool.length) this.startLift(pool[Math.floor(Math.random() * pool.length)]);
+        else this.liftIn = 3;
+      }
+    }
+    const L = this.lifting;
+    if (!L) return;
+    const s = L.s;
+    L.t += dt;
+    s.lift = clamp(L.t / LIFT_T, 0, 1);
+    L.beamMat.opacity = 0.18 + 0.12 * Math.abs(Math.sin(m.clock * 6)) + 0.15 * s.lift;
+    L.ring.material.opacity = 0.6 + 0.35 * Math.abs(Math.sin(m.clock * 8));
+    L.ship.position.y = LIFT_H + 6 + Math.sin(m.clock * 1.5) * 0.3;
+    L.ship.rotation.y += dt * 0.4;
+    if (m.phase === 'play' && !P.dead && Math.hypot(P.x - s.x, P.z - s.z) < 1.9) {
+      // snatched back: down into the line
+      s.state = 'line';
+      s.lift = 0;
+      this.line.push(s);
+      m.rings.spawn(s.x, s.z, 2.6, O_STAR, 0.45);
+      m.particles.burst(s.x, 1.2, s.z, O_STAR, 22, 5, 0.12, 0.6, 2);
+      m.app.ui.multikill('SNATCHED BACK', null, 0.9);
+      m.app.sfx.play('crystal');
+      this.endLift();
+    } else if (L.t >= LIFT_T || m.phase !== 'play') {
+      if (m.phase === 'play') {
+        this.loseSoul(s);
+        m.app.ui.banner('TAKEN', 'A ship lifted a soul away', 1.2);
+      } else s.state = 'line';
+      this.endLift();
+    }
+  }
+
+  startLift(s) {
+    const m = this.m;
+    if (s.state === 'line') this.line = this.line.filter((x) => x !== s);
+    s.state = 'lifted';
+    s.lift = 0;
+    if (!this.liftGeo) {
+      this.liftGeo = new THREE.CylinderGeometry(1.0, 1.5, LIFT_H + 6, 18, 1, true).translate(0, (LIFT_H + 6) / 2, 0);
+      this.liftRingGeo = new THREE.RingGeometry(1.5, 1.8, 32).rotateX(-Math.PI / 2);
+    }
+    const beamMat = new THREE.MeshBasicMaterial({ color: glow(O_STAR, 1.2), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const beam = new THREE.Mesh(this.liftGeo, beamMat);
+    const ring = new THREE.Mesh(this.liftRingGeo, new THREE.MeshBasicMaterial({ color: glow(O_BLUE, 2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.position.y = 0.07;
+    // the ship: a long dark hull, blue lamps along it, hanging over the soul
+    const ship = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.7, 2.2), new THREE.MeshStandardMaterial({ color: 0x1e2348, roughness: 0.5, metalness: 0.6 }));
+    ship.add(hull);
+    for (let k = -2; k <= 2; k++) {
+      const l = addSprite(new THREE.Color(O_BLUE), 0.9, 0.9);
+      l.position.set(k * 1.2, -0.4, 0);
+      ship.add(l);
+    }
+    const g = new THREE.Group();
+    g.position.set(s.x, 0, s.z);
+    g.add(beam, ring, ship);
+    this.g.add(g);
+    this.lifting = { s, t: 0, g, beamMat, ring, ship };
+    m.app.sfx.play('alarm');
+    if (!this.liftTold) {
+      this.liftTold = true;
+      m.app.ui.banner('THE SYNDICATE\'S SHIPS', 'A beam of cold light lifts a soul away · reach it before it is gone', 2.6);
+    }
+  }
+
+  endLift() {
+    const L = this.lifting;
+    if (!L) return;
+    this.g.remove(L.g);
+    L.beamMat.dispose();
+    L.ring.material.dispose();
+    L.ship.traverse((o) => {
+      if (o.material) o.material.dispose();
+      if (o.geometry && !o.isSprite && o.geometry !== this.liftGeo && o.geometry !== this.liftRingGeo) o.geometry.dispose();
+    });
+    this.lifting = null;
   }
 
   cutRelay(r) {
@@ -1545,6 +1852,7 @@ class Memory {
       }
     }
     if (this.o.quakes) this.updateQuakes(dt, wraiths);
+    if (this.o.tractor) this.updateTractor(dt);
     if (this.o.chains && !this.chainHint && m.t > 8.5 && this.souls.some((s) => s.state === 'bound')) {
       this.chainHint = true;
       m.app.ui.banner('CHAINED SOULS', 'The Syndicate\'s chains hold some of them · Light Step through the chains: a freed soul counts twice', 3);
@@ -1603,7 +1911,7 @@ class Memory {
         }
       }
       const g = s.g;
-      g.position.set(s.x, s.state === 'in' ? s.t * 6 : Math.sin(t * 2 + s.ph) * 0.08, s.z);
+      g.position.set(s.x, s.state === 'in' ? s.t * 6 : s.state === 'lifted' ? (s.lift || 0) * LIFT_H : Math.sin(t * 2 + s.ph) * 0.08, s.z);
       const sc = s.state === 'in' ? Math.max(0.01, 1 - s.t / 1.2) : s.state === 'lost' ? Math.max(0.01, 1 - s.t / 0.6) : Math.min(1, s.t * 2);
       g.scale.setScalar(sc);
       g.rotation.y = Math.atan2(P.x - s.x, P.z - s.z);
@@ -1632,7 +1940,9 @@ class Memory {
     this.colMat.opacity = 0.15 + Math.sin(t * 2) * 0.04 + (atGate ? 0.08 : 0);
     // the arrow
     let tgt = null;
-    if (this.line.length) tgt = this.gate;
+    // (a soul being lifted away first: it is gone in a few seconds)
+    if (this.lifting) tgt = this.lifting.s;
+    else if (this.line.length) tgt = this.gate;
     else {
       let bd = Infinity;
       for (const s of this.souls) {
@@ -1705,7 +2015,10 @@ class Memory {
     const wander = this.souls.filter((s) => s.state === 'wander' || s.state === 'bound');
     // (with no souls in the line, a relay mast still standing is cut first, as a player would)
     const mast = !this.line.length && (this.relays || []).find((r) => r.alive);
-    if (mast) {
+    // (a soul being lifted away and within reach: to it first, as a player would)
+    const L = this.lifting;
+    if (L && Math.hypot(L.s.x - P.x, L.s.z - P.z) < 20) tgt = L.s;
+    else if (mast) {
       tgt = mast;
       if ((mast.x - P.x) ** 2 + (mast.z - P.z) ** 2 < 3.5 * 3.5) m.dash();
     } else if (this.line.length >= 4 || (this.line.length && (!wander.length || this.saved + this.line.length >= this.need))) tgt = this.gate;

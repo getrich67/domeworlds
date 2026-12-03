@@ -24,7 +24,7 @@ for (const [id, M] of Object.entries(MISSIONS)) {
     if (!list || !list[M.lum[1]]) note(`${id}: lum ${M.lum} has no such light in ${M.world}'s sky`);
     if (!(W[M.world] && (W[M.world].trials || []).includes(id))) note(`${id}: not listed in ${M.world}.trials`);
   }
-  for (const k of Object.keys(M.gift || {})) if (!['dmg', 'speed', 'hpAdd', 'magnet', 'step'].includes(k)) note(`${id}: gift key ${k} is not applied anywhere`);
+  for (const k of Object.keys(M.gift || {})) if (!['dmg', 'speed', 'hpAdd', 'magnet', 'step', 'crit'].includes(k)) note(`${id}: gift key ${k} is not applied anywhere`);
   for (const wv of M.waves || []) for (const e of Object.keys(wv.mix || {})) if (!ENEMIES[e]) note(`${id}: wave foe ${e} not in ENEMIES`);
   for (const e of M.elites || []) if (!ENEMIES[e]) note(`${id}: elite ${e} not in ENEMIES`);
 }

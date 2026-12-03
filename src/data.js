@@ -243,6 +243,9 @@ export const GOALS = [
   G('starB1', 'Over the Break', 'Win The Ascent, inside the Star of Maldek', 'mission', 1, { rubies: 11 }, { m: 'SB1' }),
   G('starB2', 'The Ground Held', 'Win The Memory, inside the Star of Maldek', 'mission', 1, { rubies: 13 }, { m: 'SB2' }),
   G('starB3', 'The Grief Broken', 'Win The Bargain inside the Star of Maldek, on either road', 'mission', 1, { rubies: 18 }, { m: 'SB3' }),
+  G('starO1', 'Off the Trade Road', 'Win The Ascent, inside the Star of Orion', 'mission', 1, { rubies: 12 }, { m: 'SO1' }),
+  G('starO2', 'Not for Sale', 'Win The Memory, inside the Star of Orion', 'mission', 1, { rubies: 14 }, { m: 'SO2' }),
+  G('starO3', 'The Price Broken', 'Win The Bargain inside the Star of Orion, on either road', 'mission', 1, { rubies: 20 }, { m: 'SO3' }),
 ];
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
@@ -562,6 +565,9 @@ THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9
 // a rust tint and Deimos dim)
 // (Maldek's sun: a warm gold over violet, shards of the dead world burning in it)
 THEMES.plasma_maldek = { ...THEMES.plasma, sky: 0x120818, fog: 0x2a1430, ground: [0x3a1c30, 0x7a4058], accent: 0xffd38a, hemi: [0xffd8c8, 0x2a1020, 1.0], sun: [0xffe4c8, 1.2], plasma: { lane: [0.3, 0.05, 0.34], hot: [1.0, 0.72, 0.38], loop: [0.75, 0.5, 1.0] } };
+THEMES.memory_orion = { ...THEMES.docks, sky: 0x04050c, fog: 0x10121c, hemi: [0xb8c0d4, 0x141620, 1.05], sun: [0xdce2f0, 1.2], memory: true, memoryOf: 'docks', pad: 45 };
+// (the Belt's three suns: a blue-white plasma floor)
+THEMES.plasma_orion = { ...THEMES.plasma, sky: 0x040818, fog: 0x0c1834, ground: [0x0c1838, 0x24448a], accent: 0xcfe0ff, hemi: [0xd8e4ff, 0x0a1430, 1.0], sun: [0xe8f0ff, 1.25], plasma: { lane: [0.05, 0.1, 0.32], hot: [0.78, 0.88, 1.0], loop: [0.5, 0.66, 1.0] } };
 THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi: [0xc0b8cc, 0x18141e, 1.05], sun: [0xe0d8e8, 1.2], memory: true, memoryOf: 'shardbelt', pad: 44 };
 // (Venus' sun: a great hazy gold behind its clouds, bright and close)
 THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
@@ -1451,6 +1457,42 @@ export const MISSIONS = {
     ],
     portals: [[[-22, 0], [22, 0]]], events: [],
   },
+  // ---- Inside the Star (Orion): the Syndicate's own star, where worlds were bought and sold. Its beam
+  // is a trade road: its ships drop their cargo across it (a ring first, then a crate that blocks the
+  // lane) and its rift hounds run down it at the hero; its memory is the day it sold its first world,
+  // its ships lifting the souls away; at its heart waits the Magister's price
+  SO1: {
+    id: 'SO1', world: 'orion', inStar: 'orion', num: 1, tier: 10, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Orion\'s light climbs to its star along the Syndicate\'s own trade road. Run up it with no weapons: your light is your health. Its ships drop cargo across the beam: a ring marks where, then a crate blocks the lane. Its rift hounds run down the beam at you: a Light Step breaks them.',
+    obj: { type: 'ascent', time: 90, cargo: true, hounds: true }, goal: 'Run up the trade road, round the falling cargo and through the hounds',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SO2: {
+    id: 'SO2', world: 'orion', inStar: 'orion', num: 2, tier: 10, name: 'The Memory', theme: 'memory_orion', hpMul: 1, requires: 'SO1',
+    brief: 'The star remembers the day the Syndicate sold its first world. Its ships still hang over the memory, lifting the souls away in beams of cold light: reach a rising soul before it is gone, and it comes down to you. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 14, time: 190, gate: [0, -8], keep: [[0, -8]], tractor: true }, goal: 'Lead 14 lost souls into the light · reach a rising soul before the ships take it', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SO3: {
+    id: 'SO3', world: 'orion', inStar: 'orion', num: 3, tier: 10, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SO2',
+    brief: 'At the heart of the star waits the shadow the war left in Orion: the price the Magister set on every world. Refuse it and break it in the light, or take its power, and face the light of the Belt itself.',
+    obj: { type: 'bargain', boss: 'magister', bossHp: 4.5, duel: false, levels: 13 }, goal: 'Refuse the price and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Orion's suns: the three of the Belt, one trial for the three (opened once Orion is free; any of
+  // them opens it: lumAll)
+  OSN: {
+    id: 'OSN', world: 'orion', num: 1, tier: 10, trial: 'sun', lum: ['sun', 1], lumAll: true, twist: 'belt', name: 'The Belt', theme: 'plasma_orion', hpMul: 2.0, requires: 'O3',
+    brief: 'Inside the Belt its three suns burn in a row, and their light sweeps the floor in one long line, round and round. Foes caught in the line burn; in it, your blows strike true more often. When the three suns align, the line flares white.',
+    obj: { type: 'survive', time: 140, boss: 'mothership', bossName: 'THE BELT\'S TOLL-SHIP', bossHp: 0.72, bossScale: 0.95 }, goal: 'Survive 2:20 under the Belt, riding its line, then bring down the Toll-Ship',
+    shard: '+3% critical hit chance in every battle', gift: { crit: 0.03 }, elites: ['hunter', 'brute'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { hound: 0.35, swarmer: 0.45, hunter: 0.2 } },
+      { t: 45, rate: 1.6, mix: { hound: 0.35, swarmer: 0.3, hunter: 0.25, splitter: 0.1 } },
+      { t: 95, rate: 2.0, mix: { hound: 0.4, swarmer: 0.25, hunter: 0.25, splitter: 0.1 } },
+    ],
+    portals: [], events: [],
+  },
 };
 
 // The world map: original layout of floating worlds under the great dome.
@@ -1491,7 +1533,7 @@ export const WORLDS = [
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
   {
     id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [-23, 6.2, -12], seed: 49.8, r: 2.9,
-    opensAfter: 'B3', missions: ['O1', 'O2', 'O3'], sites: { O1: [0.66, 1.21], O2: [-0.88, 0.22], O3: [0.1, -0.1] },
+    opensAfter: 'B3', missions: ['O1', 'O2', 'O3'], trials: ['OSN'], sites: { O1: [0.66, 1.21], O2: [-0.88, 0.22], O3: [0.1, -0.1] },
     lore: 'The hunter\'s belt of gates.',
     teaser: 'The Syndicate\'s docks · three star-gates · the Magister',
   },
@@ -1525,7 +1567,7 @@ export const STORY_GIFT = { 1: { hpAdd: 4 }, 2: { magnet: 0.03 }, 3: { dmg: 0.02
 for (const w of WORLDS) for (const id of w.missions || []) if (MISSIONS[id] && !MISSIONS[id].gift) MISSIONS[id].gift = STORY_GIFT[MISSIONS[id].num];
 // a gift in words: "+2% power", "+4 health"
 export const giftLine = (g = {}) => [g.dmg && `+${Math.round(g.dmg * 100)}% power`, g.hpAdd && `+${g.hpAdd} health`, g.speed && `+${Math.round(g.speed * 100)}% speed`,
-  g.magnet && `+${Math.round(g.magnet * 100)}% magnet reach`, g.step && `a Light Step ${Math.round(g.step * 100)}% sooner`].filter(Boolean).join(', ');
+  g.magnet && `+${Math.round(g.magnet * 100)}% magnet reach`, g.step && `a Light Step ${Math.round(g.step * 100)}% sooner`, g.crit && `+${Math.round(g.crit * 100)}% critical hit chance`].filter(Boolean).join(', ');
 
 // The great map, read as layers. Every place sits in one density: 3, the lower dome, duality, where
 // light and dark live side by side and each soul chooses; 4, the astral sea between the floor and the stars, where each soul chooses its
@@ -2044,6 +2086,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 14, day: '2026-12-03', items: [
+    { icon: '✦', go: 'world:orion', text: '<b>The Star of Orion.</b> Free Orion and win every stage, and its star opens: run up the Syndicate\'s trade road past falling cargo and rift hounds, snatch souls back from its ships in the memory of the first world it sold, and face the Magister\'s price. Its gift is new: a higher chance of critical hits.' },
+    { icon: '☀', go: 'world:orion', text: '<b>The Belt.</b> One trial for Orion\'s three suns: their light lies across the floor in a line that turns. Foes in it burn, your blows strike true in it, and when the suns align it flares.' },
+  ] },
   { n: 13, day: '2026-12-02', items: [
     { icon: '◉', go: 'world:moon', text: '<b>Panic stages.</b> Under the mist of every world\'s map waits a stage with no weapons, a dark only your light cuts, and a hunter nothing can kill. Light three lights and get out, or flee whenever you want and keep what you carried out.' },
     { icon: '◉', text: '<b>Each world its own fear.</b> On the Moon the Watcher lunges from the dark. Under Earth\'s sand a Draco stalker hunts by sound. On Mars the Burrower Queen bursts up from below. In Venus\' hot fog the Veil Hound is only a shimmer. In Maldek\'s grave the Grieving Engine drags you in. In Orion\'s Cold Hold the Jailer\'s searchlight sweeps for you.' },
@@ -2151,6 +2197,12 @@ export const STAR = {
     shadow: { name: 'THE BROKER\'S GREED', sub: 'The shadow the war left in Venus', offer: 'I am the greed the Broker left in this world. Take me, and everything you want will come to you.' },
     light: { name: 'THE LIGHT OF VENUS', sub: 'The light of the cloud cities\' relics, come to stop you' },
   },
+  orion: {
+    missions: ['SO1', 'SO2', 'SO3'], col: 0xb4ccff,
+    memory: 'the day the Syndicate sold its first world',
+    shadow: { name: 'THE MAGISTER\'S PRICE', sub: 'The shadow the war left in Orion', offer: 'I am the price the Magister set on every world. Take me, and you will own what others only buy.' },
+    light: { name: 'THE LIGHT OF THE BELT', sub: 'The light the Belt\'s three suns kept through the dark years, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -2161,8 +2213,10 @@ export const STAR_GIFTS = {
   moon: { light: { speed: 0.05 }, shadow: { speed: 0.08, hp: -0.04 } },
   venus: { light: { magnet: 0.2 }, shadow: { magnet: 0.32, speed: -0.03 } },
   maldek: { light: { step: 0.12 }, shadow: { step: 0.2, hp: -0.04 } },
+  // (Orion's: the chance of a critical hit, added on to every hero's 8%)
+  orion: { light: { crit: 0.04 }, shadow: { crit: 0.07, hp: -0.04 } },
 };
-const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step' };
+const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance' };
 export function starGift(world, road) {
   const G = (STAR_GIFTS[world] || STAR_GIFTS.earth)[road === 'shadow' ? 'shadow' : 'light'];
   const parts = Object.entries(G).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${GIFT_WORDS[k]}`);

@@ -3162,7 +3162,8 @@ export class Overworld {
   inspectLum(d) {
     if (this.atDome !== null || this.trip) return;
     if (this.sel !== d.world) this.inspect(d.world);
-    const mid = Object.keys(MISSIONS).find((k) => MISSIONS[k].world === d.world && MISSIONS[k].lum && MISSIONS[k].lum[0] === d.kind && MISSIONS[k].lum[1] === d.i);
+    // (one trial may stand for every sun in a sky: the Belt's three, lumAll)
+    const mid = Object.keys(MISSIONS).find((k) => MISSIONS[k].world === d.world && MISSIONS[k].lum && MISSIONS[k].lum[0] === d.kind && (MISSIONS[k].lum[1] === d.i || MISSIONS[k].lumAll));
     this.app.ui.openLuminaryOf({ world: d.world, kind: d.kind, name: d.name, mid });
     this.markLum(d.world, d.kind, d.i);
     this.app.sfx.play('rare');

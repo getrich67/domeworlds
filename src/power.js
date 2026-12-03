@@ -37,14 +37,15 @@ export function lastingPower(S, heroId) {
   const costume = cid && (S.costumes || []).includes(cid) && COSTUMES[cid] && COSTUMES[cid].hero === H.id ? COSTUMES[cid] : null;
   const cpow = (costume && costume.pow) || {};
   const ark = S.ark || {}, stars = S.stars || {};
-  const b = { maxHp: H.hp, speed: H.speed, dmg: 1, pickR: 3.0, stepCd: 1 };
+  // (crit: the chance of a critical hit, added to rather than multiplied: 0.08 for every hero)
+  const b = { maxHp: H.hp, speed: H.speed, dmg: 1, pickR: 3.0, stepCd: 1, crit: 0.08 };
   const parts = [];
-  // each source changes b; what it changed is kept, as ratios and added health, for the card
+  // each source changes b; what it changed is kept, as ratios and added health and crit, for the card
   const step = (key, label, fn) => {
     const before = { ...b };
     fn(b);
-    const d = { key, label, dmg: b.dmg / before.dmg, hp: b.maxHp - before.maxHp, speed: b.speed / before.speed, magnet: b.pickR / before.pickR, step: b.stepCd / before.stepCd };
-    if (d.dmg !== 1 || d.hp || d.speed !== 1 || d.magnet !== 1 || d.step !== 1) parts.push(d);
+    const d = { key, label, dmg: b.dmg / before.dmg, hp: b.maxHp - before.maxHp, speed: b.speed / before.speed, magnet: b.pickR / before.pickR, step: b.stepCd / before.stepCd, crit: b.crit - before.crit };
+    if (d.dmg !== 1 || d.hp || d.speed !== 1 || d.magnet !== 1 || d.step !== 1 || d.crit) parts.push(d);
   };
   step('ark', 'The Ark', (b) => {
     b.maxHp += (ark.hp || 0) * 10;
@@ -80,7 +81,7 @@ export function lastingPower(S, heroId) {
   });
   // the Stars whose last trial you have won, by the road chosen in each (added up)
   step('stars', 'The Stars\' gifts', (b) => {
-    let dmg = 0, hp = 0, speed = 0, mag = 0, stp = 0;
+    let dmg = 0, hp = 0, speed = 0, mag = 0, stp = 0, crit = 0;
     for (const w of Object.keys(S.align || {})) {
       if (!STAR[w]) continue;
       const G = starGift(w, S.align[w].a);
@@ -89,12 +90,14 @@ export function lastingPower(S, heroId) {
       speed += G.speed || 0;
       mag += G.magnet || 0;
       stp += G.step || 0;
+      crit += G.crit || 0;
     }
     b.dmg *= 1 + dmg;
     b.maxHp *= 1 + hp;
     b.speed *= 1 + speed;
     b.pickR *= 1 + mag;
     b.stepCd *= Math.max(0.5, 1 - stp);
+    b.crit += crit;
   });
   // the gifts of the stages won: the story's, and the suns' and moons' trials' (data.js: gift)
   const giftStep = (key, label, pick) => step(key, label, (b) => {
@@ -106,6 +109,7 @@ export function lastingPower(S, heroId) {
       b.pickR *= 1 + (g.magnet || 0);
       b.stepCd *= 1 - (g.step || 0);
       b.maxHp += g.hpAdd || 0;
+      b.crit += g.crit || 0;
     }
   });
   giftStep('story', 'Story stages won', (M) => !M.lum && !M.trial);

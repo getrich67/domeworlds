@@ -11,6 +11,7 @@ import * as MarsSky from './marssky.js';
 import { makeTwist } from './marssky.js';
 import * as VenusSky from './venussky.js';
 import * as MaldekSky from './maldeksky.js';
+import * as OrionSky from './orionsky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings } from './fx.js';
@@ -550,7 +551,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -889,7 +890,7 @@ export class Mission {
       dmg: this.base.dmg * (1 + 0.12 * (p.might || 0)),
       pickR: this.base.pickR * (1 + 0.35 * (p.magnet || 0)),
       cd: 1 - 0.08 * (p.focus || 0),
-      crit: 0.08,
+      crit: this.base.crit ?? 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
       // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
@@ -3248,9 +3249,15 @@ export class Mission {
     }
   }
 
+  // the chance of a critical hit: the hero's own (power.js: the Star of Orion adds to it), and a sun's
+  // twist's while the hero stands in its light (the Belt's line)
+  critChance() {
+    return this.stats.crit + (this.twist && this.twist.critAdd ? this.twist.critAdd() : 0);
+  }
+
   hit(e, dmg, kx, kz) {
     if (e.dead || e.under) return;
-    const crit = Math.random() < this.stats.crit;
+    const crit = Math.random() < this.critChance();
     const vuln = e.frozen > 0 ? 1 + (e.vuln || 0) : 1;
     let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1);
     if (e.warded) d *= 0.5; // under a Syndicate warden's dome
@@ -4797,7 +4804,7 @@ export class Mission {
       B.flash = 0.03; // changing phase: nothing gets through
       return;
     }
-    const crit = Math.random() < this.stats.crit;
+    const crit = Math.random() < this.critChance();
     // once its armour is broken the exposed core takes extra damage
     const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1);
     B.hp -= d;
