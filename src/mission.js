@@ -5613,6 +5613,15 @@ export class Mission {
     if (this.special && this.special.onRevive) this.special.onRevive();
     this.hp = Math.round(this.stats.maxHp * 0.6);
     if (this.beacon && this.beacon.hp <= 0) this.beacon.hp = this.beacon.max * 0.4;
+    // (a rescue lost to the takers: the captives still needed come back, each in a pod of its own.
+    // Without them the stage failed again the moment it went on)
+    if (this.def.obj.type === 'rescue') {
+      const T = this.twists, short = this.def.obj.need - (T.podTotal - T.lost);
+      for (let i = 0; i < short; i++) {
+        T.lost--;
+        T.spawnPod();
+      }
+    }
     this.solarFlash(true);
     this.app.ui.banner('REBORN IN LIGHT', '', 1.6);
     this.clearCine();

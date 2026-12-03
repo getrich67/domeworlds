@@ -138,7 +138,7 @@ function steer(m, mv) {
   const T = m.objTarget ? m.objTarget() : null;
   if (T) {
     const ox = T.x - P.x, oz = T.z - P.z, od = Math.hypot(ox, oz) || 0.1;
-    if (T.prog) {
+    if (T.prog && T.ice) {
       // a rescue pod: close by it (it frees within 2.2) until the captive is out
       const k = od > 1.2 ? Math.min(4, (od - 1.2) * 1.5) : 0;
       fx = fx * (od < 2.2 ? 0.5 : 0.35) + (ox / od) * k;
