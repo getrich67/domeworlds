@@ -531,7 +531,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
-  solheart: { name: 'THE SHROUD OF SOL', hp: 3600, flying: true, y: 4.4, r: 3.0, sub: 'Every war’s shadow, wrapped round the dome’s own heart' },
+  solheart: { name: 'THE SHROUD OF SOL', hp: 4700, flying: true, y: 4.4, r: 3.0, sub: 'Every war’s shadow, wrapped round the dome’s own heart' },
 };
 
 export const THEMES = {
@@ -992,13 +992,13 @@ export const MISSIONS = {
   // shadows of every war, then break it open: what is inside answers to the roads chosen at the
   // stars (ENDINGS, endingOf; main.js shows the ending)
   SOL: {
-    id: 'SOL', world: 'sol', num: 2, tier: 17, special: 'heart', name: 'The Heart of Sol', theme: 'heartofsol', hpMul: 2.3, requires: 'N3', density: 5, // (the black sun's heart is the dome's own: as deep as the road has come)
+    id: 'SOL', world: 'sol', num: 2, tier: 17, special: 'heart', name: 'The Heart of Sol', theme: 'heartofsol', hpMul: 2.5, requires: 'N3', density: 5, // (the black sun's heart is the dome's own: as deep as the road has come)
     brief: 'Every war in the dome left its shadow, and Sol drank them all. They have wrapped its heart, the dome’s own, in a shroud, and it beats dim. Hold off the shadows of every war, then break the shroud. What you find inside answers to the roads you chose at the stars.',
     obj: { type: 'boss', at: 60, boss: 'solheart', arrive: 'THE SHROUD OF SOL WAKES IN', label: 'The Shroud of Sol' }, goal: 'Hold off the shadows of every war, then break the Shroud of Sol',
     shard: 'The ending your roads have earned', form: 'eclipse', mini: { at: 28, kind: 'warlord' }, elites: ['thrall', 'hunter'],
     waves: [
-      { t: 0, rate: 1.5, mix: { scaleling: 0.3, mantling: 0.15, walker: 0.1, corsair: 0.1, shade: 0.15, swarmer: 0.2 } },
-      { t: 28, rate: 2.1, mix: { scaleling: 0.2, hunter: 0.12, reaver: 0.18, thrall: 0.1, shade: 0.15, spitter: 0.1, exploder: 0.15 } },
+      { t: 0, rate: 1.65, mix: { scaleling: 0.3, mantling: 0.15, walker: 0.1, corsair: 0.1, shade: 0.15, swarmer: 0.2 } },
+      { t: 28, rate: 2.3, mix: { scaleling: 0.2, hunter: 0.12, reaver: 0.18, thrall: 0.1, shade: 0.15, spitter: 0.1, exploder: 0.15 } },
       { t: 60, rate: 1.3, mix: { scaleling: 0.4, reaver: 0.2, shade: 0.2, swarmer: 0.2 } },
     ],
     portals: [[[-24, -10], [22, 14]]],
