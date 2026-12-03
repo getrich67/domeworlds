@@ -177,7 +177,7 @@ export class UI {
             <button class="icon-btn" id="owSet" aria-label="Settings" title="Settings">⚙</button>
           </div>
         </div>
-        <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world · pinch to zoom out</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.3v4.1M8 4.8v.05"/></svg>Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
+        <div class="ow-hint" id="owHint"><span id="owHintText">Tap a world, or your ship to go aboard</span><button class="hintmore" id="owHintMore" aria-expanded="false" aria-controls="owHintPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.3v4.1M8 4.8v.05"/></svg>Tips</button><ul class="hintpop hidden" id="owHintPop"><li>Tap a world</li><li>Drag down to see Sol</li><li>Tap a far dome to travel</li><li>Zoom out for the whole universe</li></ul></div>
         <div class="owtitle" id="owTitle"><span class="lchip none" id="owtLayer"></span><small id="owtTag"></small><h1 id="owtName"></h1><p id="owtLore"></p></div>
         <div class="layerinfo" id="layerInfo" role="dialog" aria-label="Layer of the great map"></div>
         <div class="rise" id="rise" aria-live="polite"><i class="rveil"></i><div class="rbox"><small id="riseKick"></small><h1 id="riseName"></h1><b id="riseTag"></b><p id="riseNote"></p></div></div>
@@ -1678,7 +1678,7 @@ export class UI {
     }
     $('owDome').textContent = inside ? '⤴ Leave the dome' : '⤵ Enter the dome';
     if (inside) this.hint('Drag to explore · pinch or scroll to zoom · tap a land', 'Tap a land · pinch to zoom');
-    else this.hint('Tap a world · drag down to see Sol · tap a far dome to travel · zoom out for the whole universe', 'Tap a world · pinch to zoom out');
+    else this.hint('Tap a world · tap your light-ship to go aboard · drag down to see Sol · tap a far dome to travel · zoom out for the whole universe', 'Tap a world, or your ship to go aboard');
   }
 
   // the hint under the view: one short line, and Tips for every tip of this view. On a phone held

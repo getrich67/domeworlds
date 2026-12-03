@@ -2642,6 +2642,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 21, day: '2026-12-04', items: [
+    { icon: '✦', text: '<b>Go aboard your light-ship.</b> Tap the little ship on the map to walk onto its bridge. Its five stations hold everything in one place: the Hangar for your heroes, the Engine room for the Ark, the Star chart for the great map and your goals, the Captain’s log with the road so far, and the Trophy shelf with an orb for every boss you have broken.' },
+  ] },
   { n: 20, day: '2026-12-04', items: [
     { icon: '◐', text: '<b>The end of the road: the Heart of Sol.</b> Once Nibiru is free, go down to the black sun. Every war in the dome left its shadow there, wrapped round the heart: hold them off, then break the Shroud of Sol. The roads you chose at the stars decide how the story ends.' },
     { icon: '✦', text: '<b>Three endings.</b> Mostly light, mostly shadow, or held in balance: walk a star’s Bargain again on the other road, and the Heart of Sol answers differently. See all three for <b>Every Road Walked</b>.' },
