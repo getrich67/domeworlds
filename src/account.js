@@ -138,6 +138,15 @@ export class Account {
   remember() {
     // (with the shared cookie no token is kept here: the cookie is the sign-in)
     put(KEY, this.auth || this.token ? JSON.stringify({ token: this.auth === 'token' ? this.token : '', name: this.name, here: this.here, cookie: this.auth === 'cookie' }) : null);
+    this.takeName();
+  }
+
+  // Signed in, the account's name is the player's name everywhere in the game. It used to be copied
+  // into the save only when the save had none, so a rename on the website (or on another device)
+  // left the old name on the Daily card and in the save; the boards already used the account's.
+  takeName() {
+    const S = this.app.save;
+    if (this.state === 'signed' && S && this.name && this.name !== 'Lightworker' && S.nick !== this.name) S.nick = this.name;
   }
 
   // after a sign-in (or an adopt): the shared cookie if the browser keeps it, else a token of our own
@@ -492,6 +501,7 @@ export class Account {
     this.adopting = true;
     Save.adopt(s);
     this.adopting = false;
+    this.takeName(); // (a merged copy keeps this device's old name first: the account's wins)
     this.app.onSaveReplaced?.();
   }
 
@@ -520,6 +530,7 @@ export class Account {
       this.name = r.name;
       this.mail = !!r.mail;
       this.loadedAt = Date.now();
+      this.takeName(); // (renamed on the website since: the new name shows here at the next sync)
       await this.mergeIn(r.save, false);
       return true;
     } catch (e) {
