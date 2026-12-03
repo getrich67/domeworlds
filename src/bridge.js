@@ -339,6 +339,9 @@ export class Bridge {
     this.active = true;
     this.yaw = this.yawT = 0;
     this.app.ui.worldTitle({ name: 'Aboard the light-ship', tag: 'The bridge', lore: 'Your ship between the worlds. Every station here opens something of yours.', open: true, small: true });
+    // (the title steps aside after a moment: on a phone it sits where the stations' labels are)
+    clearTimeout(this.titleT);
+    this.titleT = setTimeout(() => this.active && this.ow.heart === this && this.app.ui.hideWorldTitle(), 2600);
     for (const st of this.stations) st.label.style.display = '';
     this.app.ui.hint('Tap a station · drag to look round · Leave the ship to go back out', 'Tap a station');
   }
@@ -361,7 +364,9 @@ export class Bridge {
     p.x = e.clientX;
     p.y = e.clientY;
     p.moved += Math.abs(dx) + Math.abs(dy);
-    this.yawT = clamp(this.yawT - dx * 0.004, -0.75, 0.75);
+    // (the room follows the finger, as the map does: swipe right and it slides right with you)
+    const lim = this.portrait ? 0.5 : 0.75;
+    this.yawT = clamp(this.yawT + dx * 0.004, -lim, lim);
     this.pitch = clamp(this.pitch + dy * 0.002, -0.35, 0.2);
   }
 
@@ -381,7 +386,7 @@ export class Bridge {
   resize(w, h) {
     this.camera.aspect = w / h;
     // upright on a phone the view widens, so all five stations still fit
-    this.camera.fov = w < h ? 84 : 60;
+    this.camera.fov = w < h ? 80 : 60;
     this.portrait = w < h;
     this.camera.updateProjectionMatrix();
   }
@@ -392,7 +397,8 @@ export class Bridge {
     this.yaw = damp(this.yaw, this.yawT, 6, dt);
     const cam = this.camera;
     // the captain's place: back from the middle, a little raised; upright phones step further back
-    const back = this.portrait ? 3.6 : 3.0;
+    // (upright, the captain stands well back, so all five stations fit across the narrow screen)
+    const back = this.portrait ? 6.4 : 3.0;
     cam.position.set(0, 2.05, back);
     cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.dome.rotation.y = t * 0.02;
@@ -419,7 +425,11 @@ export class Bridge {
       v.project(cam);
       const vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
       st.label.style.display = vis ? '' : 'none';
-      if (vis) st.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
+      if (vis) {
+        // (kept inside the screen: a station at the edge keeps its whole label)
+        const lw = st.label.offsetWidth || 120, x = clamp((v.x * 0.5 + 0.5) * W, lw / 2 + 4, W - lw / 2 - 4);
+        st.label.style.transform = `translate(${x}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
+      }
     }
   }
 
