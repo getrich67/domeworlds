@@ -48,6 +48,10 @@ const MARK_EVERY = 6, MARK_TIME = 4, MARK_R = 14, MARK_MUL = 1.3, VOLLEY_N = 24;
 // (Vael's twin moons: a pulse every 5 s. Its push is soft: thrown far, the foes left the reach of
 // Vael's own halo, and Vael, with nothing to strike at range, fell behind on the normal stages)
 const TWIN_EVERY = 5, TWIN_R = 4, MOON_R = 5, TWIN_PUSH = 4;
+// Selen: the Mirror Ward forms every MIRROR_EVERY s and turns the next hit back on the foes within
+// MIRROR_R (as MIRROR_MUL times that hit, at least MIRROR_MIN); Earth's Shadow lasts ECLIPSE_T, every
+// foe at ECLIPSE_SLOW of its pace and taking ECLIPSE_VULN from every blow
+const MIRROR_EVERY = 8, MIRROR_R = 4.5, MIRROR_MUL = 3, MIRROR_MIN = 30, ECLIPSE_T = 5, ECLIPSE_SLOW = 0.5, ECLIPSE_VULN = 1.3;
 // what a fixed foe (it never moves) is and does: the foes it calls while awake, its light, its words
 const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
@@ -1004,6 +1008,7 @@ export class Mission {
     if (this.snares) this.updateSnares(dt);
     if (this.volley) this.updateVolley(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
+    if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
     this.updateBeam(dt);
     for (const c of this.corpses) c.t += dt;
@@ -1473,6 +1478,27 @@ export class Mission {
       // the Light Shield turns the hit aside
       P.invuln = 0.3;
       this.particles.burst(P.x, 1, P.z, 0x9fd8ff, 6, 4, 0.1, 0.3, 1);
+      return;
+    }
+    // Selen's Mirror Ward: the mirror takes the whole hit and turns it back, a burst of moonlight on
+    // every foe round her (a boss in reach too); it forms again a few seconds later
+    if (this.trait === 'mirror' && this.mirrorUp) {
+      this.mirrorUp = false;
+      this.mirrorT = MIRROR_EVERY;
+      const src = this.src, back = Math.max(MIRROR_MIN, d * MIRROR_MUL);
+      this.src = 'trait';
+      for (const e of this.query(P.x, P.z, MIRROR_R).slice()) {
+        if (e.dead) continue;
+        const dx = e.x - P.x, dz = e.z - P.z, dd = Math.hypot(dx, dz) || 1;
+        this.hit(e, back, (dx / dd) * 3, (dz / dd) * 3);
+      }
+      if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (MIRROR_R + B.r) ** 2) this.hitBoss(back * 0.5);
+      this.src = src;
+      P.invuln = 0.4;
+      this.rings.spawn(P.x, P.z, MIRROR_R, 0xe8e2ff, 0.4);
+      this.particles.burst(P.x, 1.2, P.z, 0xe8e2ff, 24, 6, 0.12, 0.5, 2);
+      this.app.ui.multikill('MIRRORED', null, 0.8);
+      this.app.sfx.play('crit');
       return;
     }
     // Tarn's Wayfinder: a shard of Maldek breaks to take half the hit, and strikes back at the foes
@@ -2055,6 +2081,7 @@ export class Mission {
     else if (this.heroDef.ult === 'fleet') this.remnantFleet();
     else if (this.heroDef.ult === 'volley') this.huntersVolley();
     else if (this.heroDef.ult === 'moonfall') this.moonfall();
+    else if (this.heroDef.ult === 'eclipse') this.earthsShadow();
     else this.solarFlash(false);
     return true;
   }
@@ -2230,6 +2257,27 @@ export class Mission {
     });
     this.app.ui.banner('MOONFALL', 'Phobos and Deimos fall', 1.2);
     this.app.sfx.play('alarm');
+  }
+
+  // Selen's Earth's Shadow: Earth's night falls over the battle for a few seconds. Every foe crawls at
+  // half its pace and takes more from every blow; the light dims, then comes back
+  earthsShadow() {
+    const P = this.player;
+    this.eclipseT = ECLIPSE_T;
+    // (Earth's shadow on the real Moon glows copper-red: sunsets all round the Earth light it)
+    this.rings.spawn(P.x, P.z, 22, 0xff7a52, 1.1);
+    this.rings.spawn(P.x, P.z, 16, 0xe8e2ff, 0.8);
+    this.rings.spawn(P.x, P.z, 9, 0x9fb4ff, 0.6);
+    this.app.ui.banner('EARTH’S SHADOW', 'Every foe slows, and takes more from every blow', 1.4);
+    this.app.sfx.play('flash');
+  }
+
+  updateEclipse(dt) {
+    this.eclipseT = Math.max(0, this.eclipseT - dt);
+    // (the light dims at once, holds, and comes back over the last second. updateClarity dims the
+    // whole picture by it, the glow too: the lights themselves are left alone, since a world's own
+    // sky, like Mars' dust or Venus' haze, sets them every frame)
+    this.eclK = Math.min(1, (ECLIPSE_T - this.eclipseT) / 0.3, this.eclipseT / 1.0);
   }
 
   updateMoonfall(dt) {
@@ -2437,6 +2485,28 @@ export class Mission {
   updateTrait(dt) {
     if (!this.trait || this.phase !== 'play' || this.player.dead) return;
     const P = this.player;
+    // Selen's Mirror Ward: a ring of moonlight round her while it stands; it forms again after a hit
+    if (this.trait === 'mirror') {
+      if (!this.mirrorFx) {
+        // (soft: a bright ring at her waist washed the close camera out)
+        const mat = new THREE.MeshBasicMaterial({ color: 0xd8d0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        this.mirrorFx = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.032, 6, 40), mat);
+        this.mirrorFx.rotation.x = Math.PI / 2;
+        this.scene.add(this.mirrorFx);
+      }
+      if (!this.mirrorUp) {
+        this.mirrorT = (this.mirrorT ?? 2) - dt;
+        if (this.mirrorT <= 0) {
+          this.mirrorUp = true;
+          this.rings.spawn(P.x, P.z, 1.6, 0xe8e2ff, 0.3);
+          this.app.sfx.play('zap');
+        }
+      }
+      const fx = this.mirrorFx;
+      fx.position.set(P.x, 0.95, P.z);
+      fx.material.opacity = this.mirrorUp ? 0.34 + Math.sin(this.clock * 4) * 0.08 : 0;
+      return;
+    }
     // Vael's Twin Moons: every few seconds the two little moons pulse round Vael, burning and throwing
     // back every foe close by (a boss in reach takes a little too)
     if (this.trait === 'twins') {
@@ -3134,6 +3204,8 @@ export class Mission {
       }
       // the Stasis power-up slows every foe to a crawl
       if (this.powers.stasis > 0) sp *= 0.35;
+      // Selen's Earth's Shadow: every foe at half its pace
+      if (this.eclipseT > 0) sp *= ECLIPSE_SLOW;
       // Sera's Undertow: the sea round her drags at every foe that comes near
       if (this.trait === 'undertow') {
         const ux = e.x - this.player.x, uz = e.z - this.player.z;
@@ -3259,7 +3331,7 @@ export class Mission {
     if (e.dead || e.under) return;
     const crit = Math.random() < this.critChance();
     const vuln = e.frozen > 0 ? 1 + (e.vuln || 0) : 1;
-    let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1);
+    let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
     if (e.warded) d *= 0.5; // under a Syndicate warden's dome
     if (e.faded) d *= 0.5; // a Remnant shade in its fade
     if (this.markT > 0 && this.marked === e) d *= MARK_MUL; // Rigel's Hunter's Mark
@@ -4806,7 +4878,7 @@ export class Mission {
     }
     const crit = Math.random() < this.critChance();
     // once its armour is broken the exposed core takes extra damage
-    const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1);
+    const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
     B.hp -= d;
     this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + d;
     B.flash = 0.06;
@@ -6165,7 +6237,7 @@ export class Mission {
     const b = this.busy;
     app.bloom.strength = 0.6 * G * (1 - 0.5 * b);
     app.bloom.threshold = 1.05 + (1 - G) * 0.3 + 0.3 * b;
-    app.renderer.toneMappingExposure = 1 - (0.12 + 0.35 * (1 - G)) * b;
+    app.renderer.toneMappingExposure = (1 - (0.12 + 0.35 * (1 - G)) * b) * (1 - 0.55 * (this.eclK || 0));
     this.particles.gain = (0.4 + 0.6 * G) * (1 - 0.62 * b);
     this.rings.gain = (0.4 + 0.6 * G) * (1 - 0.55 * b);
   }

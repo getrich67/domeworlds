@@ -74,6 +74,18 @@ export const HEROES = {
     unlock: { mission: 'MDE', text: 'Win the trials of Mars’ sun and moons' },
     price: 400,
   },
+  // the hero of the Moon: freeing the Moon frees her
+  selen: {
+    id: 'selen', name: 'Selen', title: 'The Far-Side Keeper', lineage: 'Daughter of the Moon', color: '#c9c0ff',
+    desc: 'The Moon’s own keeper, who watched from the far side while the Greys built their bases. She bends the Moon’s pull and throws its light; a mirror of moonlight guards her, and at her call Earth’s shadow falls over the battle.',
+    // (gravity and bolts: with the frost field the bot won only 13 of 21 Moon runs, short of the
+    // boss each time it lost; with bolts, 12 of 12, close to Vesper)
+    hp: 115, speed: 7.2, start: { gravity: 1, bolt: 1 },
+    tier: 'legend', trait: { id: 'mirror', name: 'Mirror Ward', text: 'Every 8 s a moon mirror forms and turns the next hit back' },
+    ult: 'eclipse', ultName: 'EARTH’S<br>SHADOW', ultLabel: 'Earth’s Shadow',
+    unlock: { mission: 'L3', text: 'Free the Moon' },
+    price: 300,
+  },
 };
 
 // Rubies: the rare currency. Slow to earn in play; heroes and costumes cost them.
@@ -2086,6 +2098,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 15, day: '2026-12-03', items: [
+    { icon: '☾', go: 'hero:selen', text: '<b>Selen, the Moon\'s own keeper.</b> Free the Moon and she joins you: the Moon\'s pull and its light are her weapons. Every 8 seconds a mirror of moonlight forms round her and turns the next hit back on the foes near her. Her ultimate, Earth\'s Shadow, lets night fall over the battle: every foe slows and takes more from every blow.' },
+  ] },
   { n: 14, day: '2026-12-03', items: [
     { icon: '✦', go: 'world:orion', text: '<b>The Star of Orion.</b> Free Orion and win every stage, and its star opens: run up the Syndicate\'s trade road past falling cargo and rift hounds, snatch souls back from its ships in the memory of the first world it sold, and face the Magister\'s price. Its gift is new: a higher chance of critical hits.' },
     { icon: '☀', go: 'world:orion', text: '<b>The Belt.</b> One trial for Orion\'s three suns: their light lies across the floor in a line that turns. Foes in it burn, your blows strike true in it, and when the suns align it flares.' },

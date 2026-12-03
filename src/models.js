@@ -1607,8 +1607,126 @@ export function makeVael(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: orbit, ring, coat: robe, bow: staff, anim } };
 }
 
+// Selen, the Far-Side Keeper: the Moon's own keeper. A long gown of night-navy with silver seams (dark
+// on the Moon's pale ground, so she stands out on it), long silver hair, an eclipse behind her head (a
+// black disc with a burning silver rim: Earth's shadow on the Moon), a round hand-mirror of moonlight,
+// and the plates of her Mirror Ward circling her waist
+export function makeSelen(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xd6ccff;
+  const C = { gown: P.suit ?? 0x1a2150, gown2: 0x0c1030, silver: P.armor ?? 0xe6e8f6, trim: P.gold ?? 0xffffff, skin: 0xeadfd8, hair: P.hair ?? 0xf2f2ff, boot: 0x10142e };
+  const M = legendMats(glowCol, P.gglow ?? 0xf4f0ff);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.55, emissive: 0x141a3c });
+  M.matte.emissive = new THREE.Color(0x0e1438);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [], soft: [] };
+  // the torso in the gown, a silver gorget at the collar, a belt of silver
+  S.matte.push(paint(place(G.cap(0.14, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.gown2));
+  S.matte.push(paint(place(G.cap(0.155, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.74]), C.gown2, C.gown, 1.0, 1.4));
+  S.metal.push(paint(place(G.torus(0.15, 0.032, 6, 22), [0, 1.44, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.silver));
+  S.metal.push(paint(place(G.torus(0.15, 0.02, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.silver));
+  // a full moon at the breast
+  S.light.push(paint(place(G.sphere(0.036, 10, 8), [0, 1.3, 0.12]), 0xffffff));
+  // neck, head, long silver hair falling down her back, two pale eyes
+  S.matte.push(paint(place(G.cap(0.045, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.135, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.9, 1.05, 1]), C.skin));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.152, 18, 12, 0, TAU, 0, Math.PI * 0.6), [0, 1.71, -0.01], [-0.22, 0, 0], [1.02, 1.05, 1.05]), C.hair));
+  S.matte.push(paint(place(G.box(0.24, 0.56, 0.06), [0, 1.4, -0.13], [0.14, 0, 0]), C.hair));
+  for (const sx of [-1, 1]) {
+    S.matte.push(paint(place(G.box(0.05, 0.34, 0.05), [sx * 0.13, 1.5, 0.02], [0, 0, sx * 0.08]), C.hair));
+    S.light.push(paint(place(G.sphere(0.016, 8, 6), [sx * 0.05, 1.69, 0.125], [0, 0, 0], [1.4, 0.7, 0.6]), 0xffffff));
+  }
+  // seams of silver down the front of the gown, small crescents of light along them
+  for (const sx of [-1, 1]) {
+    S.light.push(paint(place(G.box(0.012, 0.5, 0.012), [sx * 0.065, 1.2, 0.12], [0, 0, sx * 0.06]), 0xffffff));
+    for (let i = 0; i < 2; i++) S.light.push(paint(place(new THREE.TorusGeometry(0.022, 0.006, 4, 12, Math.PI * 1.2), [sx * 0.07, 1.3 - i * 0.18, 0.13], [0, 0, sx > 0 ? 0.6 : Math.PI - 0.6]), 0xffffff));
+  }
+  // a silver crescent at each shoulder
+  for (const sx of [-1, 1]) S.metal.push(paint(place(new THREE.TorusGeometry(0.1, 0.022, 5, 18, Math.PI * 1.1), [sx * 0.24, 1.47, 0], [Math.PI / 2, 0, sx > 0 ? -0.5 : Math.PI + 0.5]), C.silver));
+  kit(body, M, S);
+  // the gown falls to the ground, wide at the hem, a seam of light round it
+  const gown = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, g = new THREE.PlaneGeometry(0.17, 0.78, 1, 5);
+      g.translate(0, -0.39, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.78;
+        p.setX(j, p.getX(j) * (1 + k * 0.6));
+        p.setZ(j, 0.15 + 0.2 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.gown, C.gown2, -0.78, 0));
+      K.light.push(paint(place(G.box(0.18, 0.014, 0.014), [Math.sin(a) * 0.36, -0.75, Math.cos(a) * 0.36], [0, a, 0]), 0xe8e2ff));
+    }
+    kit(gown, M, K);
+  }
+  // legs under the gown
+  const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.gown2), paint(place(G.cyl(0.062, 0.052, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.095, 0.07, 0.2), [0, -0.875, 0.04]), C.boot)] });
+  // arms in long sleeves, silver cuffs
+  const armL = limb(body, -0.24, 1.4, 0), armR = limb(body, 0.24, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.055, 0.24), [0, -0.18, 0]), C.gown), paint(place(G.cyl(0.075, 0.055, 0.18, 12), [0, -0.42, 0]), C.gown2), paint(place(G.sphere(0.044, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [paint(place(G.torus(0.062, 0.014, 4, 16), [0, -0.5, 0], [Math.PI / 2, 0, 0]), C.silver)],
+    });
+  }
+  // a round hand-mirror of moonlight in her left hand
+  const mirror = limb(armL, 0, -0.6, 0.06);
+  kit(mirror, M, {
+    metal: [paint(place(G.cyl(0.016, 0.018, 0.18, 8), [0, 0.02, 0]), C.silver), paint(place(G.torus(0.1, 0.018, 6, 28), [0, 0.2, 0]), C.silver)],
+    light: [paint(place(new THREE.CircleGeometry(0.09, 24), [0, 0.2, 0.004]), 0xffffff), paint(place(new THREE.CircleGeometry(0.09, 24), [0, 0.2, -0.004], [0, Math.PI, 0]), 0xffffff)],
+  });
+  mirror.rotation.set(0.2, 0.5, 0.15);
+  // the eclipse behind her head: a black disc, a burning silver rim, a soft corona round it
+  const eclipse = new THREE.Group();
+  eclipse.position.set(0, 1.74, -0.17);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), new THREE.MeshBasicMaterial({ color: 0x05060c }));
+  disc.position.z = -0.005;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.016, 6, 40), M.halo);
+  const coronaMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const corona = new THREE.Mesh(new THREE.RingGeometry(0.21, 0.34, 40), coronaMat);
+  eclipse.add(disc, rim, corona);
+  body.add(eclipse);
+  // the plates of her Mirror Ward, circling her waist
+  const ward = new THREE.Group();
+  ward.position.set(0, 1.05, 0);
+  const plateMat = new THREE.MeshBasicMaterial({ color: glow(0xe8e2ff, 1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const plates = [];
+  for (let i = 0; i < 5; i++) {
+    const pl = new THREE.Mesh(new THREE.CircleGeometry(0.085, 6), plateMat);
+    ward.add(pl);
+    plates.push(pl);
+  }
+  body.add(ward);
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    gown.rotation.x = run * 0.22 + Math.sin(t * 2.4) * 0.02;
+    eclipse.rotation.z = t * 0.2;
+    coronaMat.opacity = 0.28 + Math.sin(t * 2.2) * 0.08;
+    plates.forEach((pl, i) => {
+      const a = t * 1.3 + (i / plates.length) * TAU;
+      pl.position.set(Math.cos(a) * 0.5, Math.sin(t * 2 + i) * 0.06, Math.sin(a) * 0.5);
+      pl.rotation.set(0, -a + Math.PI / 2, 0);
+    });
+    mirror.rotation.y = 0.5 + Math.sin(t * 1.1) * 0.15;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: ward, ring, coat: gown, bow: mirror, anim } };
+}
+
 // every hero's model by id
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael };
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the
