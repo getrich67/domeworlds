@@ -621,6 +621,25 @@ function flowMaterial(col, a) {
   });
 }
 
+// the rift's wormhole: a tube of glass, bands of fire streaming along it toward Nibiru, its rim bright
+// where it is seen edge-on (len: the tube's length, so the bands keep their spacing)
+function wormholeMaterial(len) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uLen: { value: len } },
+    vertexShader: 'varying vec2 vUv; varying float vF; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vec3 n = normalize(mat3(modelMatrix) * normal); vec3 v = normalize(cameraPosition - wp.xyz); vF = 1.0 - abs(dot(n, v)); gl_Position = projectionMatrix * viewMatrix * wp; }',
+    fragmentShader: `uniform float uTime; uniform float uLen; varying vec2 vUv; varying float vF;
+      void main(){
+        float s = vUv.x * uLen, sw = vUv.y * 6.2831853;
+        float st = fract(s * 0.12 - uTime * 0.7 + sin(sw * 3.0 + s * 0.05) * 0.06);
+        float band = smoothstep(0.0, 0.08, st) * (1.0 - smoothstep(0.08, 0.55, st));
+        float rim = pow(vF, 2.2);
+        vec3 c = mix(vec3(1.0, 0.18, 0.08), vec3(1.0, 0.62, 0.25), band);
+        gl_FragColor = vec4(c * (0.6 + band * 1.6 + rim), 0.05 + band * 0.4 + rim * 0.45);
+      }`,
+  });
+}
+
 // the lower half of a globe: darker glass, warmed from inside by Sol
 function underGlass(col, solPos, solR) {
   return new THREE.ShaderMaterial({
@@ -648,9 +667,10 @@ function underGlass(col, solPos, solR) {
   });
 }
 
-// Nibiru's shell: black glass tinted over the world, a hexagonal lattice of crimson veins on it, dark
-// storm bands rolling through, pulses of red racing out from its rift (a jagged crack of light), and a
-// slow heartbeat (Sol's beat quickens it). The same uniforms as every shell (time, flash, beat).
+// Nibiru's shell: black glass tinted over the world, broken all over by cracks of molten light, dark
+// storm bands rolling through, pulses racing out from its rift (a jagged crack of light), and a slow
+// heartbeat (Sol's beat quickens it). The same uniforms as every shell (time, flash, beat). (The user
+// chose the cracks and the wormhole rift over a lattice of hexagons and a red ribbon.)
 function nibiruShell(uniforms) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.FrontSide, uniforms,
@@ -661,23 +681,29 @@ function nibiruShell(uniforms) {
         return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
                    mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
       float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
-      // the distance to the nearest edge of a hexagonal cell (flat-topped hexes, side 1)
-      float hexEdge(vec2 p){
-        vec2 s = vec2(1.0, 1.7320508);
-        vec2 a = mod(p, s) - s * 0.5, b = mod(p - s * 0.5, s) - s * 0.5;
-        vec2 g = dot(a, a) < dot(b, b) ? a : b;
-        vec2 q = abs(g);
-        return 0.5 - max(dot(q, s * 0.5), q.x);
+      // the distance to the nearest crack: the edges between the cells of a broken surface (3D, so
+      // the cracks run on round the shell without a seam)
+      float crackEdge(vec3 x){
+        vec3 i = floor(x), f = fract(x);
+        float d1 = 8.0, d2 = 8.0;
+        for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int xx = -1; xx <= 1; xx++) {
+          vec3 g = vec3(float(xx), float(y), float(z));
+          vec3 o = vec3(h(i + g), h(i + g + vec3(7.1, 3.3, 1.7)), h(i + g + vec3(2.9, 8.1, 5.3)));
+          vec3 r = g + o - f;
+          float d = dot(r, r);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+        }
+        return sqrt(d2) - sqrt(d1);
       }
       void main(){
         vec3 p = normalize(vP);
         float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.6);
         float la = asin(clamp(p.y, -1.0, 1.0)), lo = atan(p.z, p.x);
-        // the lattice, finer toward the poles fading out
-        vec2 hp = vec2(lo * 4.2, la * 4.6);
-        float e = hexEdge(hp);
+        // the cracks of molten light, a glow spilling round each
+        float e = crackEdge(p * 3.4) * 0.9;
         float w = max(fwidth(e) * 1.4, 0.01);
         float vein = 1.0 - smoothstep(0.0, w, e);
+        float spill = (1.0 - smoothstep(0.0, 0.14, e)) * 0.35;
         float pole = 1.0 - smoothstep(0.82, 0.98, abs(p.y));
         // the storms: dark bands rolling through the glass, the red of the deep showing between them
         float storm = fbm(p * 2.6 + vec3(uTime * 0.05, -uTime * 0.03, uTime * 0.04));
@@ -689,8 +715,8 @@ function nibiruShell(uniforms) {
         float beat = 0.75 + 0.25 * pow(0.5 + 0.5 * sin(uTime * 2.4), 6.0) + uBeat * 0.6;
         float sweep = (1.0 - smoothstep(0.0, 0.25, abs(p.y - (1.0 - uFlash * 2.2)))) * uFlash;
         vec3 black = vec3(0.025, 0.004, 0.01);
-        vec3 red = vec3(1.0, 0.12, 0.08), hot = vec3(1.0, 0.55, 0.35);
-        float lines = vein * pole * (0.35 + wave * 1.6) * beat;
+        vec3 red = vec3(1.0, 0.34, 0.06), hot = vec3(1.0, 0.55, 0.35);
+        float lines = (vein + spill) * pole * (0.45 + wave * 1.4) * beat;
         vec3 c = mix(black, red * 0.35, deep * (1.0 - storm) * 0.8) + red * lines * 1.4 + hot * crack * (1.2 + wave) * beat + hot * sweep * 1.5;
         float a = clamp(0.22 + f * 0.55 + storm * 0.12 + lines * 0.5 + crack * 0.7 + sweep * 0.5, 0.0, 0.92);
         gl_FragColor = vec4(c, a);
@@ -1429,9 +1455,47 @@ export class Overworld {
       return curve;
     };
     for (let i = 1; i < domes.length; i++) link(domes[i].pos.clone().setY(domes[i].pos.y + 8), domes[(i % (domes.length - 1)) + 1].pos.clone().setY(domes[(i % (domes.length - 1)) + 1].pos.y + 8), domes[i].col, 0.5, 0.5, 0);
-    // the rift: Nibiru's gate to the red dome
+    // the rift: Nibiru's gate to the red dome, a wormhole. It leaves through the gate's portal, rises
+    // beside Nibiru and arcs over it (the red dome lies right behind Nibiru, seen from its gate: a
+    // straight rift ran through the world), then on to the torn mouth
     const gc = this.gateCenter(nib, new THREE.Vector3());
-    this.rift = link(gc, mouthPos, 0xff3a2a, 0.35, 1, 2.2);
+    {
+      const out = nib.gate.out.clone().normalize(), up = new THREE.Vector3(0, 1, 0);
+      const np = nib.g.getWorldPosition(new THREE.Vector3()), r = nib.w.r;
+      const toM = mouthPos.clone().sub(np).setY(0).normalize();
+      const P4 = np.clone().addScaledVector(up, r * 2.4).addScaledVector(toM, r * 1.2);
+      const mid = P4.clone().add(mouthPos).multiplyScalar(0.5);
+      mid.y += P4.distanceTo(mouthPos) * 0.12;
+      const arc = new THREE.QuadraticBezierCurve3(P4, mid, mouthPos);
+      this.rift = new THREE.CatmullRomCurve3([
+        gc.clone(), gc.clone().addScaledVector(out, 1.8), gc.clone().addScaledVector(out, 3.2).addScaledVector(up, 3.5),
+        np.clone().addScaledVector(out, r * 1.25).addScaledVector(up, r * 1.7), np.clone().addScaledVector(up, r * 2.2).addScaledVector(out, r * 0.2),
+        P4, arc.getPoint(0.35), arc.getPoint(0.7), mouthPos.clone(),
+      ], false, 'centripetal');
+      const len = this.rift.getLength();
+      this.wormMat = wormholeMaterial(len);
+      const wg = new THREE.Group();
+      wg.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.8, 22, false), this.wormMat));
+      // a white-hot thread down its middle, flickering
+      this.wormCore = new THREE.Mesh(new THREE.TubeGeometry(this.rift, 600, 0.06, 6, false), new THREE.MeshBasicMaterial({ color: glow(0xffe0c0, 2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      wg.add(this.wormCore);
+      // the funnel: the tube flares wide over Nibiru's portal
+      const fun = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.9, 2.4, 28, 1, true), this.wormMat);
+      fun.geometry.rotateX(Math.PI / 2);
+      fun.position.copy(gc).addScaledVector(out, 0.9);
+      fun.lookAt(gc.clone().addScaledVector(out, -5));
+      wg.add(fun);
+      // rings of light gliding along it toward the mouth (growing in at each end)
+      const ringMat = new THREE.MeshBasicMaterial({ color: glow(0xff6a3a, 2.2), fog: false });
+      this.wormRings = [];
+      for (let i = 0; i < 16; i++) {
+        const m = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 32), ringMat);
+        wg.add(m);
+        this.wormRings.push({ m, k: i / 16 });
+      }
+      sc.add(wg);
+      this.universeObjs.push(wg);
+    }
     // the rift plunges straight into the face of the torn mouth; a short bridge of light joins it to its dome
     const tEnd = this.rift.getPoint(1).sub(this.rift.getPoint(0.94)).normalize();
     mouth.lookAt(mouthPos.clone().sub(tEnd));
@@ -1478,6 +1542,17 @@ export class Overworld {
     for (const m of this.bridgeMats) m.uniforms.uTime.value = t;
     for (const p of this.bridgePaths) p.update(t);
     const v = new THREE.Vector3();
+    // the wormhole: its fire streams, its rings glide toward the mouth, its thread flickers
+    if (this.wormMat) {
+      this.wormMat.uniforms.uTime.value = t;
+      this.wormCore.material.opacity = 0.7 + Math.random() * 0.3;
+      for (const R of this.wormRings) {
+        R.k = (R.k + dt * 0.03) % 1;
+        this.rift.getPointAt(R.k, R.m.position);
+        R.m.lookAt(this.rift.getPointAt(Math.min(1, R.k + 0.002), v));
+        R.m.scale.setScalar(Math.max(0.01, Math.min(1, R.k * 25, (1 - R.k) * 25)));
+      }
+    }
     for (const L of this.riftLights) {
       L.k -= dt * L.sp; // flowing in toward Nibiru
       if (L.k < 0) L.k += 1;
