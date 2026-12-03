@@ -20,6 +20,7 @@ export const ESSENCE = {
   broker: { name: 'The Belt’s three stars', c: 0xcfe0ff, c2: 0xff8fa0, form: 'star' },
   engine: { name: 'The grief of Maldek, set free', c: 0xd88aff, c2: 0xcfe2ff, form: 'core' },
   magister: { name: 'The Belt’s three suns', c: 0x5c8cff, c2: 0xdfe8ff, form: 'star' },
+  herald: { name: 'Nibiru’s ember', c: 0xff6a2a, c2: 0xffd27a, form: 'core' },
 };
 
 // ------------------------------------------------------------------ the duel ring

@@ -219,7 +219,8 @@ const PLACES = {
   mars: { sea: 0.62, regions: [['Cydonia', -0.35, -0.3], ['Olympus Mons', 0.45, -0.2], ['Valles Marineris', 0.1, 0.25], ['Hellas Basin', -0.4, 0.5], ['Elysium', 0.6, 0.45]], stageRegions: { M1: 'Cydonia', M2: 'Olympus Mons', M3: 'Valles Marineris' } },
   moon: { sea: 0.5, real: true, mirror: true, regions: [['The Glass Pole', 88, 0], ['Silver Europe', 52, 15], ['Silver Asia', 50, 95], ['Silver Africa', 6, 20], ['Silver Americas', 40, -100], ['The Far Side Bases', -30, 150]],
     sites: { L1: [-20, 138], L2: [-36, 156], L3: [-27, 174] }, stageRegions: { L1: 'The Far Side Bases', L2: 'The Far Side Bases', L3: 'The Far Side Bases' } },
-  saturn: { sea: 0.4, regions: [['The Hexagon', 0, 0], ['Ring Citadel', 0.55, -0.35], ['Council Hall', -0.45, 0.3], ['Storm Coast', 0.3, 0.6]] },
+  saturn: { sea: 0.4, regions: [['The Hexagon', 0, 0], ['Ring Citadel', 0.55, -0.35], ['Council Hall', -0.45, 0.3], ['Titan Gate', 0.3, 0.6]],
+    stageRegions: { S1: 'The Hexagon', S2: 'Titan Gate', S3: 'Council Hall' } },
   // (between the shards no water: the dust of the broken world, violet over the dark)
   maldek: { sea: 0.3, deep: 0x0a0618, shallow: 0x6a4ab8, regions: [['The Shattered Belt', 0, 0], ['Core Fragment', -0.4, -0.2], ['Remnant Fleets', 0.5, 0.4]],
     stageRegions: { B1: 'The Shattered Belt', B2: 'Remnant Fleets', B3: 'Core Fragment' } },

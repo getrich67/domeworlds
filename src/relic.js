@@ -13,6 +13,7 @@
 //          broken into eight pieces each held to a whole heart, in lavender
 //   Orion: a star-gate with the Belt's three stars in a row inside it, over the Belt and the
 //          hunter's bow, in royal blue
+//   Saturn: a ringed world crowned with its Hexagon, over the Hexagon held in its rings, in amber
 //   any other world: a long crystal over the Seed of Life, in that world's own colour
 // Sealed, a relic sleeps (dim and slow); open, it wakes in its world's aura; won, its light turns
 // gold; chosen, it turns faster.
@@ -31,6 +32,9 @@ const THEMES = {
   // Orion: a star-gate, the Belt's three stars in a row inside it, over the Belt and the hunter's
   // bow, in royal blue
   orion: { core: 'gate', sigil: 6, aura: 0x5c8cff, edge: 0xe6ecff, base: 0x2a3270, metal: 0.6, stone: 0x6a72a0, stone2: 0x4a5280 },
+  // Saturn: a ringed world crowned with its Hexagon, over the Hexagon held in the rings, in the
+  // Council's warm gold (amber, so a won stage's gold still stands out)
+  saturn: { core: 'ringed', sigil: 7, aura: 0xffb84d, edge: 0xfff2d0, base: 0x6a4a22, metal: 0.7, stone: 0xb89a6a, stone2: 0x8a7048 },
 };
 export function relicTheme(id, col) {
   if (THEMES[id]) return THEMES[id];
@@ -182,6 +186,18 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 6.5) {
+      // the Hexagon: Saturn's six-sided storm, two hexagons turning against each other, held in its
+      // rings (flattened circles round it)
+      for (int i = 0; i < 6; i++) {
+        float t0 = float(i) * 1.0471976 + uTime * 0.04, t1 = t0 + 1.0471976;
+        L += seg(p, 0.5 * vec2(cos(t0), sin(t0)), 0.5 * vec2(cos(t1), sin(t1)), w);
+        float s0 = float(i) * 1.0471976 + 0.5235988 - uTime * 0.05, s1 = s0 + 1.0471976;
+        L += seg(p, 0.32 * vec2(cos(s0), sin(s0)), 0.32 * vec2(cos(s1), sin(s1)), w * 0.8) * 0.8;
+      }
+      vec2 q = vec2(p.x, p.y * 3.2);
+      L += ring(length(q), 0.74, w * 2.4) * 0.8 + ring(length(q), 0.66, w * 2.0) * 0.6;
+      L += ring(r, 0.12, w);
     } else if (uKind > 5.5) {
       // the Belt: three stars in a row on a line, the hunter's bow drawn over them, a ring round all
       for (int i = -1; i <= 1; i++) {
@@ -392,6 +408,18 @@ export function makeRelic(theme, x, z, floorAt) {
     }
     core.add(gate);
     spin.push([gate, 0.3]);
+  } else if (T.core === 'ringed') {
+    // a ringed world, its rings tilted, the Hexagon crowning its pole
+    const sat = new THREE.Group();
+    sat.add(new THREE.Mesh(withEdges(new THREE.IcosahedronGeometry(1.3, 1)), relicMat));
+    const rg = new THREE.Mesh(withEdges(new THREE.TorusGeometry(2.4, 0.2, 4, 40), false), relicMat);
+    rg.rotation.x = Math.PI / 2 - 0.45;
+    sat.add(rg);
+    const hex = new THREE.Mesh(withEdges(new THREE.CylinderGeometry(0.55, 0.55, 0.14, 6)), relicMat);
+    hex.position.y = 1.32;
+    sat.add(hex);
+    core.add(sat);
+    spin.push([sat, 0.25]);
   } else {
     const cr = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(2.4, 0).scale(1, 1.9, 1)), relicMat);
     core.add(cr);
