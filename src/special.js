@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { ENEMIES, MISSIONS } from './data.js';
 import { TAU, clamp, rand, glow, softDot, fmtTime } from './util.js';
 import { makeAstral } from './astral.js';
+import { makePanic } from './panic.js';
 
 export function makeSpecial(m) {
   const t = m.def.obj.type;
@@ -20,6 +21,8 @@ export function makeSpecial(m) {
   if (t === 'photons') return new PhotonStorm(m);
   // (a star's three trials: astral.js)
   if (t === 'ascent' || t === 'memory' || t === 'bargain') return makeAstral(m);
+  // (a panic stage: no weapons, a hunter in the dark, each world its own: panic.js)
+  if (t === 'panic') return makePanic(m);
   return null;
 }
 

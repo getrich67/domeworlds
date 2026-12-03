@@ -19,6 +19,7 @@ import * as BFX from './bossfx.js';
 import { makeSpecial } from './special.js';
 import * as Vault from './vault.js';
 import { lastingPower, masteryLook } from './power.js';
+import { cleanupPanic, creeperGeo } from './panic.js';
 import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
 
 export const ARENA_R = 38;
@@ -331,7 +332,7 @@ export class Mission {
       flamer: Models.flamerGeo(),
       flare: Lum.flareGeo(),
       mantling: Mars.mantlingGeo(), stalker: Mars.stalkerGeo(), burrower: Mars.burrowerGeo(), hivewing: Mars.hivewingGeo(), vent: Mars.ventGeo(),
-      walker: Moon.walkerGeo(), relay: Moon.relayGeo(),
+      walker: Moon.walkerGeo(), relay: Moon.relayGeo(), creeper: creeperGeo(this.def.world),
       corsair: Venus.corsairGeo(), warden: Venus.wardenGeo(),
       shade: Maldek.shadeGeo(), binder: Maldek.binderGeo(),
       hunter: Orion.hunterGeo(), hound: Orion.houndGeo(), anchor: Orion.anchorGeo(),
@@ -5462,6 +5463,21 @@ export class Mission {
     this.app.ui.cine(true);
   }
 
+  // a panic stage left by its Flee button: an ending of its own, no fall, no revive (main.js
+  // fleeMission): the crystals carried out are kept, no stars
+  flee(reason) {
+    if (this.phase !== 'play') return;
+    this.fled = true;
+    this.phase = 'lost';
+    this.reason = reason;
+    this.soulT = 0;
+    this.endT = 4.6; // (the ending comes at once: 0.6 s, not the fall)
+    this.player.invuln = 99;
+    this.app.sfx.play('portal');
+    this.app.flash(0.5);
+    this.app.ui.banner('YOU ESCAPED', reason, 1.6, true);
+  }
+
   lose(reason) {
     if (this.phase !== 'play') return;
     this.phase = 'lost';
@@ -5736,6 +5752,7 @@ export class Mission {
         'Chain kills fast: combos give bonus light.',
       ];
       this.done = {
+        fled: !!this.fled,
         id: this.id, won, stars, kills: this.kills, level: this.level, time: this.t,
         crystals: this.crystalsGot + (won ? (20 + stars * 10) * this.diff.cry : 4), found: this.crystalsGot, diff: this.diffIdx,
         rubies: this.rubiesGot,
@@ -5743,9 +5760,10 @@ export class Mission {
         reason: this.reason || '', combo: this.bestCombo, evolutions: this.evolutions,
         crits: this.crits, chests: this.chestsOpened, rescued: this.twists.rescued, pods: this.twists.podTotal,
         dmgBy: Object.entries(this.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6),
-        recap: !won && this.lastHit ? { last: this.lastHit, most: Object.entries(this.takenBy).sort((a, b) => b[1] - a[1])[0] } : null,
+        // (a stage of its own rules says in its own words what took you down, and what to try)
+        recap: !won && this.special && this.special.recapText ? (this.special.recapText() ? { text: this.special.recapText() } : null) : !won && this.lastHit ? { last: this.lastHit, most: Object.entries(this.takenBy).sort((a, b) => b[1] - a[1])[0] } : null,
         syn: [...this.syn],
-        hpRatio: hpR, progress, tip: tips[Math.floor(Math.random() * tips.length)],
+        hpRatio: hpR, progress, tip: (this.special && this.special.tip && this.special.tip(won)) || tips[Math.floor(Math.random() * tips.length)],
         bonus: won ? 20 + stars * 10 : 4, hero: this.heroDef.id, asc: this.asc || 0, align: this.starChoice || null,
         score: this.score(), day: this.def.day || '', mods: this.def.mods || [], curses: this.def.curses || [],
       };
@@ -6267,6 +6285,8 @@ export class Mission {
     // (a stage left while a Star's Bargain was still offered, by quitting: its card goes with it)
     const offer = document.getElementById('starOffer');
     if (offer) offer.classList.remove('on');
+    // (a panic stage's dark, fear bar and Flee button live outside the scene: they go too)
+    cleanupPanic();
     disposeTree(this.scene);
   }
 }

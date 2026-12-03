@@ -685,6 +685,22 @@ class App {
     else if (!this.overworld) go();
     return true;
   }
+  // a panic stage left by Flee: the crystals carried out are kept, the run counts, no stars and no
+  // revive; the mastery of the hero who walked in grows a little
+  fleeMission(r) {
+    this.resultsShown = true;
+    this.paused = true;
+    const S = this.save, M = MISSIONS[r.id], hero = this.mission && this.mission.heroDef;
+    S.runs++;
+    S.crystals += r.crystals;
+    S.lastSeen = Date.now();
+    if (hero) S.mastery = { ...(S.mastery || {}), [hero.id]: ((S.mastery || {})[hero.id] || 0) + Math.round(runXp({ ...r, won: false }, M) / 2) };
+    Save.save();
+    r.badges = [`YOU ESCAPED · ${r.crystals} ◆ CARRIED OUT`];
+    const actions = [{ label: 'Try again', fn: () => this.launchMission(r.id) }, { label: 'World map', primary: true, fn: () => this.goOverworld() }];
+    this.ui.showResults(r, actions, { title: 'YOU ESCAPED', cls: 'lose', sub: `${M.name} · ${r.reason}`, noStars: true });
+  }
+
   // a trial's end: its crystals, and the way to keep the hero
   finishTrial(r) {
     this.resultsShown = true;
@@ -835,6 +851,8 @@ class App {
   }
 
   missionEnd(r) {
+    // (a panic stage fled: its own ending, no revive)
+    if (r.fled) return this.fleeMission(r);
     this.resultsShown = true;
     this.paused = true;
     const m = this.mission;
@@ -1304,6 +1322,14 @@ class App {
 
 const app = new App();
 // test hook: step the simulation without relying on animation frames
+// (a branch preview, <branch>.domeworlds.pages.dev, starts with an empty save: ?play=<stage> opens a
+// stage straight away there, so a new one can be tried, like the hidden panic stage on the Moon)
+if (location.hostname.endsWith('.domeworlds.pages.dev') && MISSIONS[params.get('play')]) {
+  setTimeout(() => {
+    app.save.ctlSeen = Math.max(app.save.ctlSeen || 0, 99);
+    app.startMission(params.get('play'), {});
+  }, 2500);
+}
 window.__dw = {
   app,
   state: () => app.debugState(),

@@ -1684,3 +1684,22 @@ details.about > :last-child { margin-bottom: 10px; }
 /* (on a phone the card's ✕ is larger, and sits half a pixel higher: centred in a grid, 1px of
    bottom padding lifts it by 0.5px) */
 @media (max-aspect-ratio: 1/1) { #ui .li-x { font-size: 21px; padding: 0 0 1px; } }
+
+/* a panic stage: the dark over the world, the fear bar, and Flee */
+.panic-dark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: auto; }
+.panic-fear { position: absolute; left: 50%; top: calc(var(--safe-t) + 78px); transform: translateX(-50%); width: min(46vw, 220px); text-align: center; pointer-events: none; }
+.panic-fear small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.3em; color: #ff8aa0; margin-bottom: 3px; }
+.panic-fear i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.panic-fear b { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #ff9a6a, #ff3355); transition: width 0.2s linear; }
+.panic-fear.high b { animation: fearPulse 0.6s ease-in-out infinite alternate; }
+@keyframes fearPulse { to { filter: brightness(1.5); } }
+#ui .panic-flee { position: absolute; left: calc(var(--safe-l) + 14px); top: calc(var(--safe-t) + 58px); padding: 9px 16px; border-radius: 12px; border: 1px solid rgba(255, 120, 140, 0.55); background: rgba(40, 6, 16, 0.75); color: #ffd0d8; font-size: 14px; font-weight: 800; letter-spacing: 0.08em; cursor: pointer; }
+#ui .panic-flee.pulse { animation: fleePulse 0.8s ease-in-out infinite alternate; }
+@keyframes fleePulse { to { box-shadow: 0 0 18px rgba(255, 60, 90, 0.7); background: rgba(90, 10, 30, 0.85); } }
+@media (prefers-reduced-motion: reduce) { .panic-fear.high b, #ui .panic-flee.pulse { animation: none; } }
+/* the fear bar says what to do once it fills */
+.panic-fear.warn small { letter-spacing: 0.08em; white-space: nowrap; color: #ffb4c0; }
+/* the coach: a quiet line under the fear bar, clear of the hero (the voice says it too) */
+.panic-tip { position: absolute; left: 50%; top: calc(var(--safe-t) + 130px); transform: translate(-50%, -4px); width: max-content; max-width: min(86vw, 420px); padding: 5px 12px; border-radius: 999px; background: rgba(6, 4, 10, 0.5); color: color-mix(in srgb, var(--pc, #dfe8ff) 55%, #fff); font-size: 13px; font-weight: 600; letter-spacing: 0.02em; line-height: 1.3; text-align: center; text-shadow: 0 1px 6px #000, 0 0 10px color-mix(in srgb, var(--pc, #dfe8ff) 40%, transparent); pointer-events: none; opacity: 0; transition: opacity 0.4s, transform 0.4s; }
+.panic-tip.on { opacity: 0.92; transform: translate(-50%, 0); }
+.panic-tip.urgent { color: #ffc2cc; background: rgba(40, 4, 12, 0.55); text-shadow: 0 1px 6px #000, 0 0 10px rgba(255, 70, 100, 0.55); }

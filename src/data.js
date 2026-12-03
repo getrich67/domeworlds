@@ -176,6 +176,12 @@ export const GOALS = [
   G('venus', 'The Towers Burn', 'Win The Golden Plains on Venus', 'mission', 1, { rubies: 30 }, { m: 'V3' }),
   G('maldek', 'Laid to Rest', 'Lay Maldek to rest', 'mission', 1, { rubies: 35 }, { m: 'B3' }),
   G('orion', 'The Gates Shut', "Win The Magister's Court on Orion", 'mission', 1, { rubies: 40 }, { m: 'O3' }),
+  G('panic1', 'Fearless', 'Escape the Dark Side through its rift', 'mission', 1, { rubies: 15 }, { m: 'LP' }),
+  G('panicE', 'Silent Steps', 'Climb out of the Tomb Under the Sand', 'mission', 1, { rubies: 10 }, { m: 'EP' }),
+  G('panicM', 'Out of the Ring', 'Escape the Buried Hive', 'mission', 1, { rubies: 15 }, { m: 'MP' }),
+  G('panicV', 'Through the Fog', 'Escape the Smothering Fog', 'mission', 1, { rubies: 20 }, { m: 'VP' }),
+  G('panicB', 'Against the Pull', 'Escape the Grave of Maldek', 'mission', 1, { rubies: 20 }, { m: 'BP' }),
+  G('panicO', 'Unseen', 'Escape the Cold Hold', 'mission', 1, { rubies: 25 }, { m: 'OP' }),
   G('stars36', 'Nebula', 'Earn 36 stars', 'stars', 36, { rubies: 20 }),
   G('stars54', 'Every Light', 'Earn 54 stars', 'stars', 54, { rubies: 30 }),
   G('found3', 'Under the Mist', 'Find 3 hidden places', 'found', 3, { rubies: 6 }),
@@ -417,6 +423,8 @@ export const ENEMIES = {
   // Inside the Star: the shadows that hunt the lost souls of a world's memory, and the anchors its
   // shadow drives into the floor of the star (the star's own rule sets their health)
   wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
+  // (a panic stage's drifting dark: it breaks on your light, at a little cost: panic.js)
+  creeper: { name: 'Far-Side Creeper', hp: 1, speed: 2.2, dmg: 6, xp: 0, r: 0.45, scale: 0.9, cry: 0 },
   umbra: { name: 'Shadow Anchor', hp: 300, speed: 0, dmg: 0, xp: 0, r: 1.1, scale: 1, cry: 0 },
   // Mars' sky: the far sun's coronal wisps (they burst into embers), Phobos' groove-runners (they
   // charge in straight lines), Deimos' dust-stalkers (they wait in the dust, and pounce)
@@ -563,6 +571,14 @@ THEMES.moon_phobos = { ...THEMES.moon, ground: [0x5a4a48, 0xb8a8a0], accent: 0xf
 THEMES.moon_deimos = { ...THEMES.moon, sky: 0x030409, fog: 0x080c18, ground: [0x3a4050, 0x7c8498], hemi: [0xa8b4d0, 0x0a0e1a, 0.8], sun: [0xc0cce0, 0.95] };
 THEMES.memory_mars = { ...THEMES.cydonia, sky: 0x07060a, fog: 0x141216, hemi: [0xb0a8b8, 0x161214, 0.85], sun: [0xd8d0d8, 1.0], memory: true, memoryOf: 'cydonia', pad: 46 };
 // (the far side is dark already: its memory is lit a little more than the others, so its silver can be read)
+// the Moon's far side in the dark, for its panic stage (the dark itself is panic.js's mask)
+THEMES.panic_moon = { ...THEMES.farside, sky: 0x010103, fog: 0x030308, hemi: [0x5a6078, 0x050608, 0.5], sun: [0x7a80a0, 0.35], pad: 44 };
+// (and every other world's, from its first stage's ground, darkened: Venus' stays a hot amber fog)
+THEMES.panic_earth = { ...THEMES.giza, sky: 0x030201, fog: 0x0a0604, hemi: [0x806a50, 0x0a0604, 0.5], sun: [0xa08a60, 0.35], pad: 44 };
+THEMES.panic_mars = { ...THEMES.cydonia, sky: 0x060201, fog: 0x100604, hemi: [0x8a5a48, 0x0a0402, 0.5], sun: [0xa06a50, 0.35], pad: 44 };
+THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: [0xc8a070, 0x2a1808, 0.6], sun: [0xd0a060, 0.4], pad: 44 };
+THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
+THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
 THEMES.memory_moon = { ...THEMES.farside, sky: 0x04050a, fog: 0x10121a, hemi: [0xc4cadc, 0x1c1e26, 1.15], sun: [0xe0e6f2, 1.3], memory: true, memoryOf: 'farside', pad: 44 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
@@ -578,29 +594,36 @@ export const HIDDEN = {
     { id: 'well', kind: 'well', name: 'The Moon Well', ll: [-16, -69], night: true, color: '#dfe8ff', rings: 4, steps: 8, couple: 1, reward: 120,
       lore: 'A silver lake high in the mountains. When the Moon stands over it, the water remembers the sky.',
       gift: 'You move 5% faster', pow: { speed: 0.05 } },
+    // (every world hides a panic stage too: panic.js gives each its own hunter and its own rule)
+    { id: 'EP', kind: 'panic', name: 'The Tomb Under the Sand', ll: [24, 3] },
   ],
   mars: [
+    { id: 'MP', kind: 'panic', name: 'The Buried Hive', at: [0.6, 0.55] },
     { id: 'pyramid', kind: 'sanctum', name: 'The Buried Pyramid', at: [-0.55, 0.62], color: '#ff9a5a', rings: 4, steps: 6, couple: 2, reward: 150,
       lore: 'Its tip still shows above the red dust. The Mantid never found the way in. The rings in its door are older than the hive.',
       gift: '+5% power in every battle', pow: { dmg: 0.05 } },
   ],
   // (every freed world keeps one sanctum of its own, each harder than the last, each with its gift)
   moon: [
+    { id: 'LP', kind: 'panic', name: 'The Dark Side', ll: [58, -140] },
     { id: 'mirror', kind: 'sanctum', name: 'The Silent Mirror', ll: [-52, 128], color: '#dfe8ff', rings: 4, steps: 7, couple: 1, reward: 160,
       lore: 'A lake of black glass on the far side, where the Greys never look. Its rings once turned the Moon’s light back toward the Earth.',
       gift: 'The light reaches you from 10% further', pow: { magnet: 0.1 } },
   ],
   venus: [
+    { id: 'VP', kind: 'panic', name: 'The Smothering Fog', at: [0.6, -0.7] },
     { id: 'shrine', kind: 'sanctum', name: 'The Veiled Shrine', at: [-0.6, -0.55], color: '#ffc68a', rings: 4, steps: 8, couple: 2, reward: 180,
       lore: 'Under the cloud floor an old shrine of the Sentinels still hums with heat. Its rings tuned the towers before the Syndicate came.',
       gift: '+4% power in every battle', pow: { dmg: 0.04 } },
   ],
   maldek: [
+    { id: 'BP', kind: 'panic', name: 'The Grave of Maldek', at: [0.3, 0.7] },
     { id: 'heart', kind: 'sanctum', name: 'The Heart Shard', at: [-0.43, -0.3], color: '#c9b6ff', rings: 5, steps: 8, couple: 2, reward: 200,
       lore: 'The largest shard still holds a piece of the world’s heart. Turn its rings and it beats once more, for you.',
       gift: '+12 health in every battle', pow: { hpAdd: 12 } },
   ],
   orion: [
+    { id: 'OP', kind: 'panic', name: 'The Cold Hold', at: [0.7, -0.6] },
     { id: 'chart', kind: 'sanctum', name: 'The Star Chart', at: [-0.55, -0.55], color: '#9fb8ff', rings: 5, steps: 9, couple: 3, reward: 220,
       lore: 'The Syndicate charted every road between the stars on one great disc. Set its rings true and the roads open to you instead.',
       gift: 'Your Light Step is ready 8% sooner', pow: { step: 0.08 } },
@@ -823,6 +846,47 @@ export const MISSIONS = {
     events: [{ t: 40, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 75, type: 'gemrain' }],
   },
   // ---- hidden stages: found under the fog of Earth's map (they do not count toward the Source)
+  // the first panic stage: found under the mist of the Moon's map (HIDDEN.moon), never needed for the
+  // story. No weapons, a hunter that cannot be killed, three sigils and a rift; Flee is always open
+  LP: {
+    id: 'LP', world: 'moon', num: 5, tier: 7, hidden: 'panic', name: 'The Dark Side', theme: 'panic_moon', hpMul: 1,
+    brief: 'A panic stage. On the far side the Watcher walks in the dark, and nothing you carry can hurt it. Light the three sigils, then reach the rift. Flee whenever you want: what you carry out is yours.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three sigils, reach the rift · no weapons · Flee any time',
+    start: [0, 0],
+    waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }],
+    portals: [], events: [],
+  },
+  // every other world's panic stage: each its own hunter and its own rule (panic.js)
+  EP: {
+    id: 'EP', world: 'earth', num: 6, tier: 3, hidden: 'panic', name: 'The Tomb Under the Sand', theme: 'panic_earth', hpMul: 1,
+    brief: 'A panic stage. Deep under the desert lies a tomb, and a Draco stalker guards it. It hunts by sound: stand still and it loses you, and a Light Step is loud. Light the three torches, then climb the shaft of light. Flee whenever you want: what you carry out is yours.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three torches, climb out · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  MP: {
+    id: 'MP', world: 'mars', num: 4, tier: 5, hidden: 'panic', name: 'The Buried Hive', theme: 'panic_mars', hpMul: 1,
+    brief: 'A panic stage. Under the red dust the Mantid hive goes down and down, and its Queen moves under the ground. When a red ring marks the dust round you, get out of it: she bursts up there. Light the three hive lamps, then take the tunnel up. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three hive lamps, take the tunnel up · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  VP: {
+    id: 'VP', world: 'venus', num: 4, tier: 8, hidden: 'panic', name: 'The Smothering Fog', theme: 'panic_venus', hpMul: 1,
+    brief: 'A panic stage. Below the cloud cities the fog is hot and thick, and the heat frightens too. The Veil Hound hunts in it, seen only as a shimmer: when the line of its strike flares, step aside. Light the three Sentinel lamps, then find the break in the cloud. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three Sentinel lamps, find the break in the cloud · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  BP: {
+    id: 'BP', world: 'maldek', num: 4, tier: 9, hidden: 'panic', name: 'The Grave of Maldek', theme: 'panic_maldek', hpMul: 1,
+    brief: 'A panic stage. In the deepest shard lies the grave of a world, and the Grieving Engine still mourns there. It is slow, but it drags you toward it: run against the pull, or stand in a lit grave light. Not every pair of eyes in the dark is real. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three grave lights, find the way out · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  OP: {
+    id: 'OP', world: 'orion', num: 4, tier: 10, hidden: 'panic', name: 'The Cold Hold', theme: 'panic_orion', hpMul: 1,
+    brief: 'A panic stage. Deep in a Syndicate ship is the hold where they kept their prisoners. The Jailer walks its rounds with a searchlight: be caught in its beam and it charges. Open the three cell locks, then reach the airlock. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Open three cell locks, reach the airlock · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
   ER: {
     id: 'ER', world: 'earth', num: 4, tier: 2, hidden: 'rescue', name: 'The Lost Expedition', theme: 'ice', hpMul: 1.25,
     brief: 'An expedition vanished on the Greenland ice. Seven explorers still live, frozen in pods, and the Greys are coming for them.',
@@ -1980,6 +2044,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 13, day: '2026-12-02', items: [
+    { icon: '◉', go: 'world:moon', text: '<b>Panic stages.</b> Under the mist of every world\'s map waits a stage with no weapons, a dark only your light cuts, and a hunter nothing can kill. Light three lights and get out, or flee whenever you want and keep what you carried out.' },
+    { icon: '◉', text: '<b>Each world its own fear.</b> On the Moon the Watcher lunges from the dark. Under Earth\'s sand a Draco stalker hunts by sound. On Mars the Burrower Queen bursts up from below. In Venus\' hot fog the Veil Hound is only a shimmer. In Maldek\'s grave the Grieving Engine drags you in. In Orion\'s Cold Hold the Jailer\'s searchlight sweeps for you.' },
+  ] },
   { n: 12, day: '2026-12-02', items: [
     { icon: '◈', go: 'world:venus', text: '<b>Every world has a map to explore.</b> The Moon, Venus, Maldek and Orion now lie under mist like Earth and Mars: fly low to clear it, light up their regions, and find what they hide.' },
     { icon: '✦', text: '<b>Four new sanctums.</b> The Silent Mirror on the Moon, the Veiled Shrine on Venus, the Heart Shard on Maldek and the Star Chart on Orion: each a ring puzzle harder than the last, each with a lasting gift.' },

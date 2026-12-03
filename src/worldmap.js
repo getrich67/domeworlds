@@ -187,7 +187,8 @@ export function gridStats(id, S) {
   };
   const SR = P.stageRegions || {}, hid = HIDDEN[id] || [];
   const isFound = (H) => S.found.includes(id + ':' + H.id);
-  const isDone = (H) => isFound(H) && (MISSIONS[H.id] ? (S.stars[H.id] || 0) > 0 : S.solved.includes(id + ':' + H.id));
+  // (a panic stage is never needed: found, it counts as done for the grid)
+  const isDone = (H) => isFound(H) && (H.kind === 'panic' || (MISSIONS[H.id] ? (S.stars[H.id] || 0) > 0 : S.solved.includes(id + ':' + H.id)));
   const lit = new Set();
   for (const R of regions) {
     if (!bit(...R.xz)) continue;
@@ -1441,7 +1442,7 @@ export class WorldMap {
   showHidden(site, fresh) {
     const H = site.H, sc = this.scene, y = Math.max(0, this.heightAt(site.x, site.z));
     const M = MISSIONS[H.id];
-    site.col = { rescue: 0xffa040, lair: 0xff4a5a, sanctum: new THREE.Color(H.color || '#b08aff').getHex(), well: 0xdfe8ff }[H.kind];
+    site.col = { rescue: 0xffa040, lair: 0xff4a5a, sanctum: new THREE.Color(H.color || '#b08aff').getHex(), well: 0xdfe8ff, panic: 0xb03050 }[H.kind];
     if (M) {
       const pin = this.makePin(H.id, site.x, site.z, site.col);
       pin.col = site.col;

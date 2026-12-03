@@ -1191,7 +1191,8 @@ export class UI {
     // what took you down, plainly
     const rc = $('rRecap');
     rc.classList.toggle('hidden', !r.recap);
-    if (r.recap) {
+    if (r.recap && r.recap.text) rc.innerHTML = `<small>WHAT TOOK YOU DOWN</small><span>${r.recap.text}</span>`;
+    else if (r.recap) {
       const most = r.recap.most;
       rc.innerHTML = `<small>WHAT TOOK YOU DOWN</small><span>Last hit: <b>${r.recap.last.by}</b> (−${r.recap.last.dmg})</span>${most && most[0] !== r.recap.last.by ? `<span>Most damage: <b>${most[0]}</b> (−${Math.round(most[1])})</span>` : ''}`;
     }
@@ -2482,7 +2483,7 @@ export class UI {
   gridHTML(w) {
     const app = this.app, S = app.save, G = gridStats(w.id, S);
     if (!G) return '';
-    const ICONS = { rescue: '✚', lair: '⚔', sanctum: '✧', well: '☾' };
+    const ICONS = { rescue: '✚', lair: '⚔', sanctum: '✧', well: '☾', panic: '◉' };
     const rows = (HIDDEN[w.id] || []).filter((H) => S.found.includes(w.id + ':' + H.id)).map((H) => {
       const M = MISSIONS[H.id];
       if (M) {
