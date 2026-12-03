@@ -3505,12 +3505,21 @@ export class Mission {
 
   // ---------------------------------------------------------------- boss
   // kind: 'mothership' | 'warlord' | 'abductor'; mini-bosses are smaller, drop a chest and don't end the stage
+  buildBossModel(kind) {
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : Models.makeMothership();
+  }
+
   spawnBoss(kind = 'mothership', mini = false) {
     if (this.boss && !this.boss.dead) return;
     this.app.sfx.announce('boss', mini ? 5 : 8);
     if (this.boss) this.boss.model.group.visible = false;
     const D = BOSSES[kind];
-    const m = kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : Models.makeMothership();
+    // (the one built hidden at the start, its shaders ready; else a new one)
+    let m = this.bossPool && this.bossPool[kind];
+    if (m) {
+      this.bossPool[kind] = null;
+      m.group.visible = true;
+    } else m = this.buildBossModel(kind);
     if (mini) m.group.scale.setScalar(0.72);
     else if (this.def.obj.bossScale) m.group.scale.setScalar(this.def.obj.bossScale);
     this.scene.add(m.group);
@@ -6348,7 +6357,42 @@ export class Mission {
   // ultimate or effect of a session used to stall the screen for a moment (up to 125 ms measured)
   // while the graphics driver built its shader. Hidden pieces (effects waiting their turn) are
   // shown for the moment of the compile, then hidden again.
+  // The stage's shaders, built before its first frame, hidden things and its bosses too (built hidden
+  // now, see preBosses). They must be built exactly as they will be drawn: into the glow pass's buffer
+  // (linear colour, no tone mapping). Built for the screen, as they were, not one was ever used: all
+  // were built again on the battle's first frame (over a second on a computer, a long freeze on a
+  // phone), and each hidden effect and the boss again when they first showed. Where the browser can
+  // build shaders in the background, this returns a promise and the battle waits for it; elsewhere
+  // they are built here, by drawing the scene once off screen (its shadows' shaders too).
   warmUp() {
+    this.preBosses();
+    const R = this.app.renderer, prev = R.getRenderTarget();
+    const hidden = this.showAll();
+    let wait = null;
+    R.setRenderTarget(this.app.composer.readBuffer);
+    try {
+      if (R.getContext().getExtension('KHR_parallel_shader_compile')) wait = R.compileAsync(this.scene, this.camera);
+      else R.render(this.scene, this.camera);
+    } catch (e) { /* a driver that cannot: the shaders build on first use as before */ }
+    R.setRenderTarget(prev);
+    for (const o of hidden) o.visible = false;
+    return wait;
+  }
+
+  // after a background build: the shadows' own shaders (a background build does not reach them)
+  warmShadows() {
+    const R = this.app.renderer, prev = R.getRenderTarget();
+    const hidden = this.showAll();
+    R.setRenderTarget(this.app.composer.readBuffer);
+    try {
+      R.render(this.scene, this.camera);
+    } catch (e) { /* as above */ }
+    R.setRenderTarget(prev);
+    for (const o of hidden) o.visible = false;
+  }
+
+  // every hidden thing in the scene shown for a moment (the list, to hide them again)
+  showAll() {
     const hidden = [];
     this.scene.traverse((o) => {
       if (!o.visible) {
@@ -6356,10 +6400,26 @@ export class Mission {
         o.visible = true;
       }
     });
-    try {
-      this.app.renderer.compile(this.scene, this.camera);
-    } catch (e) { /* a driver that cannot: the shaders build on first use as before */ }
-    for (const o of hidden) o.visible = false;
+    return hidden;
+  }
+
+  // The bosses this stage will bring, built hidden at the start, so their shaders are built with the
+  // rest: the first boss's arrival used to freeze the battle (its outline alone, a quarter second on a
+  // computer). One of each kind; another of the same kind is built when it comes (its shaders ready).
+  preBosses() {
+    const d = this.def, o = d.obj, kinds = new Set();
+    if (o.type === 'boss') kinds.add(o.boss || 'mothership');
+    else if (o.boss) kinds.add(o.boss);
+    if (d.mini) kinds.add(d.mini.kind);
+    for (const k of o.bosses || []) kinds.add(k);
+    this.bossPool = {};
+    for (const k of kinds) {
+      if (!BOSSES[k]) continue;
+      const m = this.buildBossModel(k);
+      m.group.visible = false;
+      this.scene.add(m.group);
+      this.bossPool[k] = m;
+    }
   }
 
   // the Ark's Head Start (blue rubies): the hero's first weapon starts one level up

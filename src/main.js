@@ -66,7 +66,10 @@ class App {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.isMobile, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // (PCF: this three.js turns PCFSoft into PCF at the first shadow drawn anyway, and every shader built
+    // before that, the battle's warm-up among them, carried the old type and was built again on the
+    // battle's first frame: a freeze)
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     setGroundAniso(this.renderer.capabilities.getMaxAnisotropy());
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
@@ -400,6 +403,8 @@ class App {
     }
   }
   frame(dt) {
+    // (a battle whose shaders are still being built in the background: nothing moves or is drawn yet)
+    if (this.warming && this.mode === 'mission') return;
     try {
       let left = dt;
       while (left > 1e-4) {
@@ -642,8 +647,20 @@ class App {
     if (MISSIONS[id].mode === 'vault') opts.cryMul = this.save.vaultDay === today() ? 2 : 3;
     this.mission = new Mission(this, id, hero, opts);
     this.mission.resize(this.w, this.h);
-    this.mission.warmUp();
     const run = this.mission;
+    // its shaders are built before its first frame; where the browser builds them in the background,
+    // the battle holds still a moment for them (the screen keeps its last picture, at most 3 s)
+    // rather than freezing on its first frame
+    const warm = this.mission.warmUp();
+    this.warming = !!warm;
+    if (warm) {
+      const done = () => {
+        if (this.mission !== run) return;
+        run.warmShadows();
+        this.warming = false;
+      };
+      Promise.race([warm, new Promise((r) => setTimeout(r, 3000))]).then(done, done);
+    }
     // (t and done stay in the game: they only tell a page closing mid-run whether it was the first minute)
     Tel.runInfo(() => (this.mission === run && this.mode === 'mission' ? { lv: run.level, k: run.kills, t: run.t, done: !!run.done } : null));
     this.ui.showHUD(this.mission);

@@ -642,6 +642,20 @@ function wormholeMaterial(len) {
   });
 }
 
+// A sealed world's shell: still the violet of a sealed world, turned toward the world's own hue
+// (Sirius bluer, Pleiades periwinkle, Lyra lavender, Saturn rose), so the sealed worlds no longer melt
+// into one purple cluster. The turn stays between blue-violet and magenta: never the cyan of an open
+// world or the amber of the next chapter. Brightness stays the sealed violet's.
+function sealedTint(own) {
+  const S = THREE.SRGBColorSpace, v = new THREE.Color(0x9a7bff), a = {}, b = {};
+  v.getHSL(a, S);
+  new THREE.Color(own).getHSL(b, S);
+  let d = b.h - a.h;
+  if (d > 0.5) d -= 1;
+  if (d < -0.5) d += 1;
+  return v.setHSL((a.h + clamp(d * 0.55, -0.08, 0.12) + 1) % 1, a.s, a.l, S);
+}
+
 // Doors in a world's shell, where the roads of light pass through it: up to eight round holes (uHoles:
 // a world direction from the shell's middle and the cosine of the hole's half-angle; w 0 for none). Any
 // shell material can take them: its shaders are patched before they first compile.
@@ -2243,7 +2257,7 @@ export class Overworld {
         new THREE.SphereGeometry(r * 1.32, 32, 20),
         new THREE.ShaderMaterial({
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-          uniforms: { uTime: { value: 0 }, uFlash: { value: 0 }, uBeat: { value: 0 }, uC: { value: new THREE.Color(w.open ? 0x6fe7ff : w.next ? 0xffb86b : 0x9a7bff) } },
+          uniforms: { uTime: { value: 0 }, uFlash: { value: 0 }, uBeat: { value: 0 }, uC: { value: w.open ? new THREE.Color(0x6fe7ff) : w.next ? new THREE.Color(0xffb86b) : sealedTint(w.color) } },
           vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
           fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; uniform vec3 uC; varying vec3 vN; varying vec3 vV; varying vec3 vP;
             void main(){
