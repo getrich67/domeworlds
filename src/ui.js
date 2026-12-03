@@ -190,9 +190,10 @@ export class UI {
         <div class="dome-row"><button class="btn dome-btn" id="owDome">⤵ Enter the dome</button><button class="btn dome-btn flyout hidden" id="owOut" title="Out of the universe, to the Source and every universe beyond">✧ Fly out</button><i class="rowbreak"></i><button class="btn dome-btn map2d hidden" id="owMap2d">2D map</button></div>
       </div>
       <div class="layer modal hidden" id="pause"><div class="panel">
+        <button class="icon-btn x pclose" id="pClose" aria-label="Close">✕</button>
         <h2 id="pTitle">PAUSED</h2>
         <div class="btns col">
-          <div class="prow" id="pRow"><button class="btn ghost" id="pQuit">Leave mission</button><button class="btn primary" id="pResume">Resume</button></div>
+          <div class="prow" id="pRow"><button class="btn ghost" id="pQuit">Leave mission</button><button class="btn primary" id="pResume">Resume</button><button class="btn primary" id="pDone" hidden>Done</button></div>
           <button class="btn" id="pSound"></button>
           <button class="btn" id="pQuality"></button>
           <button class="btn" id="pAuto"></button>
@@ -210,7 +211,6 @@ export class UI {
           <button class="btn" id="pAcct">Account &amp; save</button>
           <button class="btn" id="pCtl">Controls</button>
           <button class="btn" id="pGuide">How power works</button>
-          <button class="btn primary" id="pDone" hidden>Done</button>
         </div>
       </div></div>
       <div class="layer modal hidden" id="ark"><div class="panel">
@@ -286,6 +286,8 @@ export class UI {
     $('pQuit').onclick = () => app.quitMission();
     $('owSet').onclick = () => this.openSettings();
     $('pDone').onclick = () => $('pause').classList.add('hidden');
+    // the ✕ in the corner: Done from the map, Resume in battle
+    $('pClose').onclick = () => (this.pauseSettings ? $('pDone') : $('pResume')).click();
     $('pSound').onclick = () => this.openSound();
     $('pQuality').onclick = () => {
       app.cycleQuality();
@@ -319,7 +321,10 @@ export class UI {
     $('camGyro').onclick = () => this.toggleGyro();
     $('soundClose').onclick = () => {
       this.hide('soundP');
-      if (this.soundFromPause) this.showPause(true);
+      if (this.soundFromPause) {
+        if (this.soundFromSettings) this.openSettings();
+        else this.showPause(true);
+      }
     };
     $('arkClose').onclick = () => this.hide('ark');
     $('owSave').onclick = () => this.openAccount();
@@ -1235,11 +1240,12 @@ export class UI {
     this.refreshPause();
     this.show('pause');
   }
+  // (from the map the list is SETTINGS, with Done; in battle it is PAUSED, with Leave and Resume)
   settingsMode(on) {
+    this.pauseSettings = on;
     $('pTitle').textContent = on ? 'SETTINGS' : 'PAUSED';
     $('pResume').hidden = on;
     $('pQuit').hidden = on;
-    $('pRow').hidden = on;
     $('pDone').hidden = !on;
   }
 
@@ -2586,9 +2592,11 @@ export class UI {
 
   // ------------------------------------------------------------ sound & music
   openSound() {
-    // from the pause menu: the pause panel steps aside and comes back on Done
+    // from the pause menu: the pause panel steps aside and comes back on Done, as it was (the map's
+    // SETTINGS, or the battle's PAUSED)
     this.soundFromPause = !$('pause').classList.contains('hidden');
-    if (this.soundFromPause) this.showPause(false);
+    this.soundFromSettings = this.soundFromPause && !!this.pauseSettings;
+    if (this.soundFromPause) $('pause').classList.add('hidden');
     this.renderSound();
     this.show('soundP');
   }

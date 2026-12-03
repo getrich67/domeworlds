@@ -1277,6 +1277,14 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
    most, on the right under the thumb) */
 #pause .prow { display: flex; gap: 10px; }
 #pause .prow .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+/* the settings two to a row under it, so the whole list fits a phone's screen; a ✕ in the corner
+   (Done from the map, Resume in battle) */
+#pause .panel { position: relative; }
+#pause .btns.col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+#pause .btns.col > .prow { grid-column: 1 / -1; }
+#pause .btns.col > .btn { margin: 0; min-width: 0; padding: 10px 8px; font-size: 14px; line-height: 1.25; white-space: normal; }
+#ui #pause .pclose { position: absolute; top: 12px; right: 12px; }
+@media (max-width: 500px) { #pause .btns.col > .btn { font-size: 13px; padding: 9px 6px; } #pause .prow .btn { padding-top: 11px; padding-bottom: 11px; } }
 #owSet { font-size: 17px; }
 @media (max-width: 500px) { #ui .ow-right #owSet { font-size: 15px; } }
 
