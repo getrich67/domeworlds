@@ -914,6 +914,8 @@ function dracoShell(uniforms) {
 export class Overworld {
   constructor(app) {
     this.app = app;
+    // (the light-ship's bridge, readied once the map has settled: see prewarmBridge)
+    this._bridgeWarm = setTimeout(() => this.prewarmBridge(), 6000);
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x060a1c, 0.0028);
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.3, 7000);
@@ -3019,6 +3021,9 @@ export class Overworld {
     this.shipBody = body;
     this.engine = engine;
     this.scene.add(ship);
+    // (what the pointer finds it by: a little bigger than the ship, so it is easy to point at)
+    this.shipPick = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    ship.add(this.shipPick);
 
     // ribbon trail
     this.trailN = 48;
@@ -3829,6 +3834,8 @@ export class Overworld {
     }
     // far out, our own dome comes close first
     if (this.zoom > 4.5 && this.domeView === null && rc.ray.intersectsSphere(this._homeSphere || (this._homeSphere = new THREE.Sphere(new THREE.Vector3(), 36)))) return 'Your dome · come close';
+    // your own light-ship, in front of everything near it
+    if (this.shipPick && this.ship.visible && rc.intersectObject(this.shipPick, false)[0]) return 'Your light-ship · go aboard';
     const near = this.nearPick();
     if (near) {
       const o = near.o, d = o.userData;
@@ -4427,6 +4434,11 @@ export class Overworld {
       this.app.sfx.play('whoosh');
       return;
     }
+    // your light-ship: aboard, to its bridge (bridge.js)
+    if (this.shipPick && this.ship.visible && !this.flight && this.raycaster.intersectObject(this.shipPick, false)[0]) {
+      this.enterBridge();
+      return;
+    }
     // pins, the central sun, Earth's Sun, Moon and inner well, other worlds' suns and moons: the
     // nearest under the finger (they hang in front of the worlds, and Inner Earth's well sits inside
     // Earth's own pick sphere, so all of them are tested before the worlds)
@@ -4646,9 +4658,64 @@ export class Overworld {
     this.app.sfx.play('portal');
   }
 
+  // aboard the light-ship: its bridge (bridge.js), in the Heart's place like the central sun. Its
+  // code loads the first time (or ahead, prewarmBridge); the bridge is then kept for the next time
+  async loadBridge() {
+    if (!this._bridgeP) this._bridgeP = import('./bridge.js').then(({ Bridge }) => (this._bridge = new Bridge(this)));
+    return this._bridgeP;
+  }
+
+  async enterBridge() {
+    if (this.inHeart || this.inWorld || this.inside || this.trip || this.flight || this.launching || this.atDome !== null || this.inSource) return;
+    this.app.ui.closeSheet();
+    this.app.ui.hideWorldTitle();
+    this.sel = null;
+    const B = await this.loadBridge();
+    if (this.disposed || this.inHeart || this.inWorld || this.inside || this.launching) return;
+    this.heart = B;
+    B.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.inHeart = true;
+    this.bridgeView = true;
+    for (const isl of this.islands) isl.label.style.display = 'none';
+    this.app.ui.domeButton(false, 'the ship', true);
+    B.enter(); // (after the Leave button: the bridge's own hint replaces the one it sets)
+    this.app.ui.warp();
+    this.app.sfx.play('portal');
+  }
+
+  // the bridge built and drawn once while the map is quiet, so its shaders are ready before the
+  // first boarding (it is drawn into a small target nobody sees)
+  prewarmBridge() {
+    if (this._bridge || this.disposed) return;
+    this.loadBridge().then((B) => {
+      if (this.disposed || this.inHeart) return;
+      // (compileAsync builds the shaders without holding up the map where the browser can do it
+      // in the background; else they are built in one go, a moment the map barely notices)
+      const r = this.app.renderer;
+      B.resize(1, 1);
+      B.update(0);
+      try {
+        if (r.compileAsync) r.compileAsync(B.scene, B.camera).catch(() => {});
+        else r.compile(B.scene, B.camera);
+      } catch (e) { /* (the first boarding builds what is missing) */ }
+    });
+  }
+
   exitHeart() {
     if (!this.inHeart) return;
     this.inHeart = false;
+    if (this.bridgeView) {
+      // off the ship: the bridge is kept, the map comes back as it was
+      this.bridgeView = false;
+      this.heart.leave();
+      this.heart = null;
+      this.app.ui.closeSheet();
+      this.app.ui.hideWorldTitle();
+      this.app.ui.domeButton(false);
+      this.app.ui.warp();
+      this.app.sfx.play('whoosh');
+      return;
+    }
     this.heart.dispose();
     this.heart = null;
     this.app.ui.closeSheet();
@@ -5300,8 +5367,12 @@ export class Overworld {
     if (this.inner) this.inner.dispose();
     if (this.gate) this.gate.dispose();
     this.gate = null;
-    if (this.heart) this.heart.dispose();
+    this.disposed = true;
+    clearTimeout(this._bridgeWarm);
+    if (this.heart && this.heart !== this._bridge) this.heart.dispose();
     this.heart = null;
+    if (this._bridge) this._bridge.dispose();
+    this._bridge = null;
     if (this.source) this.source.dispose();
     this.source = null;
     this.app.ui.sourceUI(false, true);
