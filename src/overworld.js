@@ -698,41 +698,46 @@ function nibiruShell(uniforms) {
   });
 }
 
-// Draco's shell: overlapping scales of black-green glass, venom-green light running along their edges,
-// a coil of brighter scales sliding round the shell, and a slit eye that opens slowly and closes again.
+// Draco's shell: an energy circuit of venom light. A lattice of triangles (the Draco sign) over dark
+// green glass, pulses of light racing along its lines three ways, the crossings flaring gold, and a
+// belt of runes turning round its middle. (The user chose it over its scale shell, an armour of
+// diamond scales and a serpent of light.)
 function dracoShell(uniforms) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
     fragmentShader: `uniform float uTime; uniform float uFlash; uniform float uBeat; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      // a line of the lattice: thin and sharp at any distance
+      float ln(float d){ float w = fwidth(d) * 1.2 + 0.008; return 1.0 - smoothstep(0.0, w, abs(fract(d + 0.5) - 0.5)); }
       void main(){
         vec3 p = normalize(vP);
-        float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.7);
+        float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.5);
         float la = asin(clamp(p.y, -1.0, 1.0)), lo = atan(p.z, p.x);
-        // scales: rows of overlapping arcs, each row offset by half a scale
-        vec2 q = vec2(lo * 7.0, la * 9.0);
-        float row = floor(q.y);
-        vec2 c = vec2(fract(q.x + row * 0.5) - 0.5, fract(q.y));
-        float d = length(vec2(c.x, c.y * 1.25));
-        float edge = smoothstep(0.42, 0.5, d) * (1.0 - smoothstep(0.5, 0.56, d));
-        float shade = 1.0 - c.y * 0.7; // each scale darker toward its overlapped edge
-        float pole = 1.0 - smoothstep(0.84, 0.98, abs(p.y));
-        // the coil: a band of brighter scales sliding round the shell
-        float coil = exp(-pow((sin(lo * 2.0 + la * 3.0 - uTime * 0.6) - p.y * 1.6) * 2.2, 2.0));
-        // venom light running along the edges
-        float run = smoothstep(0.8, 1.0, sin(lo * 5.0 - la * 4.0 + uTime * 2.2 + row * 0.7));
-        // the eye: a slit that opens slowly and closes again, on one side of the shell
-        float open = smoothstep(0.0, 1.0, sin(uTime * 0.35) * 0.5 + 0.5);
-        vec2 e = vec2(lo - 0.6, la - 0.05);
-        float eye = 1.0 - smoothstep(0.0, 0.03 + open * 0.07, abs(e.x) * 3.2) ;
-        eye *= 1.0 - smoothstep(0.18, 0.26, abs(e.y));
-        float lid = smoothstep(0.32, 0.2, length(vec2(e.x * 1.6, e.y)));
-        float beat = 0.8 + 0.2 * sin(uTime * 1.4) + uBeat * 0.6;
+        // the triangles: three families of lines, at 0, 60 and 120 degrees
+        vec2 q = vec2(lo * 7.0 / 3.14159, la * 8.0 / 3.14159);
+        float d1 = q.y, d2 = dot(q, vec2(0.866, 0.5)), d3 = dot(q, vec2(-0.866, 0.5));
+        float l1 = ln(d1), l2 = ln(d2), l3 = ln(d3);
+        float pole = 1.0 - smoothstep(0.84, 0.97, abs(p.y));
+        // pulses racing along each family of lines, each line at its own pace
+        float k1 = smoothstep(0.9, 1.0, sin(q.x * 1.3 - uTime * 3.0 + floor(d1 + 0.5) * 2.1));
+        float k2 = smoothstep(0.9, 1.0, sin(dot(q, vec2(-0.5, 0.866)) * 1.3 + uTime * 2.6 + floor(d2 + 0.5) * 1.7));
+        float k3 = smoothstep(0.9, 1.0, sin(dot(q, vec2(0.5, 0.866)) * 1.3 - uTime * 2.8 + floor(d3 + 0.5) * 2.9));
+        float lines = max(l1, max(l2, l3)) * pole;
+        float pk = (l1 * k1 + l2 * k2 + l3 * k3) * pole;
+        // the crossings flare gold, one after another
+        float node = l1 * l2 * pole;
+        float nid = floor(d1 + 0.5) * 13.0 + floor(d2 + 0.5);
+        float flare = node * (0.4 + 0.6 * pow(0.5 + 0.5 * sin(uTime * 2.0 + nid * 1.7), 4.0));
+        // the belt of runes turning round its middle
+        float band = exp(-pow(p.y * 7.0, 2.0));
+        float runes = band * step(0.55, fract(lo * 5.0 + uTime * 0.35)) * step(0.35, fract(lo * 23.0)) * (1.0 - smoothstep(0.06, 0.09, abs(p.y)));
+        float beat = 0.85 + 0.15 * sin(uTime * 1.6) + uBeat * 0.6;
+        vec3 glass = vec3(0.0, 0.025, 0.012) + vec3(0.05, 0.4, 0.2) * f;
+        vec3 venom = vec3(0.25, 1.0, 0.45), hot = vec3(0.85, 1.0, 0.75), gold = vec3(1.0, 0.8, 0.3);
+        vec3 col = glass + venom * lines * 0.55 * beat + hot * pk * 2.2 + gold * flare * 1.8 + venom * runes * 1.4;
         float sweep = (1.0 - smoothstep(0.0, 0.25, abs(p.y - (1.0 - uFlash * 2.2)))) * uFlash;
-        vec3 dark = vec3(0.01, 0.035, 0.02), scale = vec3(0.04, 0.14, 0.06), venom = vec3(0.35, 1.0, 0.45), gold = vec3(1.0, 0.82, 0.3);
-        vec3 col = mix(dark, scale, shade * (0.4 + coil * 0.6)) + venom * edge * pole * (0.35 + run * 1.2 + coil * 0.8) * beat;
-        col += gold * eye * open * 1.6 + venom * lid * open * 0.25 + venom * sweep * 1.4;
-        float a = clamp(0.24 + f * 0.5 + edge * pole * 0.35 + coil * 0.12 + eye * open * 0.8 + sweep * 0.5, 0.0, 0.92);
+        col += venom * sweep * 1.4;
+        float a = clamp(0.2 + f * 0.55 + lines * 0.35 + pk * 0.6 + flare * 0.6 + runes * 0.5 + sweep * 0.5, 0.0, 0.94);
         gl_FragColor = vec4(col, a);
       }`,
   });
