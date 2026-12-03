@@ -636,9 +636,9 @@ function flowMaterial(col, a) {
 function wormholeMaterial(len) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uLen: { value: len } },
+    uniforms: { uTime: { value: 0 }, uLen: { value: len }, uCore: { value: 0 } },
     vertexShader: 'varying vec2 vUv; varying float vF; varying float vD; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vec3 n = normalize(mat3(modelMatrix) * normal); vec3 v = normalize(cameraPosition - wp.xyz); vF = 1.0 - abs(dot(n, v)); vD = distance(cameraPosition, wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: `uniform float uTime; uniform float uLen; varying vec2 vUv; varying float vF; varying float vD;
+    fragmentShader: `uniform float uTime; uniform float uLen; uniform float uCore; varying vec2 vUv; varying float vF; varying float vD;
       void main(){
         float s = vUv.x * uLen, sw = vUv.y * 6.2831853;
         float st = fract(s * 0.12 - uTime * 0.7 + sin(sw * 3.0 + s * 0.05) * 0.06);
@@ -650,7 +650,10 @@ function wormholeMaterial(len) {
         // from far out (past the view of every dome) its glow fades to a thread: a tube a few pixels
         // wide kept its full glow there, and the bloom made it a bright smear across our universe
         float far = mix(1.0, 0.22, smoothstep(300.0, 1200.0, vD));
-        gl_FragColor = vec4(c * (0.5 + band * 1.2 + rim * 0.6) * far, (0.04 + band * 0.3 + rim * 0.3) * far);
+        // the white-hot thread down its middle, flickering (uCore, set each frame): drawn here where
+        // the tube faces the eye, not as a tube of its own (one draw fewer)
+        float core = uCore * pow(clamp(1.0 - vF, 0.0, 1.0), 40.0);
+        gl_FragColor = vec4((c * (0.5 + band * 1.2 + rim * 0.6) + vec3(1.0, 0.88, 0.75) * core * 1.4) * far, (0.04 + band * 0.3 + rim * 0.3 + core * 0.6) * far);
       }`,
   });
 }
@@ -1590,10 +1593,10 @@ export class Overworld {
     this.riftSwirl = swirlMaterial(0xff2a1a, 0xffc0a0);
     mouth.add(new THREE.Mesh(new THREE.CircleGeometry(4.2, 64), this.riftSwirl));
     // a jagged frame of dark iron, red-hot along its inner edge, with spikes round the torn opening
-    const iron = new THREE.MeshStandardMaterial({ color: 0x2a1214, roughness: 0.45, metalness: 0.6, emissive: 0x1a0404 });
-    mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.42, 10, 72), iron));
-    mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.15, 0.1, 6, 72), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
+    // (the frame in the same red-hot iron as its spikes: frame and spikes one draw)
     const spikeMat = new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(0xff3a1a).multiplyScalar(0.28) });
+    mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.42, 10, 72), spikeMat));
+    mouth.add(new THREE.Mesh(new THREE.TorusGeometry(4.15, 0.1, 6, 72), new THREE.MeshBasicMaterial({ color: glow(0xff4a2a, 2.6), fog: false })));
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU, long = i % 2 === 0, d = 4.4 + (long ? 1.3 : 0.8);
       // (long and short spikes one red-hot iron: one draw)
@@ -1677,8 +1680,7 @@ export class Overworld {
       // the triangles; phones warmed on the map)
       wg.add(new THREE.Mesh(new THREE.TubeGeometry(this.rift, 240, 0.8, 12, false), this.wormMat));
       // a white-hot thread down its middle, flickering
-      this.wormCore = new THREE.Mesh(new THREE.TubeGeometry(this.rift, 240, 0.06, 4, false), new THREE.MeshBasicMaterial({ color: glow(0xffe0c0, 1.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      wg.add(this.wormCore);
+      // (drawn by the tube's own shader: uCore)
       // the funnel: the tube flares wide over Nibiru's portal
       const fun = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.9, 2.4, 16, 1, true), this.wormMat);
       fun.geometry.rotateX(Math.PI / 2);
@@ -1805,11 +1807,8 @@ export class Overworld {
         const wm = new THREE.MeshBasicMaterial({ color: glow(0xff5a2a, 2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
         well.add(new THREE.Mesh(new THREE.RingGeometry(0.5, 0.64, 32).rotateX(-Math.PI / 2), wm), new THREE.Mesh(new THREE.RingGeometry(0.92, 0.98, 32).rotateX(-Math.PI / 2), wm));
         bakeStatic(well);
+        // (its soft glow went: the bloom already lights the two rings, and it was a draw of its own)
         const rings = [well.children[0]];
-        const wg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: glow(0xff6a2a, 1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-        wg2.scale.setScalar(2.4);
-        wg2.position.y = 0.2;
-        well.add(wg2);
         door.add(well);
         sc.add(door);
         this.nibDoor = { g: door, isl: nib, mat, curve, lights, lightPts, rings };
@@ -1824,14 +1823,14 @@ export class Overworld {
     roads.push({ curve: link(mouthPos.clone(), C.D.pos.clone().setY(C.D.pos.y + C.D.r * 0.31).addScaledVector(toMouth, 6), 0xff5a2a, 0.3, 0.8, 0), ends: [0] });
     this.buildFarDoors(roads);
     // lights travelling along the rift: the incoming fleet
+    // (seven lights, one draw: an instanced mesh, its matrices set each frame; one by one they were
+    // a draw each, as many as were in view)
     this.riftLights = [];
-    const lm = new THREE.MeshBasicMaterial({ color: glow(0xffb070, 3), fog: false });
-    for (let i = 0; i < 7; i++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), lm);
-      sc.add(s);
-      this.riftLights.push({ s, k: i / 7, sp: rand(0.05, 0.09) });
-      this.universeObjs.push(s);
-    }
+    this.riftLightMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: glow(0xffb070, 3), fog: false }), 7);
+    this.riftLightMesh.frustumCulled = false;
+    sc.add(this.riftLightMesh);
+    this.universeObjs.push(this.riftLightMesh);
+    for (let i = 0; i < 7; i++) this.riftLights.push({ k: i / 7 });
     // from far out (the view of every dome and beyond) the wormhole shows exactly as the roads
     // between the domes do: the same light path, sparks and glow (its own rings and lights are
     // specks from there); close in, its rings and lights take over again
@@ -1939,7 +1938,7 @@ export class Overworld {
     if (this.wormMat) {
       this.wormMat.uniforms.uTime.value = t;
       if (this.portGlow) this.portGlow.uniforms.uTime.value = t;
-      this.wormCore.material.opacity = 0.7 + Math.random() * 0.3;
+      this.wormMat.uniforms.uCore.value = 0.7 + Math.random() * 0.3;
       const d = this._ringD || (this._ringD = new THREE.Object3D());
       // (paced by the clock, like the sparks on every other road: they used to creep on counters of
       // their own, about a pixel a second from far out, and looked stuck once the view moved)
@@ -1980,15 +1979,18 @@ export class Overworld {
     this.riftPath.group.visible = showFar && riftFar;
     this.wormGroup.visible = showFar && !riftFar;
     if (riftFar) this.riftPath.update(t);
+    this.riftLightMesh.visible = showFar && !riftFar;
+    const rd = this._riftD || (this._riftD = new THREE.Object3D());
     for (const [i, L] of this.riftLights.entries()) {
-      L.s.visible = showFar && !riftFar;
       // flowing in toward Nibiru at the road sparks' pace (34 a second), evenly spaced, at an even
       // speed along the curve
       L.k = 1 - ((i / this.riftLights.length + (t * 34) / this.rift.getLength()) % 1);
-      this.rift.getPointAt(L.k, v);
-      L.s.position.copy(v);
-      L.s.scale.setScalar(0.6 + Math.sin(t * 8 + L.k * 20) * 0.2);
+      this.rift.getPointAt(L.k, rd.position);
+      rd.scale.setScalar(0.6 + Math.sin(t * 8 + L.k * 20) * 0.2);
+      rd.updateMatrix();
+      this.riftLightMesh.setMatrixAt(i, rd.matrix);
     }
+    this.riftLightMesh.instanceMatrix.needsUpdate = true;
     // the Solar Flash: the dome's sun flares and a wave of light sweeps out over the worlds
     this.solarT -= dt;
     if (this.solarT <= 0) {
