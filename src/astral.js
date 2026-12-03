@@ -2245,6 +2245,18 @@ class Bargain {
         if (c.vertexColors && !bright) c.vertexColors = false;
         if ('metalness' in c) c.metalness = dark ? 0.7 : 0.2;
         if ('roughness' in c) c.roughness = dark ? 0.15 : 0.35;
+        // a rim of light round its edges: black glass on its own black half of the floor vanished
+        // (the user could not see it once its armour broke); crimson for the shadow, the star's
+        // colour for the light
+        if (!bright && (c.isMeshStandardMaterial || c.isMeshLambertMaterial || c.isMeshPhongMaterial)) {
+          const rim = new THREE.Color(dark ? SHADOW : this.S.col).multiplyScalar(dark ? 1.3 : 0.9);
+          c.onBeforeCompile = (sh) => {
+            sh.uniforms.uRim = { value: rim };
+            sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              totalEmissiveRadiance += uRim * pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.2);`);
+          };
+          c.customProgramCacheKey = () => 'bargainRim' + look;
+        }
         c.needsUpdate = true;
         return c;
       });
