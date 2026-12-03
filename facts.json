@@ -163,6 +163,12 @@
       "kind": "special"
     },
     {
+      "id": "SOL",
+      "name": "The Heart of Sol",
+      "world": "sol",
+      "kind": "special"
+    },
+    {
       "id": "LP",
       "name": "The Dark Side",
       "world": "moon",
@@ -691,6 +697,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-03T20:29:50.840Z",
-  "version": "7fca9de877"
+  "updated": "2026-12-03T21:08:27.713Z",
+  "version": "b520c89c28"
 }
