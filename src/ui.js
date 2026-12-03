@@ -3,7 +3,7 @@ import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo, ENDINGS, endingOf } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { lastingPower, masteryOf, masteryLook, MASTERY } from './power.js';
@@ -1456,7 +1456,7 @@ export class UI {
   // a special place's card (the central sun, Sol): its stage, played by a rule found nowhere
   // else, the ascended form the hero takes there, the gift its first win leaves, and its own board
   openSpecial(mid) {
-    const app = this.app, S = app.save, M = MISSIONS[mid], sun = M.special === 'sun';
+    const app = this.app, S = app.save, M = MISSIONS[mid], sun = M.special === 'sun', heart = M.special === 'heart';
     // (a branch preview, <branch>.domeworlds.pages.dev, starts with an empty save: it opens them
     // straight away so they can be tried there; the live site keeps the real way to open them)
     const preview = location.hostname.endsWith('.domeworlds.pages.dev');
@@ -1470,24 +1470,29 @@ export class UI {
     $('owHint').classList.add('hidden');
     const place = sun
       ? { name: 'The Central Sun', lore: 'The heart of every light in the dome. Every world\'s sun drinks from it, and inside it light is born.', form: '☀ Solar form', go: '☀ Enter the storm' }
-      : { name: 'Sol', lore: 'The black sun at the bottom of the world. It drinks the light, and something beats at its heart.', form: '◐ Eclipse form', go: '◐ Face the black sun' };
+      : { name: 'Sol', lore: 'The black sun at the bottom of the world. It drinks the light, and something beats at its heart.', form: '◐ Eclipse form', go: heart ? '◐ Break the Shroud of Sol' : '◐ Face the black sun' };
+    // the Heart of Sol: the ending the roads chosen at the stars would bring, as they stand now
+    const E = heart ? endingOf(S.align) : null, seen = Object.keys(S.endings || {}).length;
+    // (Sol holds two stages: the Event Horizon, and once Nibiru is free, the Heart of Sol)
+    const other = M.world === 'sol' && MISSIONS.SOL ? (heart ? 'SH' : 'SOL') : null;
     const req = M.requires ? MISSIONS[M.requires] : null;
     sheet.innerHTML = `
       <div class="sheet-head"><div><h3>${place.name}</h3><p>${place.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
       <div class="spec ${sun ? 'sun' : 'sol'} ${open ? '' : 'locked'}">
-        <small>SPECIAL STAGE</small>
+        <small>${heart ? 'THE LAST STAGE' : 'SPECIAL STAGE'}</small>
         <b>${M.name}</b>
         <span class="specbrief">${M.brief}</span>
         <div class="specgoal">${M.goal}</div>
         <div class="specrows">
           <div><em>${place.form}</em><i>Your hero ascends here, in a form seen nowhere else: +10% power</i></div>
-          <div><em>✦ Gift</em><i>${st ? 'Yours: ' : 'First win: '}${M.shard}</i></div>
-          <div><em>🏆 Board</em><i>A fastest-win board of its own</i></div>
+          ${heart ? `<div><em>✦ Your roads</em><i>${E.L} light, ${E.D} shadow: as they stand, <b>${ENDINGS[E.kind].name}</b></i></div>
+          <div><em>◐ Endings</em><i>${seen} of 3 seen. Walk a star’s Bargain again on another road to change yours</i></div>` : `<div><em>✦ Gift</em><i>${st ? 'Yours: ' : 'First win: '}${M.shard}</i></div>
+          <div><em>🏆 Board</em><i>A fastest-win board of its own</i></div>`}
         </div>
         <div class="specstars">${open ? stars(st) : `🔒 Win <b>${req.name}</b> to open it`}</div>
       </div>
       ${open ? `<div class="label">Difficulty</div><div class="dpills">${diffs}</div>${this.heroPickHTML()}` : ''}
-      <div class="sheet-btns stack">${open ? `<button class="btn primary big" id="owSpec">${place.go}</button>` : ''}${open && st ? '<button class="btn ghost" id="owSpecBoard">🏆 Fastest</button>' : ''}${sun && app.overworld && !app.overworld.inHeart ? '<button class="btn ghost" id="owCore">⤵ Inside the sun</button>' : ''}</div>`;
+      <div class="sheet-btns stack">${open ? `<button class="btn primary big" id="owSpec">${place.go}</button>` : ''}${open && st ? '<button class="btn ghost" id="owSpecBoard">🏆 Fastest</button>' : ''}${sun && app.overworld && !app.overworld.inHeart ? '<button class="btn ghost" id="owCore">⤵ Inside the sun</button>' : ''}${other ? `<button class="btn ghost" id="owSolOther">${heart ? '◐ The Event Horizon ›' : '◐ The Heart of Sol ›'}</button>` : ''}</div>`;
     if ($('owSpec')) $('owSpec').onclick = () => {
       this.keepNick && this.keepNick();
       app.launchMission(mid);
@@ -1498,6 +1503,7 @@ export class UI {
       this.openSpecial(mid);
     }));
     if ($('owCore')) $('owCore').onclick = () => app.overworld?.enterCore();
+    if ($('owSolOther')) $('owSolOther').onclick = () => this.openSpecial(other);
     this.bindHeroPick(sheet, () => this.openSpecial(mid));
     $('owClose').onclick = () => {
       this.hide('owSheet');

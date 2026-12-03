@@ -8,6 +8,7 @@ import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
+import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
 import { makeTwist } from './marssky.js';
@@ -3624,7 +3625,7 @@ export class Mission {
   }
 
   buildBossModel(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {

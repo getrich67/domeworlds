@@ -4522,7 +4522,7 @@ export class Overworld {
       this.app.sfx.play('warp');
     }
     // Sol has a special stage: its card opens as you arrive
-    if (id === 'sol') setTimeout(() => this.inWorld && this.worldMap && this.worldMap.id === 'sol' && !this.launching && this.app.ui.openSpecial('SH'), instant ? 0 : 900);
+    if (id === 'sol') setTimeout(() => this.inWorld && this.worldMap && this.worldMap.id === 'sol' && !this.launching && this.app.ui.openSpecial((this.app.save.stars.N3 || 0) > 0 ? 'SOL' : 'SH'), instant ? 0 : 900); // (once Nibiru is free: the Heart of Sol)
     this.app.ui.domeButton(this.inside, this.worldMap.w.name);
     if (outer) this.outerPanel();
   }

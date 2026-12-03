@@ -19,8 +19,9 @@ import * as Goals from './goals.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine } from './data.js';
+import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
 import * as Store from './store.js';
+import { playEnding } from './ending.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -968,6 +969,14 @@ class App {
     // a star's last trial won: the road chosen there is kept (the latest, if it is played again)
     const starRoad = r.won && M.inStar && (r.align === 'light' || r.align === 'shadow') ? r.align : null;
     if (starRoad) S.align = { ...(S.align || {}), [M.inStar]: { a: starRoad, at: Date.now() } };
+    // the Heart of Sol broken: the roads chosen at the stars decide the ending (ending.js shows it)
+    if (r.won && M.special === 'heart') {
+      const E = endingOf(S.align);
+      const first = !(S.endings && S.endings[E.kind]);
+      S.endings = { ...(S.endings || {}), [E.kind]: (S.endings && S.endings[E.kind]) || Date.now() };
+      r.ending = { ...E, first, seen: Object.keys(S.endings).length, firstEver: Object.keys(S.endings).length === 1 && first };
+      Tel.ev('ending');
+    }
     if (M.mode === 'vault') S.vaultDay = today();
     // rubies: earned only by playing (see RUBY in data.js): a little for every run, won or lost,
     // more for firsts, the day's first win, and the odd drop in battle
@@ -1130,11 +1139,15 @@ class App {
       sub: `Score ${fmtInt(r.score)}`,
       tip: (r.mods || []).map((k) => DAILY_MODS[k].icon + ' ' + DAILY_MODS[k].name).join('   ') + (daily.best > r.score ? `   · today's best ${fmtInt(daily.best)}` : ''),
     } : undefined;
-    this.showHaul(() => {
+    if (r.ending) badges.unshift(`◐ ${ENDINGS[r.ending.kind].name.toUpperCase()}${r.ending.first ? '' : ' · AGAIN'} · ENDINGS ${r.ending.seen}/3`);
+    const results = () => this.showHaul(() => {
       this.afterResults(r, actions, unlocked, firstClear, opts);
       if (daily) this.submitDaily(r);
       else if (r.won && !M.mode) this.submitClear(r);
     });
+    // the end of the road: the ending plays first, then the run's haul and results
+    if (r.ending) playEnding(this, r.ending, results);
+    else results();
   }
 
   // the collection, for players from before it: their heroes' weapons, and the bosses of every
@@ -1247,7 +1260,7 @@ class App {
       const H = unlocked.find((h) => h.unlock && h.unlock.mission === r.id) || unlocked[0];
       setTimeout(() => this.ui.toast(`New hero unlocked: <b>${H.name}, ${H.title}</b>, a ${H.lineage}`, 4), 600);
     } else if (freedWorld) { /* (the map celebrates it, once you are back on it: goOverworld) */ }
-    else if (firstClear && MISSIONS[r.id].special) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
+    else if (firstClear && MISSIONS[r.id].special && MISSIONS[r.id].special !== 'heart') setTimeout(() => this.ui.toast(`${MISSIONS[r.id].special === 'sun' ? '☀ Photon shard' : '◐ Eclipse shard'} earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].trial) setTimeout(() => this.ui.toast(`${MISSIONS[r.id].trial === 'sun' ? '☀ Sun' : '☾ Moon'} shard earned: <b>${MISSIONS[r.id].shard}</b>`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].hidden) setTimeout(() => this.ui.toast(`✦ <b>${MISSIONS[r.id].name}</b> is cleared. The grid grows brighter.`, 4.5), 600);
     else if (firstClear && MISSIONS[r.id].num === 1 && !MISSIONS[r.id].trial && !MISSIONS[r.id].inStar) setTimeout(() => this.ui.toast('The grid lights up: <b>two roads</b> open from here. Choose your way.', 4.5), 600);

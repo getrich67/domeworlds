@@ -289,7 +289,29 @@ export const GOALS = [
   G('starS1', 'Through the Hexagon', 'Win The Ascent, inside the Star of Saturn', 'mission', 1, { rubies: 12 }, { m: 'SS1' }),
   G('starS2', 'The Envoys Unbound', 'Win The Memory, inside the Star of Saturn', 'mission', 1, { rubies: 14 }, { m: 'SS2' }),
   G('starS3', 'Peace Kept', 'Win The Bargain inside the Star of Saturn, on either road', 'mission', 1, { rubies: 20 }, { m: 'SS3' }),
+  // the end of the road: the Heart of Sol, and every ending it has
+  G('heartSol', 'The End of the Road', 'Break the Shroud of Sol and see where your roads lead', 'mission', 1, { rubies: 40 }, { m: 'SOL' }),
+  G('allEndings', 'Every Road Walked', 'See all three endings at the Heart of Sol: walk the stars’ Bargains again on other roads', 'endings', 3, { rubies: 60 }),
 ];
+
+// The endings at the Heart of Sol: the roads chosen at the seven stars decide which (save.align, the
+// latest road at each star). Two or more stars more on one road than the other tip it; anything
+// closer, or no star walked at all, keeps the balance. Read when the Heart falls, so walking a
+// star's Bargain again on the other road can change it.
+export const ENDINGS = {
+  light: { name: 'The Rekindling', short: 'Sol burns white, and the dome opens to the Source', c: '#fff2c8' },
+  shadow: { name: 'The Black Throne', short: 'The black sun bows, and its throne is yours', c: '#ff2a48' },
+  balance: { name: 'The Eclipse Kept', short: 'Light and shadow held in balance: the dome keeps its free will', c: '#b48cff' },
+};
+export function endingOf(align) {
+  let L = 0, D = 0;
+  for (const w of Object.keys(STAR)) {
+    const a = align && align[w] && align[w].a;
+    if (a === 'light') L++;
+    else if (a === 'shadow') D++;
+  }
+  return { kind: L - D >= 2 ? 'light' : D - L >= 2 ? 'shadow' : 'balance', L, D };
+}
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
 export const WEAPONS = {
@@ -509,6 +531,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
+  solheart: { name: 'THE SHROUD OF SOL', hp: 3600, flying: true, y: 4.4, r: 3.0, sub: 'Every war’s shadow, wrapped round the dome’s own heart' },
 };
 
 export const THEMES = {
@@ -540,6 +563,12 @@ export const THEMES = {
     sky: 0x030108, fog: 0x0a0514, fogNear: 30, fogFar: 92,
     ground: [0x1e1630, 0x3c2e52], accent: 0xb48cff,
     hemi: [0x9a80ff, 0x0a0614, 0.9], sun: [0xd8c8ff, 1.05], decor: 'blacksun',
+  },
+  // the heart of the black sun: the same well of night, gone crimson with the shadow of every war
+  heartofsol: {
+    sky: 0x050106, fog: 0x14040e, fogNear: 30, fogFar: 92,
+    ground: [0x1c0a16, 0x3e1428], accent: 0xff2a48,
+    hemi: [0xc890ff, 0x0c0208, 0.9], sun: [0xffd8e0, 1.05], decor: 'blacksun',
   },
   // the luminaries: inside a world's Sun, inside its Moon
   sun: {
@@ -957,6 +986,28 @@ export const MISSIONS = {
     ],
     portals: [],
     events: [{ t: 40, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 75, type: 'gemrain' }],
+  },
+  // ---- the end of the road: the Heart of Sol (opened once Nibiru is free). Every war in the dome
+  // left its shadow, and the black sun drank them all; its heart is the dome's own. Hold off the
+  // shadows of every war, then break it open: what is inside answers to the roads chosen at the
+  // stars (ENDINGS, endingOf; main.js shows the ending)
+  SOL: {
+    id: 'SOL', world: 'sol', num: 2, tier: 17, special: 'heart', name: 'The Heart of Sol', theme: 'heartofsol', hpMul: 2.3, requires: 'N3', density: 5, // (the black sun's heart is the dome's own: as deep as the road has come)
+    brief: 'Every war in the dome left its shadow, and Sol drank them all. They have wrapped its heart, the dome’s own, in a shroud, and it beats dim. Hold off the shadows of every war, then break the shroud. What you find inside answers to the roads you chose at the stars.',
+    obj: { type: 'boss', at: 60, boss: 'solheart', arrive: 'THE SHROUD OF SOL WAKES IN', label: 'The Shroud of Sol' }, goal: 'Hold off the shadows of every war, then break the Shroud of Sol',
+    shard: 'The ending your roads have earned', form: 'eclipse', mini: { at: 28, kind: 'warlord' }, elites: ['thrall', 'hunter'],
+    waves: [
+      { t: 0, rate: 1.5, mix: { scaleling: 0.3, mantling: 0.15, walker: 0.1, corsair: 0.1, shade: 0.15, swarmer: 0.2 } },
+      { t: 28, rate: 2.1, mix: { scaleling: 0.2, hunter: 0.12, reaver: 0.18, thrall: 0.1, shade: 0.15, spitter: 0.1, exploder: 0.15 } },
+      { t: 60, rate: 1.3, mix: { scaleling: 0.4, reaver: 0.2, shade: 0.2, swarmer: 0.2 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 14, type: 'ring', enemy: 'shade', count: 18 },
+      { t: 40, type: 'pack', enemy: 'thrall', count: 4 },
+      { t: 48, type: 'runner' },
+      { t: 80, type: 'gemrain' },
+    ],
   },
   // ---- hidden stages: found under the fog of Earth's map (they do not count toward the Source)
   // the first panic stage: found under the mist of the Moon's map (HIDDEN.moon), never needed for the
@@ -2591,6 +2642,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 20, day: '2026-12-04', items: [
+    { icon: '◐', text: '<b>The end of the road: the Heart of Sol.</b> Once Nibiru is free, go down to the black sun. Every war in the dome left its shadow there, wrapped round the heart: hold them off, then break the Shroud of Sol. The roads you chose at the stars decide how the story ends.' },
+    { icon: '✦', text: '<b>Three endings.</b> Mostly light, mostly shadow, or held in balance: walk a star’s Bargain again on the other road, and the Heart of Sol answers differently. See all three for <b>Every Road Walked</b>.' },
+  ] },
   { n: 19, day: '2026-12-03', items: [
     { icon: '☾', go: 'world:nibiru', text: '<b>World VIII: Nibiru, the end of the road.</b> When the Council voted against the Coalition, the wandering world answered. Hold the Red Wastes under its Ember moon, break the keystones of the Rift Gate and shut the road every invasion took, then face the Wanderer King on his throne. New foe: the Wanderer Thrall. New boss: the Wanderer King.' },
     { icon: '☾', go: 'world:nibiru', text: '<b>The Ember Moon.</b> Nibiru has no sun: only its Ember moon, whose light walks the waste in one slow pool. Foes in it burn, and in it your blows strike harder.' },
