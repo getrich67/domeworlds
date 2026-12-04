@@ -1912,7 +1912,7 @@ details.about > :last-child { margin-bottom: 10px; }
 #roomP .rm-stage select option { background: #0b1230; color: #eaf6ff; font-weight: 600; }
 #roomP .rm-stage small { text-align: center; }
 /* watching a friend who still plays (rooms.js spectate) */
-#roomWait { pointer-events: auto; }
+#roomWait.on { pointer-events: auto; } /* (only while it shows: hidden, it used to catch taps in the middle of the screen) */
 #roomWait.watching { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 14px; }
 #roomWait.watching > b, #roomWait.watching > p { display: none; }
 .rw-watch { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
@@ -1941,3 +1941,5 @@ details.about > :last-child { margin-bottom: 10px; }
 #roomP .rm-code-btns button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 8px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: #eaf6ff; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; transition: background 0.2s, border-color 0.2s; white-space: nowrap; }
 #roomP .rm-code-btns button:hover { background: rgba(111, 231, 255, 0.14); border-color: rgba(111, 231, 255, 0.45); }
 #roomP .rm-code-btns svg { width: 16px; height: 16px; fill: none; stroke: #6fe7ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rm-hist .rm-again { cursor: pointer; }
+.rm-hist .rm-again:active { background: rgba(111, 231, 255, 0.12); }

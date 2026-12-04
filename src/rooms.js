@@ -23,6 +23,24 @@ const RACE_S = 180, RAID_S = 240;
 const HIST_KEY = 'dw.roomHist';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// a button that answers a finger as soon as it lifts (on an iPhone a tap over the game does not always
+// become a click), and a click too (a mouse, a keyboard); never twice for one tap
+function tap(el, fn) {
+  if (!el) return;
+  let down = null, fired = 0;
+  el.onpointerdown = (e) => (down = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY });
+  el.onpointerup = (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    down = null;
+    fired = performance.now();
+    e.preventDefault();
+    fn(e);
+  };
+  el.onclick = (e) => {
+    if (performance.now() - fired < 700) return;
+    fn(e);
+  };
+}
 const showCode = (c) => (c && c.length === 6 ? c.slice(0, 3) + '-' + c.slice(3) : c || '');
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 
@@ -339,8 +357,8 @@ export class Rooms {
       box.innerHTML = !live.length ? '<small>Everyone else has finished too</small>'
         : W ? `<div class="rw-nav">${live.length > 1 ? '<button data-nav="-1" aria-label="Previous">‹</button>' : ''}<span><i style="background:${ROOM_COLS[W.p.col || 0]}"></i>${esc(W.p.name)}${live.length > 1 ? ` <small>${i + 1}/${live.length}</small>` : ''}</span>${live.length > 1 ? '<button data-nav="1" aria-label="Next">›</button>' : ''}<button class="rw-x" data-w="" aria-label="Stop watching">✕</button></div>${live.length > 1 ? '<small class="rw-hint">Swipe to watch the next one</small>' : ''}`
           : live.map(({ p }) => `<button data-w="${p.id}"><i style="background:${ROOM_COLS[p.col || 0]}"></i>👁 Watch ${esc(p.name)}</button>`).join('');
-      box.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => this.spectate(b.dataset.w)));
-      box.querySelectorAll('[data-nav]').forEach((b) => (b.onclick = () => this.watchStep(+b.dataset.nav)));
+      box.querySelectorAll('[data-w]').forEach((b) => tap(b, () => this.spectate(b.dataset.w)));
+      box.querySelectorAll('[data-nav]').forEach((b) => tap(b, () => this.watchStep(+b.dataset.nav)));
     }
     // the one being watched: their health, level and score, live
     const w = this.watch && this.peers.get(this.watch);
@@ -420,8 +438,8 @@ export class Rooms {
     box.innerHTML = `<div class="rh-rank" id="rhRank"></div><div class="rh-fallen" id="rhFallen"></div>
       <button class="rh-emo" id="rhEmo" title="Send an emote">☺</button><div class="rh-emos hidden" id="rhEmos">${EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')}</div>`;
     ($('ui') || document.body).prepend(box);
-    $('rhEmo').onclick = () => $('rhEmos').classList.toggle('hidden');
-    box.querySelectorAll('#rhEmos button').forEach((b) => (b.onclick = () => {
+    tap($('rhEmo'), () => $('rhEmos').classList.toggle('hidden'));
+    box.querySelectorAll('#rhEmos button').forEach((b) => tap(b, () => {
       this.send({ t: 'emote', e: +b.dataset.e });
       this.emoteShow(this.myId, +b.dataset.e);
       $('rhEmos').classList.add('hidden');
@@ -606,13 +624,13 @@ export class Rooms {
       <div class="pd-rows">${rows}</div>
       <div class="sheet-btns stack">${this.isHost() ? `<button class="btn primary big" id="pdAgain">${raid ? 'Raid again' : 'Race again'}</button>` : '<p class="muted small">The host can start a rematch.</p>'}<button class="btn ghost" id="pdLeave">Leave the room</button></div></div>`;
     el.classList.remove('hidden');
-    if ($('pdAgain')) $('pdAgain').onclick = () => this.send({ t: 'again' });
-    $('pdLeave').onclick = () => {
+    tap($('pdAgain'), () => this.send({ t: 'again' }));
+    tap($('pdLeave'), () => {
       el.classList.add('hidden');
       this.leave();
       this.racing = false;
       if (this.app.mode === 'mission') this.app.goOverworld();
-    };
+    });
   }
 
   // the host called a rematch: off the battlefield, back to the lobby
@@ -630,7 +648,7 @@ export class Rooms {
     try {
       const mine = res.rows.find((r) => r.id === this.myId);
       const list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
-      list.unshift({ at: Date.now(), mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
+      list.unshift({ at: Date.now(), code: this.code, mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
       localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 20)));
     } catch (e) { /* storage blocked */ }
   }
@@ -677,7 +695,7 @@ export class Rooms {
       try {
         list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
       } catch (e) { /* none */ }
-      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
+      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div class="rm-again" data-again="${esc(h.code || '')}" role="button"><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}${h.code ? ' · tap to play again' : ''}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
         '<div class="sheet-btns stack"><button class="btn ghost" id="rmBack">‹ Back</button></div>';
     } else if (!R) {
       const stages = this.stagesOpen();
@@ -717,17 +735,17 @@ export class Rooms {
 
   wireLobby() {
     const ui = this.app.ui;
-    if ($('rmClose')) $('rmClose').onclick = () => ui.hide('roomP');
-    if ($('rmBack')) $('rmBack').onclick = () => {
+    tap($('rmClose'), () => ui.hide('roomP'));
+    tap($('rmBack'), () => {
       this.view = 'home';
       this.renderLobby();
-    };
-    if ($('rmHist')) $('rmHist').onclick = () => {
+    });
+    tap($('rmHist'), () => {
       this.view = 'history';
       this.renderLobby();
-    };
-    document.querySelectorAll('#roomBody .rm-seg button').forEach((b) => (b.onclick = () => {
-      this[b.parentElement.dataset.k] = b.dataset.v;
+    });
+    document.querySelectorAll('#roomBody .rm-seg button').forEach((btn) => tap(btn, () => {
+      this[btn.parentElement.dataset.k] = btn.dataset.v;
       this.renderLobby();
     }));
     if ($('rmStage')) $('rmStage').onchange = (e) => (this.pickStage = e.target.value);
@@ -735,39 +753,61 @@ export class Rooms {
       e.stopPropagation();
       if (e.key === 'Enter') $('rmJoin').click();
     };
-    if ($('rmJoin')) $('rmJoin').onclick = () => {
+    tap($('rmJoin'), () => {
       const c = cleanCode($('rmCode').value);
       if (c.length !== 6) return ui.toast('A room code has 6 letters and digits', 2.5);
       this.view = 'room';
       this.connect(c);
-    };
-    if ($('rmMake')) $('rmMake').onclick = () => {
+    });
+    tap($('rmMake'), () => {
       this.view = 'room';
       this.create(this.pickMode, this.pickStage, this.pickPower);
-    };
-    if ($('rmShare')) $('rmShare').onclick = () => this.share();
-    if ($('rmCopy')) $('rmCopy').onclick = () => {
+    });
+    tap($('rmShare'), () => this.share());
+    tap($('rmCopy'), () => {
       const done = () => {
         $('rmCopy').lastChild.textContent = 'Copied ✓';
         setTimeout(() => $('rmCopy') && ($('rmCopy').lastChild.textContent = 'Copy code'), 1600);
       };
       if (navigator.clipboard) navigator.clipboard.writeText(showCode(this.code)).then(done, () => {});
-    };
-    if ($('rmStart')) $('rmStart').onclick = () => this.send({ t: 'start' });
-    if ($('rmReady')) $('rmReady').onclick = () => {
+    });
+    tap($('rmStart'), () => this.send({ t: 'start' }));
+    tap($('rmReady'), () => {
       const me = this.room && this.room.players.find((p) => p.id === this.myId);
       this.send({ t: 'ready', on: !(me && me.ready) });
-    };
-    if ($('rmLeave')) $('rmLeave').onclick = () => {
+    });
+    tap($('rmLeave'), () => {
       this.view = 'home';
       this.leave();
       this.loadFriends();
-    };
-    document.querySelectorAll('#rmFriends [data-join]').forEach((b) => (b.onclick = () => {
+    });
+    document.querySelectorAll('#rmFriends [data-join]').forEach((btn) => tap(btn, () => {
       this.view = 'room';
-      this.connect(b.dataset.join);
+      this.connect(btn.dataset.join);
     }));
-    document.querySelectorAll('#rmFriends [data-inv]').forEach((b) => (b.onclick = () => this.invite(b.dataset.inv, b)));
+    document.querySelectorAll('#rmFriends [data-inv]').forEach((btn) => tap(btn, () => this.invite(btn.dataset.inv, btn)));
+    // a room in Your rooms: back into it, if it is still open
+    document.querySelectorAll('#roomBody [data-again]').forEach((row) => tap(row, () => this.rejoin(row.dataset.again)));
+    // a tap on the dark round the panel closes it, as everywhere in the game
+    const P = $('roomP');
+    if (P && !P._backdrop) {
+      P._backdrop = true;
+      tap(P, (e) => e.target === P && ui.hide('roomP'));
+    }
+  }
+
+  // a room from Your rooms, joined again if it still exists (rooms close 30 minutes after their last
+  // activity); else a word on how to play again
+  async rejoin(code) {
+    if (!code) return this.app.ui.toast('That room has closed. Make a new one and send your friends its code', 3.5);
+    try {
+      const r = await this.http('/room/' + code);
+      if (!r.exists) throw new Error('gone');
+      this.view = 'room';
+      this.connect(code);
+    } catch (e) {
+      this.app.ui.toast('That room has closed. Make a new one and send your friends its code', 3.5);
+    }
   }
 
   share() {
@@ -849,11 +889,11 @@ export class Rooms {
     }
     el.innerHTML = `<b>${esc(iv.from && iv.from.name)}</b> invites you to ${iv.mode === 'raid' ? 'a co-op raid' : 'race'}: ${esc((MISSIONS[iv.stage] || {}).name || '')}<div><button class="btn primary small" id="rinJoin">Join</button><button class="btn ghost small" id="rinNo">Not now</button></div>`;
     el.classList.add('on');
-    $('rinJoin').onclick = () => {
+    tap($('rinJoin'), () => {
       el.classList.remove('on');
       this.openLobby(iv.code);
-    };
-    $('rinNo').onclick = () => el.classList.remove('on');
+    });
+    tap($('rinNo'), () => el.classList.remove('on'));
     setTimeout(() => el.classList.remove('on'), 20000);
   }
 }
