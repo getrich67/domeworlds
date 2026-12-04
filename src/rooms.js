@@ -184,7 +184,10 @@ export class Rooms {
         // at that speed, so a friend's run looks smooth rather than stopping and starting)
         const now = performance.now(), old = this.peers.get(m.id);
         let vx = 0, vz = 0;
-        if (old && !m.dead) {
+        if (m.vx !== undefined) {
+          vx = m.vx;
+          vz = m.vz;
+        } else if (old && !m.dead) {
           const gap = Math.min(0.6, Math.max(0.08, (now - old.got) / 1000));
           const k = old.vx !== undefined ? 0.6 : 1; // (a little smoothing, so one late update does not jolt it)
           vx = (old.vx || 0) * (1 - k) + ((m.x - old.x) / gap) * k;
@@ -269,7 +272,7 @@ export class Rooms {
       this.app.startMission(R.stage, { def, diff: 0, asc: 0, room: { mode, dur: mode === 'raid' ? RAID_S : RACE_S, fair: R.power === 'fair', bossMax: R.bossMax || 6000 * R.players.length, players: R.players.length } });
       this.hud();
       clearInterval(this.stTimer);
-      this.stTimer = setInterval(() => this.sendState(), 200);
+      this.stTimer = setInterval(() => this.sendState(), 100);
     }, wait);
   }
 
@@ -278,7 +281,10 @@ export class Rooms {
     const m = this.app.mission;
     if (!m || !m.room || !this.ws) return;
     const P = m.player;
-    this.send({ t: 'st', x: +P.x.toFixed(2), z: +P.z.toFixed(2), hp: +Math.max(0, m.hp / m.stats.maxHp).toFixed(2), sc: m.score(), k: m.kills, lv: m.level, dead: !!(P.dead || m.roomFallen) });
+    // (and how the hero moves: its speed, facing, run pace, lean and a dodge, so on the others'
+    // screens it runs exactly as it does on this one)
+    this.send({ t: 'st', x: +P.x.toFixed(2), z: +P.z.toFixed(2), hp: +Math.max(0, m.hp / m.stats.maxHp).toFixed(2), sc: m.score(), k: m.kills, lv: m.level, dead: !!(P.dead || m.roomFallen),
+      vx: +(P.vx || 0).toFixed(2), vz: +(P.vz || 0).toFixed(2), yaw: +(P.yaw || 0).toFixed(2), mv: +(P.moving || 0).toFixed(2), ln: +(P.lean || 0).toFixed(2), ds: (m.dashT || 0) > 0 });
     // (a raid: the blows on the boss since the last time, as a share of this phone's boss)
     if (m.roomDmg > 0) {
       this.send({ t: 'bd', d: Math.min(2500, Math.round(m.roomDmg)) });
@@ -511,18 +517,29 @@ export class Rooms {
         g.x = s.x;
         g.z = s.z;
       }
-      const age = Math.min(0.35, (now - s.got) / 1000);
+      const age = Math.min(0.25, (now - s.got) / 1000);
       const tx = s.x + (s.vx || 0) * age, tz = s.z + (s.vz || 0) * age;
-      const k = 1 - Math.exp(-dt * 14);
+      // (a gap too big to run, a revive or a teleport: there at once)
+      if (Math.hypot(tx - g.x, tz - g.z) > 6) {
+        g.x = tx;
+        g.z = tz;
+      }
+      const k = 1 - Math.exp(-dt * 18);
       g.x += (tx - g.x) * k;
       g.z += (tz - g.z) * k;
-      // facing the way they run, the run's pace from their speed
+      // facing, run pace and lean as their own phone has them (sent with each update); an older
+      // phone's ghost faces the way it runs
       const sp = Math.hypot(s.vx || 0, s.vz || 0);
-      if (sp > 0.4) g.yaw = Math.atan2(s.vx, s.vz);
-      g.grp.rotation.y += (((g.yaw || 0) - g.grp.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
-      g.moving += (Math.min(1, sp / 3) - g.moving) * Math.min(1, dt * 8);
+      if (s.yaw !== undefined) g.yaw = s.yaw;
+      else if (sp > 0.4) g.yaw = Math.atan2(s.vx, s.vz);
+      g.grp.rotation.y += (((g.yaw || 0) - g.grp.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 20);
+      const pace = s.mv !== undefined ? s.mv : Math.min(1, sp / 3);
+      g.moving += (pace - g.moving) * Math.min(1, dt * 12);
+      g.lean += ((s.ln || 0) - g.lean) * Math.min(1, dt * 10);
       g.t += dt;
-      Models.animateHero(g.H, g.t, g.moving, dt, false, false, 0);
+      Models.animateHero(g.H, g.t, g.moving, dt, false, false, g.lean);
+      // a dodge: a short streak of their colour behind them
+      if (s.ds && m.particles && Math.random() < 0.6) m.particles.burst(g.x, 0.9, g.z, new THREE.Color(this.colOf(id)).getHex(), 2, 1.5, 0.1, 0.3, 0.5);
       g.grp.position.set(g.x, 0, g.z);
       g.grp.visible = !s.dead;
       v.set(g.x, 2.3, g.z).project(m.camera);
@@ -562,7 +579,7 @@ export class Rooms {
     const tag = document.createElement('div');
     tag.className = 'roomtag';
     tagsEl.appendChild(tag);
-    const g = { grp, H, tag, x: 0, z: 0, yaw: 0, moving: 0, t: 0, placed: false };
+    const g = { grp, H, tag, x: 0, z: 0, yaw: 0, moving: 0, lean: 0, t: 0, placed: false };
     if (!(r && r.compileAsync)) grp.visible = false;
     grp.position.y = -60; // (out of sight until its first update)
     m.roomGhosts.set(id, g);
