@@ -10,10 +10,7 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set();
     this.joy = { id: null, type: null, ox: 0, oy: 0, x: 0, y: 0, cx: 0, cy: 0 };
-    // a short leash: the stick's base follows the thumb 24 px behind it (it was 60). To turn back,
-    // the thumb had to cross the whole stick first, 65 px before the hero even began to turn: that
-    // was the "loose" feel on a phone. Now it is far less (see the turn boost below).
-    this.radius = 24;
+    this.radius = 60;
     this.base = document.getElementById('joyBase');
     this.knob = document.getElementById('joyKnob');
     this.cursor = document.getElementById('cursorMark');
@@ -70,23 +67,9 @@ export class Input {
     canvas.addEventListener('pointermove', (e) => {
       const j = this.joy;
       if (e.pointerId !== j.id) return;
-      const px = j.cx, py = j.cy;
       j.cx = e.clientX;
       j.cy = e.clientY;
       if (j.type === 'mouse') return;
-      // A thumb coming back toward the stick's middle means "turn": that part of its move counts
-      // 2.2 times (the base slides to meet it). Measured on the iPhone, a turn-back took the thumb
-      // 38 px and 133 ms to flip the stick, while the hero answered the flip in 22 ms: the wait was
-      // all thumb travel. Replaying that thumb through this stick (24 px leash, this boost), a full
-      // turn-back takes about 92 ms, where the 32 px leash alone took 181 ms.
-      const bx = px - j.ox, by = py - j.oy, bd = Math.hypot(bx, by);
-      if (bd > 1) {
-        const inward = -((e.clientX - px) * bx + (e.clientY - py) * by) / bd;
-        if (inward > 0) {
-          j.ox += (bx / bd) * inward * 1.2;
-          j.oy += (by / bd) * inward * 1.2;
-        }
-      }
       j.moved = Math.max(j.moved || 0, Math.hypot(e.clientX - j.ox, e.clientY - j.oy));
       let dx = e.clientX - j.ox, dy = e.clientY - j.oy;
       const d = Math.hypot(dx, dy);
@@ -161,10 +144,10 @@ export class Input {
     if (k.has('KeyS') || k.has('ArrowDown')) z += 1;
     const j = this.joy;
     if (j.id !== null && j.type === 'touch') {
-      // tiny dead zone (3 px), full speed at 60% of the stick (14 px)
+      // tiny dead zone, full speed at ~35% of the stick
       const m = Math.hypot(j.x, j.y);
-      if (m > 0.12) {
-        const s = Math.min(1, (m - 0.12) / 0.48) / m;
+      if (m > 0.08) {
+        const s = Math.min(1, (m - 0.08) / 0.27) / m;
         x += j.x * s;
         z += j.y * s;
       }

@@ -998,8 +998,9 @@ export class Mission {
     setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back — ' + this.def.goal.toLowerCase(), 3.2), 700);
   }
 
-  // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero runs 15% and
-  // shoots 15% faster. Nothing slows down: the fight speeds up as you win it.
+  // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero shoots 15%
+  // faster, gold embers streaming off them. Nothing slows down: the fight speeds up as you win it.
+  // (Their running speed stays as it is: a speed that rose and fell made steering feel loose.)
   rush(v) {
     const was = this.adren;
     this.adren = Math.min(1, this.adren + v);
@@ -1192,7 +1193,7 @@ export class Mission {
     }
     const mv = this.app.input.move(this);
     // (held in a hunter's snare: no running until it lets go, or a Light Step breaks free)
-    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (1 + 0.15 * (this.adren || 0)) * (this.chainSlow > 0 ? CHAIN_SLOW : 1) * (this.rootT > 0 ? 0 : 1);
+    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (this.chainSlow > 0 ? CHAIN_SLOW : 1) * (this.rootT > 0 ? 0 : 1);
     if (this.powers.haste > 0 && Math.random() < 0.5) this.particles.burst(P.x - P.vx * 0.04, 0.9, P.z - P.vz * 0.04, 0x7fe8ff, 1, 0.6, 0.1, 0.35, 0.2);
     // adrenaline shows as gold embers streaming off the running hero
     else if (this.adren > 0.4 && P.moving > 0.4 && Math.random() < this.adren * 0.55) this.particles.burst(P.x - P.vx * 0.05, 0.7 + Math.random() * 0.6, P.z - P.vz * 0.05, 0xffb040, 1, 0.7, 0.1, 0.32, 0.4);
@@ -6501,7 +6502,11 @@ export class Mission {
     // (a star's trial may hold the camera its own way, until the end's own shot)
     if (this.special && this.special.camera && (!(this.cine && this.cine.kind === 'end') || this.special.endCamera) && this.special.camera(cam, rdt)) return;
     // look a little ahead of where the hero is running
-    let tgtx = P.x + P.vx * 0.12, tgtz = P.z + P.vz * 0.1;
+    // The hero stays at the centre of the view: the lead (1/26 s of their run) exactly cancels the
+    // follow's own lag (26, below), so the screen moves with the thumb. Before, the view led by 0.12 s
+    // and followed at 13: the hero sat 0.36 units off centre and swung to the other side at every turn
+    // (0.54 with a follow of 18, measured on the iPhone), which read as loose and laggy.
+    let tgtx = P.x + P.vx / 26, tgtz = P.z + P.vz / 26;
     // during the boss fight, frame both the hero and the boss
     if (B && B.active) {
       tgtx += (B.x - P.x) * 0.35;
@@ -6513,7 +6518,7 @@ export class Mission {
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
-    let pitch = this.camPitch, yawOff = 0, follow = 18, lookY = 0.8; // (18: the view keeps up with a quick turn; it was 13)
+    let pitch = this.camPitch, yawOff = 0, follow = 26, lookY = 0.8;
     const C = this.cine;
     if (C) {
       C.t += rdt;
