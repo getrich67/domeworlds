@@ -21,15 +21,16 @@ function prizes(lv) {
   const k = 1 + 0.25 * (lv - 1), cry = Math.round(15 * k), cry2 = Math.round(40 * k);
   // w: how often; max: at most so many on one board
   return [
-    { id: 'cry', w: 30, v: cry, label: `+${cry} ◆`, icon: '◆', col: '#58e6ff' },
-    { id: 'cry2', w: 12, v: cry2, label: `+${cry2} ◆`, icon: '◆', col: '#8ff0ff' },
-    { id: 'heal', w: 10, label: 'Full health', icon: '✚', col: '#ff8fb0' },
-    { id: 'weapon', w: 12, label: 'Weapon +1', icon: '✦', col: '#ffd27a' },
-    { id: 'skill', w: 10, label: 'A free skill', icon: '✧', col: '#b8ffb0' },
-    { id: 'armor', w: 6, label: 'Astral armour', icon: '⛨', col: '#9fd8ff', max: 1 },
-    { id: 'ruby', w: 4 + lv * 0.6, v: 1, label: '+1 ♦', icon: '♦', col: '#ff6a85', max: 2 },
-    { id: 'ruby3', w: 1 + lv * 0.3, v: 3, label: '+3 ♦', icon: '♦', col: '#ff3a5c', max: 1 },
-    { id: 'blue', w: 2 + lv * 0.4, label: '+1 blue ruby', icon: '♦', col: '#4fb2ff', max: lv >= 8 ? 2 : 1 },
+  // (short: the word on the opened orb itself, under its icon; label: in the list of finds)
+    { id: 'cry', w: 30, v: cry, label: `+${cry} ◆`, short: `+${cry}`, icon: '◆', col: '#58e6ff' },
+    { id: 'cry2', w: 12, v: cry2, label: `+${cry2} ◆`, short: `+${cry2}`, icon: '◆', col: '#8ff0ff' },
+    { id: 'heal', w: 10, label: 'Full health', short: 'Health', icon: '✚', col: '#ff8fb0' },
+    { id: 'weapon', w: 12, label: 'Weapon +1', short: 'Weapon', icon: '✦', col: '#ffd27a' },
+    { id: 'skill', w: 10, label: 'A free skill', short: 'Skill', icon: '✧', col: '#b8ffb0' },
+    { id: 'armor', w: 6, label: 'Astral armour', short: 'Armour', icon: '⛨', col: '#9fd8ff', max: 1 },
+    { id: 'ruby', w: 4 + lv * 0.6, v: 1, label: '+1 ♦', short: '+1', icon: '♦', col: '#ff6a85', max: 2 },
+    { id: 'ruby3', w: 1 + lv * 0.3, v: 3, label: '+3 ♦', short: '+3', icon: '♦', col: '#ff3a5c', max: 1 },
+    { id: 'blue', w: 2 + lv * 0.4, label: '+1 blue ruby', short: 'Blue', icon: '♦', col: '#4fb2ff', max: lv >= 8 ? 2 : 1 },
   ];
 }
 
@@ -169,6 +170,7 @@ export class AstralVault {
     const deep = this.lv >= 6 ? 1 : 0;
     this.keys = 3 + deep + (m.kills >= 100 ? 1 : 0) + (m.t - (m.hurtAt || 0) >= 60 ? 1 : 0) + (S.astral.keys || 0);
     this.why = [deep ? '+1 for a deep vault' : '', m.kills >= 100 ? '+1 for 100 foes' : '', m.t - (m.hurtAt || 0) >= 60 ? '+1 for a minute untouched' : '', S.astral.keys ? `+${S.astral.keys} Star ${S.astral.keys > 1 ? 'Keys' : 'Key'}` : ''].filter(Boolean);
+    this.keys0 = this.keys; // (the key pips: one for each key you came in with)
     this.cells = this.makeBoard();
     this.voidsSet = false;
     this.found = [];
@@ -225,14 +227,16 @@ export class AstralVault {
       document.getElementById('ui').appendChild(el);
     }
     el.style.setProperty('--vc', this.tint);
+    // a jewel case: a dark glass panel with fine gold lines, a serif title, the keys as gold pips,
+    // sealed orbs of night glass with a star asleep inside each
     el.innerHTML = `<div class="vsky"></div><div class="vpanel">
-      <small>THE ASTRAL VAULT · ${this.m.def.name.toUpperCase()}</small><h2>Open the star-orbs</h2>
-      <div class="vlevel"><b>Level ${this.lv}</b> · ${this.voids} voids hidden${this.lv >= 4 ? ' · richer prizes' : ''}</div>
+      <small class="vtop">THE ASTRAL VAULT · ${this.m.def.name.toUpperCase()}</small><h2>Open the star-orbs</h2>
+      <div class="vlevel"><span>Level <b>${this.lv}</b></span><i></i><span><b>${this.voids}</b> voids hidden</span>${this.lv >= 4 ? '<i></i><span>richer prizes</span>' : ''}</div>
       <div class="vkeys" id="vKeys"></div>
-      <div class="vgrid" id="vGrid">${this.cells.map((_, i) => `<button class="vorb" data-i="${i}" aria-label="Sealed orb"><i></i></button>`).join('')}</div>
+      <div class="vgrid" id="vGrid">${this.cells.map((_, i) => `<button class="vorb" data-i="${i}" aria-label="Sealed orb"><i class="vglint"></i></button>`).join('')}</div>
       <div class="vfound" id="vFound"></div>
-      <p class="vhint">Every orb you open shows how many voids touch it. Open a void and the vault closes, taking back half of what you found. Bank whenever you like.</p>
-      <button class="btn primary big" id="vBank">Bank and return</button></div>`;
+      <p class="vhint">Each orb you open counts the voids that touch it. Open a void and the vault closes, taking back half of your finds. Bank whenever you like.</p>
+      <button class="vbank" id="vBank">Bank &amp; return</button></div>`;
     el.classList.remove('hidden');
     void el.offsetWidth;
     el.classList.add('on');
@@ -243,9 +247,12 @@ export class AstralVault {
 
   refresh() {
     const keys = document.getElementById('vKeys');
-    if (keys) keys.innerHTML = `<b>🗝 ${this.keys}</b> ${this.keys === 1 ? 'key' : 'keys'} left${this.why.length ? `<small>${this.why.join(' · ')}</small>` : ''}`;
+    if (keys) {
+      const all = Math.max(this.keys0 || 0, this.keys), pips = Array.from({ length: all }, (_, k) => `<i class="${k < this.keys ? '' : 'used'}"></i>`).join('');
+      keys.innerHTML = `<span class="vk-l">Keys</span><span class="vk-pips">${pips}</span><b>${this.keys}</b>${this.why.length ? `<small>${this.why.join(' · ')}</small>` : ''}`;
+    }
     const f = document.getElementById('vFound');
-    if (f) f.innerHTML = this.found.length ? this.found.map((p) => `<span style="--c:${p.col}">${p.icon} ${p.label}</span>`).join('') : '<em>Nothing yet</em>';
+    if (f) f.innerHTML = this.found.length ? this.found.map((p) => `<span style="--c:${p.col}"><i>${p.icon}</i>${p.label}</span>`).join('') : '<em>Nothing found yet</em>';
     const bank = document.getElementById('vBank');
     if (bank) bank.classList.toggle('pulse', this.keys <= 0 && !this.over);
   }
@@ -265,7 +272,7 @@ export class AstralVault {
       for (let k = 0; k < lose; k++) this.found.splice(Math.floor(Math.random() * this.found.length), 1);
       if (b) {
         b.className = 'vorb void';
-        b.innerHTML = '<i></i><b>VOID</b>';
+        b.innerHTML = '<i class="vring"></i><b>VOID</b>';
       }
       app.sfx.play('hurt');
       this.refresh();
@@ -279,7 +286,8 @@ export class AstralVault {
     if (b) {
       b.className = 'vorb open';
       b.style.setProperty('--c', c.prize.col);
-      b.innerHTML = `<i></i><b>${c.prize.icon}</b><span>${c.prize.label}</span><em class="n${n}">${n || '·'}</em>`;
+      b.innerHTML = `<i class="vglint"></i><b class="vi">${c.prize.icon}</b><span>${c.prize.short || c.prize.label}</span>${n ? `<em class="vn n${Math.min(3, n)}">${n}</em>` : ''}`;
+      b.setAttribute('aria-label', `${c.prize.label}, ${n} ${n === 1 ? 'void' : 'voids'} near`);
     }
     app.sfx.play(c.prize.id === 'blue' || c.prize.id.startsWith('ruby') ? 'rare' : 'crystal');
     this.refresh();

@@ -1054,44 +1054,66 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 /* ---- the Astral Vault: a field of sealed star-orbs in a violet nebula (vault.js) */
 .t-blue { color: #6fc4ff; }
 #wormhole { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 120; pointer-events: none; display: none; }
-.vaultfx { position: absolute; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; pointer-events: auto; opacity: 0; transition: opacity 0.35s; padding: calc(var(--safe-t, 0px) + 10px) 10px calc(var(--safe-b, 0px) + 10px); }
+.vaultfx { position: absolute; inset: 0; z-index: 110; display: flex; align-items: safe center; justify-content: center; overflow-y: auto; pointer-events: auto; opacity: 0; transition: opacity 0.35s; padding: calc(var(--safe-t, 0px) + 12px) 12px calc(var(--safe-b, 0px) + 12px); }
 .vaultfx.on { opacity: 1; }
 .vaultfx.hidden { display: none; }
-.vsky { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--vc, #b48cff) 35%, #2a1260) 0%, #160832 45%, #05020f 100%); overflow: hidden; }
-.vsky::before { content: ''; position: absolute; inset: -50%; background: conic-gradient(from 0deg, transparent, rgba(160, 110, 255, 0.18), transparent 30%, rgba(90, 180, 255, 0.14), transparent 60%, rgba(255, 140, 220, 0.12), transparent); animation: vswirl 26s linear infinite; }
-.vsky::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(1px 1px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 78% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 70%, #dfe8ff, transparent), radial-gradient(1px 1px at 88% 64%, #fff, transparent), radial-gradient(1px 1px at 22% 86%, #cfd8ff, transparent), radial-gradient(1.5px 1.5px at 60% 34%, #fff, transparent); background-size: 260px 260px; opacity: 0.8; }
+/* the night behind it: deep violet, a slow swirl, fine stars */
+.vsky { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 32%, color-mix(in srgb, var(--vc, #b48cff) 20%, #1a0b3e) 0%, #0c0520 50%, #030108 100%); overflow: hidden; }
+.vsky::before { content: ''; position: absolute; inset: -50%; opacity: 0.6; background: conic-gradient(from 0deg, transparent, rgba(160, 110, 255, 0.16), transparent 30%, rgba(90, 180, 255, 0.12), transparent 60%, rgba(255, 190, 120, 0.08), transparent); animation: vswirl 40s linear infinite; }
+.vsky::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(1px 1px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 78% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 70%, #dfe8ff, transparent), radial-gradient(1px 1px at 88% 64%, #fff, transparent), radial-gradient(1px 1px at 22% 86%, #cfd8ff, transparent), radial-gradient(1.5px 1.5px at 60% 34%, #fff3d8, transparent); background-size: 260px 260px; opacity: 0.7; }
 @keyframes vswirl { to { transform: rotate(360deg); } }
-.vpanel { position: relative; width: min(440px, 100%); text-align: center; color: #efe8ff; }
-.vpanel > small { letter-spacing: 0.42em; font-size: 11px; color: #c9b4ff; }
-.vpanel h2 { margin: 4px 0 8px; font-size: clamp(22px, 6vw, 30px); letter-spacing: 0.06em; text-shadow: 0 0 22px rgba(180, 140, 255, 0.8); }
-.vlevel { font-size: 12.5px; color: #d8ccff; margin: -2px 0 8px; letter-spacing: 0.04em; }
-.vlevel b { color: var(--vc, #ffe08a); text-shadow: 0 0 10px color-mix(in srgb, var(--vc, #ffe08a) 60%, transparent); }
-.vkeys { font-size: 15px; margin-bottom: 10px; }
-.vkeys b { color: #ffe08a; font-size: 18px; }
-.vkeys small { display: block; font-size: 11px; color: #b8a8e8; margin-top: 2px; }
-.vgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; width: min(320px, 82vw); margin: 0 auto 12px; }
-.vorb { position: relative; aspect-ratio: 1; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--vc, #b48cff) 55%, rgba(200, 170, 255, 0.45)); padding: 0; cursor: pointer; background: radial-gradient(circle at 38% 32%, #f4ecff 0%, color-mix(in srgb, var(--vc, #b48cff) 55%, #b48cff) 18%, color-mix(in srgb, var(--vc, #b48cff) 30%, #4a2a9a) 55%, #1a0c40 100%); box-shadow: 0 0 16px rgba(160, 110, 255, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.25); animation: vorb 3s ease-in-out infinite; color: #fff; display: grid; place-items: center; overflow: hidden; transition: transform 0.12s, filter 0.15s; }
-.vorb:nth-child(3n) { animation-delay: -1s; }
-.vorb:nth-child(4n+1) { animation-delay: -2s; }
-@keyframes vorb { 50% { box-shadow: 0 0 24px rgba(190, 150, 255, 0.85), inset 0 0 14px rgba(255, 255, 255, 0.35); } }
-@media (hover: hover) { .vorb:not(.open):not(.void):hover { filter: brightness(1.25); transform: scale(1.06); } }
-.vorb:not(.open):not(.void):active { transform: scale(0.94); }
-.vorb.open { cursor: default; animation: none; background: radial-gradient(circle, color-mix(in srgb, var(--c) 35%, #120828) 0%, #0c0620 75%); border-color: var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 60%, transparent); }
-.vorb.open b { font-size: 20px; color: var(--c); line-height: 1; text-shadow: 0 0 10px var(--c); }
-.vorb.open span { position: absolute; bottom: 14%; left: 0; right: 0; font-size: 8.5px; font-weight: 700; color: #f0e8ff; letter-spacing: 0.02em; }
-.vorb.open em { position: absolute; top: 8%; right: 12%; font-style: normal; font-size: 11px; font-weight: 900; color: #8fa0c4; }
-.vorb.open em.n1 { color: #ffe08a; }
-.vorb.open em.n2 { color: #ffa060; }
-.vorb.open em.n3 { color: #ff5a6a; }
-.vorb.void { cursor: default; animation: vvoid 0.6s ease-out; background: radial-gradient(circle, #000 0%, #000 40%, #3a0a3a 70%, #12021a 100%); border-color: #ff3a8a; box-shadow: 0 0 26px rgba(255, 40, 140, 0.8); }
-.vorb.void b { font-size: 10px; letter-spacing: 0.14em; color: #ff6ab0; }
+/* the jewel case: dark glass, a fine gold edge and a second hairline inside it */
+.vpanel { position: relative; width: min(392px, 100%); padding: 22px 18px 18px; border-radius: 24px; text-align: center; color: #efe8ff; background: linear-gradient(180deg, rgba(24, 13, 52, 0.78), rgba(8, 4, 22, 0.88)); border: 1px solid rgba(233, 201, 131, 0.32); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.vpanel::before { content: ''; position: absolute; inset: 6px; border-radius: 19px; border: 1px solid rgba(233, 201, 131, 0.12); pointer-events: none; }
+.vpanel .vtop { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.36em; color: #c9b27a; }
+.vpanel h2 { margin: 6px 0 8px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: clamp(27px, 7.4vw, 34px); letter-spacing: 0.01em; line-height: 1.1; background: linear-gradient(180deg, #fff8e6 10%, #ecd096 55%, #b89150); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 12px rgba(233, 201, 131, 0.28)); }
+.vlevel { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #a99cd0; }
+.vlevel b { color: #fff6df; }
+.vlevel i { width: 4px; height: 4px; transform: rotate(45deg); background: #e9c983; opacity: 0.7; }
+/* the keys: gold pips, an empty outline for each one spent */
+.vkeys { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 16px; }
+.vk-l { font-size: 9.5px; font-weight: 700; letter-spacing: 0.32em; text-transform: uppercase; color: #c9b27a; }
+.vk-pips { display: flex; gap: 7px; }
+.vk-pips i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #ecd096; background: linear-gradient(135deg, #fff6d6, #e2bf7a); box-shadow: 0 0 8px rgba(236, 208, 150, 0.55); transition: background 0.3s, box-shadow 0.3s, opacity 0.3s; }
+.vk-pips i.used { background: transparent; box-shadow: none; opacity: 0.35; }
+.vkeys > b { font-size: 14px; font-weight: 800; color: #fff6df; min-width: 1em; }
+.vkeys small { flex-basis: 100%; font-size: 10.5px; color: #9d90c4; letter-spacing: 0.03em; }
+/* the orbs: night glass, a fine rim, a star asleep inside that breathes */
+.vgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: min(296px, 76vw); margin: 0 auto 16px; }
+.vorb { position: relative; aspect-ratio: 1; border-radius: 50%; padding: 0; cursor: pointer; color: #fff; display: grid; place-items: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--vc, #b48cff) 40%, rgba(236, 208, 150, 0.4)); background: radial-gradient(circle at 50% 115%, color-mix(in srgb, var(--vc, #b48cff) 50%, transparent) 0%, transparent 58%), radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.2) 0%, transparent 30%), radial-gradient(circle at 50% 50%, #2a1858 0%, #130a32 62%, #07041a 100%); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 12px color-mix(in srgb, var(--vc, #b48cff) 22%, transparent); transition: transform 0.14s ease, border-color 0.2s; -webkit-tap-highlight-color: transparent; }
+.vorb::before { content: '✦'; font-size: 14px; line-height: 1; color: color-mix(in srgb, var(--vc, #b48cff) 35%, #fff4dc); opacity: 0.5; text-shadow: 0 0 8px var(--vc, #b48cff); animation: vtwinkle 3.4s ease-in-out infinite; }
+.vorb:nth-child(3n)::before { animation-delay: -1.2s; }
+.vorb:nth-child(4n+1)::before { animation-delay: -2.3s; }
+@keyframes vtwinkle { 50% { opacity: 1; transform: scale(1.2); } }
+.vorb .vglint { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 200deg, transparent 0 66%, rgba(255, 255, 255, 0.14) 76%, transparent 86%); }
+@media (hover: hover) { .vorb:not(.open):not(.void):hover { border-color: #ecd096; transform: translateY(-2px); } }
+.vorb:not(.open):not(.void):active { transform: scale(0.93); }
+/* an opened orb: lit from within in its prize's colour, the count of voids near it on a small badge */
+.vorb.open { cursor: default; border-color: color-mix(in srgb, var(--c) 70%, transparent); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 24%, #150a2e) 0%, #0a0518 74%); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 32%, transparent), inset 0 0 14px color-mix(in srgb, var(--c) 16%, transparent); animation: vopen 0.38s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.vorb.open::before, .vorb.void::before { content: none; }
+.vorb.open .vi { position: absolute; top: 28%; left: 0; right: 0; font-size: 19px; line-height: 1; font-weight: 400; color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+.vorb.open span { position: absolute; top: 61%; left: 5px; right: 5px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #f4eeff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vorb .vn { position: absolute; top: 5%; left: 50%; transform: translateX(-50%); min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font-style: normal; font-size: 9.5px; font-weight: 900; line-height: 13px; color: #1b0f05; background: #ffe08a; border: 1px solid rgba(255, 255, 255, 0.5); }
+.vorb .vn.n2 { background: #ffa060; }
+.vorb .vn.n3 { background: #ff5a6a; color: #fff; }
+@keyframes vopen { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
+/* a void: a black hole with a turning ring of magenta light */
+.vorb.void { cursor: default; animation: vvoid 0.6s ease-out; background: radial-gradient(circle, #000 0 40%, #1c0424 64%, #07020c 100%); border-color: #ff3a8a; box-shadow: 0 0 22px rgba(255, 40, 140, 0.55); }
+.vorb.void .vring { position: absolute; inset: 12%; border-radius: 50%; background: conic-gradient(from 0deg, transparent, #ff4fa0, transparent 40%, #b45cff, transparent 75%); -webkit-mask: radial-gradient(circle, transparent 56%, #000 59%); mask: radial-gradient(circle, transparent 56%, #000 59%); animation: vswirl 1.6s linear infinite; }
+.vorb.void b { position: relative; font-size: 8.5px; font-weight: 800; letter-spacing: 0.24em; color: #ff9fcd; }
 @keyframes vvoid { 0% { transform: scale(1.3); } 100% { transform: scale(1); } }
-.vfound { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 26px; margin-bottom: 8px; }
-.vfound span { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); color: var(--c); }
-.vfound em { font-size: 12px; color: #8a7ab8; }
-.vhint { font-size: 12px; line-height: 1.45; color: #c8bcea; margin: 0 auto 12px; max-width: 380px; }
-#vBank.pulse { animation: vbank 1s ease-in-out infinite; }
-@keyframes vbank { 50% { box-shadow: 0 0 28px rgba(111, 231, 255, 0.85); transform: scale(1.03); } }
+/* what you have found: dark glass chips, each with its prize's coloured icon */
+.vfound { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 26px; margin-bottom: 10px; }
+.vfound span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #f4eeff; background: rgba(10, 5, 26, 0.6); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.vfound span i { font-style: normal; color: var(--c); }
+.vfound em { font-size: 11px; letter-spacing: 0.08em; color: #7e72a8; }
+.vhint { font-size: 11.5px; line-height: 1.5; color: #9d90c4; margin: 0 auto 14px; max-width: 320px; }
+/* bank: a gold bar of a button (#vault: above the "#ui button" font and colour that every button inherits) */
+#vault .vbank { display: block; width: min(296px, 100%); margin: 0 auto; padding: 14px 18px; border-radius: 999px; border: 1px solid #f0d699; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #2a1606; background: linear-gradient(180deg, #f8e6b4, #d8ae66); box-shadow: 0 8px 24px rgba(233, 201, 131, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6); transition: transform 0.12s, filter 0.15s; }
+#vault .vbank:active { transform: scale(0.97); }
+@media (hover: hover) { #vault .vbank:hover { filter: brightness(1.08); } }
+#vBank.pulse { animation: vbank 1.2s ease-in-out infinite; }
+@keyframes vbank { 50% { box-shadow: 0 0 30px rgba(240, 214, 153, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.6); transform: scale(1.03); } }
 .arkastral { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(111, 196, 255, 0.25); }
 .arkastral h4 { margin: 0 0 2px; color: #8fd0ff; letter-spacing: 0.08em; }
 .dashlink { color: #8ff0ff; font-weight: 800; text-decoration: none; border-bottom: 1px solid rgba(143, 240, 255, 0.4); }
