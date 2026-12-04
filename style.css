@@ -2053,13 +2053,16 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui #labPanel .lhero:disabled:not(.sel) { opacity: 0.45; cursor: default; }
 
 /* a weapon's stat bars: damage, rate, reach (util.js wbarsMarkup) */
-.wbars { display: grid; gap: 3px; margin-top: 6px; width: 100%; }
-.wbars > div { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 6px; }
-.wbars small { font-size: 9.5px; letter-spacing: 0.04em; color: #b9c6e4; text-align: left; }
+/* (three side by side, a label over each bar: one short row, so three cards still fit a phone) */
+.wbars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 5px; width: 100%; }
+.wbars > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wbars small { font-size: 9px; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; color: #b9c6e4; text-align: left; }
 .wbars i { position: relative; display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .wbars i b { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; }
 .wbars i b.now { background: color-mix(in srgb, var(--c, #9fe8ff) 55%, #556); }
 .wbars i b.add { background: var(--c, #9fe8ff); box-shadow: 0 0 6px color-mix(in srgb, var(--c, #9fe8ff) 70%, transparent); }
 #labPanel .lrow .wbars { grid-column: 1 / -1; margin: 2px 2px 3px; }
-#labPanel .lrow .wbars > div { grid-template-columns: 40px 1fr; }
 #labPanel .lrow .wbars i b.now { background: #9fe8ff; }
+/* (a short screen: a new weapon's description in two lines, so three cards and the buttons fit) */
+@media (max-height: 760px) { #cards .card .ctext > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } }
+@media (max-height: 760px) { #cards .card .cstats { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0 10px; } }
