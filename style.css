@@ -2005,3 +2005,7 @@ details.about > :last-child { margin-bottom: 10px; }
   #ui .tday > i { left: 6px; font-size: 13px; }
   #ui .tday small { font-size: 9.5px; }
 }
+
+/* bots in a friends race lobby (rooms.js botsHTML) */
+.rm-players > div.bot { opacity: 0.85; }
+.rm-players > div.bot em { color: #9fb3d4; }

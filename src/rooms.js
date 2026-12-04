@@ -165,6 +165,7 @@ export class Rooms {
   leave(quiet) {
     clearInterval(this.ping);
     clearInterval(this.stTimer);
+    clearInterval(this.botTimer);
     if (this.ws) {
       const w = this.ws;
       this.ws = null;
@@ -242,6 +243,7 @@ export class Rooms {
         if (mission && mission.room) mission.lose('Every light in the raid went out');
         break;
       case 'result':
+        clearInterval(this.botTimer);
         this.result = m;
         this.keepHistory(m);
         this.showPodium(m);
@@ -293,6 +295,11 @@ export class Rooms {
       const mode = R.mode, def = roomDef(R.stage, mode);
       if (!def) return this.app.ui.toast('That stage is not in this version of the game', 3);
       this.app.startMission(R.stage, { def, diff: 0, asc: 0, room: { mode, dur: mode === 'raid' ? RAID_S : RACE_S, fair: R.power === 'fair', bossMax: R.bossMax || 6000 * R.players.length, players: R.players.length } });
+      if (!R.local) {
+        clearInterval(this.botTimer);
+        if (this.isHost()) this.roomBots(R);
+        else this.bots = null;
+      }
       this.hud();
       clearInterval(this.stTimer);
       this.stTimer = setInterval(() => this.sendState(), 100);
@@ -308,6 +315,7 @@ export class Rooms {
       return this.updateHud();
     }
     if (!this.ws) return;
+    if (this.bots && this.isHost()) this.botStep(m);
     const P = m.player;
     // (and how the hero moves: its speed, facing, run pace, lean and a dodge, so on the others'
     // screens it runs exactly as it does on this one)
@@ -329,6 +337,7 @@ export class Rooms {
     const m = this.app.mission;
     this.send({ t: 'end', sc: r.score || (m ? m.score() : 0), k: r.kills, lv: r.level, b: r.bossKills || 0, dead: !r.won });
     clearInterval(this.stTimer);
+    if (this.bots && this.isHost()) this.botsOn();
     this.app.paused = true;
     this.app.resultsShown = true;
     let el = $('roomWait');
@@ -642,19 +651,41 @@ export class Rooms {
   }
 
   // a tenth of a second of the bots' race: their pace, their score, and a run round the arena
-  botStep(m) {
-    // (by the battle's own clock: a pause, or a slow frame, holds the bots too)
-    const dt = m.t - (this.lastT ?? m.t);
-    this.lastT = m.t;
-    if (!this.bots || dt <= 0 || m.phase !== 'play') return;
-    const kills = m.kills || 0, seen = Math.max(0, kills - this.lastK);
-    this.lastK = kills;
+  // (realDt: after the host's own run has ended in a friends' room, the bots run on by the clock)
+  botStep(m, realDt) {
+    let dt, t;
+    if (realDt) {
+      dt = realDt;
+      t = Math.min(RACE_S, Math.max(0, (this.now() - this.room.startAt) / 1000));
+    } else {
+      // (by the battle's own clock: a pause, or a slow frame, holds the bots too)
+      dt = m.t - (this.lastT ?? m.t);
+      this.lastT = m.t;
+      t = m.t;
+      if (!this.bots || dt <= 0 || m.phase !== 'play') return;
+    }
+    if (!this.bots) return;
+    // the pace they measure: the players' own kills (in a friends' room, all the players' on average)
+    let kills = m ? m.kills || 0 : this.lastK, n = 1;
+    if (!this.room.local) {
+      for (const p of this.room.players) {
+        if (p.bot || p.id === this.myId) continue;
+        const q = this.peers.get(p.id);
+        if (q) {
+          kills += q.k || 0;
+          n++;
+        }
+      }
+    }
+    kills /= n;
+    const seen = realDt ? this.pace * dt : Math.max(0, kills - this.lastK);
+    if (!realDt) this.lastK = kills;
     // (the player's pace: from 15 s on it counts in full; before that it eases in from 1.4 a second)
-    const w = Math.min(1, m.t / 15);
+    const w = Math.min(1, t / 15);
     this.pace += ((seen / dt) * w + 1.4 * (1 - w) - this.pace) * (1 - Math.exp(-dt / 20));
     // a boss the player beat: a bot may beat one about now too
-    const bossNew = (m.bossKills || 0) > this.lastBoss;
-    this.lastBoss = m.bossKills || 0;
+    const bossNew = !!m && (m.bossKills || 0) > this.lastBoss;
+    if (m) this.lastBoss = m.bossKills || 0;
     const now = performance.now();
     for (const b of this.bots) {
       if (b.burst > 0) b.burst -= dt;
@@ -672,8 +703,47 @@ export class Rooms {
       b.x += vx * dt;
       b.z += vz * dt;
       const lv = 1 + Math.floor(Math.sqrt(b.k) * 0.55);
-      this.peers.set(b.id, { id: b.id, hero: b.hero, x: b.x, z: b.z, vx, vz, yaw: Math.atan2(vx, vz), mv: sp > 4 ? 1 : 0.5, ln: 0, hp: 1, sc: dailyScore(b.k, m.t, b.boss), k: Math.floor(b.k), lv, dead: false, got: now });
+      const st = { id: b.id, hero: b.hero, x: +b.x.toFixed(2), z: +b.z.toFixed(2), vx: +vx.toFixed(2), vz: +vz.toFixed(2), yaw: +Math.atan2(vx, vz).toFixed(2), mv: sp > 4 ? 1 : 0.5, ln: 0, hp: 1, sc: dailyScore(b.k, t, b.boss), k: Math.floor(b.k), lv, dead: false };
+      this.peers.set(b.id, { ...st, got: now });
+      b.st = st;
     }
+    // (a friends' room: the host's phone sends each bot's state to the others, five times a second)
+    if (!this.room.local && (this.botTick = (this.botTick || 0) + 1) % (realDt ? 1 : 2) === 0) {
+      for (const b of this.bots) {
+        const { hero, ...st } = b.st;
+        this.send({ t: 'bst', ...st });
+      }
+    }
+  }
+
+  // the bots of a friends' room, run by the host's phone (the room only relays them: rooms server v1.1)
+  roomBots(R) {
+    const list = R.players.filter((p) => p.bot);
+    if (!list.length) return (this.bots = null);
+    this.bots = list.map((p, i) => {
+      const a = (i / list.length) * Math.PI * 2 + 0.6;
+      return { id: p.id, hero: p.hero || 'lyra', skill: BOT_SKILL[i % BOT_SKILL.length] * (0.95 + Math.random() * 0.1), k: 0, boss: 0, x: Math.cos(a) * 5, z: Math.sin(a) * 5, ang: a + Math.PI / 2, burst: 0, slump: 0 };
+    });
+    this.pace = 1.4;
+    this.lastK = 0;
+    this.lastBoss = 0;
+    this.lastT = undefined;
+    this.botTick = 0;
+  }
+
+  // the host's own run is over: its bots run on to the race's end (by the clock), then send their
+  // final scores; a room that finishes first ranks them on their last state
+  botsOn() {
+    clearInterval(this.botTimer);
+    if (!this.bots || !this.room || this.room.local) return;
+    this.botTimer = setInterval(() => {
+      if (!this.room || this.room.phase === 'done' || !this.bots) return clearInterval(this.botTimer);
+      this.botStep(null, 0.2);
+      if (this.now() >= this.room.endAt) {
+        clearInterval(this.botTimer);
+        for (const b of this.bots) this.send({ t: 'bend', id: b.id, sc: b.st.sc, k: b.st.k, lv: b.st.lv, b: b.boss, dead: false });
+      }
+    }, 200);
   }
 
   // the player's race is over: the bots finish theirs at the pace they had (a fall before the clock
@@ -835,7 +905,8 @@ export class Rooms {
         <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${raid ? 'one shared boss' : '3 minutes, highest score wins'}</p>
         <div class="rm-code"><small>Room code</small><b>${showCode(this.code)}</b>
           <div class="rm-code-btns"><button id="rmCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy code</button><button id="rmShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share link</button></div></div>
-        <div class="rm-players">${R.players.map((p) => `<div class="${p.id === this.myId ? 'me' : ''}"><i style="background:${ROOM_COLS[p.col || 0]}"></i><b>${esc(p.name)}${p.id === R.host ? ' ★' : ''}</b><small>${esc((HEROES[p.hero] || {}).name || '')}</small><em>${p.ready || p.id === R.host ? '✓ ready' : '…'}</em></div>`).join('')}</div>
+        <div class="rm-players">${R.players.map((p) => `<div class="${p.id === this.myId ? 'me' : ''} ${p.bot ? 'bot' : ''}"><i style="background:${ROOM_COLS[p.col || 0]}"></i><b>${esc(p.name)}${p.id === R.host ? ' ★' : ''}</b><small>${esc((HEROES[p.hero] || {}).name || '')}</small><em>${p.bot ? 'bot' : p.ready || p.id === R.host ? '✓ ready' : '…'}</em></div>`).join('')}</div>
+        ${host && !raid && R.phase === 'lobby' ? this.botsHTML(R) : ''}
         ${R.phase !== 'lobby' ? '<p class="small">This room is playing. You will join the next round.</p>' : ''}
         <div class="label">Invite friends</div><div class="rm-friends" id="rmFriends">${this.friendsHTML(true)}</div>
         <div class="sheet-btns stack">${host ? `<button class="btn primary big" id="rmStart" ${R.phase !== 'lobby' ? 'disabled' : ''}>Start${R.players.length < 2 ? ' (alone)' : ''}</button>` : `<button class="btn primary big" id="rmReady">${me && me.ready ? 'Not ready' : 'Ready'}</button>`}<button class="btn ghost" id="rmLeave">Leave the room</button></div>`;
@@ -843,8 +914,21 @@ export class Rooms {
     this.wireLobby();
   }
 
+  // the host fills the empty seats of a race with bots (none to as many as there are free seats)
+  botsHTML(R) {
+    const humans = R.players.filter((p) => !p.bot).length, have = R.players.filter((p) => p.bot).length;
+    const max = Math.min(5, 6 - humans);
+    if (max <= 0) return '';
+    const opts = Array.from({ length: Math.min(max, 4) + 1 }, (_, i) => i);
+    return `<div class="label">Fill empty seats with bots</div><div class="rm-seg" id="rmBots">${opts.map((n) => `<button class="${n === have ? 'sel' : ''}" data-bots="${n}">${n ? n + ' bot' + (n > 1 ? 's' : '') : 'None'}</button>`).join('')}</div>`;
+  }
+
   wireLobby() {
     const ui = this.app.ui;
+    document.querySelectorAll('#rmBots [data-bots]').forEach((btn) => tap(btn, () => {
+      const ids = Object.keys(HEROES), heroes = Array.from({ length: 5 }, () => ids[Math.floor(Math.random() * ids.length)]);
+      this.send({ t: 'bots', n: +btn.dataset.bots, heroes });
+    }));
     tap($('rmClose'), () => ui.hide('roomP'));
     tap($('rmBack'), () => {
       this.view = 'home';
@@ -867,7 +951,7 @@ export class Rooms {
       this.view = 'history';
       this.renderLobby();
     });
-    document.querySelectorAll('#roomBody .rm-seg button').forEach((btn) => tap(btn, () => {
+    document.querySelectorAll('#roomBody .rm-seg[data-k] button').forEach((btn) => tap(btn, () => {
       this[btn.parentElement.dataset.k] = btn.dataset.v;
       this.renderLobby();
     }));
