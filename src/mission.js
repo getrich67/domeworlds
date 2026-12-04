@@ -6761,11 +6761,21 @@ export class Mission {
     // and followed at 13: the hero sat 0.36 units off centre and swung to the other side at every turn
     // (0.54 with a follow of 18, measured on the iPhone), which read as loose and laggy.
     let tgtx = P.x + P.vx / 26, tgtz = P.z + P.vz / 26;
-    // during the boss fight, frame both the hero and the boss
-    if (B && B.active) {
-      tgtx += (B.x - P.x) * 0.35;
-      tgtz += (B.z - P.z) * 0.35;
+    // during the boss fight the view still follows the hero step for step. (It used to aim a third of
+    // the way to the boss: on the iPhone the hero then sat 8-30% of the screen off centre and the view
+    // moved only 0.7 of each step, so the hero felt loose and laggy the moment a boss came.) Only a
+    // boss far off draws the view a little its way, slowly, so it stays in sight.
+    let bgx = 0, bgz = 0;
+    if (B && B.active && !B.dead) {
+      const dx = B.x - P.x, dz = B.z - P.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(3, Math.max(0, dd - 8) * 0.3) / dd;
+      bgx = dx * k;
+      bgz = dz * k;
     }
+    const BB = this.bossBias || (this.bossBias = { x: 0, z: 0 });
+    BB.x = damp(BB.x, bgx, 1.5, rdt);
+    BB.z = damp(BB.z, bgz, 1.5, rdt);
+    tgtx += BB.x;
+    tgtz += BB.z;
     // the bigger the crowd around you, the wider the view (capped so spawns stay off screen)
     const crowd = this.query(P.x, P.z, 9).length;
     const zoomGoal = Math.min(1.32, (B && B.active ? 1.15 : 1) * (1 + Math.min(0.12, crowd * 0.004)) * this.viewScale);
