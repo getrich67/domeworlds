@@ -340,7 +340,7 @@ export class Bridge {
     }
     if (id === 'chart') {
       return this.sheet('✧ Star chart', 'Every world of the dome, and the way on from here.',
-        '', `<button class="btn primary big" id="brRun">✈ The Asteroid Run${S.flight && S.flight.best ? ` · best ${S.flight.best} s` : ''}</button><button class="btn ghost" id="brMap">✧ The great map</button><button class="btn ghost" id="brGoals">Goals and today’s quests</button>${ui.openCouncil ? '<button class="btn ghost" id="brCouncil">⚖ The Galactic Council</button>' : ''}`,
+        '', `<button class="btn primary big" id="brRun">✈ The Asteroid Run${S.flight && S.flight.best ? ` · best ${S.flight.best} s` : ''}</button><button class="btn ghost" id="brRooms">⚔ Play with friends</button><button class="btn ghost" id="brMap">✧ The great map</button><button class="btn ghost" id="brGoals">Goals and today’s quests</button>${ui.openCouncil ? '<button class="btn ghost" id="brCouncil">⚖ The Galactic Council</button>' : ''}`,
         () => {
           $('brMap').onclick = () => {
             ui.closeSheet();
@@ -348,6 +348,7 @@ export class Bridge {
             if (this.ow.flyOut) this.ow.flyOut();
           };
           $('brGoals').onclick = () => ui.openGoals();
+          if ($('brRooms')) $('brRooms').onclick = () => this.app.rooms && this.app.rooms.openLobby();
           $('brRun').onclick = () => {
             ui.closeSheet();
             this.ow.enterFlight();

@@ -15,6 +15,8 @@ const ITEMS = [
   { text: 'Accounts: sign in with a passkey or a code sent to your email, no password', status: 'live' },
   { text: 'Daily quests: three a day, each paying rubies', status: 'live' },
   { text: 'Ascension: ten harder levels on every stage you have won', status: 'live' },
+  { text: 'Your light-ship: go aboard its bridge, choose its paint, wings and trail, and fly the Asteroid Run', status: 'live' },
+  { text: 'Play with friends: live three-minute races and co-op raids, joined by a room code', status: 'test' },
 ];
 
 // how a world's name reads inside a sentence ("the sealed worlds: Saturn, the Maldek Belt…")

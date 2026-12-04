@@ -1,0 +1,820 @@
+// Live rooms: friends play the same stage at the same moment (lightworkers-rooms, PROTOCOL.md).
+// - Race: three minutes, the highest score wins (the Daily Challenge's score). Every phone fights its
+//   own swarm; the room only passes positions and scores, five times a second, so the others show as
+//   glowing ghosts with their names, and a live ranking runs at the top.
+// - Raid (co-op): everyone fights the same boss, whose health is shared: each player's blows are added
+//   up by the room. A teammate who falls can be lifted again with a teammate's light.
+// - Fair power (the host's choice): every hero starts at its base strength (no Ark, gifts or mastery),
+//   so a new friend can beat a veteran. Open: everything the players have earned counts.
+// - Friends (a signed-in player): the players you follow, who is in a room now (Join), and invites.
+// - Emotes, the podium and a rematch; each room keeps its last results, and this device its own.
+// The room server: rooms.thelightworkers.co.uk (local tests: wrangler dev on localhost:8787).
+import * as THREE from 'three';
+import { MISSIONS, HEROES, BOSSES, WORLDS } from './data.js';
+import * as Models from './models.js';
+
+const LOCAL = /^(localhost|127\.0\.0\.1|192\.168\.)/.test(location.hostname);
+const HTTP = LOCAL ? `http://${location.hostname === '127.0.0.1' || location.hostname.startsWith('192.168.') ? location.hostname : 'localhost'}:8787` : 'https://rooms.thelightworkers.co.uk';
+const WSU = HTTP.replace(/^http/, 'ws');
+const STATS = 'https://stats.thelightworkers.co.uk';
+export const ROOM_COLS = ['#6fe7ff', '#ffd27a', '#c8a8ff', '#ff8fb0', '#7dffb2', '#ff9a5a'];
+const EMOTES = ['👋 Hi!', 'GG', '🔥', '😂', '❤', 'Wow!', 'Help!', 'Watch this'];
+const RACE_S = 180, RAID_S = 240;
+const HIST_KEY = 'dw.roomHist';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const showCode = (c) => (c && c.length === 6 ? c.slice(0, 3) + '-' + c.slice(3) : c || '');
+const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+
+// the stage a room plays, as a battle of its own: a race runs until the room's clock ends it; a raid
+// brings the stage's boss (or the mothership) at 40 s, its health shared by the room
+export function roomDef(stage, mode) {
+  const base = MISSIONS[stage];
+  if (!base) return null;
+  if (mode === 'raid') {
+    const boss = (base.obj && base.obj.boss) || 'mothership';
+    return { ...base, mini: undefined, obj: { type: 'boss', at: 40, boss, arrive: 'THE RAID BOSS ARRIVES IN', label: (BOSSES[boss] || { name: 'The boss' }).name } };
+  }
+  return { ...base, mini: base.mini, obj: { type: 'survive', time: 99999 } };
+}
+
+export class Rooms {
+  constructor(app) {
+    this.app = app;
+    this.ws = null;
+    this.room = null;
+    this.code = '';
+    this.peers = new Map();
+    this.clockOff = 0;
+    this.myId = (() => {
+      try {
+        let id = localStorage.getItem('dw.roomId');
+        if (!id) localStorage.setItem('dw.roomId', (id = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 6)));
+        return id;
+      } catch (e) {
+        return Math.random().toString(36).slice(2, 14);
+      }
+    })();
+    this.view = 'home'; // the lobby panel's page: home | room | history
+    this.invSeen = new Set();
+    // a link with ?room=CODE opens that room once the game has loaded
+    const q = new URLSearchParams(location.search).get('room');
+    if (q) setTimeout(() => this.openLobby(cleanCode(q)), 2500);
+    // invites from friends, while the player is on the map (signed in, with a handle)
+    setInterval(() => this.pollInvites(), 30000);
+  }
+
+  // ---------------------------------------------------------------- who I am
+  handle() {
+    const C = this.app.cloud;
+    return C && C.state === 'signed' && C.handle ? C.handle : '';
+  }
+  myName() {
+    return this.app.boardName ? this.app.boardName() : this.app.save.nick || 'Lightworker';
+  }
+  myHero() {
+    const S = this.app.save;
+    return S.heroes.includes(S.hero) ? S.hero : 'lyra';
+  }
+  now() {
+    return Date.now() + this.clockOff;
+  }
+
+  // ---------------------------------------------------------------- the server
+  async http(path, body) {
+    const r = await fetch(HTTP + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+    if (!r.ok) throw new Error('rooms ' + r.status);
+    return r.json();
+  }
+
+  async create(mode, stage, power) {
+    try {
+      const r = await this.http('/create', { game: 'dw', mode, stage, power });
+      if (!r.code) throw new Error('no code');
+      this.connect(r.code);
+    } catch (e) {
+      this.busy('The rooms could not be reached. Try again in a moment, or play solo.');
+    }
+  }
+
+  connect(code) {
+    this.leave(true);
+    this.code = cleanCode(code);
+    const q = new URLSearchParams({ id: this.myId, name: this.myName(), hero: this.myHero() });
+    if (this.handle()) q.set('p', this.handle());
+    let ws;
+    try {
+      ws = new WebSocket(`${WSU}/ws/${this.code}?${q}`);
+    } catch (e) {
+      return this.busy('The rooms could not be reached.');
+    }
+    this.ws = ws;
+    this.opened = false;
+    ws.onopen = () => (this.opened = true);
+    ws.onmessage = (ev) => {
+      let m;
+      try {
+        m = JSON.parse(ev.data);
+      } catch (e) {
+        return;
+      }
+      this.handle_(m);
+    };
+    ws.onclose = (ev) => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      const why = { 4000: 'This room was opened in another tab or window.', 4001: 'That room is full (6 players).', 4002: 'That room is racing right now. Wait for the podium, then join.', 4004: 'There is no room with that code.' }[ev.code];
+      if (why) this.busy(why);
+      else if (!this.opened) this.busy('Rooms are busy today. Try again tomorrow, or play solo.');
+      else if (this.room) {
+        this.app.ui.toast('The room connection dropped', 3);
+        if (this.app.mission && this.app.mission.room) this.app.mission.room.offline = true;
+      }
+      this.room = null;
+      this.renderLobby();
+    };
+    this.ping = setInterval(() => this.send({ t: 'ping' }), 20000);
+  }
+
+  send(o) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+  }
+
+  leave(quiet) {
+    clearInterval(this.ping);
+    clearInterval(this.stTimer);
+    if (this.ws) {
+      const w = this.ws;
+      this.ws = null;
+      try {
+        w.close(1000);
+      } catch (e) { /* gone */ }
+    }
+    this.room = null;
+    this.peers.clear();
+    this.racing = false;
+    this.clearHud();
+    if (!quiet) this.renderLobby();
+  }
+
+  busy(msg) {
+    this.msg = msg;
+    this.renderLobby();
+    this.app.ui.toast(msg, 4);
+  }
+
+  // ---------------------------------------------------------------- messages from the room
+  handle_(m) {
+    const mission = this.app.mission;
+    switch (m.t) {
+      case 'room': {
+        const was = this.room;
+        this.room = m;
+        this.clockOff = m.now - Date.now();
+        this.msg = '';
+        // a race was called: the countdown, then everyone's battle starts together
+        if ((m.phase === 'count' || m.phase === 'race') && !this.racing && m.players.some((p) => p.id === this.myId)) this.startRace();
+        // a rematch: the battle's end is left behind, back to the lobby
+        if (m.phase === 'lobby' && was && was.phase === 'done') this.backToLobby();
+        this.renderLobby();
+        break;
+      }
+      case 'st':
+        this.peers.set(m.id, { ...m, got: performance.now() });
+        break;
+      case 'emote':
+        this.emoteShow(m.id, m.e);
+        break;
+      case 'boss':
+        this.bossF = m.f;
+        if (mission && mission.room) mission.roomBoss(m.f);
+        break;
+      case 'fell':
+        if (m.id !== this.myId) this.fallenShow(m.id, true);
+        break;
+      case 'revive':
+        this.fallenShow(m.to, false);
+        if (m.to === this.myId && mission && mission.room) mission.roomRevive(this.nameOf(m.by));
+        else this.app.ui.toast(`✦ ${esc(this.nameOf(m.by))} lifted ${esc(this.nameOf(m.to))} up again`, 2.5);
+        break;
+      case 'raidwin':
+        if (mission && mission.room) mission.roomRaidWin();
+        break;
+      case 'raidlost':
+        if (mission && mission.room) mission.lose('Every light in the raid went out');
+        break;
+      case 'result':
+        this.result = m;
+        this.keepHistory(m);
+        this.showPodium(m);
+        break;
+      case 'err':
+        this.app.ui.toast(esc(m.msg), 3);
+        break;
+    }
+  }
+
+  nameOf(id) {
+    const p = this.room && this.room.players.find((q) => q.id === id);
+    return p ? p.name : 'A teammate';
+  }
+  colOf(id) {
+    const p = this.room && this.room.players.find((q) => q.id === id);
+    return ROOM_COLS[(p && p.col) || 0];
+  }
+  isHost() {
+    return this.room && this.room.host === this.myId;
+  }
+
+  // ---------------------------------------------------------------- the race (or raid) itself
+  startRace() {
+    const R = this.room;
+    this.racing = true;
+    this.result = null;
+    this.ended = false;
+    this.peers.clear();
+    this.app.ui.hide('roomP');
+    const wait = Math.max(0, R.startAt - this.now());
+    // the countdown over the map, then the battle
+    let el = $('roomCount');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'roomCount';
+      document.body.appendChild(el);
+    }
+    const tick = () => {
+      const left = Math.ceil((this.room ? this.room.startAt - this.now() : 0) / 1000);
+      el.textContent = left > 0 ? String(left) : 'GO!';
+      el.classList.add('on');
+      if (left > 0 && this.racing) setTimeout(tick, 200);
+      else setTimeout(() => el.classList.remove('on'), 600);
+    };
+    tick();
+    setTimeout(() => {
+      if (!this.racing || !this.room) return;
+      const mode = R.mode, def = roomDef(R.stage, mode);
+      if (!def) return this.app.ui.toast('That stage is not in this version of the game', 3);
+      this.app.startMission(R.stage, { def, diff: 0, asc: 0, room: { mode, dur: mode === 'raid' ? RAID_S : RACE_S, fair: R.power === 'fair', bossMax: R.bossMax || 6000 * R.players.length, players: R.players.length } });
+      this.hud();
+      clearInterval(this.stTimer);
+      this.stTimer = setInterval(() => this.sendState(), 200);
+    }, wait);
+  }
+
+  // five times a second: where I am, my health, my score
+  sendState() {
+    const m = this.app.mission;
+    if (!m || !m.room || !this.ws) return;
+    const P = m.player;
+    this.send({ t: 'st', x: +P.x.toFixed(2), z: +P.z.toFixed(2), hp: +Math.max(0, m.hp / m.stats.maxHp).toFixed(2), sc: m.score(), k: m.kills, lv: m.level, dead: !!(P.dead || m.roomFallen) });
+    // (a raid: the blows on the boss since the last time, as a share of this phone's boss)
+    if (m.roomDmg > 0) {
+      this.send({ t: 'bd', d: Math.min(2500, Math.round(m.roomDmg)) });
+      m.roomDmg = 0;
+    }
+    this.updateHud();
+  }
+
+  // my battle is over (the clock, a win, or a fall in a race): the score goes in, the others play on
+  localEnd(r) {
+    if (this.ended) return;
+    this.ended = true;
+    const m = this.app.mission;
+    this.send({ t: 'end', sc: r.score || (m ? m.score() : 0), k: r.kills, lv: r.level, b: r.bossKills || 0, dead: !r.won });
+    clearInterval(this.stTimer);
+    this.app.paused = true;
+    this.app.resultsShown = true;
+    let el = $('roomWait');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'roomWait';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = `<b>${r.won ? 'TIME!' : 'YOUR LIGHT FADES'}</b><p>Your score: <em>${r.score || 0}</em>. Waiting for the others…</p><div class="rw-watch" id="rwWatch"></div>`;
+    el.classList.add('on');
+    this.myScore = r.score || 0;
+    this.waitT = setInterval(() => {
+      this.updateHud();
+      this.watchList();
+    }, 500);
+    this.watchList();
+  }
+
+  // ---------------------------------------------------------------- watching friends who still play
+  // Each phone has only the others' place, health and score (their swarms are their own), so watching
+  // is the camera following a friend's ghost round the arena, with their health, level and score.
+  stillPlaying() {
+    const now = performance.now();
+    return (this.room ? this.room.players : []).filter((p) => p.id !== this.myId && !p.left).map((p) => ({ p, s: this.peers.get(p.id) })).filter(({ s }) => s && !s.dead && now - s.got < 3000);
+  }
+
+  watchList() {
+    const box = $('rwWatch');
+    if (!box) return;
+    const live = this.stillPlaying();
+    const key = live.map(({ p }) => p.id).join(',') + '|' + (this.watch || '');
+    if (box._k !== key) {
+      box._k = key;
+      const i = live.findIndex(({ p }) => p.id === this.watch), W = live[i];
+      // watching: one bar, ‹ the one watched (and which of how many) ›, and a way out; a swipe
+      // across the screen goes to the next one too
+      box.innerHTML = !live.length ? '<small>Everyone else has finished too</small>'
+        : W ? `<div class="rw-nav">${live.length > 1 ? '<button data-nav="-1" aria-label="Previous">‹</button>' : ''}<span><i style="background:${ROOM_COLS[W.p.col || 0]}"></i>${esc(W.p.name)}${live.length > 1 ? ` <small>${i + 1}/${live.length}</small>` : ''}</span>${live.length > 1 ? '<button data-nav="1" aria-label="Next">›</button>' : ''}<button class="rw-x" data-w="" aria-label="Stop watching">✕</button></div>${live.length > 1 ? '<small class="rw-hint">Swipe to watch the next one</small>' : ''}`
+          : live.map(({ p }) => `<button data-w="${p.id}"><i style="background:${ROOM_COLS[p.col || 0]}"></i>👁 Watch ${esc(p.name)}</button>`).join('');
+      box.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => this.spectate(b.dataset.w)));
+      box.querySelectorAll('[data-nav]').forEach((b) => (b.onclick = () => this.watchStep(+b.dataset.nav)));
+    }
+    // the one being watched: their health, level and score, live
+    const w = this.watch && this.peers.get(this.watch);
+    let info = $('rwInfo');
+    if (w && !info) {
+      info = document.createElement('div');
+      info.id = 'rwInfo';
+      box.after(info);
+    }
+    if (info) info.innerHTML = w ? `<span>♥ <i><b style="width:${Math.round((w.hp || 0) * 100)}%"></b></i></span><span>Lv ${w.lv || 1}</span><span>${w.k || 0} foes</span><span><b>${w.sc || 0}</b></span>` : '';
+    if (this.watch && !live.some(({ p }) => p.id === this.watch)) this.spectate('');
+  }
+
+  // the next (or previous) one still playing
+  watchStep(d) {
+    const live = this.stillPlaying();
+    if (!live.length) return;
+    const i = live.findIndex(({ p }) => p.id === this.watch);
+    this.spectate(live[(i + d + live.length) % live.length].p.id);
+    this.watchList();
+  }
+
+  // the camera follows a ghost (my own battle is paused under it); none: back to my own place
+  spectate(id) {
+    this.watch = id || '';
+    const m = this.app.mission;
+    if (!m) return;
+    $('roomWait')?.classList.toggle('watching', !!this.watch);
+    // a swipe across the screen: the next one (or the one before)
+    if (this.watch && !this.swipeOn) {
+      this.swipeOn = true;
+      let x0 = null;
+      this.swipeDown = (e) => (x0 = e.clientX);
+      this.swipeUp = (e) => {
+        if (x0 === null || !this.watch) return;
+        const dx = e.clientX - x0;
+        x0 = null;
+        if (Math.abs(dx) > 50) this.watchStep(dx < 0 ? 1 : -1);
+      };
+      window.addEventListener('pointerdown', this.swipeDown);
+      window.addEventListener('pointerup', this.swipeUp);
+    } else if (!this.watch && this.swipeOn) {
+      this.swipeOn = false;
+      window.removeEventListener('pointerdown', this.swipeDown);
+      window.removeEventListener('pointerup', this.swipeUp);
+    }
+    if (!this.watch || this.watchLoop) return;
+    let last = performance.now();
+    const cam = m.camera, look = new THREE.Vector3(m.player.x, 0, m.player.z);
+    const step = (t) => {
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      if (!this.watch || this.app.mission !== m || !this.racing) {
+        this.watchLoop = 0;
+        return;
+      }
+      this.ghosts(m, dt);
+      const g = m.roomGhosts && m.roomGhosts.get(this.watch);
+      if (g) {
+        const k = 1 - Math.exp(-dt * 4);
+        look.x += (g.x - look.x) * k;
+        look.z += (g.z - look.z) * k;
+        cam.position.set(look.x, 15, look.z + 11);
+        cam.lookAt(look.x, 0, look.z);
+      }
+      this.watchLoop = requestAnimationFrame(step);
+    };
+    this.watchLoop = requestAnimationFrame(step);
+  }
+
+  // ---------------------------------------------------------------- the battle's room HUD
+  hud() {
+    this.clearHud();
+    const box = document.createElement('div');
+    box.id = 'roomHud';
+    // (first in the UI layer, so the pause menu and every panel draw over it)
+    box.innerHTML = `<div class="rh-rank" id="rhRank"></div><div class="rh-fallen" id="rhFallen"></div>
+      <button class="rh-emo" id="rhEmo" title="Send an emote">☺</button><div class="rh-emos hidden" id="rhEmos">${EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')}</div>`;
+    ($('ui') || document.body).prepend(box);
+    $('rhEmo').onclick = () => $('rhEmos').classList.toggle('hidden');
+    box.querySelectorAll('#rhEmos button').forEach((b) => (b.onclick = () => {
+      this.send({ t: 'emote', e: +b.dataset.e });
+      this.emoteShow(this.myId, +b.dataset.e);
+      $('rhEmos').classList.add('hidden');
+    }));
+    this.tags = new Map();
+    this.updateHud();
+  }
+
+  clearHud() {
+    this.watch = '';
+    if (this.swipeOn) {
+      this.swipeOn = false;
+      window.removeEventListener('pointerdown', this.swipeDown);
+      window.removeEventListener('pointerup', this.swipeUp);
+    }
+    for (const id of ['roomHud', 'roomTags', 'roomWait']) $(id)?.remove();
+    clearInterval(this.waitT);
+    this.tags = new Map();
+  }
+
+  updateHud() {
+    const R = this.room, el = $('rhRank');
+    if (!R || !el) return;
+    const m = this.app.mission;
+    const rows = R.players.map((p) => {
+      if (p.id === this.myId) return { id: p.id, name: p.name, col: p.col, sc: m && m.room ? m.score() : 0, dead: !!(m && (m.player.dead || m.roomFallen)) };
+      const s = this.peers.get(p.id);
+      return { id: p.id, name: p.name, col: p.col, sc: s ? s.sc : 0, dead: s ? s.dead : false, left: p.left };
+    }).sort((a, b) => b.sc - a.sc);
+    const raid = R.mode === 'raid';
+    el.innerHTML = (raid ? `<div class="rh-boss"><span>RAID BOSS</span><i><b style="width:${Math.round((this.bossF ?? 1) * 100)}%"></b></i></div>` : '') +
+      rows.map((r, i) => `<div class="${r.id === this.myId ? 'me' : ''} ${r.dead ? 'dead' : ''}"><em>${raid ? '' : i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><span>${esc(r.name)}${r.left ? ' · left' : ''}</span><b>${r.sc}</b></div>`).join('');
+  }
+
+  // a fallen teammate in a raid: a button to send them light (it takes half your ultimate's charge)
+  fallenShow(id, on) {
+    const box = $('rhFallen');
+    if (!box) return;
+    const old = box.querySelector(`[data-id="${id}"]`);
+    if (!on) return old && old.remove();
+    if (old) return;
+    const b = document.createElement('button');
+    b.dataset.id = id;
+    b.innerHTML = `⚑ ${esc(this.nameOf(id))} fell · <b>Send light ✦</b>`;
+    b.onclick = () => {
+      const m = this.app.mission;
+      if (!m || !m.room) return;
+      if ((m.ult || 0) < 0.5) return this.app.ui.toast('Charge your ultimate halfway to send light', 2.5);
+      m.ult -= 0.5;
+      this.send({ t: 'light', to: id });
+      b.remove();
+    };
+    box.appendChild(b);
+  }
+
+  emoteShow(id, e) {
+    const text = EMOTES[e] || '';
+    if (!text) return;
+    if (id === this.myId || !this.app.mission) {
+      this.app.ui.toast(`${esc(id === this.myId ? 'You' : this.nameOf(id))}: ${esc(text)}`, 2);
+      return;
+    }
+    const s = this.peers.get(id);
+    if (s) s.emote = { text, until: performance.now() + 2600 };
+  }
+
+  // ---------------------------------------------------------------- the ghosts (called by the battle each frame)
+  ghosts(m, dt) {
+    const R = this.room;
+    if (!R || !m.scene) return;
+    m.roomGhosts = m.roomGhosts || new Map();
+    let tagsEl = $('roomTags');
+    if (!tagsEl) {
+      tagsEl = document.createElement('div');
+      tagsEl.id = 'roomTags';
+      ($('ui') || document.body).prepend(tagsEl);
+    }
+    const now = performance.now(), v = this._v || (this._v = new THREE.Vector3());
+    const W = innerWidth, H = innerHeight;
+    // (every other player's hero is built when the battle starts, so none is made mid-race)
+    if (!m.roomGhostsMade) {
+      m.roomGhostsMade = true;
+      for (const P of R.players) if (P.id !== this.myId) this.makeGhost(m, P.id, P.hero, tagsEl);
+    }
+    for (const [id, s] of this.peers) {
+      let g = m.roomGhosts.get(id);
+      if (!g) g = this.makeGhost(m, id, s.hero || (R.players.find((q) => q.id === id) || {}).hero, tagsEl);
+      g.grp.visible = true;
+      // facing where they run, the run's pace from how far they moved
+      const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz);
+      if (d > 0.02) g.yaw = Math.atan2(dx, dz);
+      g.grp.rotation.y += (((g.yaw || 0) - g.grp.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
+      g.moving += ((d > 0.05 ? 1 : 0) - g.moving) * Math.min(1, dt * 6);
+      g.t += dt;
+      Models.animateHero(g.H, g.t, g.moving, dt, false, false, 0);
+      // eased toward the last place heard, so five updates a second look smooth
+      if (!g.placed) {
+        g.placed = true;
+        g.x = s.x;
+        g.z = s.z;
+      }
+      const k = 1 - Math.exp(-dt * 10);
+      g.x += (s.x - g.x) * k;
+      g.z += (s.z - g.z) * k;
+      g.grp.position.set(g.x, 0, g.z);
+      g.grp.visible = !s.dead;
+      v.set(g.x, 2.3, g.z).project(m.camera);
+      const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      g.tag.style.display = vis ? '' : 'none';
+      if (vis) {
+        const em = s.emote && s.emote.until > now ? `<i>${esc(s.emote.text)}</i>` : '';
+        const html = `${em}<b style="color:${this.colOf(id)}">${esc(this.nameOf(id))}</b>`;
+        if (g.tag._h !== html) g.tag.innerHTML = g.tag._h = html;
+        g.tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
+      }
+    }
+  }
+
+  // another player's hero, as it looks in their own game, lit with their room colour
+  makeGhost(m, id, hero, tagsEl) {
+    const col = new THREE.Color(this.colOf(id));
+    const H = (Models.HERO_MODELS[hero] || Models.makeLyra)();
+    H.group.traverse((o) => {
+      if (!o.isMesh || o.userData.outline || !o.material || !o.material.color) return;
+      o.material = o.material.clone();
+      if (o.material.emissive) {
+        o.material.emissive.copy(col);
+        o.material.emissiveIntensity = 0.28;
+      }
+    });
+    const grp = new THREE.Group();
+    grp.add(H.group);
+    grp.add(Models.lightPool(col.getHex(), 2.2));
+    grp.visible = false;
+    m.scene.add(grp);
+    const tag = document.createElement('div');
+    tag.className = 'roomtag';
+    tagsEl.appendChild(tag);
+    const g = { grp, H, tag, x: 0, z: 0, yaw: 0, moving: 0, t: 0, placed: false };
+    m.roomGhosts.set(id, g);
+    return g;
+  }
+
+  // ---------------------------------------------------------------- the podium
+  showPodium(res) {
+    // (the battle's ranking, tags and emotes step aside for the podium)
+    this.clearHud();
+    let el = $('roomPod');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'roomPod';
+      el.className = 'layer modal';
+      ($('ui') || document.body).appendChild(el);
+    }
+    const raid = res.mode === 'raid';
+    const medal = ['🥇', '🥈', '🥉'];
+    const rows = res.rows.map((r, i) => `<div class="pd-row ${r.id === this.myId ? 'me' : ''}"><em>${raid ? '' : medal[i] || i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><b>${esc(r.name)}</b><small>${esc((HEROES[r.hero] || {}).name || '')} · Lv ${r.lv || 1} · ${r.k || 0} foes${r.dead ? ' · fell' : ''}</small><span>${r.sc}</span></div>`).join('');
+    const mine = res.rows.find((r) => r.id === this.myId);
+    const title = raid ? (res.raid && res.raid.won ? 'THE RAID IS WON' : 'THE RAID HAS FALLEN') : mine && mine.place === 1 ? 'YOU WIN THE RACE' : 'THE RACE IS OVER';
+    el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${raid ? 'co-op raid' : '3-minute race'} · room ${showCode(this.code)}</p>
+      <div class="pd-rows">${rows}</div>
+      <div class="sheet-btns stack">${this.isHost() ? `<button class="btn primary big" id="pdAgain">${raid ? 'Raid again' : 'Race again'}</button>` : '<p class="muted small">The host can start a rematch.</p>'}<button class="btn ghost" id="pdLeave">Leave the room</button></div></div>`;
+    el.classList.remove('hidden');
+    if ($('pdAgain')) $('pdAgain').onclick = () => this.send({ t: 'again' });
+    $('pdLeave').onclick = () => {
+      el.classList.add('hidden');
+      this.leave();
+      this.racing = false;
+      if (this.app.mode === 'mission') this.app.goOverworld();
+    };
+  }
+
+  // the host called a rematch: off the battlefield, back to the lobby
+  backToLobby() {
+    $('roomPod')?.classList.add('hidden');
+    this.racing = false;
+    this.clearHud();
+    if (this.app.mode === 'mission') this.app.goOverworld();
+    this.view = 'room';
+    setTimeout(() => this.app.ui.show('roomP'), 300);
+  }
+
+  // this device's own record of its rooms (the last 20)
+  keepHistory(res) {
+    try {
+      const mine = res.rows.find((r) => r.id === this.myId);
+      const list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+      list.unshift({ at: Date.now(), mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
+      localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 20)));
+    } catch (e) { /* storage blocked */ }
+  }
+
+  // ---------------------------------------------------------------- the lobby panel
+  openLobby(code) {
+    this.ensurePanel();
+    this.msg = '';
+    if (code) {
+      this.view = 'room';
+      this.connect(code);
+    } else this.view = this.room ? 'room' : 'home';
+    this.renderLobby();
+    this.app.ui.show('roomP');
+    if (this.view === 'home') this.loadFriends();
+  }
+
+  ensurePanel() {
+    if ($('roomP')) return;
+    const el = document.createElement('div');
+    el.id = 'roomP';
+    el.className = 'layer modal hidden';
+    el.innerHTML = '<div class="panel roomp" id="roomBody"></div>';
+    ($('ui') || document.body).appendChild(el);
+  }
+
+  stagesOpen() {
+    const S = this.app.save;
+    // the stages this player has opened (a won stage, or the next one on its road)
+    return Object.keys(MISSIONS).filter((id) => {
+      const M = MISSIONS[id];
+      if (M.mode || M.hidden || M.inStar || M.special || M.trial) return false;
+      return !M.requires || (S.stars[M.requires] || 0) > 0;
+    });
+  }
+
+  renderLobby() {
+    const body = $('roomBody');
+    if (!body) return;
+    const R = this.room;
+    const head = (t) => `<div class="sheet-head"><div><h3>${t}</h3></div><button class="icon-btn x" id="rmClose">✕</button></div>`;
+    if (this.view === 'history') {
+      let list = [];
+      try {
+        list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+      } catch (e) { /* none */ }
+      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
+        '<div class="sheet-btns stack"><button class="btn ghost" id="rmBack">‹ Back</button></div>';
+    } else if (!R) {
+      const stages = this.stagesOpen();
+      const sel = this.pickStage && stages.includes(this.pickStage) ? this.pickStage : stages[0];
+      this.pickStage = sel;
+      this.pickMode = this.pickMode || 'race';
+      this.pickPower = this.pickPower || 'fair';
+      // (two small toggles side by side, and one line saying what the pair means)
+      const seg = (k, opts) => `<div class="rm-seg" data-k="${k}">${opts.map(([v, label]) => `<button class="${this[k] === v ? 'sel' : ''}" data-v="${v}">${label}</button>`).join('')}</div>`;
+      const sum = (this.pickMode === 'raid' ? 'One shared boss, lift each other up' : '3 minutes, highest score wins') + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count');
+      body.innerHTML = head('⚔ Play with friends') + `
+        ${this.msg ? `<p class="small bad">${esc(this.msg)}</p>` : ''}
+        <div class="label">Join a room</div>
+        <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
+        <div class="label">Or make one</div>
+        <div class="rm-segs">${seg('pickMode', [['race', '⚔ Race'], ['raid', '✦ Raid']])}${seg('pickPower', [['fair', '◇ Fair'], ['open', '⬆ Open']])}</div>
+        <p class="rm-sum">${sum}</p>
+        <label class="rm-stage"><small>Stage</small><select id="rmStage">${stages.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc((WORLDS.find((w) => w.id === MISSIONS[id].world) || { name: '' }).name)} · ${esc(MISSIONS[id].name)}</option>`).join('')}</select></label>
+        <div class="sheet-btns stack"><button class="btn primary big" id="rmMake">Make a room</button></div>
+        <div class="label">Friends</div><div class="rm-friends" id="rmFriends">${this.friendsHTML()}</div>
+        <div class="sheet-btns stack"><button class="btn ghost" id="rmHist">Your rooms</button></div>`;
+    } else {
+      const me = R.players.find((p) => p.id === this.myId);
+      const host = this.isHost();
+      const raid = R.mode === 'raid';
+      body.innerHTML = head(raid ? '✦ Co-op raid' : '⚔ Race') + `
+        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${raid ? 'one shared boss' : '3 minutes, highest score wins'}</p>
+        <div class="rm-code"><small>Room code</small><b>${showCode(this.code)}</b>
+          <div class="rm-code-btns"><button id="rmCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy code</button><button id="rmShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share link</button></div></div>
+        <div class="rm-players">${R.players.map((p) => `<div class="${p.id === this.myId ? 'me' : ''}"><i style="background:${ROOM_COLS[p.col || 0]}"></i><b>${esc(p.name)}${p.id === R.host ? ' ★' : ''}</b><small>${esc((HEROES[p.hero] || {}).name || '')}</small><em>${p.ready || p.id === R.host ? '✓ ready' : '…'}</em></div>`).join('')}</div>
+        ${R.phase !== 'lobby' ? '<p class="small">This room is playing. You will join the next round.</p>' : ''}
+        <div class="label">Invite friends</div><div class="rm-friends" id="rmFriends">${this.friendsHTML(true)}</div>
+        <div class="sheet-btns stack">${host ? `<button class="btn primary big" id="rmStart" ${R.phase !== 'lobby' ? 'disabled' : ''}>Start${R.players.length < 2 ? ' (alone)' : ''}</button>` : `<button class="btn primary big" id="rmReady">${me && me.ready ? 'Not ready' : 'Ready'}</button>`}<button class="btn ghost" id="rmLeave">Leave the room</button></div>`;
+    }
+    this.wireLobby();
+  }
+
+  wireLobby() {
+    const ui = this.app.ui;
+    if ($('rmClose')) $('rmClose').onclick = () => ui.hide('roomP');
+    if ($('rmBack')) $('rmBack').onclick = () => {
+      this.view = 'home';
+      this.renderLobby();
+    };
+    if ($('rmHist')) $('rmHist').onclick = () => {
+      this.view = 'history';
+      this.renderLobby();
+    };
+    document.querySelectorAll('#roomBody .rm-seg button').forEach((b) => (b.onclick = () => {
+      this[b.parentElement.dataset.k] = b.dataset.v;
+      this.renderLobby();
+    }));
+    if ($('rmStage')) $('rmStage').onchange = (e) => (this.pickStage = e.target.value);
+    if ($('rmCode')) $('rmCode').onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') $('rmJoin').click();
+    };
+    if ($('rmJoin')) $('rmJoin').onclick = () => {
+      const c = cleanCode($('rmCode').value);
+      if (c.length !== 6) return ui.toast('A room code has 6 letters and digits', 2.5);
+      this.view = 'room';
+      this.connect(c);
+    };
+    if ($('rmMake')) $('rmMake').onclick = () => {
+      this.view = 'room';
+      this.create(this.pickMode, this.pickStage, this.pickPower);
+    };
+    if ($('rmShare')) $('rmShare').onclick = () => this.share();
+    if ($('rmCopy')) $('rmCopy').onclick = () => {
+      const done = () => {
+        $('rmCopy').lastChild.textContent = 'Copied ✓';
+        setTimeout(() => $('rmCopy') && ($('rmCopy').lastChild.textContent = 'Copy code'), 1600);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(showCode(this.code)).then(done, () => {});
+    };
+    if ($('rmStart')) $('rmStart').onclick = () => this.send({ t: 'start' });
+    if ($('rmReady')) $('rmReady').onclick = () => {
+      const me = this.room && this.room.players.find((p) => p.id === this.myId);
+      this.send({ t: 'ready', on: !(me && me.ready) });
+    };
+    if ($('rmLeave')) $('rmLeave').onclick = () => {
+      this.view = 'home';
+      this.leave();
+      this.loadFriends();
+    };
+    document.querySelectorAll('#rmFriends [data-join]').forEach((b) => (b.onclick = () => {
+      this.view = 'room';
+      this.connect(b.dataset.join);
+    }));
+    document.querySelectorAll('#rmFriends [data-inv]').forEach((b) => (b.onclick = () => this.invite(b.dataset.inv, b)));
+  }
+
+  share() {
+    const url = `${location.origin}${location.pathname}?room=${this.code}`;
+    const text = `Play Domeworlds with me: room ${showCode(this.code)}`;
+    if (navigator.share) navigator.share({ title: 'Domeworlds room', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => this.app.ui.toast('Link copied: send it to your friends', 2.5), () => {});
+  }
+
+  // ---------------------------------------------------------------- friends (the players you follow)
+  async loadFriends() {
+    if (this.app.cloud && this.app.cloud.state === 'signed') {
+      try {
+        const r = await fetch(STATS + '/friends', { credentials: 'include' });
+        const j = await r.json();
+        this.friends = (j.list || []).filter((f) => f.p);
+      } catch (e) {
+        this.friends = [];
+      }
+      if (this.friends.length) {
+        try {
+          this.presence = await this.http('/presence?ps=' + this.friends.map((f) => f.p).slice(0, 100).join(','));
+        } catch (e) {
+          this.presence = {};
+        }
+      }
+    } else this.friends = null;
+    this.renderLobby();
+  }
+
+  friendsHTML(invite) {
+    if (this.friends === null || this.friends === undefined) return '<p class="muted small">Sign in (Settings → Account) and follow players on thelightworkers.co.uk to see your friends here. Anyone can still join with the room code.</p>';
+    if (!this.friends.length) return '<p class="muted small">You follow nobody yet: follow players from their profiles on thelightworkers.co.uk.</p>';
+    return this.friends.slice(0, 30).map((f) => {
+      const pr = (this.presence || {})[f.p];
+      const act = pr && (!this.room || pr.code !== this.code) ? `<button class="btn ghost small" data-join="${esc(pr.code)}">${pr.phase === 'lobby' ? 'In a room · Join' : pr.mode === 'raid' ? 'In a raid' : 'In a race'}</button>`
+        : invite && this.room && this.handle() ? `<button class="btn ghost small" data-inv="${esc(f.p)}">Invite</button>` : '';
+      return `<div><b>${esc(f.name)}</b><small>${f.playing ? 'playing now' : f.week ? f.week + ' points this week' : ''}</small>${act}</div>`;
+    }).join('');
+  }
+
+  async invite(p, btn) {
+    try {
+      await this.http('/invite', { from: { p: this.handle(), name: this.myName() }, to: p, code: this.code });
+      if (btn) {
+        btn.textContent = 'Invited ✓';
+        btn.disabled = true;
+      }
+    } catch (e) {
+      this.app.ui.toast('The invite could not be sent', 2.5);
+    }
+  }
+
+  // invites from friends: a note on the map with Join
+  async pollInvites() {
+    const p = this.handle();
+    if (!p || this.app.mode !== 'overworld' || this.room) return;
+    let list = [];
+    try {
+      list = (await this.http('/invites?p=' + encodeURIComponent(p))).list || [];
+    } catch (e) {
+      return;
+    }
+    for (const iv of list) {
+      const key = iv.code + ':' + iv.at;
+      if (this.invSeen.has(key)) continue;
+      this.invSeen.add(key);
+      this.inviteNote(iv);
+      break;
+    }
+  }
+
+  inviteNote(iv) {
+    let el = $('roomInv');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'roomInv';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = `<b>${esc(iv.from && iv.from.name)}</b> invites you to ${iv.mode === 'raid' ? 'a co-op raid' : 'race'}: ${esc((MISSIONS[iv.stage] || {}).name || '')}<div><button class="btn primary small" id="rinJoin">Join</button><button class="btn ghost small" id="rinNo">Not now</button></div>`;
+    el.classList.add('on');
+    $('rinJoin').onclick = () => {
+      el.classList.remove('on');
+      this.openLobby(iv.code);
+    };
+    $('rinNo').onclick = () => el.classList.remove('on');
+    setTimeout(() => el.classList.remove('on'), 20000);
+  }
+}

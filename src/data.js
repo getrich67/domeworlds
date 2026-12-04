@@ -2672,6 +2672,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 23, day: '2026-12-04', items: [
+    { icon: '⚔', text: '<b>Play with friends, live.</b> Make a room and share its code: up to six friends race the same stage for three minutes, each with their own swarm, and see each other as glowing ghosts with a live ranking. Or team up in a <b>co-op raid</b> against one boss whose health you all share, and lift a fallen friend with your light. The host chooses Fair (everyone equal) or Open (your upgrades count). Find it under Challenges, or on your ship’s Star chart.' },
+  ] },
   { n: 22, day: '2026-12-04', items: [
     { icon: '✦', text: '<b>Make your light-ship your own.</b> In the Hangar on its bridge, choose its paint, its wings and the trail it leaves: six paints, five wings, six trails. Some are bought with rubies; others are earned on the road, from your stars, the shadow roads inside the stars, the bosses you break and the endings you see.' },
     { icon: '✈', text: '<b>The Asteroid Run.</b> From the Star chart on your bridge, fly your ship through an asteroid field: steer through twenty-four rings of light for crystals and bursts of speed, and miss the rocks, or your shields go. Finish for a time to beat, and rubies the first time through.' },

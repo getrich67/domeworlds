@@ -22,6 +22,7 @@ import { PORTAL } from './portal.js';
 import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
 import * as Store from './store.js';
 import { playEnding } from './ending.js';
+import { Rooms } from './rooms.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -168,6 +169,7 @@ class App {
     // account saves through the WordPress site, when the game is embedded there (off otherwise)
     // passkey accounts on the game's own site (the WordPress path only when the page asks for it)
     this.cloud = !params.has('wp') && accountsAvailable() ? new Account(this) : new Cloud(this);
+    this.rooms = new Rooms(this); // (live rooms with friends: rooms.js)
     // keeping the save safe: storage that lasts, installing, a reminder to back up
     this.keep = new Keep(this);
     if (this.save.showFps) this.ui.fpsMeter();
@@ -901,6 +903,8 @@ class App {
   missionEnd(r) {
     // (a panic stage fled: its own ending, no revive)
     if (r.fled) return this.fleeMission(r);
+    // (a live room: the score goes to the room, and the room's podium follows)
+    if (this.mission && this.mission.room) return this.rooms.localEnd(r);
     this.resultsShown = true;
     this.paused = true;
     const m = this.mission;

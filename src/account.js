@@ -173,6 +173,7 @@ export class Account {
       const r = await this.api({ op: 'rename', token: this.token, name });
       if (r && r.name) {
         this.name = r.name;
+      if (r.p) this.handle = r.p;
         this.remember();
         this.refresh();
       }
@@ -208,6 +209,7 @@ export class Account {
         }
         this.settle(this.token);
         this.name = r.name;
+      if (r.p) this.handle = r.p;
         this.mail = !!r.mail;
         this.remember();
         await this.mergeIn(r.save, false);
@@ -225,6 +227,7 @@ export class Account {
     if (r.error) return this.lost();
     this.settle('');
     this.name = r.name;
+      if (r.p) this.handle = r.p;
     this.mail = !!r.mail;
     this.remember();
     await this.mergeIn(r.save, false);
@@ -308,6 +311,7 @@ export class Account {
         if (r.error) throw new Error(r.error);
         this.settle(r.token);
         this.name = r.name;
+      if (r.p) this.handle = r.p;
         this.here = cred.authenticatorAttachment !== 'cross-platform';
         this.remember();
         this.app.save.nick = this.app.save.nick || r.name;
@@ -343,6 +347,7 @@ export class Account {
         if (r.error) throw new Error(r.error);
         this.settle(r.token);
         this.name = r.name;
+      if (r.p) this.handle = r.p;
         this.mail = !!r.mail;
         // signed in with a passkey held here (not a phone scanned from a computer)
         this.here = cred.authenticatorAttachment === 'platform';
@@ -437,6 +442,7 @@ export class Account {
       } else {
         this.settle(r.token);
         this.name = r.name;
+      if (r.p) this.handle = r.p;
         this.mail = true;
         this.here = false; // (signed in without a passkey: this device may add one)
         this.mailTo = '';
@@ -528,6 +534,7 @@ export class Account {
         return false;
       }
       this.name = r.name;
+      if (r.p) this.handle = r.p;
       this.mail = !!r.mail;
       this.loadedAt = Date.now();
       this.takeName(); // (renamed on the website since: the new name shows here at the next sync)

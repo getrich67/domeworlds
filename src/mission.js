@@ -142,7 +142,11 @@ export class Mission {
     // touched the screen saw the move hint for three seconds and died 36 s in, and one who moved waited
     // 29 s for a first level-up. So until the first move a hint stays up and hits land softer; and the
     // first level comes sooner (a lower first need, light gathered from twice as far until level 4).
-    this.newcomer = (app.save.runs || 0) < 3 && !this.def.mode && !opts.trialHero;
+    this.newcomer = (app.save.runs || 0) < 3 && !this.def.mode && !opts.trialHero && !opts.room;
+    // a live room (rooms.js): a race against the clock, or a raid with the room's shared boss
+    this.room = opts.room || null;
+    this.roomDmg = 0;
+    this.roomPlayers = (opts.room && opts.room.players) || 1;
     this.movedOnce = false;
     this.stillT = 0;
     // a legendary hero's own gift (Sera's Undertow, Kael's Sunforged)
@@ -213,7 +217,9 @@ export class Mission {
     this.spireC = SPIRE_C.clone();
     // everything the save carries into battle (the Ark, the costume, the shards, the sanctums, the
     // Stars' gifts, the gifts of the stages won, the hero's mastery): power.js, shared with the card
-    const P = lastingPower(app.save, heroId);
+    // (a room on Fair: the hero's base strength only, no Ark, gifts, costume powers or mastery)
+    const S0 = app.save, fair = opts.room && opts.room.fair;
+    const P = lastingPower(fair ? { ...S0, ark: {}, stars: {}, align: {}, mastery: {}, solved: [], costume: {}, costumes: [] } : S0, heroId);
     this.base = P.base;
     this.mastery = P.mastery;
     // Aurel's All Light (the mythic hero): +15% power and health in every battle
@@ -1028,6 +1034,7 @@ export class Mission {
       if (this.introT >= 8.5) this.endSurge();
     } else if (this.phase === 'play') {
       this.t += dt;
+      if (this.room) this.roomTick(dt);
       this.director(dt);
       this.checkObjective();
       if (this.vault) this.vault.update(dt);
@@ -1463,6 +1470,48 @@ export class Mission {
     if (this.special && this.special.onGather) this.special.onGather();
     if (this.twist && this.twist.onGather) this.twist.onGather();
     return true;
+  }
+
+  // ---------------------------------------------------------------- a live room (rooms.js)
+  // every frame of a room's battle: the race's clock, the others' ghosts
+  roomTick(dt) {
+    const R = this.room;
+    if (R.mode === 'race' && this.phase === 'play' && this.t >= R.dur) this.win();
+    if (this.app.rooms) this.app.rooms.ghosts(this, dt);
+  }
+  // the room's shared boss: its health as the room counts it (everyone's blows)
+  roomBoss(f) {
+    const B = this.boss;
+    if (!B || B.dead || B.mini) return;
+    B.hp = Math.min(B.hp, B.max * Math.max(0, f));
+    if (f <= 0) this.roomRaidWin();
+  }
+  roomRaidWin() {
+    const B = this.boss;
+    if (B && !B.dead && !B.mini) {
+      B.guard = 0;
+      this.hitBoss(B.hp + 1);
+    } else if (this.phase === 'play') this.win();
+  }
+  // a fall in a raid: not the end, while a teammate may send light
+  roomFall(reason) {
+    if (this.roomFallen) return;
+    this.roomFallen = true;
+    this.player.dead = true;
+    this.hero.group.visible = false;
+    this.app.sfx.play('lose');
+    this.app.ui.banner('YOUR LIGHT FADES', 'A teammate can send you light · ' + reason, 3.6, true);
+    if (this.app.rooms) this.app.rooms.send({ t: 'fell' });
+  }
+  roomRevive(by) {
+    if (!this.roomFallen) return;
+    this.roomFallen = false;
+    this.player.dead = false;
+    this.hero.group.visible = true;
+    this.hp = this.stats.maxHp * 0.5;
+    this.player.invuln = 2.5;
+    this.app.sfx.announce('revive', 9);
+    this.app.ui.banner('RISE AGAIN', (by || 'A teammate') + ' sent you light', 2.4, true);
   }
 
   // the first level's need: lower in a newcomer's first battles, so the first level-up comes early
@@ -5042,6 +5091,8 @@ export class Mission {
     // once its armour is broken the exposed core takes extra damage
     const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
     B.hp -= d;
+    // (a raid: the blow counts toward the room's shared boss, as a share of this phone's own)
+    if (this.room && this.room.mode === 'raid' && !B.mini) this.roomDmg += (d / B.max) * (this.room.bossMax || 6000) / Math.max(1, this.roomPlayers || 1);
     this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + d;
     B.flash = 0.06;
     if (crit) this.crits++;
@@ -5601,6 +5652,7 @@ export class Mission {
     const o = this.def.obj;
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
+    if (this.room && this.room.mode === 'race') return this.roomFallen || this.player.dead ? 'YOUR SCORE IS IN' : 'RACE  ' + fmtTime(Math.max(0, this.room.dur - this.t)) + '   ·   ' + this.score();
     if (B && !B.dead) return B.mini ? 'MINI-BOSS · ' + B.name : 'DEFEAT ' + (/^THE /.test(B.name) ? '' : 'THE ') + B.name;
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE ${this.twists.who.many.toUpperCase()}  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');
@@ -5735,6 +5787,7 @@ export class Mission {
 
   lose(reason) {
     if (this.phase !== 'play') return;
+    if (this.room && this.room.mode === 'raid' && !this.room.offline && reason !== 'Every light in the raid went out') return this.roomFall(reason);
     this.phase = 'lost';
     this.reason = reason;
     this.endT = 0;
@@ -6595,6 +6648,7 @@ export class Mission {
   }
 
   dispose() {
+    if (this.roomGhosts) for (const g of this.roomGhosts.values()) g.tag.remove();
     if (this.stillHint) this.app.ui.moveHint(false);
     if (this.vault) this.vault.dispose();
     if (this.twist && this.twist.dispose) this.twist.dispose();

@@ -2041,6 +2041,7 @@ export class UI {
         this.openBoard();
       };
       $('owArk').onclick = () => this.openArk();
+      if ($('owRooms')) $('owRooms').onclick = () => app.rooms && app.rooms.openLobby();
       $('owGoals').onclick = () => this.openGoals();
     }
     $('owClose').onclick = () => {
@@ -2171,7 +2172,9 @@ export class UI {
         <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
         <span class="mstars">${tag}</span></button>`;
     }).join('');
-    return `<div class="label">Challenges</div><div class="missions modes">${rows}</div>${card}`;
+    // (live rooms with friends: a race or a co-op raid, rooms.js)
+    const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
+    return `<div class="label">Challenges</div><div class="missions modes">${room}${rows}</div>${card}`;
   }
 
   // Endless: the curses to choose (each makes it harder and pays more)
