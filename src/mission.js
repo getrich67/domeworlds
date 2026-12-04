@@ -3883,7 +3883,11 @@ export class Mission {
     return { left: T.left + sway, centre: T.centre - sway, right: T.right, sway };
   }
 
+  // (its still pieces merged: far fewer draw calls; bossfx.js bakeBoss)
   buildBossModel(kind) {
+    return BFX.bakeBoss(this.buildBossModel0(kind));
+  }
+  buildBossModel0(kind) {
     return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 

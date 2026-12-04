@@ -113,16 +113,226 @@ export function applyHeat(B, clock) {
   }
 }
 
+// ------------------------------------------------------------------ lighter boss models
+// A boss is built from many separate pieces (14 to 110), each its own draw call, twice with shadows.
+// The pieces that never move on their own are merged, per parent, when they look the same (a
+// material that ever changes keeps its own pieces, so flashes, heat and every glow still show). What moves is found by
+// watching, since a model animates its pieces from inside its own update: a few updates are run
+// first, and whatever they move, turn, size or hide is left alone. After that, should the update
+// ever change a merged piece (a rare attack, a late phase), that piece's merge is undone at once and
+// its pieces are drawn on their own again. A piece a phase breaks away is taken out the same way.
+const _plain = THREE.Object3D.prototype.onBeforeRender;
+const T11 = (o) => [o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w, o.scale.x, o.scale.y, o.scale.z, o.visible ? 1 : 0];
+const same = (o, s) => {
+  const p = o.position, q = o.quaternion, c = o.scale, E = 1e-6;
+  return Math.abs(p.x - s[0]) < E && Math.abs(p.y - s[1]) < E && Math.abs(p.z - s[2]) < E && Math.abs(q.x - s[3]) < E && Math.abs(q.y - s[4]) < E &&
+    Math.abs(q.z - s[5]) < E && Math.abs(q.w - s[6]) < E && Math.abs(c.x - s[7]) < E && Math.abs(c.y - s[8]) < E && Math.abs(c.z - s[9]) < E && (o.visible ? 1 : 0) === s[10];
+};
+// a material's changing values (what a flash, a heat or a phase would touch)
+const M8 = (mt) => [mt.color ? mt.color.r : 0, mt.color ? mt.color.g : 0, mt.color ? mt.color.b : 0, mt.emissive ? mt.emissive.r : 0, mt.emissive ? mt.emissive.g : 0, mt.emissive ? mt.emissive.b : 0, mt.emissiveIntensity ?? 0, mt.opacity ?? 1, mt.visible ? 1 : 0];
+const sameM = (mt, s) => { const v = M8(mt); for (let i = 0; i < 9; i++) if (Math.abs(v[i] - s[i]) > 1e-6) return false; return true; };
+const fnId = new WeakMap();
+let fnN = 0;
+const idOf = (f) => (f ? fnId.get(f) || (fnId.set(f, ++fnN), fnN) : 0);
+// what a material looks like, for one that never changes: pieces that look the same are drawn as one
+const lookOf = (mt) => [mt.type, M8(mt).map((x) => x.toFixed(4)).join(','), mt.roughness, mt.metalness, mt.vertexColors, mt.flatShading, mt.transparent, mt.side, mt.blending, mt.depthWrite, mt.depthTest,
+  mt.fog, mt.toneMapped, mt.wireframe, mt.alphaTest, mt.map ? mt.map.uuid : '', mt.emissiveMap ? mt.emissiveMap.uuid : '', idOf(mt.onBeforeCompile), mt.customProgramCacheKey ? mt.customProgramCacheKey() : ''].join('|');
+function mergeParts(list, mats) {
+  const m = list[0].material;
+  let names = Object.keys(list[0].geometry.attributes);
+  for (const o of list) names = names.filter((n) => o.geometry.attributes[n] && o.geometry.attributes[n].itemSize === list[0].geometry.attributes[n].itemSize);
+  if (!m.map) names = names.filter((n) => n !== 'uv');
+  if (!names.includes('position') || !names.includes('normal') || (m.vertexColors && !names.includes('color'))) return null;
+  const indexed = list.every((o) => o.geometry.index);
+  const geos = list.map((o, i) => {
+    const g = o.geometry.clone().applyMatrix4(mats[i]);
+    return indexed ? g : g.index ? g.toNonIndexed() : g;
+  });
+  // (where each piece's corners lie in the merged one: a piece that breaks away is folded out of it)
+  const ranges = [];
+  let v0 = 0;
+  for (const g of geos) {
+    ranges.push([v0, g.attributes.position.count]);
+    v0 += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  for (const n of names) {
+    const size = geos[0].attributes[n].itemSize, arr = new Float32Array(geos.reduce((s, g) => s + g.attributes[n].count * size, 0));
+    let at = 0;
+    for (const g of geos) {
+      const a = g.attributes[n];
+      for (let i = 0; i < a.count; i++) for (let j = 0; j < size; j++) arr[at++] = a.getComponent(i, j);
+    }
+    out.setAttribute(n, new THREE.BufferAttribute(arr, size, geos[0].attributes[n].normalized));
+  }
+  if (indexed) {
+    const total = geos.reduce((s, g) => s + g.index.count, 0), verts = geos.reduce((s, g) => s + g.attributes.position.count, 0);
+    const idx = verts > 65535 ? new Uint32Array(total) : new Uint16Array(total);
+    let at = 0, base = 0;
+    for (const g of geos) {
+      for (let i = 0; i < g.index.count; i++) idx[at++] = g.index.getX(i) + base;
+      base += g.attributes.position.count;
+    }
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+  }
+  for (const g of geos) g.dispose();
+  out.computeBoundingSphere();
+  out.computeBoundingBox();
+  const mesh = new THREE.Mesh(out, m);
+  const o0 = list[0];
+  mesh.renderOrder = o0.renderOrder;
+  mesh.castShadow = o0.castShadow;
+  mesh.receiveShadow = o0.receiveShadow;
+  mesh.frustumCulled = o0.frustumCulled;
+  mesh.userData.bossMerged = true;
+  mesh.userData.ranges = ranges;
+  if (o0.userData.outline) mesh.userData.outline = o0.userData.outline;
+  return mesh;
+}
+// (a piece merged away stays where it is, on a layer no camera draws: its children, a phase that
+// breaks it off, and an undone merge all find it in its place)
+const HIDE = 31;
+// a merge undone: its pieces drawn on their own again
+function unmerge(k, why = 'watch') {
+  if (k.off) return;
+  k.off = true;
+  k.why = why;
+  k.root.remove(k.mesh);
+  for (const p of k.parts) {
+    p.o.layers.mask = p.layers;
+    p.o.castShadow = p.o.castShadow || k.mesh.castShadow;
+    delete p.o.userData.bossBucket;
+  }
+  k.mesh.geometry.dispose();
+}
+// one piece taken out of its merge (it breaks away): its corners folded into a point, so the rest
+// stays drawn as one; the piece itself back on its own layer, to be cloned and hidden as before
+function foldOut(o) {
+  const k = o.userData.bossBucket;
+  if (!k || k.off) return;
+  const i = k.parts.findIndex((p) => p.o === o);
+  if (i < 0) return;
+  const [start, count] = k.mesh.userData.ranges[i], pos = k.mesh.geometry.attributes.position;
+  const x = pos.getX(start), y = pos.getY(start), z = pos.getZ(start);
+  for (let v = start; v < start + count; v++) pos.setXYZ(v, x, y, z);
+  pos.needsUpdate = true;
+  const p = k.parts[i];
+  o.layers.mask = p.layers;
+  delete o.userData.bossBucket;
+  k.parts.splice(i, 1);
+  k.mesh.userData.ranges.splice(i, 1);
+  // (it will be hidden: the watch no longer looks at it)
+  k.watch = k.watch.filter((w) => w.o !== o);
+}
+export function bakeBoss(m) {
+  if (!m || !m.group || m.bakeBuckets) return m;
+  const G = m.group, nodes = [];
+  G.traverse((o) => nodes.push(o));
+  const before = new Map(nodes.map((o) => [o, T11(o)]));
+  const moved = new Set();
+  const mats = new Map(), live = new Set();
+  for (const o of nodes) if (o.isMesh && o.material && !Array.isArray(o.material) && !mats.has(o.material)) mats.set(o.material, M8(o.material));
+  const setM = (mt, v) => {
+    if (mt.color) mt.color.setRGB(v[0], v[1], v[2]);
+    if (mt.emissive) mt.emissive.setRGB(v[3], v[4], v[5]);
+    if (mt.emissiveIntensity !== undefined) mt.emissiveIntensity = v[6];
+    mt.opacity = v[7];
+    mt.visible = !!v[8];
+  };
+  // the probe: the model's own update at a few moments, phases and flashes
+  if (typeof m.update === 'function') {
+    const B = { kind: '', t: 0, hp: 100, max: 100, phaseN: 1, flash: 0, act: null, beam: null, x: 0, y: 0, z: 0, yaw: 0, enter: 0, dead: false, active: true, guard: 0 };
+    try {
+      for (const [t, ph, fl] of [[0.3, 1, 0], [1.7, 1, 0.05], [3.1, 2, 0], [5.9, 3, 0.05], [8.4, 3, 0]]) {
+        // (not broken: the armour that flies off at the second phase stays merged until then, and the
+        // watch hands it back as it goes)
+        Object.assign(B, { t, phaseN: ph, flash: fl, hp: 100 - ph * 30 });
+        m.update(B, t);
+        for (const o of nodes) if (!moved.has(o) && !same(o, before.get(o))) moved.add(o);
+        for (const [mt, v] of mats) if (!live.has(mt) && !sameM(mt, v)) live.add(mt);
+      }
+    } catch (e) { /* an update that needs a real fight: the watch below still guards it */ }
+    for (const o of nodes) {
+      const s = before.get(o);
+      o.position.set(s[0], s[1], s[2]);
+      o.quaternion.set(s[3], s[4], s[5], s[6]);
+      o.scale.set(s[7], s[8], s[9]);
+      o.visible = !!s[10];
+    }
+    for (const [mt, v] of mats) setM(mt, v);
+  }
+  // each still piece goes to the nearest part above it that moves (or the model itself): everything
+  // between them is still, so it can be drawn there as one with the pieces that look like it
+  G.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4(), groups = new Map();
+  for (const o of nodes) {
+    if (!o.isMesh || o === G || o.isInstancedMesh || o.isSkinnedMesh || moved.has(o)) continue;
+    const mt = o.material, g = o.geometry;
+    if (!mt || Array.isArray(mt) || g.groups.length > 1 || g.drawRange.start || g.drawRange.count !== Infinity || Object.keys(g.morphAttributes).length || o.onBeforeRender !== _plain) continue;
+    const path = [o];
+    let r = o.parent, ok = o.visible;
+    while (r && r !== G && !moved.has(r)) {
+      if (!r.visible) ok = false;
+      path.push(r);
+      r = r.parent;
+    }
+    if (!ok || !r) continue;
+    const key = r.uuid + '|' + (live.has(mt) || mt.isShaderMaterial ? 'm:' + mt.uuid : lookOf(mt)) + '|' + o.renderOrder + '|' + o.layers.mask + '|' + o.castShadow + o.receiveShadow + o.frustumCulled + '|' + !!g.index + '|' + !!o.userData.outline;
+    if (!groups.has(key)) groups.set(key, { root: r, list: [], paths: [] });
+    const B = groups.get(key);
+    B.list.push(o);
+    B.paths.push(path);
+  }
+  const buckets = [];
+  for (const { root, list, paths } of groups.values()) {
+    if (list.length < 2) continue;
+    inv.copy(root.matrixWorld).invert();
+    const rel = list.map((o) => new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const mesh = mergeParts(list, rel);
+    if (!mesh) continue;
+    const watch = new Map();
+    for (const p of paths) for (const o of p) if (!watch.has(o)) watch.set(o, T11(o));
+    const k = { root, mesh, off: false, parts: list.map((o) => ({ o, layers: o.layers.mask, mt: o.material, ms: M8(o.material) })), watch: [...watch].map(([o, s]) => ({ o, s })) };
+    for (const o of list) {
+      o.layers.set(HIDE);
+      o.userData.bossBucket = k;
+    }
+    root.add(mesh);
+    buckets.push(k);
+  }
+  m.bakeBuckets = buckets;
+  // the watch: should the update ever change a merged piece, or anything between it and where it is
+  // drawn, that merge is undone at once
+  if (buckets.length && typeof m.update === 'function') {
+    const up = m.update;
+    m.update = function (B, clock) {
+      up.call(this, B, clock);
+      for (const k of buckets) {
+        if (k.off) continue;
+        let bad = '';
+        for (const w of k.watch) if (!same(w.o, w.s)) { bad = 'moved ' + (w.o.isMesh ? 'piece' : 'group') + (w.o.visible ? '' : ' hidden'); break; }
+        // (a piece drawn in the merge's own material shows any change to it already: only a piece
+        // merged by its look, whose own material then changes, needs drawing on its own again)
+        if (!bad) for (const p of k.parts) if (p.mt !== k.mesh.material && !sameM(p.mt, p.ms)) { bad = 'colour'; break; }
+        // (why and when, for a test to read)
+        if (bad) unmerge(k, bad + ' · ' + (B.dead ? 'dead' : 'phase ' + (B.phaseN || 1) + (B.act ? ' ' + B.act.type : '') + (B.beam ? ' beam' : '') + (B.guard > 0 ? ' guard' : '')));
+      }
+    };
+  }
+  return m;
+}
+
 const _v = new THREE.Vector3(), _box = new THREE.Box3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 // pieces of the boss break away: copies fly off and tumble to the ground; the originals hide
+// (a piece that was merged with others is one of the choices too: its merge is undone first)
 export function breakOff(m, B, n) {
   const g = B.model.group;
   g.updateMatrixWorld(true);
   _box.setFromObject(g);
   const size = _box.getSize(_v).length();
   const cands = [];
-  g.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.userData.outline || o.userData.broke || !o.visible) return;
+  const look = (o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.outline || o.userData.broke || o.userData.bossMerged || !o.visible) return;
     const mt = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!mt || mt.transparent || mt.blending === THREE.AdditiveBlending) return;
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -130,9 +340,15 @@ export function breakOff(m, B, n) {
     const r = o.geometry.boundingSphere.radius * Math.max(_s.x, _s.y, _s.z);
     if (r < size * 0.035 || r > size * 0.2) return;
     cands.push(o);
-  });
+  };
+  g.traverse(look);
   const cx = B.x, cy = B.flying ? B.y : 1.4, cz = B.z;
   for (const o of shuffle(cands).slice(0, n)) {
+    o.traverse((p) => p.userData.bossBucket && foldOut(p)); // (its outline too)
+    // (it is about to be hidden: no merge watches it or anything on it any more)
+    const sub = new Set();
+    o.traverse((p) => sub.add(p));
+    for (const k of B.model.bakeBuckets || []) if (!k.off) k.watch = k.watch.filter((w) => !sub.has(w.o));
     const c = o.clone(); // its ink outline comes along (it is a child)
     o.matrixWorld.decompose(c.position, c.quaternion, c.scale);
     m.scene.add(c);
