@@ -1389,7 +1389,7 @@ export class UI {
     set('pView', 'Camera', { normal: 'Normal', wide: 'Wide', close: 'Close' }[S.view || 'normal'], 'How far the camera sits');
     set('pShake', 'Screen shake', S.noShake ? 'Off' : 'On', 'The screen shakes on big hits', !!S.noShake);
     set('pNums', 'Damage numbers', S.noNums ? 'Off' : 'On', 'Numbers float up from every hit', !!S.noNums);
-    set('pGlow', 'Glow', { full: 'Full', balanced: 'Balanced', soft: 'Soft' }[S.glow || 'balanced'], 'How brightly the light effects bloom (Soft is the clearest)');
+    set('pGlow', 'Glow', { full: 'Full', balanced: 'Balanced', soft: 'Soft' }[S.glow || 'balanced'], 'Soft: no glow, the sharpest picture · Balanced: a light glow · Full: a rich glow with wide halos');
     set('pAutoUlt', 'Ultimate', S.autoUlt ? 'Auto' : 'Manual', S.autoUlt ? 'Your ultimate fires by itself, when it counts' : 'You fire your ultimate');
     set('pMouse', 'Mouse', S.mouseFollow ? 'Follow' : 'Hold to move', S.mouseFollow ? 'The hero follows the mouse, no click' : 'Hold the mouse to move');
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);

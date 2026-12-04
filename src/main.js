@@ -543,12 +543,15 @@ class App {
     const fdt = Math.min(0.1, (now - (this.bloomAt || now)) / 1000);
     this.bloomAt = now;
     this.bloomK = this.bloomK === undefined ? want : want > this.bloomK ? Math.min(want, this.bloomK + fdt * 1.4) : Math.max(want, this.bloomK - fdt * 1.4);
-    this.bloom.enabled = this.bloomK > 0.001;
     if (this.mode !== 'mission') {
-      this.bloom.strength = 0.6;
+      // (the map follows the Glow setting too: half on Soft, half again more on Full)
+      this.bloom.strength = 0.6 * ({ soft: 0.5, balanced: 1, full: 1.5 }[this.save.glow] ?? 1);
       this.bloom.threshold = 1.05;
+      this.bloom.radius = this.save.glow === 'full' ? 0.4 : 0.22;
       this.renderer.toneMappingExposure = 1;
     }
+    // (no glow at all, as on Soft in battle: its passes are not drawn either)
+    this.bloom.enabled = this.bloomK > 0.001 && this.bloom.strength > 0.001;
     this.renderPass.scene = view.scene;
     this.renderPass.camera = view.camera;
     const s0 = this.bloom.strength;

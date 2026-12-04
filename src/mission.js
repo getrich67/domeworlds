@@ -6628,15 +6628,19 @@ export class Mission {
   updateClarity() {
     this.updateGhosts(this.realDt || 1 / 60);
     const rdt = this.realDt || 1 / 60, P = this.player, app = this.app;
-    const G = { full: 1, balanced: 0.82, soft: 0.62 }[app.save.glow] ?? 0.82;
+    const GL = app.save.glow || 'balanced', G = { full: 1, balanced: 0.82, soft: 0.62 }[GL] ?? 0.82;
     const want = clamp((this.particles.p.length / this.particles.max) * 0.6 + (this.pickups.length / 240) * 0.35 + (this.query(P.x, P.z, 9).length / 45) * 0.4 + (this.powers.haste > 0 ? 0.1 : 0), 0, 1);
     this.busy = damp(this.busy || 0, want, 2.5, rdt);
     const b = this.busy;
-    // (a lighter glow all round, 0.45 from 0.6, and only the brightest points catch it: the fight
-    // reads as fine lines of light, and the foes and the hits on them stay clear)
-    app.bloom.strength = 0.45 * G * (1 - 0.5 * b);
-    app.bloom.threshold = 1.15 + (1 - G) * 0.3 + 0.3 * b;
-    app.renderer.toneMappingExposure = (1 - (0.12 + 0.35 * (1 - G)) * b) * (1 - 0.55 * (this.eclK || 0));
+    // The three Glow settings stand clearly apart (a player has to see the change at once; the steps
+    // were a fraction of each other, and in a busy fight they looked the same): Soft draws no glow at
+    // all, the sharpest picture; Balanced a light glow on the brightest points; Full a rich glow with
+    // wide halos. A busy screen still tones each of them down a little, so the foes stay clear.
+    // (Balanced is exactly the light glow tuned before; Soft the same picture with no glow at all)
+    app.bloom.strength = GL === 'soft' ? 0 : GL === 'full' ? 0.65 * (1 - 0.4 * b) : 0.45 * G * (1 - 0.5 * b);
+    app.bloom.threshold = GL === 'full' ? 1.05 + 0.25 * b : 1.15 + (1 - G) * 0.3 + 0.3 * b;
+    app.bloom.radius = GL === 'full' ? 0.4 : 0.22;
+    app.renderer.toneMappingExposure = (1 - (GL === 'full' ? 0.12 : 0.12 + 0.35 * (1 - 0.82)) * b) * (1 - 0.55 * (this.eclK || 0));
     this.particles.gain = (0.4 + 0.6 * G) * (1 - 0.62 * b);
     this.rings.gain = (0.4 + 0.6 * G) * (1 - 0.55 * b);
   }
