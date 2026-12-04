@@ -2066,3 +2066,20 @@ details.about > :last-child { margin-bottom: 10px; }
 /* (a short screen: a new weapon's description in two lines, so three cards and the buttons fit) */
 @media (max-height: 760px) { #cards .card .ctext > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } }
 @media (max-height: 760px) { #cards .card .cstats { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0 10px; } }
+
+/* the daily gifts (ui.js showDailyGift) */
+#ui .giftp { max-width: 420px; text-align: center; }
+#ui .gdays { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 12px; }
+#ui .gday { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); font-size: 11.5px; }
+#ui .gday small { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #b9c6e4; }
+#ui .gday i { font-style: normal; font-size: 18px; line-height: 1.1; }
+#ui .gday span { font-weight: 800; line-height: 1.25; }
+#ui .gday.got { opacity: 0.55; }
+#ui .gday.got i { color: #7dffb2; }
+#ui .gday.now { border-color: rgba(255, 210, 122, 0.85); background: linear-gradient(160deg, rgba(255, 210, 122, 0.22), rgba(255, 210, 122, 0.05)); box-shadow: 0 0 14px rgba(255, 210, 122, 0.35); }
+#ui .gday.big { grid-column: span 2; }
+#ui .gday.big.now { background: linear-gradient(160deg, rgba(255, 120, 160, 0.3), rgba(255, 210, 122, 0.12)); }
+/* a first-time guide (ui.js guideCard) */
+#ui .guidep { max-width: 420px; }
+#ui .guidep ul { margin: 8px 0 14px; padding-left: 18px; text-align: left; }
+#ui .guidep li { margin: 6px 0; line-height: 1.35; color: #d6e2ff; }

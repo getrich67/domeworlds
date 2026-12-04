@@ -1,4 +1,4 @@
-import { weaponBars } from './data.js';
+import { weaponBars, LOGIN_GIFTS } from './data.js';
 import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
 import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import * as Quests from './quests.js';
@@ -2139,6 +2139,59 @@ export class UI {
   // the ruby counter on the map's top bar
   rubyCount() {
     if ($('owRuby')) $('owRuby').textContent = fmtNum(this.app.save.rubies || 0);
+  }
+
+  // a window of this file's own, made the first time it is needed (in the UI layer, like the others)
+  ownModal(id) {
+    let el = $(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.className = 'layer modal hidden';
+      ($('ui') || document.body).appendChild(el);
+    }
+    return el;
+  }
+
+  // the daily gifts: the seven days, those claimed ticked, today's lit with Claim
+  showDailyGift() {
+    const app = this.app, S = app.save, n = S.login.n || 0;
+    const el = this.ownModal('giftP');
+    const what = (G) => [G.cry ? `<b class="ic-cry">◆</b> ${G.cry}` : '', G.rub ? `<b class="ic-rub">♦</b> ${G.rub}` : ''].filter(Boolean).join('<br>');
+    const tiles = LOGIN_GIFTS.map((G, i) => `<div class="gday ${i < n ? 'got' : i === n ? 'now' : ''} ${G.big ? 'big' : ''}"><small>Day ${i + 1}</small><i>${i < n ? '✓' : G.big ? '🎁' : '✦'}</i><span>${what(G)}</span></div>`).join('');
+    el.innerHTML = `<div class="panel giftp"><h2>DAILY GIFTS</h2><p class="muted">A gift every day you come back: seven in a row, the best on day 7.</p>
+      <div class="gdays">${tiles}</div>
+      <div class="sheet-btns stack"><button class="btn primary big" id="giftClaim">Claim day ${n + 1}</button></div></div>`;
+    this.show('giftP');
+    $('giftClaim').onclick = () => {
+      const G = app.claimDailyGift();
+      this.hide('giftP');
+      if (!G) return;
+      if ($('owCry')) $('owCry').textContent = fmtNum(S.crystals);
+      this.rubyCount();
+      app.sfx.play('chest');
+      this.toast(`🎁 <b>Day ${n + 1}:</b> ${[G.cry ? G.cry + ' ◆' : '', G.rub ? G.rub + ' ♦' : ''].filter(Boolean).join(' and ')}${(S.login.n || 0) === 0 ? ' · the week is complete!' : ' · come back tomorrow for day ' + ((S.login.n || 0) + 1)}`, 4);
+    };
+  }
+
+  // a first-time guide: what a new mode is, in a few lines (then: the way into it, if any)
+  guideCard(kind, then) {
+    const app = this.app, S = app.save;
+    const G = {
+      arena: { title: '⚡ THE ARENA', lines: ['A 3-minute race against 3 bots, on this stage.', 'Score: foes defeated, +3 for every second you last, +250 for a boss.', 'The live ranking is at the top right of the screen.', 'Finish 1st, 2nd or 3rd for bonus crystals (+30, +20, +12). Every race counts toward your daily quests.'], go: 'Start the race' },
+      lab: { title: '⚗ THE WEAPON LAB', lines: ['Training dummies that never hurt you. Nothing here counts: try anything.', 'Weapons and Passives: + and − set any level, up to a weapon’s evolution.', 'Hero: switch to any hero you have. Fire style changes how your shots look.', 'The meter shows the damage you do each second, and which weapon does most.'], go: 'Got it' },
+    }[kind];
+    if (!G) return then && then();
+    const el = this.ownModal('guideP');
+    el.innerHTML = `<div class="panel guidep"><h2>${G.title}</h2><ul>${G.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+      <div class="sheet-btns stack"><button class="btn primary big" id="guideGo">${G.go}</button></div></div>`;
+    this.show('guideP');
+    $('guideGo').onclick = () => {
+      S.tips = { ...(S.tips || {}), [kind]: true };
+      app.saveNow();
+      this.hide('guideP');
+      if (then) then();
+    };
   }
 
   // a world's challenges: ways to earn outside the journey

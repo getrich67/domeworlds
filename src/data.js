@@ -114,6 +114,10 @@ export const HEROES = {
 // for a steady player, so a 200 ruby hero is about 7 hours of play (some ten days at half an
 // hour a day, three or four at two hours), a 120 ruby costume about 4. Every run pays a little,
 // won or lost; firsts pay more; the day's first win brings you back; luck adds a spark.
+// the daily gifts: one a day for opening the game (the first map visit of the UTC day, once the first
+// stage is won), seven in a row, then round again; a missed day does not reset them
+export const LOGIN_GIFTS = [{ cry: 100 }, { rub: 3 }, { cry: 200 }, { rub: 5 }, { cry: 300 }, { rub: 8 }, { rub: 25, cry: 500, big: true }];
+
 export const RUBY = {
   welcome: 120, // a new player's welcome gift (three runs or fewer), once: their first hero within reach
   playEvery: 180, // a ruby for every three full minutes of battle...
@@ -2711,6 +2715,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 29, day: '2026-12-05', items: [
+    { icon: '🎁', text: '<b>Daily gifts.</b> Come back each day for a gift: crystals and rubies, seven in a row, with the best on day 7 (500 crystals and 25 rubies). A missed day never resets them.' },
+    { icon: '✦', text: '<b>Cleaner light on iPhone.</b> The coloured specks on the lit ground round the hero and in light pools are gone.' },
+  ] },
   { n: 28, day: '2026-12-05', items: [
     { icon: '▮', text: '<b>Weapon stats at a glance.</b> Level-up choices now show each weapon’s Damage, Rate and Reach as bars: the bright part is what the pick adds. The Weapon Lab shows them too, measured in real fights.' },
     { icon: '⚗', text: '<b>More in the Weapon Lab.</b> Try every passive as well, and switch to any hero you have: the Lab starts again with them, your weapons kept.' },

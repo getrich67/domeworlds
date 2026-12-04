@@ -32,6 +32,10 @@ const fresh = () => ({
   // daily quests: the day they were given, the three (id, progress, done; a hero or world when the
   // quest names one), the all-three bonus paid, the day of the last swap, the day they were seen
   quests: { day: '', list: [], all: false, swap: '', seen: '' },
+  // the daily gifts: the day the last was claimed (UTC) and the next day of the seven (0 to 6)
+  login: { day: '', n: 0 },
+  // first-time guides already shown (arena, lab)
+  tips: {},
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -219,6 +223,11 @@ export function sanitize(d) {
   if (d.costume && typeof d.costume === 'object' && !Array.isArray(d.costume)) {
     for (const [h, c] of Object.entries(d.costume)) if (HEROES[h] && typeof c === 'string' && f.costumes.includes(c)) f.costume[h] = c;
   }
+  // the daily gifts, and the first-time guides seen
+  const lg = d.login && typeof d.login === 'object' ? d.login : {};
+  f.login = { day: dayOf(lg.day), n: int(lg.n, 0, 6) };
+  f.tips = {};
+  if (d.tips && typeof d.tips === 'object') for (const k of ['arena', 'lab']) if (d.tips[k]) f.tips[k] = true;
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
   f.trials = {};
@@ -311,6 +320,11 @@ export function merge(a, b) {
   out.goalsInit = a.goalsInit || b.goalsInit;
   out.rubyClaims = [...new Set([...a.rubyClaims, ...b.rubyClaims])];
   out.vaultDay = a.vaultDay > b.vaultDay ? a.vaultDay : b.vaultDay;
+  // the daily gifts: the copy that claimed last (on the same day, the one further on), so a gift is
+  // never claimed twice from two devices; the guides seen on either
+  const la = a.login || { day: '', n: 0 }, lb = b.login || { day: '', n: 0 };
+  out.login = { ...(la.day !== lb.day ? (la.day > lb.day ? la : lb) : la.n >= lb.n ? la : lb) };
+  out.tips = { ...(a.tips || {}), ...(b.tips || {}) };
   out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
   out.trials = { ...a.trials };
   for (const [h, day] of Object.entries(b.trials || {})) if (!out.trials[h] || day > out.trials[h]) out.trials[h] = day;
@@ -375,7 +389,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips'];
 
 function checksum(s) {
   let h = 2166136261;

@@ -20,6 +20,7 @@ import * as Quests from './quests.js';
 import { labDef } from './lab.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
+import { LOGIN_GIFTS } from './data.js';
 import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
 import * as Store from './store.js';
 import { playEnding } from './ending.js';
@@ -649,6 +650,7 @@ class App {
   welcomeGift() {
     const S = this.save;
     if ((S.runs || 0) > 3 || S.rubyClaims.includes('welcome')) return;
+    this.welcomedNow = true; // (the day's gift waits for the next visit to the map)
     S.rubyClaims.push('welcome');
     S.rubies += RUBY.welcome;
     this.saveNow();
@@ -656,9 +658,37 @@ class App {
     setTimeout(() => this.mode === 'overworld' && this.ui.toast(`🎁 <b>Welcome gift: ${RUBY.welcome} ♦</b> · rubies buy heroes and looks in the Store`, 6), 1800);
   }
 
+  // the daily gift: the first time on the map each UTC day (once the first stage is won, and not on the
+  // visit that paid the welcome gift), its calendar of seven a moment after the map settles
+  dailyGift() {
+    const S = this.save;
+    if (!((S.stars.E1 || 0) > 0) || this.welcomedNow || S.login.day === utcDay()) return;
+    clearTimeout(this.giftT);
+    this.giftT = setTimeout(() => {
+      if (this.mode !== 'overworld' || S.login.day === utcDay()) return;
+      // (not over another window: it waits for the next visit)
+      if (document.querySelector('#ui .layer.modal:not(.hidden)')) return;
+      this.ui.showDailyGift();
+    }, 2200);
+  }
+  claimDailyGift() {
+    const S = this.save, day = utcDay();
+    if (S.login.day === day) return null;
+    const n = S.login.n || 0, G = LOGIN_GIFTS[n];
+    S.crystals += G.cry || 0;
+    S.rubies += G.rub || 0;
+    S.login = { day, n: (n + 1) % LOGIN_GIFTS.length };
+    this.saveNow();
+    this.ui.rubyCount();
+    if (this.ui.cryCount) this.ui.cryCount();
+    return G;
+  }
+
   // the Weapon Lab, set in a stage's arena (lab.js): no difficulty, no Ascension, nothing counted
   startLab(id) {
     this.startMission(id, { def: labDef(id), lab: true, diff: 0, asc: 0 });
+    // (the first time: what the Lab is, in a few lines)
+    if (!this.save.tips.lab) setTimeout(() => this.mode === 'mission' && this.mission && this.mission.lab && this.ui.guideCard('lab'), 900);
   }
 
   startMission(id, opts = {}) {
@@ -1344,6 +1374,7 @@ class App {
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
     this.ui.showOverworld();
     this.welcomeGift();
+    this.dailyGift();
     this.sfx.startPad(65);
     // a world freed in the run just won: celebrated once the map has settled and its light has risen
     if (this.freedPending) {

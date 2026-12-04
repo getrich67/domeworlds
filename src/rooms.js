@@ -641,6 +641,8 @@ export class Rooms {
   arena(stage) {
     stage = stage && MISSIONS[stage] ? stage : this.stagesOpen()[0];
     if (!stage) return;
+    // (the first time: what the Arena is, then the race)
+    if (!(this.app.save.tips || {}).arena) return this.app.ui.guideCard('arena', () => this.arena(stage));
     this.leave(true);
     const ids = Object.keys(HEROES), names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
     const me = { id: this.myId, name: this.myName(), hero: this.myHero(), col: 0, ready: true };
