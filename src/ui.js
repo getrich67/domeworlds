@@ -2171,7 +2171,7 @@ export class UI {
     // (live rooms with friends: a race or a co-op raid, rooms.js)
     const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
     // (the Arena: a 3-minute race against bots, on this world's furthest open stage: rooms.js arena)
-    const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · live ranking</small></span><span class="mstars">NEW</span></button>`;
+    const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · crystals by place</small></span><span class="mstars">NEW</span></button>`;
     return `<div class="label">Challenges</div><div class="missions modes">${arena}${room}${rows}</div>${card}`;
   }
 

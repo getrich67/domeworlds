@@ -2009,3 +2009,7 @@ details.about > :last-child { margin-bottom: 10px; }
 /* bots in a friends race lobby (rooms.js botsHTML) */
 .rm-players > div.bot { opacity: 0.85; }
 .rm-players > div.bot em { color: #9fb3d4; }
+
+/* what a race paid, on the podium (rooms.js payRun) */
+#ui .pd-pay { margin: 8px 0 2px; text-align: center; font-weight: 800; color: #9fe8ff; }
+#ui .pd-pay small { font-weight: 600; color: #b9c6e4; }

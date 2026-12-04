@@ -8,10 +8,13 @@
 //   so a new friend can beat a veteran. Open: everything the players have earned counts.
 // - Friends (a signed-in player): the players you follow, who is in a room now (Join), and invites.
 // - Emotes, the podium and a rematch; each room keeps its last results, and this device its own.
+// - What a race pays (the Arena too): the crystals picked up in it, a bonus for the place (1st +30,
+//   2nd +20, 3rd +12, else +6; a raid won +25), and its count toward the day's quests.
 // The room server: rooms.thelightworkers.co.uk (local tests: wrangler dev on localhost:8787).
 import * as THREE from 'three';
 import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore } from './data.js';
 import * as Models from './models.js';
+import * as Quests from './quests.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|192\.168\.)/.test(location.hostname);
 const HTTP = LOCAL ? `http://${location.hostname === '127.0.0.1' || location.hostname.startsWith('192.168.') ? location.hostname : 'localhost'}:8787` : 'https://rooms.thelightworkers.co.uk';
@@ -23,6 +26,7 @@ const RACE_S = 180, RAID_S = 240;
 // the Arena: a race on this phone alone against bots (see arena below)
 const BOT_NAMES = ['Vega', 'Orrin', 'Lumen', 'Kestrel', 'Sable', 'Juno', 'Tycho', 'Rhea', 'Altair', 'Nyx'];
 const BOT_SKILL = [0.8, 0.95, 1.07];
+const PLACE_PAY = [30, 20, 12], PLACE_ELSE = 6, RAID_WIN_PAY = 25;
 const HIST_KEY = 'dw.roomHist';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -272,6 +276,8 @@ export class Rooms {
     this.racing = true;
     this.result = null;
     this.ended = false;
+    this.myRun = null;
+    this.paid = null;
     this.peers.clear();
     this.app.ui.hide('roomP');
     const wait = Math.max(0, R.startAt - this.now());
@@ -333,6 +339,7 @@ export class Rooms {
   localEnd(r) {
     if (this.ended) return;
     this.ended = true;
+    this.myRun = r; // (what the podium pays: payRun)
     if (this.room && this.room.local) return this.arenaEnd(r);
     const m = this.app.mission;
     this.send({ t: 'end', sc: r.score || (m ? m.score() : 0), k: r.kills, lv: r.level, b: r.bossKills || 0, dead: !r.won });
@@ -782,8 +789,28 @@ export class Rooms {
     }
   }
 
+  // what this race paid this player: once, when its podium comes (the Arena's, or the room's result)
+  payRun(res) {
+    if (this.paid !== null && this.paid !== undefined) return this.paid;
+    const r = this.myRun, mine = res.rows.find((x) => x.id === this.myId);
+    if (!r || !mine) return (this.paid = false);
+    const S = this.app.save, raid = res.mode === 'raid';
+    const bonus = raid ? (res.raid && res.raid.won ? RAID_WIN_PAY : PLACE_ELSE) : res.rows.length < 2 ? PLACE_ELSE : PLACE_PAY[mine.place - 1] || PLACE_ELSE;
+    const cry = (r.found || 0) + bonus;
+    S.crystals += cry;
+    // (the quests count what the run did; a race is no stage win)
+    let q = { done: [], rubies: 0, all: false };
+    try {
+      q = Quests.addRun(S, { ...r, won: false }, { ...(MISSIONS[this.room ? this.room.stage : ''] || {}), mode: raid ? 'raid' : 'race' });
+      S.rubies += q.rubies;
+    } catch (e) { /* a quest list that cannot count it: the crystals still stand */ }
+    if (this.app.saveNow) this.app.saveNow();
+    return (this.paid = { cry, bonus, place: mine.place, raid, q });
+  }
+
   // ---------------------------------------------------------------- the podium
   showPodium(res) {
+    const pay = this.payRun(res);
     // (the battle's ranking, tags and emotes step aside for the podium)
     this.clearHud();
     let el = $('roomPod');
@@ -800,6 +827,7 @@ export class Rooms {
     const title = raid ? (res.raid && res.raid.won ? 'THE RAID IS WON' : 'THE RAID HAS FALLEN') : mine && mine.place === 1 ? 'YOU WIN THE RACE' : 'THE RACE IS OVER';
     el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${raid ? 'co-op raid' : '3-minute race'} · ${this.room && this.room.local ? 'Arena, against bots' : 'room ' + showCode(this.code)}</p>
       <div class="pd-rows">${rows}</div>
+      ${pay ? `<p class="pd-pay">+${pay.cry} <b class="ic-cry">◆</b> <small>(${pay.raid ? (pay.bonus === RAID_WIN_PAY ? 'raid won +' : '+') + pay.bonus : (['1st', '2nd', '3rd'][pay.place - 1] || pay.place + 'th') + ' place +' + pay.bonus}${pay.cry > pay.bonus ? ' · picked up +' + (pay.cry - pay.bonus) : ''})</small>${pay.q.done.length ? ` · quest done +${pay.q.rubies} <b class="ic-rub">♦</b>` : ''}</p>` : ''}
       <div class="sheet-btns stack">${this.isHost() ? `<button class="btn primary big" id="pdAgain">${raid ? 'Raid again' : 'Race again'}</button>` : '<p class="muted small">The host can start a rematch.</p>'}<button class="btn ghost" id="pdLeave">Leave the room</button></div></div>`;
     el.classList.remove('hidden');
     tap($('pdAgain'), () => this.send({ t: 'again' }));
