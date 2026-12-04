@@ -118,6 +118,37 @@ export const HEROES = {
 // stage is won), seven in a row, then round again; a missed day does not reset them
 export const LOGIN_GIFTS = [{ cry: 100 }, { rub: 3 }, { cry: 200 }, { rub: 5 }, { cry: 300 }, { rub: 8 }, { rub: 25, cry: 500, big: true }];
 
+// The Arena's ranks: rank points for each place in a race against the bots (1st +3, 2nd +2, 3rd +1,
+// 4th none; never taken away), Bronze to Crystal. A new rank pays once; past Crystal, every 20 points
+// more is a Crystal star (+5 rubies). The bots run a little sharper at each rank (edge: their pace).
+export const ARENA_PTS = [3, 2, 1, 0];
+export const ARENA_RANKS = [
+  { id: 'bronze', name: 'Bronze', at: 0, col: '#e0965a', edge: 1 },
+  { id: 'silver', name: 'Silver', at: 10, col: '#d6e2f2', edge: 1.04, pay: { cry: 150, rub: 5 } },
+  { id: 'gold', name: 'Gold', at: 25, col: '#ffd36b', edge: 1.08, pay: { cry: 300, rub: 10 } },
+  { id: 'crystal', name: 'Crystal', at: 50, col: '#7fe8ff', edge: 1.12, pay: { cry: 500, rub: 25 } },
+];
+export const ARENA_STAR = { every: 20, rub: 5 };
+// where rank points put a player: the rank (its index), the next, how far to it (0 to 1), Crystal stars
+export function arenaRank(pts) {
+  pts = Math.max(0, Math.floor(pts || 0));
+  let i = 0;
+  while (i + 1 < ARENA_RANKS.length && pts >= ARENA_RANKS[i + 1].at) i++;
+  const R = ARENA_RANKS[i], N = ARENA_RANKS[i + 1] || null;
+  const stars = N ? 0 : Math.floor((pts - R.at) / ARENA_STAR.every);
+  const from = N ? R.at : R.at + stars * ARENA_STAR.every, to = N ? N.at : from + ARENA_STAR.every;
+  return { i, R, N, pts, stars, left: to - pts, frac: (pts - from) / (to - from) };
+}
+
+// The Weapon Lab's trials: one a weapon, at its last level and alone, in TRIAL_S seconds: break so many
+// training dummies (n), or, for a weapon that holds and slows more than it breaks, deal so much damage
+// (dmg). Only that weapon's own blows count. Each pays its rubies once; all of them, a bonus.
+export const TRIAL_S = 10;
+// (measured: a bot standing still, walking to the dummies, and running round their ring, 10 s each,
+// with no Ark upgrades; each count is about 85% of the bot's best, so a player has to find the way)
+export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 } };
+export const TRIAL_PAY = { each: 3, all: 15 };
+
 export const RUBY = {
   welcome: 120, // a new player's welcome gift (three runs or fewer), once: their first hero within reach
   playEvery: 180, // a ruby for every three full minutes of battle...
@@ -2715,6 +2746,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 30, day: '2026-12-05', items: [
+    { icon: '⚡', text: '<b>Arena ranks.</b> Every Arena race now gives rank points for your place: climb from Bronze to Silver, Gold and Crystal. Each new rank pays crystals and rubies, and the bots get sharper as you climb.' },
+    { icon: '⚗', text: '<b>Weapon trials.</b> The Weapon Lab has a Trials tab: one challenge for each weapon. Break enough dummies in 10 seconds to pass it, once, for rubies, and pass all twelve for a bonus.' },
+  ] },
   { n: 29, day: '2026-12-05', items: [
     { icon: '🎁', text: '<b>Daily gifts.</b> Come back each day for a gift: crystals and rubies, seven in a row, with the best on day 7 (500 crystals and 25 rubies). A missed day never resets them.' },
     { icon: '✦', text: '<b>Cleaner light on iPhone.</b> The coloured specks on the lit ground round the hero and in light pools are gone.' },

@@ -9,10 +9,12 @@
 // - Friends (a signed-in player): the players you follow, who is in a room now (Join), and invites.
 // - Emotes, the podium and a rematch; each room keeps its last results, and this device its own.
 // - What a race pays (the Arena too): the crystals picked up in it, a bonus for the place (1st +30,
-//   2nd +20, 3rd +12, else +6; a raid won +25), and its count toward the day's quests.
+//   2nd +20, 3rd +12, else +6; a raid won +25), and its count toward the day's quests. An Arena race
+//   also gives rank points (Bronze to Crystal: data.js ARENA_RANKS; a new rank pays once).
 // The room server: rooms.thelightworkers.co.uk (local tests: wrangler dev on localhost:8787).
 import * as THREE from 'three';
-import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore } from './data.js';
+import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore, ARENA_PTS, ARENA_RANKS, ARENA_STAR, arenaRank } from './data.js';
+import { arenaBadge } from './util.js';
 import * as Models from './models.js';
 import * as Quests from './quests.js';
 
@@ -645,11 +647,13 @@ export class Rooms {
     if (!(this.app.save.tips || {}).arena) return this.app.ui.guideCard('arena', () => this.arena(stage));
     this.leave(true);
     const ids = Object.keys(HEROES), names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+    // (the bots run a little sharper at each Arena rank)
+    const edge = arenaRank((this.app.save.arena || {}).pts).R.edge || 1;
     const me = { id: this.myId, name: this.myName(), hero: this.myHero(), col: 0, ready: true };
     const bots = BOT_SKILL.map((sk, i) => ({ id: 'bot' + i, name: names[i] + ' · bot', hero: ids[Math.floor(Math.random() * ids.length)], col: i + 1, bot: true, ready: true }));
     this.bots = bots.map((b, i) => {
       const a = (i / bots.length) * Math.PI * 2 + 0.6;
-      return { id: b.id, hero: b.hero, skill: BOT_SKILL[i] * (0.95 + Math.random() * 0.1), k: 0, boss: 0, x: Math.cos(a) * 5, z: Math.sin(a) * 5, ang: a + Math.PI / 2, burst: 0, slump: 0 };
+      return { id: b.id, hero: b.hero, skill: BOT_SKILL[i] * edge * (0.95 + Math.random() * 0.1), k: 0, boss: 0, x: Math.cos(a) * 5, z: Math.sin(a) * 5, ang: a + Math.PI / 2, burst: 0, slump: 0 };
     });
     this.pace = 1.4; // kills a second the bots measure the player by, until the player's own is known
     this.lastK = 0;
@@ -842,8 +846,48 @@ export class Rooms {
       q = Quests.addRun(S, { ...r, won: false }, { ...(MISSIONS[this.room ? this.room.stage : ''] || {}), mode: raid ? 'raid' : 'race' });
       S.rubies += q.rubies;
     } catch (e) { /* a quest list that cannot count it: the crystals still stand */ }
+    // (an Arena race: rank points for the place, and a new rank's pay)
+    const rank = this.room && this.room.local && !raid ? this.arenaPoints(mine.place) : null;
     if (this.app.saveNow) this.app.saveNow();
-    return (this.paid = { cry, bonus, place: mine.place, raid, q });
+    return (this.paid = { cry, bonus, place: mine.place, raid, q, rank });
+  }
+
+  // the Arena's rank points for a race's place (never taken away); each new rank pays once, and past
+  // Crystal every 20 points more is a Crystal star
+  arenaPoints(place) {
+    const S = this.app.save;
+    const A = (S.arena = { pts: 0, top: 0, stars: 0, races: 0, wins: 0, ...(S.arena || {}) });
+    const before = arenaRank(A.pts), got = ARENA_PTS[place - 1] || 0;
+    A.pts += got;
+    A.races++;
+    if (place === 1) A.wins++;
+    const now = arenaRank(A.pts), ups = [];
+    let cry = 0, rub = 0;
+    for (let i = A.top + 1; i <= now.i; i++) {
+      const p = ARENA_RANKS[i].pay || {};
+      cry += p.cry || 0;
+      rub += p.rub || 0;
+      ups.push(ARENA_RANKS[i].name);
+    }
+    A.top = Math.max(A.top, now.i);
+    if (now.stars > A.stars) {
+      rub += (now.stars - A.stars) * ARENA_STAR.rub;
+      ups.push('Crystal ★' + now.stars);
+      A.stars = now.stars;
+    }
+    S.crystals += cry;
+    S.rubies += rub;
+    return { got, before, now, ups, cry, rub };
+  }
+
+  // the rank on the podium: the badge, the points this race gave, the bar to the next rank (it fills
+  // from where it was), and a rank up with what it paid
+  rankHTML(rk) {
+    if (!rk) return '';
+    const { now, before, got, ups } = rk, R = now.R;
+    const next = now.N ? `${now.left} more for ${now.N.name}` : `${now.left} more for Crystal ★${now.stars + 1}`;
+    const from = ups.length ? 0 : before.frac;
+    return `<div class="ar-rank ${ups.length ? 'up' : ''}" style="--c:${R.col}">${arenaBadge(now.i, R.col, 46, now.stars)}<div class="ar-info">${ups.length ? '<em>RANK UP</em>' : ''}<b>${R.name}${now.stars ? ' ★' + now.stars : ''} rank</b><small>${got ? '+' + got + ' rank point' + (got === 1 ? '' : 's') : 'No rank points (4th)'} · ${next}</small><div class="ar-bar"><i data-to="${Math.round(now.frac * 100)}" style="width:${Math.round(from * 100)}%"></i></div>${ups.length && (rk.cry || rk.rub) ? `<p class="ar-pay">${esc(ups.join(', '))}: ${rk.cry ? '+' + rk.cry + ' <b class="ic-cry">◆</b> ' : ''}${rk.rub ? '+' + rk.rub + ' <b class="ic-rub">♦</b>' : ''}</p>` : ''}</div></div>`;
   }
 
   // ---------------------------------------------------------------- the podium
@@ -865,9 +909,13 @@ export class Rooms {
     const title = raid ? (res.raid && res.raid.won ? 'THE RAID IS WON' : 'THE RAID HAS FALLEN') : mine && mine.place === 1 ? 'YOU WIN THE RACE' : 'THE RACE IS OVER';
     el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${raid ? 'co-op raid' : '3-minute race'} · ${this.room && this.room.local ? 'Arena, against bots' : 'room ' + showCode(this.code)}</p>
       <div class="pd-rows">${rows}</div>
+      ${pay ? this.rankHTML(pay.rank) : ''}
       ${pay ? `<p class="pd-pay">+${pay.cry} <b class="ic-cry">◆</b> <small>(${pay.raid ? (pay.bonus === RAID_WIN_PAY ? 'raid won +' : '+') + pay.bonus : (['1st', '2nd', '3rd'][pay.place - 1] || pay.place + 'th') + ' place +' + pay.bonus}${pay.cry > pay.bonus ? ' · picked up +' + (pay.cry - pay.bonus) : ''})</small>${pay.q.done.length ? ` · quest done +${pay.q.rubies} <b class="ic-rub">♦</b>` : ''}</p>` : ''}
       <div class="sheet-btns stack">${this.isHost() ? `<button class="btn primary big" id="pdAgain">${raid ? 'Raid again' : 'Race again'}</button>` : '<p class="muted small">The host can start a rematch.</p>'}<button class="btn ghost" id="pdLeave">Leave the room</button></div></div>`;
     el.classList.remove('hidden');
+    // (the rank bar fills to where the race left it)
+    const bar = el.querySelector('.ar-bar i');
+    if (bar) setTimeout(() => (bar.style.width = bar.dataset.to + '%'), 350);
     tap($('pdAgain'), () => this.send({ t: 'again' }));
     tap($('pdLeave'), () => {
       el.classList.add('hidden');
@@ -895,6 +943,12 @@ export class Rooms {
       list.unshift({ at: Date.now(), code: this.code, arena: !!(this.room && this.room.local), mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
       localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 20)));
     } catch (e) { /* storage blocked */ }
+  }
+
+  // the player's Arena rank, as one line (the lobby)
+  rankLine() {
+    const k = arenaRank((this.app.save.arena || {}).pts);
+    return `<p class="rm-rank" style="--c:${k.R.col}">${arenaBadge(k.i, k.R.col, 18, 0)}<b>${k.R.name}${k.stars ? ' ★' + k.stars : ''}</b> Arena rank · ${k.N ? k.left + ' points to ' + k.N.name : k.left + ' points to Crystal ★' + (k.stars + 1)}</p>`;
   }
 
   // ---------------------------------------------------------------- the lobby panel
@@ -954,6 +1008,7 @@ export class Rooms {
         ${this.msg ? `<p class="small bad">${esc(this.msg)}</p>` : ''}
         <button class="btn primary big rm-arena" id="rmArena">⚡ Race 3 bots now</button>
         <p class="rm-sum">No friends online? A 3-minute Arena race against bots, on the stage below.</p>
+        ${this.rankLine()}
         <div class="label">Join a room</div>
         <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
         <div class="label">Or make one</div>

@@ -36,6 +36,11 @@ const fresh = () => ({
   login: { day: '', n: 0 },
   // first-time guides already shown (arena, lab)
   tips: {},
+  // the Arena's rank: rank points, the highest rank paid (0 Bronze to 3 Crystal), Crystal stars paid,
+  // races run and won (data.js ARENA_RANKS)
+  arena: { pts: 0, top: 0, stars: 0, races: 0, wins: 0 },
+  // the Weapon Lab's trials passed (weapon ids; data.js LAB_TRIALS)
+  labWins: [],
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -228,6 +233,10 @@ export function sanitize(d) {
   f.login = { day: dayOf(lg.day), n: int(lg.n, 0, 6) };
   f.tips = {};
   if (d.tips && typeof d.tips === 'object') for (const k of ['arena', 'lab']) if (d.tips[k]) f.tips[k] = true;
+  // the Arena's rank, and the Lab's trials passed
+  const ar = d.arena && typeof d.arena === 'object' && !Array.isArray(d.arena) ? d.arena : {};
+  f.arena = { pts: int(ar.pts, 0, 1e6), top: int(ar.top, 0, 3), stars: int(ar.stars, 0, 1e5), races: int(ar.races, 0, 1e7), wins: int(ar.wins, 0, 1e7) };
+  f.labWins = Array.isArray(d.labWins) ? [...new Set(d.labWins.filter((w) => typeof w === 'string' && WEAPONS[w]))] : [];
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
   f.trials = {};
@@ -325,6 +334,12 @@ export function merge(a, b) {
   const la = a.login || { day: '', n: 0 }, lb = b.login || { day: '', n: 0 };
   out.login = { ...(la.day !== lb.day ? (la.day > lb.day ? la : lb) : la.n >= lb.n ? la : lb) };
   out.tips = { ...(a.tips || {}), ...(b.tips || {}) };
+  // the Arena's rank: the further on of each (points never fall, so a rank or star is never paid twice);
+  // the trials passed on either
+  const arA = a.arena || {}, arB = b.arena || {};
+  out.arena = {};
+  for (const k of ['pts', 'top', 'stars', 'races', 'wins']) out.arena[k] = Math.max(arA[k] || 0, arB[k] || 0);
+  out.labWins = [...new Set([...(a.labWins || []), ...(b.labWins || [])])];
   out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
   out.trials = { ...a.trials };
   for (const [h, day] of Object.entries(b.trials || {})) if (!out.trials[h] || day > out.trials[h]) out.trials[h] = day;
@@ -389,7 +404,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins'];
 
 function checksum(s) {
   let h = 2166136261;

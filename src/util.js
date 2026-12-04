@@ -264,3 +264,11 @@ export function wbarsMarkup(b) {
   const row = (label, [a, z]) => `<div><small>${label}</small><i><b class="now" style="width:${pc(a)}%"></b><b class="add" style="left:${pc(a)}%;width:${Math.max(0, pc(z) - pc(a))}%"></b></i></div>`;
   return `<div class="wbars">${row('Damage', b.dmg)}${row('Rate', b.rate)}${row('Reach', b.reach)}</div>`;
 }
+
+// the Arena's rank badge (data.js ARENA_RANKS): a shield in the rank's colour, with one to three
+// chevrons for Bronze, Silver and Gold, and a crystal for Crystal (its stars, if any, under it)
+export function arenaBadge(i, col, size = 44, stars = 0) {
+  const chev = (y) => `<path d="M11 ${y}L20 ${y + 6}L29 ${y}" fill="none" stroke="#0b1020" stroke-opacity=".55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const inner = i >= 3 ? '<path d="M20 11L28.5 21L20 35L11.5 21Z" fill="#fff" fill-opacity=".9"/><path d="M11.5 21H28.5M20 11L16 21L20 35L24 21Z" fill="none" stroke="#3aa9d0" stroke-width="1.2" stroke-opacity=".8"/>' : [16, 23, 30].slice(0, i + 1).map((y, k, a) => chev(y + (3 - a.length) * 3.5)).join('');
+  return `<svg class="ar-badge" viewBox="0 0 40 48" width="${size}" height="${Math.round(size * 1.2)}" aria-hidden="true"><path d="M20 2L37 8V24C37 35 29 42 20 46C11 42 3 35 3 24V8Z" fill="${col}" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><path d="M20 4.5L34.5 9.6V24C34.5 33 28 39.5 20 43V4.5Z" fill="#000" fill-opacity=".14"/>${inner}${stars ? `<text x="20" y="44.5" text-anchor="middle" font-size="7" font-weight="900" fill="#0b1020">★${stars}</text>` : ''}</svg>`;
+}

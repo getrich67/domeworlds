@@ -2041,7 +2041,8 @@ details.about > :last-child { margin-bottom: 10px; }
 @media (max-width: 520px) { #labPanel { width: 190px; font-size: 11px; max-height: calc(100% - 260px); } #labPanel .lab-dps em { font-size: 22px; } }
 #labPanel .lab-mini { display: none; margin-left: auto; margin-right: 8px; font-weight: 800; color: #ffd27a; letter-spacing: 0.02em; font-size: 12px; }
 #labPanel.folded .lab-mini { display: inline; }
-#labPanel.folded { width: auto; min-width: 150px; }
+#labPanel.folded { width: auto; min-width: 0; }
+#labPanel.folded .lab-name { display: none; }
 #labPanel .lab-tabs { display: flex; gap: 4px; }
 #ui #labPanel .lab-tabs button { flex: 1; padding: 5px 2px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); font-size: 11px; }
 #ui #labPanel .lab-tabs button.sel { border-color: rgba(159, 232, 255, 0.6); background: rgba(159, 232, 255, 0.16); color: #dff6ff; }
@@ -2083,3 +2084,37 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui .guidep { max-width: 420px; }
 #ui .guidep ul { margin: 8px 0 14px; padding-left: 18px; text-align: left; }
 #ui .guidep li { margin: 6px 0; line-height: 1.35; color: #d6e2ff; }
+
+/* the Weapon Lab's trials (lab.js trialList) */
+#labPanel .ltr-head { margin: 2px 2px 3px; font-size: 10.5px; color: #b9c6e4; line-height: 1.35; }
+#labPanel .ltr-head b { color: #ff8fb0; }
+#labPanel .ltr-last { margin: 0 2px 3px; padding: 4px 6px; border-radius: 7px; font-size: 11px; font-weight: 700; color: #ffb3a0; background: rgba(255, 120, 90, 0.1); }
+#labPanel .ltr-last.ok { color: #9dffc8; background: rgba(110, 255, 170, 0.1); }
+#labPanel .ltrial { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 6px; padding: 4px 5px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+#labPanel .ltrial i { font-style: normal; text-align: center; }
+#labPanel .ltrial span { display: flex; flex-direction: column; min-width: 0; }
+#labPanel .ltrial span b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#labPanel .ltrial small { font-size: 9.5px; color: #b9c6e4; line-height: 1.25; }
+#ui #labPanel .ltrial button { padding: 4px 7px; border-radius: 7px; border: 1px solid rgba(255, 143, 176, 0.55); background: rgba(255, 143, 176, 0.14); font-size: 10.5px; font-weight: 800; white-space: nowrap; }
+#labPanel .ltrial.done { background: rgba(110, 255, 170, 0.07); }
+#ui #labPanel .ltrial.done button { border-color: rgba(157, 255, 200, 0.4); background: rgba(157, 255, 200, 0.08); color: #9dffc8; }
+#labPanel .ltrial.on { background: rgba(255, 210, 122, 0.14); }
+#ui #labPanel .ltrial.on button { border-color: rgba(255, 210, 122, 0.6); background: rgba(255, 210, 122, 0.16); color: #ffd27a; }
+
+/* the Arena's rank: on the podium, in the lobby, on the world's Arena row (rooms.js rankHTML) */
+.ar-badge { flex: none; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--c, #fff) 45%, transparent)); }
+#ui .ar-rank { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 9px 12px; border-radius: 14px; background: color-mix(in srgb, var(--c) 10%, rgba(10, 16, 32, 0.6)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); text-align: left; }
+#ui .ar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#ui .ar-info b { font-size: 15px; font-weight: 900; color: var(--c); letter-spacing: 0.04em; }
+#ui .ar-info small { font-size: 11.5px; color: #b9c6e4; }
+#ui .ar-info em { font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: 0.2em; color: #fff; }
+#ui .ar-bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#ui .ar-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); transition: width 1.1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#ui .ar-pay { margin: 2px 0 0; font-size: 12px; font-weight: 800; color: #fff; }
+#ui .ar-rank.up { animation: arUp 1.2s ease-out 1; }
+#ui .ar-rank.up .ar-badge { animation: arBadge 1s cubic-bezier(0.2, 1.6, 0.4, 1) 1; }
+@keyframes arUp { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 80%, transparent); } 100% { box-shadow: 0 0 0 18px transparent; } }
+@keyframes arBadge { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.rm-rank { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -4px 2px 10px; font-size: 12px; color: #b9c6e4; }
+.rm-rank b { color: var(--c); }
+.mrow.mode.arena .mstars.arank { display: inline-flex; align-items: center; gap: 4px; color: var(--c); font-weight: 900; font-size: 11px; letter-spacing: 0.06em; }

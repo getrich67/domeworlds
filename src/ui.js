@@ -1,4 +1,4 @@
-import { weaponBars, LOGIN_GIFTS } from './data.js';
+import { weaponBars, LOGIN_GIFTS, arenaRank, LAB_TRIALS } from './data.js';
 import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
 import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import * as Quests from './quests.js';
@@ -11,7 +11,7 @@ import * as Save from './save.js';
 import { lastingPower, masteryOf, masteryLook, MASTERY } from './power.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
-import { fmtNum, fmtInt, fmtTime, clamp, wbarsMarkup } from './util.js';
+import { fmtNum, fmtInt, fmtTime, clamp, wbarsMarkup, arenaBadge } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // a star's world as its name reads: "the Star of Mars", but "the Star of the Moon"
@@ -2178,8 +2178,8 @@ export class UI {
   guideCard(kind, then) {
     const app = this.app, S = app.save;
     const G = {
-      arena: { title: '⚡ THE ARENA', lines: ['A 3-minute race against 3 bots, on this stage.', 'Score: foes defeated, +3 for every second you last, +250 for a boss.', 'The live ranking is at the top right of the screen.', 'Finish 1st, 2nd or 3rd for bonus crystals (+30, +20, +12). Every race counts toward your daily quests.'], go: 'Start the race' },
-      lab: { title: '⚗ THE WEAPON LAB', lines: ['Training dummies that never hurt you. Nothing here counts: try anything.', 'Weapons and Passives: + and − set any level, up to a weapon’s evolution.', 'Hero: switch to any hero you have. Fire style changes how your shots look.', 'The meter shows the damage you do each second, and which weapon does most.'], go: 'Got it' },
+      arena: { title: '⚡ THE ARENA', lines: ['A 3-minute race against 3 bots, on this stage.', 'Score: foes defeated, +3 for every second you last, +250 for a boss.', 'The live ranking is at the top right of the screen.', 'Finish 1st, 2nd or 3rd for bonus crystals (+30, +20, +12). Every race counts toward your daily quests.', 'Places give rank points (+3, +2, +1): climb from Bronze to Silver, Gold and Crystal. Each new rank pays rubies, and the bots get sharper.'], go: 'Start the race' },
+      lab: { title: '⚗ THE WEAPON LAB', lines: ['Training dummies that never hurt you. Nothing here counts: try anything.', 'Weapons and Passives: + and − set any level, up to a weapon’s evolution.', 'Hero: switch to any hero you have. Fire style changes how your shots look.', 'The meter shows the damage you do each second, and which weapon does most.', 'Trials: one challenge for each weapon. Pass it once for rubies.'], go: 'Got it' },
     }[kind];
     if (!G) return then && then();
     const el = this.ownModal('guideP');
@@ -2237,9 +2237,10 @@ export class UI {
     // (live rooms with friends: a race or a co-op raid, rooms.js)
     const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
     // (the Arena: a 3-minute race against bots, on this world's furthest open stage: rooms.js arena)
-    const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · crystals by place</small></span><span class="mstars">NEW</span></button>`;
+    const ark = arenaRank((S.arena || {}).pts);
+    const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · climb from Bronze to Crystal</small></span><span class="mstars arank" style="--c:${ark.R.col}">${arenaBadge(ark.i, ark.R.col, 16, 0)}${ark.R.name}${ark.stars ? ' ★' + ark.stars : ''}</span></button>`;
     // (the Weapon Lab: training dummies and every weapon to try, in this world's arena: lab.js)
-    const lab = `<button class="mrow mode lab" id="owLab"><span class="mnum">⚗</span><span class="minfo"><b>Weapon Lab</b><small>Try every weapon and Fire style on training dummies</small></span><span class="mstars">NEW</span></button>`;
+    const lab = `<button class="mrow mode lab" id="owLab"><span class="mnum">⚗</span><span class="minfo"><b>Weapon Lab</b><small>Try every weapon on training dummies · weapon trials</small></span><span class="mstars">${(S.labWins || []).length}/${Object.keys(LAB_TRIALS).length} trials</span></button>`;
     return `<div class="label">Challenges</div><div class="missions modes">${arena}${room}${lab}${rows}</div>${card}`;
   }
 
