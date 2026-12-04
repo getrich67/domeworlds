@@ -601,6 +601,24 @@
       "kind": "star"
     },
     {
+      "id": "SN1",
+      "name": "The Ascent",
+      "world": "nibiru",
+      "kind": "star"
+    },
+    {
+      "id": "SN2",
+      "name": "The Memory",
+      "world": "nibiru",
+      "kind": "star"
+    },
+    {
+      "id": "SN3",
+      "name": "The Bargain",
+      "world": "nibiru",
+      "kind": "star"
+    },
+    {
       "id": "SEN",
       "name": "The Geysers of Enceladus",
       "world": "saturn",
@@ -733,7 +751,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt, Orion and Saturn each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -741,6 +759,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T19:28:12.454Z",
-  "version": "413c28bc2d"
+  "updated": "2026-12-04T19:49:33.779Z",
+  "version": "d08d084e28"
 }
