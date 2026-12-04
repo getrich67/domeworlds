@@ -1398,7 +1398,7 @@ export class UI {
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
     set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
-    set('pArms', 'Fire style', S.armsStyle === 'alien' ? 'Alien tech' : 'Astral light', S.armsStyle === 'alien' ? 'An alien blaster in hand, plasma bolts, red lasers, laser sounds (the ultimate too); alien guns drop' : 'Your own weapon, thin lines of light in clear colours, chimes and a choir (the ultimate too); star shards drop');
+    set('pArms', 'Fire style', S.armsStyle === 'alien' ? 'Alien tech' : 'Astral light', S.armsStyle === 'alien' ? 'Plasma bolts, red lasers, laser sounds (the ultimate too); alien guns drop' : 'Thin lines of light in clear colours, chimes and a choir (the ultimate too); star shards drop');
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';
