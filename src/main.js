@@ -1307,6 +1307,11 @@ class App {
       this.mission.dispose();
       this.mission = null;
     }
+    // (an Arena race left, or done: its bots and ranking go too; a friends' room stays open)
+    if (this.rooms && this.rooms.room && this.rooms.room.local) {
+      document.getElementById('roomPod')?.classList.add('hidden');
+      this.rooms.leave(true);
+    }
     this.paused = false;
     this.mode = 'overworld';
     Tel.runInfo(null);

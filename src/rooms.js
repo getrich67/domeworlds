@@ -22,7 +22,7 @@ const EMOTES = ['👋 Hi!', 'GG', '🔥', '😂', '❤', 'Wow!', 'Help!', 'Watch
 const RACE_S = 180, RAID_S = 240;
 // the Arena: a race on this phone alone against bots (see arena below)
 const BOT_NAMES = ['Vega', 'Orrin', 'Lumen', 'Kestrel', 'Sable', 'Juno', 'Tycho', 'Rhea', 'Altair', 'Nyx'];
-const BOT_SKILL = [0.8, 0.97, 1.12];
+const BOT_SKILL = [0.8, 0.95, 1.07];
 const HIST_KEY = 'dw.roomHist';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -756,7 +756,7 @@ export class Rooms {
     try {
       const mine = res.rows.find((r) => r.id === this.myId);
       const list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
-      list.unshift({ at: Date.now(), code: this.code, mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
+      list.unshift({ at: Date.now(), code: this.code, arena: !!(this.room && this.room.local), mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
       localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 20)));
     } catch (e) { /* storage blocked */ }
   }
@@ -803,7 +803,7 @@ export class Rooms {
       try {
         list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
       } catch (e) { /* none */ }
-      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div class="rm-again" data-again="${esc(h.code || '')}" role="button"><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}${h.code ? ' · tap to play again' : ''}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
+      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div class="rm-again" data-again="${esc(h.code || '')}" ${h.arena ? `data-arena="${esc(h.stage || '')}"` : ''} role="button"><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}${h.arena ? ' · Arena · tap to race again' : h.code ? ' · tap to play again' : ''}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
         `<p class="muted small">Rooms close by themselves 30 minutes after their last game. This list is a record of your results on this device.</p><div class="sheet-btns stack"><button class="btn ghost" id="rmBack">‹ Back</button>${list.length ? '<button class="btn ghost small" id="rmClear">Clear the list</button>' : ''}</div>`;
     } else if (!R) {
       const stages = this.stagesOpen();
@@ -911,7 +911,7 @@ export class Rooms {
     }));
     document.querySelectorAll('#rmFriends [data-inv]').forEach((btn) => tap(btn, () => this.invite(btn.dataset.inv, btn)));
     // a room in Your rooms: back into it, if it is still open
-    document.querySelectorAll('#roomBody [data-again]').forEach((row) => tap(row, () => this.rejoin(row.dataset.again)));
+    document.querySelectorAll('#roomBody [data-again]').forEach((row) => tap(row, () => (row.dataset.arena !== undefined ? this.arena(row.dataset.arena) : this.rejoin(row.dataset.again))));
     // a tap on the dark round the panel closes it, as everywhere in the game
     const P = $('roomP');
     if (P && !P._backdrop) {

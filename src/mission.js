@@ -3616,8 +3616,10 @@ export class Mission {
           const od = Math.hypot(ox, oz) || 1;
           const px = (c.vx / sp) * 0.65 + (ox / od) * 0.55, pz = (c.vz / sp) * 0.65 + (oz / od) * 0.55;
           o.bowled = true;
+          const src0 = this.src;
           this.src = 'fling';
           this.hit(o, BOWL_DMG, px * 7, pz * 7);
+          this.src = src0;
           o.bowled = false;
           c.vx *= 0.8;
           c.vz *= 0.8;
