@@ -211,6 +211,12 @@
       "kind": "secret"
     },
     {
+      "id": "PP",
+      "name": "The Hall of Mirrors",
+      "world": "pleiades",
+      "kind": "secret"
+    },
+    {
       "id": "NP",
       "name": "The Starless Waste",
       "world": "nibiru",
@@ -310,6 +316,18 @@
       "id": "NL",
       "name": "The Ember Forge",
       "world": "nibiru",
+      "kind": "secret"
+    },
+    {
+      "id": "PR",
+      "name": "The Mirror Cells",
+      "world": "pleiades",
+      "kind": "secret"
+    },
+    {
+      "id": "PL",
+      "name": "The First Counterfeit",
+      "world": "pleiades",
       "kind": "secret"
     },
     {
@@ -583,6 +601,24 @@
       "kind": "trial"
     },
     {
+      "id": "P1",
+      "name": "The Glass Shore",
+      "world": "pleiades",
+      "kind": "stage"
+    },
+    {
+      "id": "P2",
+      "name": "The Mirror Spires",
+      "world": "pleiades",
+      "kind": "stage"
+    },
+    {
+      "id": "P3",
+      "name": "The False Court",
+      "world": "pleiades",
+      "kind": "stage"
+    },
+    {
       "id": "SS1",
       "name": "The Ascent",
       "world": "saturn",
@@ -599,6 +635,30 @@
       "name": "The Bargain",
       "world": "saturn",
       "kind": "star"
+    },
+    {
+      "id": "SP1",
+      "name": "The Ascent",
+      "world": "pleiades",
+      "kind": "star"
+    },
+    {
+      "id": "SP2",
+      "name": "The Memory",
+      "world": "pleiades",
+      "kind": "star"
+    },
+    {
+      "id": "SP3",
+      "name": "The Bargain",
+      "world": "pleiades",
+      "kind": "star"
+    },
+    {
+      "id": "PSN",
+      "name": "The Three Sisters",
+      "world": "pleiades",
+      "kind": "trial"
     },
     {
       "id": "SN1",
@@ -751,7 +811,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Venus, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -759,6 +819,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T19:49:33.779Z",
-  "version": "4f7502ccbf"
+  "updated": "2026-12-04T22:25:50.892Z",
+  "version": "5e71a45099"
 }
