@@ -115,6 +115,7 @@ export const HEROES = {
 // hour a day, three or four at two hours), a 120 ruby costume about 4. Every run pays a little,
 // won or lost; firsts pay more; the day's first win brings you back; luck adds a spark.
 export const RUBY = {
+  welcome: 120, // a new player's welcome gift (three runs or fewer), once: their first hero within reach
   playEvery: 180, // a ruby for every three full minutes of battle...
   playCap: 3, // ...at most three a run (a long Endless run pays no more than a full stage)
   win: 1, // winning a stage again
@@ -344,6 +345,44 @@ export function endingOf(align) {
 }
 
 // Level 6 is the evolved form: reach level 5 and own the paired passive.
+// The weapons' stat bars (the level-up cards and the Weapon Lab): each level's damage a second and hits
+// a second, measured by tools/weapon-bars.js (each weapon alone on Lyra dodging inside a swarm; a level
+// never shows below the one before it). Measure again when a weapon's numbers change.
+export const WEAPON_BARS = {
+  bolt: [[34,2.5],[42,2.5],[81,5],[116,6],[275,12.9],[519,16.9]],
+  halo: [[5,0.7],[13,1.8],[27,2.3],[42,3.5],[91,6.7],[173,8.2]],
+  pulse: [[27,1.5],[50,2.8],[93,3.4],[153,5.2],[230,5.8],[449,7.4]],
+  arc: [[36,2.3],[56,3.8],[89,4],[125,5.8],[427,17],[713,22.6]],
+  spire: [[11,1.1],[16,1.7],[42,4],[55,4.5],[135,8.6],[363,17.1]],
+  spear: [[82,2.7],[110,2.9],[144,3.5],[144,3.5],[145,3.5],[374,6.2]],
+  chakram: [[81,5.8],[81,5.8],[124,6.7],[124,6.7],[178,8.4],[398,12.8]],
+  meteor: [[93,2.6],[129,3.8],[184,4.5],[257,5.9],[277,5.9],[757,12.9]],
+  frost: [[19,4.5],[38,8.4],[56,8.7],[101,13.4],[157,15.7],[372,17.3]],
+  mine: [[159,5.9],[159,5.9],[185,6.4],[238,7.6],[312,7.6],[583,9.6]],
+  wisp: [[11,0.7],[22,1.6],[34,1.6],[54,2.5],[91,4],[204,9.3]],
+  gravity: [[99,15.9],[115,15.9],[181,18.3],[211,21.8],[342,35.2],[490,47.3]],
+};
+// how far each weapon reaches (units): its own range, as the battle code aims it
+export function weaponReach(id, lv) {
+  const W = WEAPONS[id];
+  if (!W || !lv) return 0;
+  const s = W.stats(lv);
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13 }[id] || 8;
+}
+// the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
+// share of the best of all weapons at the next level, reach as a share of 20 units
+export function weaponBars(id, now, next) {
+  const T = WEAPON_BARS[id];
+  if (!T) return null;
+  const top = (col) => Math.max(...Object.values(WEAPON_BARS).map((r) => (r[next - 1] || r[r.length - 1])[col]));
+  const v = (lv, col) => (lv ? (T[lv - 1] || T[T.length - 1])[col] : 0);
+  const dTop = top(0), rTop = top(1);
+  return {
+    dmg: [v(now, 0) / dTop, v(next, 0) / dTop], rate: [v(now, 1) / rTop, v(next, 1) / rTop],
+    reach: [Math.min(1, weaponReach(id, now) / 20), Math.min(1, weaponReach(id, next) / 20)], dps: v(next, 0),
+  };
+}
+
 export const WEAPONS = {
   bolt: {
     name: 'Light Bolt', icon: '✦', color: '#6fe7ff', max: 5,
@@ -2672,6 +2711,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 28, day: '2026-12-05', items: [
+    { icon: '▮', text: '<b>Weapon stats at a glance.</b> Level-up choices now show each weapon’s Damage, Rate and Reach as bars: the bright part is what the pick adds. The Weapon Lab shows them too, measured in real fights.' },
+    { icon: '⚗', text: '<b>More in the Weapon Lab.</b> Try every passive as well, and switch to any hero you have: the Lab starts again with them, your weapons kept.' },
+  ] },
   { n: 27, day: '2026-12-05', items: [
     { icon: '⚗', text: '<b>The Weapon Lab.</b> Try every weapon, up to its evolution, and every Fire style on training dummies, with a meter for the damage you do each second. Find it under Challenges. Nothing in the Lab counts, so play with it freely.' },
     { icon: '◆', text: '<b>Races pay.</b> The Arena and friends’ races now pay the crystals you pick up, plus a bonus for your place: +30 for first, +20 for second, +12 for third. They count toward your daily quests too.' },

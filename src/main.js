@@ -641,6 +641,18 @@ class App {
     preFoes(d.world);
   }
 
+  // a new player's welcome gift: rubies, once, the first time they reach the map (three runs or fewer;
+  // kept with the other one-time rubies, so another device's copy cannot claim it again)
+  welcomeGift() {
+    const S = this.save;
+    if ((S.runs || 0) > 3 || S.rubyClaims.includes('welcome')) return;
+    S.rubyClaims.push('welcome');
+    S.rubies += RUBY.welcome;
+    this.saveNow();
+    this.ui.rubyCount();
+    setTimeout(() => this.mode === 'overworld' && this.ui.toast(`🎁 <b>Welcome gift: ${RUBY.welcome} ♦</b> · rubies buy heroes and looks in the Store`, 6), 1800);
+  }
+
   // the Weapon Lab, set in a stage's arena (lab.js): no difficulty, no Ascension, nothing counted
   startLab(id) {
     this.startMission(id, { def: labDef(id), lab: true, diff: 0, asc: 0 });
@@ -1328,6 +1340,7 @@ class App {
     this.overworld.resize(this.w, this.h);
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
     this.ui.showOverworld();
+    this.welcomeGift();
     this.sfx.startPad(65);
     // a world freed in the run just won: celebrated once the map has settled and its light has risen
     if (this.freedPending) {

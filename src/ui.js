@@ -1,3 +1,4 @@
+import { weaponBars } from './data.js';
 import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
 import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import * as Quests from './quests.js';
@@ -10,7 +11,7 @@ import * as Save from './save.js';
 import { lastingPower, masteryOf, masteryLook, MASTERY } from './power.js';
 import { MUSIC } from './audio.js';
 import * as THREE from 'three';
-import { fmtNum, fmtInt, fmtTime, clamp } from './util.js';
+import { fmtNum, fmtInt, fmtTime, clamp, wbarsMarkup } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // a star's world as its name reads: "the Star of Mars", but "the Star of the Moon"
@@ -926,6 +927,16 @@ export class UI {
     return out.slice(0, 3);
   }
 
+  // a weapon's three bars on a level-up card: damage, rate and reach, now (dim) and at the level offered
+  // (bright), measured (data.js WEAPON_BARS; the reach from its own range)
+  wbarsHTML(c) {
+    if (c.kind !== 'w' && c.kind !== 'evo') return '';
+    const W = WEAPONS[c.id];
+    if (!W) return '';
+    const next = c.kind === 'evo' ? W.max + 1 : c.level, now = c.kind === 'evo' ? W.max : c.level - (c.gain || 1);
+    return wbarsMarkup(weaponBars(c.id, now, next));
+  }
+
   pips(c) {
     if (c.kind !== 'w' && c.kind !== 'p') return '';
     const before = c.level - (c.gain || 1);
@@ -1025,6 +1036,7 @@ export class UI {
             <div class="cmeta">${isNew ? '<em class="newtag">NEW</em>' : ''}<em class="ctype">${type}</em>${this.pips(c)}</div>
             ${isNew || c.kind === 'evo' ? `<small>${info.desc}</small>` : ''}
             <div class="cstats">${stats}</div>
+            ${this.wbarsHTML(c)}
             ${this.evoChip(c, m)}${this.synChip(c, m)}${info.bonus}
           </div>`;
         btn.onclick = () => {

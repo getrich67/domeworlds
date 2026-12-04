@@ -1,14 +1,15 @@
 // The Weapon Lab: a quiet arena with training dummies, to try every weapon and Fire style before a run.
 // - A ring of dummies (the stage's own foes and one brute) that never hurt the hero, are shoved by
 //   blows and walk back to their place, and come back a moment after they fall.
-// - A panel: each weapon's level (from none to its last, then evolved), the Fire style, the damage
+// - A panel: each weapon's level (from none to its last, then evolved), each passive's, the hero (any
+//   the player has: the lab starts again with them, the same weapons kept), the Fire style, the damage
 //   done a second (and by which weapons), clear all, and the way out.
 // - Nothing counts: no level-ups, no drops, no crystals, no quests, no run in the stats. It never ends
 //   by itself; the hero leaves from the panel (or the pause menu).
 // It plays as a special stage (special.js asks it: update, director, onKill, check, text, progress).
-import { MISSIONS, WEAPONS } from './data.js';
+import { MISSIONS, WEAPONS, PASSIVES, HEROES, weaponBars } from './data.js';
 import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
-import { TAU } from './util.js';
+import { TAU, wbarsMarkup } from './util.js';
 
 const RING = 7, RESPAWN = 1.2, WINDOW = 3;
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -58,6 +59,17 @@ class WeaponLab {
       const a = (i / kinds.length) * TAU;
       this.place(type, P.x + Math.cos(a) * RING, P.z + Math.sin(a) * RING);
     });
+    // (the lab started again with another hero: the weapons and passives tried before come along)
+    const keep = m.app.labPicks;
+    if (keep) {
+      m.app.labPicks = null;
+      for (const k of Object.keys(m.weapons)) delete m.weapons[k];
+      Object.assign(m.weapons, keep.weapons);
+      for (const k of Object.keys(m.passives)) delete m.passives[k];
+      Object.assign(m.passives, keep.passives);
+      m.recalc();
+      this.list();
+    }
   }
 
   place(type, x, z) {
@@ -130,6 +142,7 @@ class WeaponLab {
     el.innerHTML = `<div class="lab-head"><b>⚗ WEAPON LAB</b><span class="lab-mini" id="labMini"></span><button class="lab-fold" id="labFold" aria-label="Fold or open the panel">–</button></div>
       <div class="lab-body"><div class="lab-dps"><em id="labDps">0</em><small>damage a second</small><div class="lab-top" id="labTop"></div></div>
       <button class="lab-fire" id="labFire"></button>
+      <div class="lab-tabs" id="labTabs"><button data-tab="w">Weapons</button><button data-tab="p">Passives</button><button data-tab="h">Hero</button></div>
       <div class="lab-list" id="labList"></div>
       <div class="lab-btns"><button id="labClear">Clear all</button><button class="go" id="labLeave">Leave the lab</button></div></div>`;
     (document.getElementById('ui') || document.body).appendChild(el);
@@ -159,31 +172,60 @@ class WeaponLab {
     });
     tapOn('labClear', () => {
       for (const k of Object.keys(m.weapons)) delete m.weapons[k];
+      for (const k of Object.keys(m.passives)) delete m.passives[k];
       m.weapons.bolt = 1;
       m.recalc();
       this.list();
     });
     tapOn('labLeave', () => app.quitMission());
+    this.tab = 'w';
+    el.querySelectorAll('#labTabs [data-tab]').forEach((b) => (b.onclick = (ev) => {
+      ev.stopPropagation();
+      this.tab = b.dataset.tab;
+      this.list();
+    }));
     this.list();
   }
 
-  // the weapons, each with its level: none, 1 to its last, then evolved
+  // the panel's list: the weapons (none, 1 to the last, then evolved), the passives (none to the
+  // last), or the heroes the player has
   list() {
-    const m = this.m, box = this.el && this.el.querySelector('#labList');
+    const m = this.m, app = m.app, S = app.save, box = this.el && this.el.querySelector('#labList');
     if (!box) return;
-    const st = FIRE_STYLES[fireStyleOf(m.app.save.armsStyle)] || {};
+    const st = FIRE_STYLES[fireStyleOf(S.armsStyle)] || {};
     this.el.querySelector('#labFire').innerHTML = `Fire style: <b>${esc(st.name || '')}</b> ›`;
-    box.innerHTML = Object.entries(WEAPONS).map(([id, W]) => {
-      const lv = m.weapons[id] || 0, top = W.evo ? W.max + 1 : W.max;
+    this.el.querySelectorAll('#labTabs [data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === this.tab));
+    if (this.tab === 'h') {
+      const cur = m.heroDef.id;
+      box.innerHTML = Object.values(HEROES).map((H) => {
+        const have = S.heroes.includes(H.id);
+        return `<button class="lhero ${H.id === cur ? 'sel' : ''}" data-hero="${H.id}" ${have && H.id !== cur ? '' : 'disabled'} style="--c:${H.color}"><i>${have ? '★' : '🔒'}</i><span>${esc(H.name)}</span><small>${H.id === cur ? 'in the lab' : have ? esc(H.title || '') : 'not yet yours'}</small></button>`;
+      }).join('');
+      box.querySelectorAll('[data-hero]').forEach((b) => (b.onclick = (ev) => {
+        ev.stopPropagation();
+        if (b.disabled) return;
+        // (the lab again with this hero: what was tried comes along)
+        app.labPicks = { weapons: { ...m.weapons }, passives: { ...m.passives } };
+        S.hero = b.dataset.hero;
+        if (app.saveNow) app.saveNow();
+        app.startLab(m.id);
+      }));
+      return;
+    }
+    const passive = this.tab === 'p', T = passive ? PASSIVES : WEAPONS, have = passive ? m.passives : m.weapons;
+    box.innerHTML = Object.entries(T).map(([id, W]) => {
+      const lv = have[id] || 0, top = !passive && W.evo ? W.max + 1 : W.max;
       const label = lv > W.max ? 'EVO' : lv ? String(lv) : '–';
-      return `<div class="lrow ${lv ? 'on' : ''}" data-w="${id}"><i style="color:${W.color}">${W.icon}</i><span>${esc(lv > W.max && W.evo ? W.evo.name : W.name)}</span><button data-d="-1" ${lv ? '' : 'disabled'}>−</button><b>${label}</b><button data-d="1" ${lv >= top ? 'disabled' : ''}>+</button></div>`;
+      // (a weapon in use shows its bars at its level: damage, rate, reach)
+      const bars = !passive && lv ? wbarsMarkup(weaponBars(id, lv, lv)) : '';
+      return `<div class="lrow ${lv ? 'on' : ''}" data-w="${id}"><i style="color:${W.color}">${W.icon}</i><span>${esc(lv > W.max && W.evo ? W.evo.name : W.name)}</span><button data-d="-1" ${lv ? '' : 'disabled'}>−</button><b>${label}</b><button data-d="1" ${lv >= top ? 'disabled' : ''}>+</button>${bars}</div>`;
     }).join('');
     box.querySelectorAll('.lrow button').forEach((b) => (b.onclick = (ev) => {
       ev.stopPropagation();
-      const id = b.closest('.lrow').dataset.w, W = WEAPONS[id], top = W.evo ? W.max + 1 : W.max;
-      const lv = Math.max(0, Math.min(top, (m.weapons[id] || 0) + +b.dataset.d));
-      if (lv) m.weapons[id] = lv;
-      else delete m.weapons[id];
+      const id = b.closest('.lrow').dataset.w, W = T[id], top = !passive && W.evo ? W.max + 1 : W.max;
+      const lv = Math.max(0, Math.min(top, (have[id] || 0) + +b.dataset.d));
+      if (lv) have[id] = lv;
+      else delete have[id];
       m.recalc();
       this.list();
     }));

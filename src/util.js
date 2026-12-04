@@ -256,3 +256,11 @@ export function disposeTree(root) {
     }
   });
 }
+
+// the three bars (data.js weaponBars): a dim part for now, a bright part for what the pick adds
+export function wbarsMarkup(b) {
+  if (!b) return '';
+  const pc = (x) => Math.round(Math.max(0, Math.min(1, x)) * 100);
+  const row = (label, [a, z]) => `<div><small>${label}</small><i><b class="now" style="width:${pc(a)}%"></b><b class="add" style="left:${pc(a)}%;width:${Math.max(0, pc(z) - pc(a))}%"></b></i></div>`;
+  return `<div class="wbars">${row('Damage', b.dmg)}${row('Rate', b.rate)}${row('Reach', b.reach)}</div>`;
+}
