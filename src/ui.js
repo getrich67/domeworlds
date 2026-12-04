@@ -1326,7 +1326,7 @@ export class UI {
     }
     // the run report: damage by weapon
     const H2 = HEROES[r.hero] || HEROES.lyra;
-    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], trait: [H2.trait ? H2.trait.name : 'Gift', '✦', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], step: ['Light Step', '⟿', '#bff3ff'], other: ['Other', '·', '#9fb3d4'] };
+    const names = { ult: [H2.ultLabel || 'Ultimate', '★', H2.color], trait: [H2.trait ? H2.trait.name : 'Gift', '✦', H2.color], power: ['Power-ups', '◈', '#9fd8ff'], beacon: ['The beacon', '✧', '#8ff0ff'], step: ['Light Step', '⟿', '#bff3ff'], fling: ['Knock-ons', '➹', '#ffd27a'], other: ['Other', '·', '#9fb3d4'] };
     const list = (r.dmgBy || []).map(([id, v]) => {
       const AR = id.startsWith('arms_') ? ARMS[id.slice(5)] : null;
       const W = WEAPONS[id] || AR, n = names[id] || [id, '·', '#9fb3d4'];
@@ -1936,6 +1936,7 @@ export class UI {
       const diffs = DIFFS.map((d, i) => `<button class="dpill ${i === (app.selDiff || 0) ? 'sel' : ''} ${i > md ? 'locked' : ''}" data-d="${i}" ${i > md ? 'disabled' : ''} style="--c:${d.color}" title="${i > md ? (i === 1 ? 'Clear this mission to unlock' : 'Clear it on Hard to unlock') : ''}">${i > md ? '🔒 ' : ''}${d.name}${d.cry > 1 ? ` <small>×${d.cry} <b class="ic-cry">◆</b></small>` : ''}</button>`).join('');
       sheet.innerHTML = `
         <div class="sheet-head"><div><h3>${w.name}</h3>${this.layerHTML(w)}<p class="wlore">${w.lore}</p></div><button class="icon-btn x" id="owClose">✕</button></div>
+        ${this.todayHTML()}
         <div class="aboutTop">${this.rulerHTML(w)}${this.factHTML(w)}</div>
         ${this.nextHTML(w)}
         <div class="missions">${rows}</div>
@@ -1957,6 +1958,7 @@ export class UI {
         ${heroes}
         <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big playbtn" id="owPlay" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>PLAY</span></button></div>`;
       this.bindLayer(sheet);
+      this.bindToday(sheet);
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
       // into the world's star (from the planet: into the world first)
@@ -2035,6 +2037,7 @@ export class UI {
       };
       $('owArk').onclick = () => this.openArk();
       if ($('owRooms')) $('owRooms').onclick = () => app.rooms && app.rooms.openLobby();
+      if ($('owArena')) $('owArena').onclick = () => app.rooms && app.rooms.arena((w.missions || []).filter((mid) => MISSIONS[mid] && !MISSIONS[mid].mode && !MISSIONS[mid].hidden && stageOpen(MISSIONS[mid], S.stars)).pop());
       $('owGoals').onclick = () => this.openGoals();
     }
     $('owClose').onclick = () => {
@@ -2167,7 +2170,9 @@ export class UI {
     }).join('');
     // (live rooms with friends: a race or a co-op raid, rooms.js)
     const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
-    return `<div class="label">Challenges</div><div class="missions modes">${room}${rows}</div>${card}`;
+    // (the Arena: a 3-minute race against bots, on this world's furthest open stage: rooms.js arena)
+    const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · live ranking</small></span><span class="mstars">NEW</span></button>`;
+    return `<div class="label">Challenges</div><div class="missions modes">${arena}${room}${rows}</div>${card}`;
   }
 
   // Endless: the curses to choose (each makes it harder and pays more)
@@ -3462,6 +3467,44 @@ export class UI {
   nextStage(w) {
     const S = this.app.save, open = (m) => stageOpen(MISSIONS[m], S.stars) && !((S.stars[m] || 0) > 0);
     return (w.missions || []).find(open) || (w.trials || []).find(open) || null;
+  }
+
+  // the Today card, on a world's sheet (folded too): why come back today, at a glance. The Daily
+  // Challenge streak (a tap: today's Daily), the first quest not yet done with its bar (a tap: the
+  // quests), and the rubies toward the cheapest hero not yet had (a tap: that hero). Shown once the
+  // first stage is won (a newcomer's first screen stays plain).
+  todayHTML() {
+    const S = this.app.save;
+    if (!((S.stars.E1 || 0) > 0)) return '';
+    Quests.refresh(S);
+    const today = utcDay(), alive = S.dailyLast === today || S.dailyLast === utcDay(Date.now() - 86400000);
+    const n = alive ? S.dailyStreak || 0 : 0, played = S.dailyLast === today;
+    const streak = `<button class="tday tstreak ${played ? 'done' : 'hot'}" data-today="daily"><i>🔥</i><b>${n ? `${n}-day streak` : 'Start a streak'}</b><small>${played ? '✓ Daily played today' : n ? 'Play the Daily to keep it' : "Play today's Daily"}</small></button>`;
+    const q = S.quests.list.find((x) => !x.done), D = q && Quests.def(q);
+    const k = D ? Math.min(1, q.p / D.n) : 1;
+    const quest = D
+      ? `<button class="tday tquest" data-today="quests"><i>${D.icon}</i><b>${esc(Quests.text(q))}</b><span class="tbar"><em style="width:${Math.round(k * 100)}%"></em></span><small>${D.k === 'time' ? `${Math.floor(q.p / 60)}/${D.n / 60} min` : `${fmtNum(q.p)}/${fmtNum(D.n)}`} · +${D.ruby} ♦</small></button>`
+      : `<button class="tday tquest done" data-today="quests"><i>✓</i><b>Today's quests done</b><small>New ones in ${Quests.untilNext()}</small></button>`;
+    const H = Object.values(HEROES).filter((h) => h.price && !S.heroes.includes(h.id)).sort((a, b) => a.price - b.price)[0];
+    const r = S.rubies || 0;
+    const hero = H
+      ? `<button class="tday thero" data-today="hero:${H.id}" style="--c:${H.color}"><i>★</i><b>${esc(H.name)}</b><span class="tbar"><em style="width:${Math.round(Math.min(1, r / H.price) * 100)}%"></em></span><small>Next hero · ${r >= H.price ? 'ready to take' : `♦ ${fmtNum(r)}/${H.price}`}</small></button>`
+      : '';
+    return `<div class="today">${streak}${quest}${hero}</div>`;
+  }
+
+  bindToday(sheet) {
+    const app = this.app;
+    sheet.querySelectorAll('[data-today]').forEach((b) => (b.onclick = (ev) => {
+      ev.stopPropagation();
+      const k = b.dataset.today;
+      if (k === 'quests') this.openGoals('today');
+      else if (k === 'daily') {
+        app.selMission = 'DAILY';
+        this.openWorld('earth');
+        this.sheetMini(false, true);
+      } else if (k.startsWith('hero:')) this.openHeroPreview(k.slice(5));
+    }));
   }
 
   nextHTML(w) {

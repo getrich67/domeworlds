@@ -10,7 +10,7 @@
 // - Emotes, the podium and a rematch; each room keeps its last results, and this device its own.
 // The room server: rooms.thelightworkers.co.uk (local tests: wrangler dev on localhost:8787).
 import * as THREE from 'three';
-import { MISSIONS, HEROES, BOSSES, WORLDS } from './data.js';
+import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore } from './data.js';
 import * as Models from './models.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|192\.168\.)/.test(location.hostname);
@@ -20,6 +20,9 @@ const STATS = 'https://stats.thelightworkers.co.uk';
 export const ROOM_COLS = ['#6fe7ff', '#ffd27a', '#c8a8ff', '#ff8fb0', '#7dffb2', '#ff9a5a'];
 const EMOTES = ['👋 Hi!', 'GG', '🔥', '😂', '❤', 'Wow!', 'Help!', 'Watch this'];
 const RACE_S = 180, RAID_S = 240;
+// the Arena: a race on this phone alone against bots (see arena below)
+const BOT_NAMES = ['Vega', 'Orrin', 'Lumen', 'Kestrel', 'Sable', 'Juno', 'Tycho', 'Rhea', 'Altair', 'Nyx'];
+const BOT_SKILL = [0.8, 0.97, 1.12];
 const HIST_KEY = 'dw.roomHist';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -155,6 +158,7 @@ export class Rooms {
   }
 
   send(o) {
+    if (this.room && this.room.local) return this.arenaSend(o);
     if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
   }
 
@@ -169,6 +173,7 @@ export class Rooms {
       } catch (e) { /* gone */ }
     }
     this.room = null;
+    this.bots = null;
     this.peers.clear();
     this.racing = false;
     this.clearHud();
@@ -297,7 +302,12 @@ export class Rooms {
   // five times a second: where I am, my health, my score
   sendState() {
     const m = this.app.mission;
-    if (!m || !m.room || !this.ws) return;
+    if (!m || !m.room) return;
+    if (this.room && this.room.local) {
+      this.botStep(m);
+      return this.updateHud();
+    }
+    if (!this.ws) return;
     const P = m.player;
     // (and how the hero moves: its speed, facing, run pace, lean and a dodge, so on the others'
     // screens it runs exactly as it does on this one)
@@ -315,6 +325,7 @@ export class Rooms {
   localEnd(r) {
     if (this.ended) return;
     this.ended = true;
+    if (this.room && this.room.local) return this.arenaEnd(r);
     const m = this.app.mission;
     this.send({ t: 'end', sc: r.score || (m ? m.score() : 0), k: r.kills, lv: r.level, b: r.bossKills || 0, dead: !r.won });
     clearInterval(this.stTimer);
@@ -604,6 +615,103 @@ export class Rooms {
     return g;
   }
 
+  // ---------------------------------------------------------------- the Arena: a race against bots
+  // A 3-minute race on this phone alone, no room server: three bots (named as bots wherever they show)
+  // run round the arena as ghosts and score at their own pace. A bot's pace is a share of the player's
+  // own (kills a second, smoothed over about 20 s: a hot streak pulls you ahead, a slow patch lets them
+  // catch up), with bursts and the odd stumble. The ranking, the podium and Race again as in a room.
+  arena(stage) {
+    stage = stage && MISSIONS[stage] ? stage : this.stagesOpen()[0];
+    if (!stage) return;
+    this.leave(true);
+    const ids = Object.keys(HEROES), names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+    const me = { id: this.myId, name: this.myName(), hero: this.myHero(), col: 0, ready: true };
+    const bots = BOT_SKILL.map((sk, i) => ({ id: 'bot' + i, name: names[i] + ' · bot', hero: ids[Math.floor(Math.random() * ids.length)], col: i + 1, bot: true, ready: true }));
+    this.bots = bots.map((b, i) => {
+      const a = (i / bots.length) * Math.PI * 2 + 0.6;
+      return { id: b.id, hero: b.hero, skill: BOT_SKILL[i] * (0.95 + Math.random() * 0.1), k: 0, boss: 0, x: Math.cos(a) * 5, z: Math.sin(a) * 5, ang: a + Math.PI / 2, burst: 0, slump: 0 };
+    });
+    this.pace = 1.4; // kills a second the bots measure the player by, until the player's own is known
+    this.lastK = 0;
+    this.lastBoss = 0;
+    this.lastT = undefined;
+    this.code = '';
+    this.room = { local: true, mode: 'race', stage, power: 'open', host: this.myId, phase: 'race', startAt: this.now() + 3000, players: [me, ...bots] };
+    this.ensurePanel(); // (startRace closes the lobby panel: there must be one, opened or not)
+    this.startRace();
+  }
+
+  // a tenth of a second of the bots' race: their pace, their score, and a run round the arena
+  botStep(m) {
+    // (by the battle's own clock: a pause, or a slow frame, holds the bots too)
+    const dt = m.t - (this.lastT ?? m.t);
+    this.lastT = m.t;
+    if (!this.bots || dt <= 0 || m.phase !== 'play') return;
+    const kills = m.kills || 0, seen = Math.max(0, kills - this.lastK);
+    this.lastK = kills;
+    // (the player's pace: from 15 s on it counts in full; before that it eases in from 1.4 a second)
+    const w = Math.min(1, m.t / 15);
+    this.pace += ((seen / dt) * w + 1.4 * (1 - w) - this.pace) * (1 - Math.exp(-dt / 20));
+    // a boss the player beat: a bot may beat one about now too
+    const bossNew = (m.bossKills || 0) > this.lastBoss;
+    this.lastBoss = m.bossKills || 0;
+    const now = performance.now();
+    for (const b of this.bots) {
+      if (b.burst > 0) b.burst -= dt;
+      else if (Math.random() < dt * 0.06) b.burst = 2 + Math.random() * 3;
+      if (b.slump > 0) b.slump -= dt;
+      else if (Math.random() < dt * 0.025) b.slump = 1.5 + Math.random() * 2.5;
+      b.k += this.pace * b.skill * (b.burst > 0 ? 1.7 : 1) * (b.slump > 0 ? 0.35 : 1) * dt;
+      if (bossNew && Math.random() < 0.55 * b.skill) b.boss++;
+      // a wander round the middle of the arena, turned back in near its edge
+      b.ang += (Math.random() - 0.5) * dt * 6;
+      const r = Math.hypot(b.x, b.z);
+      if (r > 11) b.ang = Math.atan2(-b.z, -b.x) + (Math.random() - 0.5) * 0.8;
+      const sp = b.slump > 0 ? 3 : 6.5;
+      const vx = Math.cos(b.ang) * sp, vz = Math.sin(b.ang) * sp;
+      b.x += vx * dt;
+      b.z += vz * dt;
+      const lv = 1 + Math.floor(Math.sqrt(b.k) * 0.55);
+      this.peers.set(b.id, { id: b.id, hero: b.hero, x: b.x, z: b.z, vx, vz, yaw: Math.atan2(vx, vz), mv: sp > 4 ? 1 : 0.5, ln: 0, hp: 1, sc: dailyScore(b.k, m.t, b.boss), k: Math.floor(b.k), lv, dead: false, got: now });
+    }
+  }
+
+  // the player's race is over: the bots finish theirs at the pace they had (a fall before the clock
+  // ends it, the bots run on to the end), and the podium
+  arenaEnd(r) {
+    clearInterval(this.stTimer);
+    this.app.paused = true;
+    this.app.resultsShown = true;
+    const m = this.app.mission, t = m ? m.t : RACE_S, left = Math.max(0, RACE_S - t);
+    const rows = [{ id: this.myId, name: this.myName(), hero: this.myHero(), col: 0, sc: r.score || (m ? m.score() : 0), k: r.kills || 0, lv: r.level || 1, dead: !r.won }];
+    for (const b of this.bots || []) {
+      b.k += this.pace * b.skill * left;
+      const P = this.room.players.find((p) => p.id === b.id);
+      rows.push({ id: b.id, name: P.name, hero: b.hero, col: P.col, sc: dailyScore(b.k, t + left, b.boss), k: Math.floor(b.k), lv: 1 + Math.floor(Math.sqrt(b.k) * 0.55), dead: false });
+    }
+    rows.sort((a, b) => b.sc - a.sc).forEach((x, i) => (x.place = i + 1));
+    const res = { t: 'result', mode: 'race', rows };
+    this.result = res;
+    this.room.phase = 'done';
+    this.keepHistory(res);
+    this.showPodium(res);
+  }
+
+  // what a room would be sent, answered here: Race again, and an emote (a bot may answer one)
+  arenaSend(o) {
+    if (o.t === 'again') {
+      const stage = this.room.stage;
+      $('roomPod')?.classList.add('hidden');
+      this.racing = false;
+      this.clearHud();
+      if (this.app.mode === 'mission') this.app.goOverworld();
+      setTimeout(() => this.arena(stage), 400);
+    } else if (o.t === 'emote' && this.bots && Math.random() < 0.7) {
+      const b = this.bots[Math.floor(Math.random() * this.bots.length)];
+      setTimeout(() => this.emoteShow(b.id, [1, 2, 3, 5][Math.floor(Math.random() * 4)]), 700 + Math.random() * 900);
+    }
+  }
+
   // ---------------------------------------------------------------- the podium
   showPodium(res) {
     // (the battle's ranking, tags and emotes step aside for the podium)
@@ -620,7 +728,7 @@ export class Rooms {
     const rows = res.rows.map((r, i) => `<div class="pd-row ${r.id === this.myId ? 'me' : ''}"><em>${raid ? '' : medal[i] || i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><b>${esc(r.name)}</b><small>${esc((HEROES[r.hero] || {}).name || '')} · Lv ${r.lv || 1} · ${r.k || 0} foes${r.dead ? ' · fell' : ''}</small><span>${r.sc}</span></div>`).join('');
     const mine = res.rows.find((r) => r.id === this.myId);
     const title = raid ? (res.raid && res.raid.won ? 'THE RAID IS WON' : 'THE RAID HAS FALLEN') : mine && mine.place === 1 ? 'YOU WIN THE RACE' : 'THE RACE IS OVER';
-    el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${raid ? 'co-op raid' : '3-minute race'} · room ${showCode(this.code)}</p>
+    el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${raid ? 'co-op raid' : '3-minute race'} · ${this.room && this.room.local ? 'Arena, against bots' : 'room ' + showCode(this.code)}</p>
       <div class="pd-rows">${rows}</div>
       <div class="sheet-btns stack">${this.isHost() ? `<button class="btn primary big" id="pdAgain">${raid ? 'Raid again' : 'Race again'}</button>` : '<p class="muted small">The host can start a rematch.</p>'}<button class="btn ghost" id="pdLeave">Leave the room</button></div></div>`;
     el.classList.remove('hidden');
@@ -708,6 +816,8 @@ export class Rooms {
       const sum = (this.pickMode === 'raid' ? 'One shared boss, lift each other up' : '3 minutes, highest score wins') + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count');
       body.innerHTML = head('⚔ Play with friends') + `
         ${this.msg ? `<p class="small bad">${esc(this.msg)}</p>` : ''}
+        <button class="btn primary big rm-arena" id="rmArena">⚡ Race 3 bots now</button>
+        <p class="rm-sum">No friends online? A 3-minute Arena race against bots, on the stage below.</p>
         <div class="label">Join a room</div>
         <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
         <div class="label">Or make one</div>
@@ -772,6 +882,7 @@ export class Rooms {
       this.view = 'room';
       this.connect(c);
     });
+    tap($('rmArena'), () => this.arena(this.pickStage));
     tap($('rmMake'), () => {
       this.view = 'room';
       this.create(this.pickMode, this.pickStage, this.pickPower);

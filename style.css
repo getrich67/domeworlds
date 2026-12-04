@@ -925,7 +925,8 @@ body.scan .scanfx { display: block; }
 #ui .minbtn { padding: 0; } /* (its chevron is drawn: ui.js sheetMini) */
 #ui .minbtn svg { display: block; }
 .sheet.mini { max-height: none !important; overflow: hidden; cursor: pointer; }
-.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns):not(.placecard) { display: none !important; }
+.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns):not(.placecard):not(.today) { display: none !important; }
+.sheet.mini .today { margin: 8px 0 0; }
 .sheet.mini .sheet-btns { margin-top: 8px; padding-top: 4px; background: none; }
 .sheet.mini .sheet-head p { display: none; }
 .sheet.mini .sheet-head h3 { font-size: 18px; }
@@ -1985,3 +1986,23 @@ details.about > :last-child { margin-bottom: 10px; }
 .hurt:not(.on), .warp:not(.on) { visibility: hidden; }
 .lowhp { visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
 .lowhp.on { visibility: visible; transition: opacity 0.4s, visibility 0s; }
+
+/* the Today card on a world's sheet: streak, a quest, the next hero (ui.js todayHTML) */
+.today { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 10px; }
+#ui .tday { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 7px 9px 7px 30px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: #fff; text-align: left; font-size: 12px; line-height: 1.2; }
+#ui .tday > i { position: absolute; left: 8px; top: 8px; font-style: normal; font-size: 15px; line-height: 1; }
+#ui .tday > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; overflow: hidden; font-weight: 800; }
+#ui .tday small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; overflow: hidden; font-size: 10.5px; color: #b9c6e4; }
+#ui .tday .tbar { display: block; width: 100%; height: 5px; margin: 3px 0 1px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#ui .tday .tbar em { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ffd27a, #ff9a5a); }
+#ui .tday.hot { border-color: rgba(255, 154, 90, 0.6); background: linear-gradient(160deg, rgba(255, 120, 60, 0.22), rgba(255, 210, 122, 0.06)); }
+#ui .tday.hot small { color: #ffd2a8; }
+#ui .tday.done { opacity: 0.7; }
+#ui .thero { border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+#ui .thero > i { color: var(--c); }
+#ui .thero .tbar em { background: linear-gradient(90deg, #ff6b8b, #ff3d6e); }
+@media (max-width: 420px) {
+  #ui .tday { padding: 6px 7px 6px 25px; font-size: 11px; }
+  #ui .tday > i { left: 6px; font-size: 13px; }
+  #ui .tday small { font-size: 9.5px; }
+}

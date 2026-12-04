@@ -151,6 +151,12 @@ const LADDER = [
   [400, 'LIGHTSTORM', 'c100'], [300, 'UNSTOPPABLE', 'c50'], [200, 'RAMPAGE', 'c25'],
 ];
 
+// impact: every hit shoves a foe and rocks it back (IMPACT times the weapon's own push; a crit twice
+// more). A killing blow that lands hard (a crit, the ultimate, a big push, or a body flying into it)
+// launches the body: it flies and tumbles, bowls over the foes in its path (a knock-on: a little damage,
+// a big shove, and a knock-on kill launches in turn), and with a Fire style bursts where it lands.
+const IMPACT = 1.8, CRIT_PUSH = 1.8, LAUNCH_PUSH = 9, LAUNCH_MAX = 14, LAUNCH_T = 0.6, BOWL_DMG = 8;
+
 export class Mission {
   constructor(app, id, heroId, opts = {}) {
     this.app = app;
@@ -499,6 +505,7 @@ export class Mission {
       sc.add(this.beacon.model.group);
     }
     this.corpses = [];
+    this.launched = 0; // bodies in flight (see kill)
     // new enemy attacks and new weapons
     this.lobs = [];
     this.puddles = [];
@@ -1129,8 +1136,7 @@ export class Mission {
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
     this.updateBeam(dt);
-    for (const c of this.corpses) c.t += dt;
-    this.corpses = this.corpses.filter((c) => c.t < 0.32);
+    this.updateCorpses(dt);
     this.compact();
     if (this.phase === 'won' || this.phase === 'lost') this.updateEnd(dt);
     // adrenaline holds a moment after the last kill, then ebbs away
@@ -3580,6 +3586,53 @@ export class Mission {
     }
   }
 
+  // dying bodies. A launched one flies on, slowing, and bowls over the foes in its path (knock-ons: a
+  // little damage and a big shove, so a knock-on kill is launched in turn); where it lands, a Fire
+  // style's burst (or a puff of dust)
+  updateCorpses(dt) {
+    for (const c of this.corpses) {
+      c.t += dt;
+      if (!c.launch) continue;
+      c.x += c.vx * dt;
+      c.z += c.vz * dt;
+      const dmp = Math.exp(-dt * 2.2);
+      c.vx *= dmp;
+      c.vz *= dmp;
+      const r = Math.hypot(c.x, c.z);
+      if (r > ARENA_R - 0.8) {
+        c.x *= (ARENA_R - 0.8) / r;
+        c.z *= (ARENA_R - 0.8) / r;
+        c.vx *= -0.4;
+        c.vz *= -0.4;
+      }
+      if (c.t < c.life * 0.85 && this.phase === 'play' && c.hits.length < 6) {
+        const sp = Math.hypot(c.vx, c.vz) || 1;
+        for (const o of this.query(c.x, c.z, 1.6).slice()) {
+          if (o.dead || o.fixed || o.under || c.hits.includes(o)) continue;
+          const ox = o.x - c.x, oz = o.z - c.z, rr = o.r + 0.5;
+          if (ox * ox + oz * oz > rr * rr) continue;
+          c.hits.push(o);
+          // shoved on along the body's way, and out to the side it was struck on
+          const od = Math.hypot(ox, oz) || 1;
+          const px = (c.vx / sp) * 0.65 + (ox / od) * 0.55, pz = (c.vz / sp) * 0.65 + (oz / od) * 0.55;
+          o.bowled = true;
+          this.src = 'fling';
+          this.hit(o, BOWL_DMG, px * 7, pz * 7);
+          o.bowled = false;
+          c.vx *= 0.8;
+          c.vz *= 0.8;
+          if (c.hits.length >= 6) break;
+        }
+      }
+      if (c.t >= c.life) {
+        this.launched = Math.max(0, this.launched - 1);
+        if (c.burst && this.fxOn) this.fireFx.breakUp(this.fire, c.x, c.z, c.burst.r, c.burst.col, c.burst.big, c.vx * 0.4, c.vz * 0.4);
+        else this.particles.burst(c.x, 0.3, c.z, this.dustColor, 6, 3, 0.12, 0.4, 1);
+      }
+    }
+    this.corpses = this.corpses.filter((c) => c.t < (c.life || 0.32));
+  }
+
   // an explosion: hurts the player (playerDmg) and foes (enemyDmg) inside r
   blast(x, z, r, playerDmg, enemyDmg) {
     const P = this.player;
@@ -3643,9 +3696,12 @@ export class Mission {
       this.app.sfx.play('crit');
     }
     this.floater(e.x, e.type === 'brute' || e.elite ? 2.6 : 1.7, e.z, d, crit);
-    const kr = e.type === 'brute' || e.elite ? 0.3 : 1;
+    const kr = (e.type === 'brute' || e.elite ? 0.3 : 1) * IMPACT * (crit ? CRIT_PUSH : 1);
     e.kx += kx * kr;
     e.kz += kz * kr;
+    // (it rocks back from the blow: see the draw; the harder the push, the further)
+    if (kx || kz) e.rock = Math.min(1, (e.rock || 0) + 0.3 + Math.hypot(kx, kz) * kr * 0.04);
+    e.lastCrit = crit;
     if (e.hp <= 0) this.kill(e, true);
     else this.app.sfx.play('hit');
   }
@@ -3673,12 +3729,33 @@ export class Mission {
     // cubes, rings and sparks, shards, stars; firefx.js breakUp. The other two: sparks, and the body
     // flips up and shrinks away)
     const broke = this.fxOn && !e.fixed && this.phase === 'play';
-    if (broke) this.fireFx.breakUp(this.fire, e.x, e.z, (E.r || 0.5) * (E.scale || 1), col, e.type === 'brute' || e.elite || e.runner);
-    else this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
-    // death pop: the body flips up and shrinks away instead of vanishing
-    if (!broke && this.corpses.length < 90 && !e.fixed) {
-      const kx = e.kx + e.vx * 0.3, kz = e.kz + e.vz * 0.3;
-      this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, vx: kx * 0.4, vz: kz * 0.4, spin: rand(-8, 8), gold: e.elite || e.runner });
+    const bigK = e.type === 'brute' || e.elite || e.runner;
+    // the way it goes: the way it was shoved (else straight away from the hero)
+    const push = Math.hypot(e.kx, e.kz);
+    let ux = e.kx, uz = e.kz;
+    if (push < 0.5) {
+      ux = e.x - this.player.x;
+      uz = e.z - this.player.z;
+    }
+    const ul = Math.hypot(ux, uz) || 1;
+    ux /= ul;
+    uz /= ul;
+    // launched: a hard blow sends the body flying (see the corpses in update: it bowls over foes)
+    const launch = !e.fixed && this.phase === 'play' && this.launched < LAUNCH_MAX && !(this.duel && this.duel.on) &&
+      (e.lastCrit || push > LAUNCH_PUSH || e.bowled || this.clock - (this.ultAt ?? -9) < 1.5);
+    if (launch) {
+      this.launched++;
+      const sp = (bigK ? 8 : rand(12, 15)) + Math.min(6, push * 0.25);
+      this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, life: LAUNCH_T, vx: ux * sp, vz: uz * sp, spin: rand(9, 15) * (Math.random() < 0.5 ? -1 : 1), gold: e.elite || e.runner, launch: true, hits: [], burst: broke ? { r: (E.r || 0.5) * (E.scale || 1), col, big: bigK } : null });
+      this.particles.burst(e.x, 0.9, e.z, col, 5, 4, 0.1, 0.3, 1.5);
+    } else {
+      if (broke) this.fireFx.breakUp(this.fire, e.x, e.z, (E.r || 0.5) * (E.scale || 1), col, bigK, ux * 2.5, uz * 2.5);
+      else this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
+      // death pop: the body flips up and shrinks away instead of vanishing
+      if (!broke && this.corpses.length < 90 && !e.fixed) {
+        const kx = e.kx + e.vx * 0.3, kz = e.kz + e.vz * 0.3;
+        this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, vx: kx * 0.4, vz: kz * 0.4, spin: rand(-8, 8), gold: e.elite || e.runner });
+      }
     }
     if (e.type === 'brute' || e.elite || e.runner) {
       this.rush(0.12);
@@ -6269,6 +6346,9 @@ export class Mission {
       // squash & stretch when hit
       e.sq = Math.max(0, (e.sq || 0) - dt * 7);
       const sxz = s * (1 + 0.22 * e.sq), sy = s * (1 - 0.2 * e.sq);
+      // rocked back by a blow (a foe mostly faces the hero, whose shots push it away: so it leans back)
+      if (e.rock > 0) e.rock = Math.max(0, e.rock - dt * 5);
+      const rk = e.rock > 0 ? -0.55 * Math.sin(Math.min(1, e.rock) * Math.PI * 0.5) : 0;
       const drone = e.type === 'drone' || e.type === 'hivewing' || e.type === 'flare' || e.type === 'corsair' || e.type === 'shade'; // (corsairs ride hover-discs; shades float)
       const bob = drone ? Math.sin(e.phase * 1.3) * 0.15 : Math.abs(Math.sin(e.phase)) * 0.08;
       const roll = drone ? Math.sin(e.phase * 0.8) * 0.2 : Math.sin(e.phase) * 0.12;
@@ -6277,7 +6357,7 @@ export class Mission {
       const fixed = !!e.fixed;
       let by = fixed ? 0 : bob + (e.hop || 0);
       if (e.dig) by -= e.dig.s === 'under' ? 0.45 : e.dig.s === 'rise' ? 0.45 * (1 - Math.min(1, e.dig.t / 0.7)) : 0;
-      const pi = fixed ? 0 : pitch, ro = fixed ? 0 : roll;
+      const pi = fixed ? 0 : pitch + rk, ro = fixed ? 0 : roll;
       const i = T.body.push(e.x, by, e.z, e.yaw, sxz, sy, sxz, pi, ro);
       // a guard whose shield has cracked loses its glowing shield; a sleeping vent shows no fire
       if (!(e.type === 'guard' && e.shield <= 0) && !(fixed && e.under)) T.glow.push(e.x, by, e.z, e.yaw, sxz, sy, sxz, pi, ro);
@@ -6314,6 +6394,21 @@ export class Mission {
     // dying bodies: pop up, spin, shrink, flash white
     for (const c of this.corpses) {
       const T = this.etypes[c.type];
+      if (c.launch) {
+        // launched: whole, flung high and tumbling end over end; white-hot at first; it shrinks away
+        // as it lands
+        const k = Math.min(1, c.t / c.life), sc = ENEMIES[c.type].scale * (c.gold ? 1.3 : 1);
+        const s = sc * (k < 0.8 ? 1 : 1 - ((k - 0.8) / 0.2) ** 2);
+        if (s <= 0.02) continue;
+        const y = 6 * k * (1 - k), pi = c.spin * c.t, ro = c.spin * c.t * 0.35;
+        const i = T.body.push(c.x, y, c.z, c.yaw, s, s, s, pi, ro);
+        T.glow.push(c.x, y, c.z, c.yaw, s, s, s, pi, ro);
+        const f = 1 + 3 * Math.max(0, 1 - c.t / 0.14);
+        if (c.gold) T.body.color(i, f * 1.3, f, f * 0.4);
+        else T.body.color(i, f, f, f);
+        sh.push(c.x, 0.03, c.z, 0, 0.5 * s, 1, 0.5 * s);
+        continue;
+      }
       const k = c.t / 0.32;
       const s = ENEMIES[c.type].scale * (1 - k * k) * (1 + 0.25 * Math.sin(k * Math.PI));
       if (s <= 0.02) continue;

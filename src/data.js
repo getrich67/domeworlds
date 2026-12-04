@@ -2672,6 +2672,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 25, day: '2026-12-05', items: [
+    { icon: '⚡', text: '<b>The Arena.</b> No friends online? Race three bots for three minutes on any stage you have opened, with a live ranking and a podium. Find it at the top of Challenges, or in Play with friends.' },
+    { icon: '➹', text: '<b>Hits that land.</b> Your blows shove foes back and rock them on their feet. A hard blow (a crit, your ultimate, a big push) launches the body: it flies, tumbles and bowls over the foes in its path, and a knock-on kill flies on in turn.' },
+    { icon: '🔥', text: '<b>Today, at a glance.</b> A world’s card now shows your Daily streak, your next quest with its progress, and the rubies toward your next hero. Tap any of them to go there.' },
+  ] },
   { n: 24, day: '2026-12-05', items: [
     { icon: '✷', text: '<b>Astral arms.</b> A hot streak can now drop a <b>star shard</b> as well as an Arms Cache. Take it and a gift of light floats at your shoulder for a while: <b>Star Needles</b>, the <b>Sunthread</b> or the <b>Comet Choir</b>. And your fire has six looks to choose from in Settings · <b>Fire style</b>: <b>Astral light</b>, <b>Prism cubes</b>, <b>Rainbow ribbons</b>, <b>Crystal darts</b>, <b>Starlight</b> or <b>Alien tech</b> (plasma bolts and red lasers, with Arms Caches instead of star shards).' },
     { icon: '✦', text: '<b>A clearer, smoother fight.</b> Your fire shows in its own clear colours with no glare, foes flash when struck and redden as they weaken, and phones keep their frame rate in the busiest fights.' },
