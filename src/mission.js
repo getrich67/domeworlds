@@ -119,10 +119,13 @@ const DASH_TIME = 0.17, DASH_SPEED = 27, DASH_COOLDOWN = 1.6;
 // Gather: every gem on screen flies to the hero (choose the moment: a level just before a boss)
 const GATHER_COOLDOWN = 25, GATHER_R = 34;
 const CS = 2.5; // spatial grid cell size
-const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
-const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
-const LANCE_C = new THREE.Color(0xffc040).multiplyScalar(2.2); // (gold, not white-hot: six of them at once hid the hero)
-const PLASMA_C = new THREE.Color(0x7dffb0).multiplyScalar(2.8);
+// The colours of the hero's fire: strong and clear, each its own (cyan bolts, violet shards, gold
+// lances, green plasma). Pushed two or three times brighter, as they were, every one of them burned
+// out to the same white with a wide glare round it.
+const BOLT_C = new THREE.Color(0x38d4ff).multiplyScalar(1.5);
+const SPIRE_C = new THREE.Color(0xb07cff).multiplyScalar(1.7);
+const LANCE_C = new THREE.Color(0xffb020).multiplyScalar(1.6);
+const PLASMA_C = new THREE.Color(0x4dff9a).multiplyScalar(1.6);
 const WHITE = new THREE.Color(1, 1, 1);
 
 // the combo ladder (from the top): the mark, the word, the announcer's line
@@ -450,7 +453,7 @@ export class Mission {
 
     this.haloMeshes = [];
     const hg = new THREE.SphereGeometry(0.24, 14, 10);
-    const hm = new THREE.MeshBasicMaterial({ color: glow(0xffd27a, 3) });
+    const hm = new THREE.MeshBasicMaterial({ color: glow(0xffaa28, 1.45) }); // (a deep gold orb: at 3 times this it was a white-hot ball of glare)
     for (let i = 0; i < 5; i++) {
       const m = new THREE.Mesh(hg, hm);
       m.visible = false;
@@ -595,8 +598,8 @@ export class Mission {
       sc.add(m);
       this.beams.push({ m, t: 1 });
     }
-    this.frostDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), addMat(0xbfefff, 0.9, 0.07)); // (faint: at 0.16 a wide field washed the ground and the hero white)
-    this.frostRim = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64).rotateX(-Math.PI / 2), addMat(0x9fdcff, 1.1, 0.45));
+    this.frostDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), addMat(0xbfefff, 0.9, 0.04)); // (faint: at 0.16 a wide field washed the ground and the hero white)
+    this.frostRim = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2), addMat(0x9fdcff, 1.1, 0.4)); // (a fine line marks the field)
     this.frostDisc.position.y = 0.07;
     this.frostRim.position.y = 0.08;
     this.frostDisc.visible = this.frostRim.visible = false;
@@ -1924,13 +1927,14 @@ export class Mission {
       const px = B.x - x, pz = B.z - z, along = px * dx + pz * dz;
       if (along > 0 && along < len && Math.abs(px * dz - pz * dx) < width / 2 + B.r) this.hitBoss(dmg);
     }
-    const b = this.beams.find((q) => q.t >= 0.3) || this.beams[0];
+    const b = this.beams.find((q) => q.t >= 0.2) || this.beams[0];
     b.t = 0;
     b.m.visible = true;
     // (the beam is drawn from a step out of the hero, so the lances never cover the one who throws them)
     b.m.position.set(x + dx * 1.1, 1.0, z + dz * 1.1);
     b.m.rotation.y = a;
-    b.m.scale.set(width, 1, Math.max(0.1, len - 1.1));
+    // (drawn as a fine line, a third of the width it strikes: it is the foes it hits that light up)
+    b.m.scale.set(width * 0.34, 1, Math.max(0.1, len - 1.1));
     this.particles.burst(x + dx * 1.2, 1, z + dz * 1.2, 0xfff0a0, 6, 4, 0.1, 0.3, 1);
   }
 
@@ -2095,8 +2099,8 @@ export class Mission {
     for (const b of this.beams) {
       if (!b.m.visible) continue;
       b.t += dt;
-      b.m.material.opacity = Math.max(0, 0.6 * (1 - b.t / 0.3));
-      if (b.t >= 0.3) b.m.visible = false;
+      b.m.material.opacity = Math.max(0, 0.6 * (1 - b.t / 0.2));
+      if (b.t >= 0.2) b.m.visible = false;
     }
   }
 
@@ -5210,7 +5214,7 @@ export class Mission {
           } else {
             this.hit(e, s.dmg, s.vx * 0.12, s.vz * 0.12);
             // the hit shows on the foe: one bright flash where the shot lands, and sparks thrown off it
-            this.particles.burst(e.x, 1.0, e.z, s.c, 1, 0, s.big ? 0.42 : 0.28, 0.1, 0);
+            this.particles.burst(e.x, 1.0, e.z, s.c, 1, 0, s.big ? 0.3 : 0.2, 0.09, 0);
             this.particles.burst(s.x, 0.9, s.z, s.c, s.big ? 5 : 3, s.big ? 5.5 : 3.5, 0.07, 0.24, 1.4);
             if (s.src === 'spire' && this.syn.has('cryo') && !e.dead) {
               e.frozen = Math.max(e.frozen || 0, 0.8);
@@ -5997,10 +6001,11 @@ export class Mission {
       return;
     }
     const w = this._sigW || (this._sigW = new THREE.Color());
-    this.boltC.copy(c).multiplyScalar(2.4);
-    this.lanceC.copy(w.copy(c).lerp(WHITE, 0.15)).multiplyScalar(2.4);
-    this.spireC.copy(c).multiplyScalar(3);
-    if (LG) LG.mat.color.copy(w.copy(c).lerp(WHITE, 0.4)).multiplyScalar(3);
+    // (the sigil's colour, kept as a colour: see BOLT_C)
+    this.boltC.copy(c).multiplyScalar(1.5);
+    this.lanceC.copy(c).multiplyScalar(1.6);
+    this.spireC.copy(c).multiplyScalar(1.7);
+    if (LG) LG.mat.color.copy(w.copy(c).lerp(WHITE, 0.2)).multiplyScalar(1.8);
     for (const b of S.body) b.m.color.copy(c).multiplyScalar(Math.min(b.k, 1.7));
   }
 
@@ -6179,8 +6184,8 @@ export class Mission {
         T.body.color(i, f * 1.8, f * 0.35, f * 0.3); // red warning: charge wind-up or exploder fuse
       } else if (fixed && e.under) {
         T.body.color(i, 0.5, 0.45, 0.45); // a vent still asleep
-      } else if (e.frozen > 0) {
-        T.body.color(i, 0.7, 1.1, 1.6); // chilled by the Frost Field
+      } else if (e.frozen > 0 && !(e.flash > 0)) {
+        T.body.color(i, 0.7, 1.1, 1.6); // chilled by the Frost Field (a hit still flashes it white)
       } else if (e.warded && !(e.flash > 0)) {
         T.body.color(i, 1.05, 0.95, 1.75); // shielded by a warden's dome
       } else if (e.faded && !(e.flash > 0)) {
@@ -6188,7 +6193,12 @@ export class Mission {
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];
-        if (tn && f === 1) T.body.color(i, tn[0], tn[1], tn[2]);
+        // how hurt it is shows on its body: the less health left, the redder (a foe that takes several hits)
+        const w = f === 1 && e.maxHp > 0 && e.hp < e.maxHp ? Math.min(1, 1 - e.hp / e.maxHp) : 0;
+        if (w > 0.05) {
+          const r0 = tn ? tn[0] : 1, g0 = tn ? tn[1] : 1, b0 = tn ? tn[2] : 1;
+          T.body.color(i, r0 * (1 + 0.9 * w), g0 * (1 - 0.5 * w), b0 * (1 - 0.55 * w));
+        } else if (tn && f === 1) T.body.color(i, tn[0], tn[1], tn[2]);
         else T.body.color(i, f, f, f);
       }
       const sr = e.r * 1.15 * s;
@@ -6497,8 +6507,10 @@ export class Mission {
     const want = clamp((this.particles.p.length / this.particles.max) * 0.6 + (this.pickups.length / 240) * 0.35 + (this.query(P.x, P.z, 9).length / 45) * 0.4 + (this.powers.haste > 0 ? 0.1 : 0), 0, 1);
     this.busy = damp(this.busy || 0, want, 2.5, rdt);
     const b = this.busy;
-    app.bloom.strength = 0.6 * G * (1 - 0.5 * b);
-    app.bloom.threshold = 1.05 + (1 - G) * 0.3 + 0.3 * b;
+    // (a lighter glow all round, 0.45 from 0.6, and only the brightest points catch it: the fight
+    // reads as fine lines of light, and the foes and the hits on them stay clear)
+    app.bloom.strength = 0.45 * G * (1 - 0.5 * b);
+    app.bloom.threshold = 1.15 + (1 - G) * 0.3 + 0.3 * b;
     app.renderer.toneMappingExposure = (1 - (0.12 + 0.35 * (1 - G)) * b) * (1 - 0.55 * (this.eclK || 0));
     this.particles.gain = (0.4 + 0.6 * G) * (1 - 0.62 * b);
     this.rings.gain = (0.4 + 0.6 * G) * (1 - 0.55 * b);

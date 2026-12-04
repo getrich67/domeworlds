@@ -108,7 +108,7 @@ export class Lightning {
     this.geo.setAttribute('position', attr);
     this.geo.setDrawRange(0, 0);
     this.mat = new THREE.LineBasicMaterial({
-      color: new THREE.Color(0xc4ccff).multiplyScalar(3), transparent: true,
+      color: new THREE.Color(0x9aa8ff).multiplyScalar(1.8), transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
     this.lines = new THREE.LineSegments(this.geo, this.mat);
@@ -156,7 +156,7 @@ export class Rings {
   constructor(scene, count = 8) {
     this.pool = [];
     this.gain = 1;
-    const geo = new THREE.RingGeometry(0.82, 1, 56).rotateX(-Math.PI / 2);
+    const geo = new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2); // (a fine ring: the band was 18% of its radius, a wide wash of light when large)
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
         color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
@@ -174,7 +174,7 @@ export class Rings {
     s.dur = dur;
     s.r = r;
     s.m.position.set(x, y, z);
-    s.m.material.color.set(color).multiplyScalar(1.9 * this.gain);
+    s.m.material.color.set(color).multiplyScalar(1.5 * this.gain);
   }
   update(dt) {
     for (const s of this.pool) {
