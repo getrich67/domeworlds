@@ -36,6 +36,9 @@ const THEMES = {
   // Council's warm gold (amber, so a won stage's gold still stands out)
   // Nibiru: the Wanderer's iron crown, over its long wandering orbit round a far sun, in ember
   nibiru: { core: 'crown', sigil: 8, aura: 0xff7a3a, edge: 0xffd0b0, base: 0x3a1610, metal: 0.6, stone: 0x5a2a20, stone2: 0x3a1a14 },
+  // the Pleiades: a prism of seven points, the Sisters' own light, over the Seven Sisters as they hang
+  // in the sky, in pale periwinkle
+  pleiades: { core: 'prism', sigil: 9, aura: 0x9fc4ff, edge: 0xf0f6ff, base: 0x26306a, metal: 0.55, stone: 0x7a86b8, stone2: 0x5a6498 },
   saturn: { core: 'ringed', sigil: 7, aura: 0xffb84d, edge: 0xfff2d0, base: 0x6a4a22, metal: 0.7, stone: 0xb89a6a, stone2: 0x8a7048 },
 };
 export function relicTheme(id, col) {
@@ -188,6 +191,19 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 8.5) {
+      // the Seven Sisters as they hang in the sky: six bright stars in a little dipper and a seventh,
+      // each a small star of four rays in a ring, held in a circle
+      vec2 S[7];
+      S[0] = vec2(-0.05, 0.05); S[1] = vec2(0.2, 0.15); S[2] = vec2(0.38, 0.08); S[3] = vec2(0.3, -0.18);
+      S[4] = vec2(0.08, -0.26); S[5] = vec2(-0.2, -0.14); S[6] = vec2(-0.42, 0.3);
+      for (int i = 0; i < 7; i++) {
+        vec2 q = p - S[i];
+        float sz = i == 0 ? 0.075 : (i == 6 ? 0.04 : 0.055);
+        L += ring(length(q), sz, w * 0.9);
+        L += seg(q, vec2(-sz * 1.9, 0.0), vec2(sz * 1.9, 0.0), w * 0.6) + seg(q, vec2(0.0, -sz * 1.9), vec2(0.0, sz * 1.9), w * 0.6);
+      }
+      L += ring(r, 0.72, w) + ring(r, 0.66, w * 0.5) * 0.6;
     } else if (uKind > 7.5) {
       // the wandering orbit: a long ellipse round a small far sun at one end, the wanderer on it
       vec2 q = vec2((p.x - 0.28) / 0.66, p.y / 0.3);
@@ -432,6 +448,17 @@ export function makeRelic(theme, x, z, floorAt) {
     cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
     core.add(cr);
     spin.push([cr, 0.3]);
+  } else if (T.core === 'prism') {
+    // a prism of seven points: a tall crystal, six shorter round it, like the Sisters round Alcyone
+    const pr = new THREE.Group();
+    pr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(1.2, 0).scale(1, 2.2, 1)), relicMat));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, s = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.5, 0).scale(1, 2, 1)), relicMat);
+      s.position.set(Math.cos(a) * 1.9, (i % 2 ? 0.4 : -0.3), Math.sin(a) * 1.9);
+      pr.add(s);
+    }
+    core.add(pr);
+    spin.push([pr, 0.3]);
   } else if (T.core === 'ringed') {
     // a ringed world, its rings tilted, the Hexagon crowning its pole
     const sat = new THREE.Group();

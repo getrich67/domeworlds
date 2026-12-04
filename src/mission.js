@@ -9,6 +9,7 @@ import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
+import * as Pleiades from './pleiades.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
@@ -47,6 +48,7 @@ const foeMakers = (world) => ({
   hunter: () => Orion.hunterGeo(), hound: () => Orion.houndGeo(), anchor: () => Orion.anchorGeo(),
   reaver: () => Saturn.reaverGeo(), cradle: () => Saturn.cradleGeo(),
   thrall: () => Nibiru.thrallGeo(), keystone: () => Nibiru.keystoneGeo(),
+  glint: () => Pleiades.glintGeo(), mimic: () => Pleiades.mimicGeo(), facet: () => Pleiades.facetGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
   cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
   vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
@@ -101,6 +103,7 @@ const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
   keystone: { calls: ['reaver', 'thrall', 'reaver'], col: 0xff3a2a, spark: 0xffb070, burst: 0xff5a2a, ring: 0xff7a3a, y: 5.7, verb: 'BREAK THE KEYSTONES', did: 'Broke', thing: 'keystones', one: 'A KEYSTONE FALLS', next: 'The rift holds on its next keystone', all: 'The rift is closing. Its Herald comes back for you…' },
+  facet: { calls: ['mimic', 'glint', 'glint'], col: 0x9fc4ff, spark: 0xffffff, burst: 0xbfd8ff, ring: 0xdfe8ff, y: 6.25, verb: 'BREAK THE MIRRORS', did: 'Broke', thing: 'mirror spires', one: 'A MIRROR SHATTERS', next: 'The false light turns to its next mirror', all: 'The mirrors are broken. Its oldest host walks out to you…' },
   cradle: { calls: ['reaver', 'scaleling', 'scaleling'], col: 0xff9a3a, spark: 0xffd0a0, burst: 0xff9a3a, ring: 0xffb070, y: 4.4, verb: 'BREAK THE CRADLES', did: 'Broke', thing: 'fuel cradles', one: 'A CRADLE BURNS', next: 'The fleet guards its next cradle', all: 'The fleet is stranded. Its admiral comes for you…' },
   anchor: { calls: ['hound', 'hound', 'hunter'], col: 0x5c8cff, spark: 0xdfe8ff, burst: 0x8fb0ff, ring: 0xdfe8ff, y: 4.4, verb: 'BREAK THE ANCHORS', did: 'Broke', thing: 'gate anchors', one: 'A GATE SHUTS', next: 'The next gate opens: break its anchor', all: 'The gates are shut. The Magister sends word…' },
 };
@@ -3784,6 +3787,17 @@ export class Mission {
     }
     // a killed exploder still goes off — but only hurts its own kind (chain reactions)
     if (e.type === 'exploder' && drops) this.blast(e.x, e.z, 2.6, 0, 30);
+    // a counterfeit guide shatters into two glints
+    if (e.type === 'mimic' && this.phase === 'play') {
+      for (let i = 0; i < 2; i++) {
+        const a = rand(0, TAU), s = this.spawn('glint', e.x + Math.cos(a) * 0.6, e.z + Math.sin(a) * 0.6);
+        if (s) {
+          s.spawnT = 0.3;
+          s.kx = Math.cos(a) * 5;
+          s.kz = Math.sin(a) * 5;
+        }
+      }
+    }
     // splitters break into three smaller ones
     if (e.type === 'splitter' && this.phase === 'play') {
       for (let i = 0; i < 3; i++) {
@@ -3907,7 +3921,7 @@ export class Mission {
     return BFX.bakeBoss(this.buildBossModel0(kind));
   }
   buildBossModel0(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {
@@ -4044,7 +4058,9 @@ export class Mission {
     B.spawnCd -= dt;
     if (B.spawnCd <= 0) {
       B.spawnCd = rage ? 7 : 9;
-      for (let i = 0; i < 4; i++) this.spawn('scaleling', B.x + rand(-3, 3), B.z + rand(-3, 3));
+      // (the foes it calls: its own, if it has any; the Counterfeit Lyra calls glints)
+      const call = (BOSSES[B.kind] && BOSSES[B.kind].calls) || 'scaleling';
+      for (let i = 0; i < 4; i++) this.spawn(call, B.x + rand(-3, 3), B.z + rand(-3, 3));
     }
     if (d < 3) this.damagePlayer(18);
   }

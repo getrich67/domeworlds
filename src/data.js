@@ -301,6 +301,7 @@ export const GOALS = [
   G('venus', 'The Towers Burn', 'Win The Golden Plains on Venus', 'mission', 1, { rubies: 30 }, { m: 'V3' }),
   G('maldek', 'Laid to Rest', 'Lay Maldek to rest', 'mission', 1, { rubies: 35 }, { m: 'B3' }),
   G('orion', 'The Gates Shut', "Win The Magister's Court on Orion", 'mission', 1, { rubies: 40 }, { m: 'O3' }),
+  G('pleiades', 'The Light Is Real', 'Break the Counterfeit Lyra in the False Court', 'mission', 1, { rubies: 50 }, { m: 'P3' }),
   G('panic1', 'Fearless', 'Escape the Dark Side through its rift', 'mission', 1, { rubies: 15 }, { m: 'LP' }),
   G('panicE', 'Silent Steps', 'Climb out of the Tomb Under the Sand', 'mission', 1, { rubies: 10 }, { m: 'EP' }),
   G('panicM', 'Out of the Ring', 'Escape the Buried Hive', 'mission', 1, { rubies: 15 }, { m: 'MP' }),
@@ -628,6 +629,12 @@ export const ENEMIES = {
   // the Rift Gate's keystones hold the rift to the Crimson Reach open (fixed: break them)
   thrall: { name: 'Wanderer Thrall', hp: 60, speed: 1.6, dmg: 10, xp: 6, r: 0.75, scale: 1.1, cry: 0.3 },
   keystone: { name: 'Rift Keystone', hp: 680, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
+  // the Pleiades: the false light's counterfeits. Glints are quick splinters of it, in swarms; a
+  // counterfeit guide is a Pleiadian copied in glass, and shatters into two glints; Maia's mirror
+  // spires copy whatever they see (fixed: break them)
+  glint: { name: 'False Glint', hp: 13, speed: 4.2, dmg: 6, xp: 2, r: 0.42, scale: 1, cry: 0.07, fly: true },
+  mimic: { name: 'Counterfeit Guide', hp: 34, speed: 2.7, dmg: 9, xp: 4, r: 0.55, scale: 1.05, cry: 0.14 },
+  facet: { name: 'Mirror Spire', hp: 640, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   // Inside the Star: the shadows that hunt the lost souls of a world's memory, and the anchors its
   // shadow drives into the floor of the star (the star's own rule sets their health)
   wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
@@ -662,6 +669,7 @@ export const BOSSES = {
   engine: { name: 'THE MOURNING ENGINE', hp: 2450, flying: false, y: 0, r: 2.6, sub: 'The war machine that broke Maldek. It never stopped' },
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
+  falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
   solheart: { name: 'THE SHROUD OF SOL', hp: 4700, flying: true, y: 4.4, r: 3.0, sub: 'Every war’s shadow, wrapped round the dome’s own heart' },
 };
@@ -810,6 +818,25 @@ export const THEMES = {
     ground: [0x3a2420, 0x5a3a2e], accent: 0xff8c6a,
     hemi: [0xffa890, 0x140806, 0.9], sun: [0xffa080, 1.1], decor: 'throne', pad: 45,
     meteor: ['EMBER FALL', 'Embers are falling from the braziers: dodge the red circles'],
+  },
+  // the Pleiades: crystal isles under three blue suns, taken by the false light (pleiades.js)
+  glassshore: {
+    sky: 0x080e24, fog: 0x1e2c58, fogNear: 30, fogFar: 100,
+    ground: [0x26345e, 0x4a5e92], accent: 0x9fc4ff,
+    hemi: [0xc8d8ff, 0x10162c, 0.85], sun: [0xcfe0ff, 1.05], decor: 'glassshore', pad: 45,
+    meteor: ['FALLING GLASS', 'Shards of the false light are falling: dodge the circles'],
+  },
+  mirrorspires: {
+    sky: 0x060a1e, fog: 0x1a2450, fogNear: 30, fogFar: 100,
+    ground: [0x222a4c, 0x48567e], accent: 0xbfd2ff,
+    hemi: [0xc0d0ff, 0x0e1430, 0.85], sun: [0xbcd8ff, 1.05], decor: 'mirrorspires', pad: 45,
+    meteor: ['THROWN LIGHT', 'The mirrors throw their light down: dodge the circles'],
+  },
+  falsecourt: {
+    sky: 0x0a0818, fog: 0x221c38, fogNear: 32, fogFar: 110,
+    ground: [0x3a3654, 0x6a6488], accent: 0xffffff,
+    hemi: [0xdcd8ff, 0x141028, 0.88], sun: [0xf0ecff, 1.05], decor: 'falsecourt', pad: 45,
+    meteor: ['FALSE STARS', 'The false light drops its stars: dodge the circles'],
   },
 };
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
@@ -2227,6 +2254,74 @@ export const MISSIONS = {
     ],
     portals: [], events: [{ t: 60, type: 'meteors' }],
   },
+  // ---- The Pleiades: the Seven Sisters, Lyra's home (World IX). After Sol the false light, the Ancient
+  // A.I. that copies the light, took the crystal isles: its counterfeits stand where the Pleiadians stood
+  P1: {
+    id: 'P1', world: 'pleiades', num: 1, tier: 15, name: 'The Glass Shore', theme: 'glassshore', hpMul: 2.15, requires: 'SOL',
+    brief: 'With Sol rekindled, Lyra comes home to Alcyone, first of the Seven Sisters. Her people wait on the shore of glass, and do not know her: the false light has copied them, light without a soul. Hold the shore against its counterfeits, then bring down the ark it copied.',
+    obj: { type: 'survive', time: 150, boss: 'mothership', bossName: 'THE MIRROR ARK', bossHp: 1.05, bossScale: 1.0,
+      bossSub: 'The false light copied the Pleiadians’ own ark. Break it' },
+    goal: 'Survive 2:30 on the Glass Shore, then bring down the Mirror Ark',
+    elites: ['mimic', 'guard'],
+    waves: [
+      { t: 0, rate: 1.0, mix: { glint: 0.35, scaleling: 0.45, swarmer: 0.2 } },
+      { t: 20, rate: 1.35, mix: { glint: 0.3, mimic: 0.08, scaleling: 0.32, drone: 0.14, spitter: 0.1, swarmer: 0.06 } },
+      { t: 50, rate: 1.67, mix: { glint: 0.28, mimic: 0.1, scaleling: 0.26, drone: 0.12, spitter: 0.12, exploder: 0.12 } },
+      { t: 85, rate: 1.95, mix: { glint: 0.26, mimic: 0.12, scaleling: 0.24, drone: 0.12, spitter: 0.12, brute: 0.06, guard: 0.08 } },
+      { t: 120, rate: 2.14, mix: { glint: 0.26, mimic: 0.12, scaleling: 0.22, drone: 0.12, spitter: 0.12, brute: 0.06, guard: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 26, type: 'ring', enemy: 'glint', count: 18 },
+      { t: 40, type: 'runner' },
+      { t: 52, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'mimic', count: 4 },
+      { t: 90, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'scaleling', count: 14 },
+      { t: 118, type: 'meteors' },
+    ],
+  },
+  P2: {
+    id: 'P2', world: 'pleiades', num: 2, tier: 16, name: 'The Mirror Spires', theme: 'mirrorspires', hpMul: 2.2, requires: 'P1',
+    brief: 'On Maia the false light copies through three mirror spires: each makes a counterfeit of whatever it sees. Break the mirrors, and its oldest host walks out to meet you, a Draco lord who gave it his body long ago.',
+    obj: { type: 'vents', kind: 'facet', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'warlord', bossName: 'THE DRACO HOST', bossHp: 0.6, bossScale: 0.95,
+      bossSub: 'The false light’s oldest host, in Draco iron' },
+    goal: 'Break the three mirror spires, then bring down the Draco Host',
+    start: [0, 26], elites: ['mimic', 'guard'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { glint: 0.38, mimic: 0.06, scaleling: 0.36, swarmer: 0.2 } },
+      { t: 25, rate: 1.5, mix: { glint: 0.32, mimic: 0.08, scaleling: 0.26, drone: 0.12, spitter: 0.12, swarmer: 0.1 } },
+      { t: 60, rate: 1.9, mix: { glint: 0.3, mimic: 0.1, scaleling: 0.22, drone: 0.12, spitter: 0.12, exploder: 0.08, guard: 0.06 } },
+      { t: 100, rate: 2.25, mix: { glint: 0.28, mimic: 0.12, scaleling: 0.2, drone: 0.12, spitter: 0.12, exploder: 0.08, guard: 0.08 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'mimic', count: 5 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'glint', count: 20 },
+      { t: 130, type: 'meteors' },
+    ],
+  },
+  P3: {
+    id: 'P3', world: 'pleiades', num: 3, tier: 17, name: 'The False Court', theme: 'falsecourt', hpMul: 2.25, requires: 'P1',
+    brief: 'In Electra’s court the false light sits on the Council’s own seats, wearing Lyra’s face. Hold the court against its copies, then break the Counterfeit Lyra, and the Seven Sisters’ light is their own again.',
+    obj: { type: 'boss', at: 55, boss: 'falselyra', arrive: 'THE COUNTERFEIT LYRA DESCENDS IN', label: 'The Counterfeit Lyra' }, goal: 'Hold the court, then break the Counterfeit Lyra',
+    mini: { at: 24, kind: 'warlord' }, elites: ['mimic', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { glint: 0.36, mimic: 0.08, scaleling: 0.4, swarmer: 0.16 } },
+      { t: 24, rate: 2.0, mix: { glint: 0.3, mimic: 0.12, scaleling: 0.28, spitter: 0.1, exploder: 0.08, guard: 0.12 } },
+      { t: 55, rate: 1.2, mix: { glint: 0.4, mimic: 0.1, scaleling: 0.5 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'glint', count: 20 },
+      { t: 36, type: 'pack', enemy: 'mimic', count: 4 },
+      { t: 44, type: 'runner' },
+      { t: 75, type: 'gemrain' },
+    ],
+  },
   // ---- Inside the Star (Saturn): the Council's own star, the light its rings keep for every world. Its
   // beam climbs through the Hexagon's storms while ice from the rings falls across it; its memory is
   // the day the Coalition first broke the peace of the rings and chained the envoys; at its heart waits
@@ -2338,7 +2433,11 @@ export const WORLDS = [
   },
   // (the great map puts the dark on the left and the light on the right, so the worlds hang that way:
   // Orion and Nibiru moved left, the Pleiades and Lyra right. seed: the land their old places gave them)
-  { id: 'pleiades', name: 'Pleiades', color: 0x7da2ff, land: 0xbfd2ff, pos: [20, 7.5, -10], seed: -36.2, r: 3.0, lore: 'Seven sister isles. Lyra\'s home.' },
+  // the Pleiades (World IX), opened by Sol's heart: the false light holds the Seven Sisters
+  { id: 'pleiades', name: 'Pleiades', tag: 'World IX · The False Light', color: 0x7da2ff, land: 0xbfd2ff, pos: [20, 7.5, -10], seed: -36.2, r: 3.0,
+    opensAfter: 'SOL', missions: ['P1', 'P2', 'P3'], sites: { P1: [0, 0.1], P2: [0.9, -0.6], P3: [-0.9, -0.6] },
+    lore: 'Seven sister isles. Lyra\'s home. The false light copied them.',
+    teaser: 'The Glass Shore · the Mirror Spires · the Counterfeit Lyra' },
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
   {
     id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [-23, 6.2, -12], seed: 49.8, r: 2.9,
@@ -2845,13 +2944,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'nibiru';
+const NEWEST = 'pleiades';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -2903,6 +3002,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 36, day: '2026-12-06', items: [
+    { icon: '✧', text: '<b>World IX: the Pleiades.</b> Win the Heart of Sol and the Seven Sisters open: Lyra’s home, crystal isles under three blue suns. The false light has copied them. Hold the Glass Shore, break the Mirror Spires of Maia, and face the Counterfeit Lyra in the False Court.' },
+  ] },
   { n: 35, day: '2026-12-05', items: [
     { icon: '🏆', text: '<b>The weekly Arena cup.</b> Every week the Arena runs one twist for everyone (Giants, Tailwind, The Horde, Glass Cannon, Golden Hour or Power Surge). Win races that week for its cup: Bronze at 1 win, Silver at 3, Gold at 6, each with its reward. Your cups stay on your trophy shelf.' },
   ] },

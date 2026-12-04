@@ -98,7 +98,8 @@ while (grew) {
   grew = false;
   D.openWorlds(won);
   for (const [id, M] of Object.entries(MISSIONS)) {
-    if (won[id] || M.mode || M.special || M.hidden) continue;
+    // (a special stage on the road, as the Heart of Sol is, is won too: the Pleiades open after it)
+    if (won[id] || M.mode || M.hidden) continue;
     const w = W[M.world];
     if (w && w.opensAfter && !w.open) continue;
     if (D.stageOpen(M, won)) { won[id] = 3; grew = true; }
