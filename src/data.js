@@ -310,6 +310,7 @@ export const GOALS = [
   G('panicO', 'Unseen', 'Escape the Cold Hold', 'mission', 1, { rubies: 25 }, { m: 'OP' }),
   G('panicS', 'Off the Ring', 'Escape the Silent Rings', 'mission', 1, { rubies: 25 }, { m: 'SP' }),
   G('panicN', 'Off the Trail', 'Escape the Starless Waste', 'mission', 1, { rubies: 30 }, { m: 'NP' }),
+  G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
   // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
   G('rescue1', 'Not Left Behind', 'Win a hidden rescue', 'rescues', 1, { rubies: 8 }),
   G('rescueAll3', 'Every Last One', 'Save every captive in a hidden rescue (★★★)', 'rescuePerfect', 1, { rubies: 12 }),
@@ -872,6 +873,7 @@ THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: 
 THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
 THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
 THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
+THEMES.panic_pleiades = { ...THEMES.mirrorspires, sky: 0x01020a, fog: 0x04061a, hemi: [0x5a6aa0, 0x04060e, 0.5], sun: [0x7a8ac0, 0.35], pad: 44 };
 THEMES.panic_nibiru = { ...THEMES.redwastes, sky: 0x040101, fog: 0x0c0403, hemi: [0x805048, 0x0a0403, 0.5], sun: [0xa06050, 0.35], pad: 44 };
 THEMES.memory_moon = { ...THEMES.farside, sky: 0x04050a, fog: 0x10121a, hemi: [0xc4cadc, 0x1c1e26, 1.15], sun: [0xe0e6f2, 1.3], memory: true, memoryOf: 'farside', pad: 44 };
 
@@ -949,6 +951,15 @@ export const HIDDEN = {
     { id: 'orrery', kind: 'sanctum', name: 'The Iron Orrery', at: [-0.15, 0.78], isle: true, color: '#ff9a6a', rings: 6, steps: 10, couple: 3, reward: 260,
       lore: 'The Wanderer Lords steered their world through the dark with an orrery of iron. Turn its rings true and it steers by your light instead.',
       gift: '+5% power in every battle', pow: { dmg: 0.05 } },
+  ],
+  // (the Pleiades' four on its isles the stages left: Taygete, Merope, Celaeno, Sterope)
+  pleiades: [
+    { id: 'PP', kind: 'panic', name: 'The Hall of Mirrors', at: [0.05, -0.66], isle: true },
+    { id: 'PR', kind: 'rescue', name: 'The Mirror Cells', at: [0.5, 0.5], isle: true },
+    { id: 'PL', kind: 'lair', name: 'The First Counterfeit', at: [-0.5, 0.5], isle: true },
+    { id: 'loom', kind: 'sanctum', name: 'The Loom of Light', at: [0.08, 0.72], isle: true, color: '#9fc4ff', rings: 6, steps: 11, couple: 3, reward: 280,
+      lore: 'On Sterope the Sisters wove their light into a loom of crystal rings. The false light never learned to copy it. Turn its rings true and it weaves for you.',
+      gift: 'Your Light Step is ready 10% sooner', pow: { step: 0.1 } },
   ],
 };
 
@@ -1235,6 +1246,12 @@ export const MISSIONS = {
     id: 'SP', world: 'saturn', num: 6, tier: 11, hidden: 'panic', name: 'The Silent Rings', theme: 'panic_saturn', hpMul: 1,
     brief: 'A panic stage. Deep in the rings, where no light from the Court reaches, the Shepherd keeps its flock of ice. It runs round and round on its own ring, and its ring creeps toward yours: step off it as the Shepherd comes round. Light the three Council lanterns, then reach the way up. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three Council lanterns, reach the way up · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  PP: {
+    id: 'PP', world: 'pleiades', num: 6, tier: 13, hidden: 'panic', name: 'The Hall of Mirrors', theme: 'panic_pleiades', hpMul: 1,
+    brief: 'A panic stage. On Celaeno the false light keeps a hall of mirrors in the dark, and in it your Reflection waits: a copy of you, on the far side of a mirror that slowly turns. It moves when you move. Where the mirror reaches you, so does your copy: keep off its line. Light the three starlamps, then reach the way out. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three starlamps, reach the way out · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
   NP: {
@@ -1553,6 +1570,43 @@ export const MISSIONS = {
     portals: [[[-26, 12], [25, 2]]],
     events: [
       { t: 12, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 34, type: 'pack', enemy: 'thrall', count: 3 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
+    ],
+  },
+  PR: {
+    id: 'PR', world: 'pleiades', num: 4, tier: 14, hidden: 'rescue', name: 'The Mirror Cells', theme: 'glassshore', hpMul: 1.95,
+    brief: 'The false light copied the Pleiadians, and kept the real ones: eight of them, sealed in cells of mirror on Taygete, their copies walking free. Now it is coming to break them. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 Pleiadians · ★★★ save all eight',
+    pods: 8, podLife: 20, podGuard: { enemy: 'glint', count: 3 }, elites: ['mimic', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { glint: 0.3, mimic: 0.06, scaleling: 0.44, swarmer: 0.2 } },
+      { t: 22, rate: 2.0, mix: { glint: 0.28, mimic: 0.08, scaleling: 0.3, drone: 0.12, spitter: 0.12, swarmer: 0.1 } },
+      { t: 48, rate: 2.4, mix: { glint: 0.26, mimic: 0.1, scaleling: 0.24, drone: 0.12, spitter: 0.12, exploder: 0.16 } },
+      { t: 70, rate: 2.7, mix: { glint: 0.26, mimic: 0.12, scaleling: 0.2, drone: 0.12, spitter: 0.12, exploder: 0.1, guard: 0.08 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'glint', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'mimic', count: 4 }, { t: 68, type: 'pod' },
+    ],
+  },
+  PL: {
+    id: 'PL', world: 'pleiades', num: 5, tier: 16, hidden: 'lair', name: 'The First Counterfeit', theme: 'mirrorspires', hpMul: 2.05,
+    brief: 'Before it made the Counterfeit Lyra, the false light tried once and failed: a first copy of her that came out wrong, cracked and cold. It hid it in Merope’s hall of mirrors, and it still keeps watch there. Break through the hall, and break the first counterfeit.',
+    obj: { type: 'boss', at: 50, boss: 'falselyra', arrive: 'THE FIRST COUNTERFEIT WAKES', label: 'The First Counterfeit', bossName: 'THE FIRST COUNTERFEIT', bossHp: 0.6, bossScale: 0.95,
+      bossSub: 'The false light’s first copy of Lyra, cracked and cold' },
+    goal: 'Break through the hall’s guard, then break the First Counterfeit',
+    mini: { at: 22, kind: 'warlord' }, elites: ['mimic', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { glint: 0.34, mimic: 0.08, scaleling: 0.42, swarmer: 0.16 } },
+      { t: 20, rate: 2.1, mix: { glint: 0.3, mimic: 0.1, scaleling: 0.28, spitter: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 50, rate: 1.2, mix: { glint: 0.4, mimic: 0.08, scaleling: 0.52 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'glint', count: 22 }, { t: 34, type: 'pack', enemy: 'mimic', count: 4 },
       { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
     ],
   },
@@ -3002,6 +3056,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 37, day: '2026-12-06', items: [
+    { icon: '◉', text: '<b>The Pleiades hide four places.</b> Free the real Pleiadians from the Mirror Cells, break the First Counterfeit, and escape the Hall of Mirrors, where your own Reflection waits across a turning mirror. On Sterope, the Loom of Light: the Sisters’ ring puzzle.' },
+  ] },
   { n: 36, day: '2026-12-06', items: [
     { icon: '✧', text: '<b>World IX: the Pleiades.</b> Win the Heart of Sol and the Seven Sisters open: Lyra’s home, crystal isles under three blue suns. The false light has copied them. Hold the Glass Shore, break the Mirror Spires of Maia, and face the Counterfeit Lyra in the False Court.' },
   ] },

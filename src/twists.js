@@ -23,6 +23,7 @@ export const RESCUE = {
   maldek: { one: 'Maldekian', many: 'Maldekians', pod: 'shard crystal', taker: 'the shades', shape: 'shard', glass: 0xb89aff, body: 0xffe6a0, beam: 0xd6c4ff },
   orion: { one: 'prisoner', many: 'prisoners', pod: 'cell capsule', taker: 'the Hunters', shape: 'cell', glass: 0x9fb8ff, body: 0xff9a5a, beam: 0xbfd0ff },
   saturn: { one: 'envoy', many: 'envoys', pod: 'methane cage', taker: 'the Coalition', shape: 'cage', glass: 0xff9a3a, body: 0xdfe8ff, beam: 0xe8f0ff },
+  pleiades: { one: 'Pleiadian', many: 'Pleiadians', pod: 'mirror cell', taker: 'the false light', shape: 'shard', glass: 0x9fc4ff, body: 0xffe0b0, beam: 0xdfe8ff },
   nibiru: { one: 'captive', many: 'captives', pod: 'iron pen', taker: 'the binders', shape: 'cell', glass: 0xff5a3a, body: 0xdfe8ff, beam: 0xffc0a8 },
 };
 export const rescueOf = (def) => RESCUE[def && def.world] || RESCUE.earth;

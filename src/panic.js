@@ -18,6 +18,8 @@
 //    creeps toward yours. Its ring glows on the ground: step off it as the Shepherd comes round.
 //  - Nibiru (The Starless Waste): the Follower walks in your footsteps, every one of them. Your steps
 //    glow behind you: keep moving, and never cross your own trail, or it takes the shortcut.
+//  - The Pleiades (The Hall of Mirrors): your Reflection stands across a mirror that slowly turns, and
+//    moves as you move. Where the mirror's line reaches you, so does your copy: keep off the line.
 // Shared: the dark (a small canvas over the 3D view), fear (rises in the dark and as the hunter
 // nears, falls in a lit light; full for three seconds and panic takes you, a revive calms it), the
 // heartbeat, creepers drifting in from the dark, a ping toward the next light, and Flee. Everything
@@ -33,6 +35,7 @@ import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
+import * as Pleiades from './pleiades.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -96,6 +99,13 @@ const WORLD = {
     sigil: 0xff9a6a, lit: 0xffd0b0, one: 'EMBER BRAZIER', oneL: 'ember brazier', many: 'ember braziers', exit: 'way out', out: 'THE WAY OUT OPENS',
     how: 'The Follower walks in your footsteps, every one of them, and your steps glow behind you. Keep moving, and never cross your own trail: it takes the shortcut.', dodge: 'keep moving, and never cross your own trail',
   },
+  pleiades: {
+    title: 'THE HALL OF MIRRORS', rule: 'Your Reflection moves as you move, across a turning mirror · keep off its line · light the three starlamps',
+    hunter: 'The Reflection', geo: () => Pleiades.mimicGeo(), scale: 2.0, tint: 0x8a9ad0, eye: 0xdfe8ff, eyeRGB: '223,232,255',
+    creeper: 'A glass splinter', creeperGeo: () => Pleiades.glintGeo(), creeperRGB: '191,216,255', dark: 'rgba(1, 2, 10, 0.965)', light: 6.5,
+    sigil: 0x9fc4ff, lit: 0xe6f0ff, one: 'STARLAMP', many: 'starlamps', exit: 'way out', out: 'THE WAY OUT OPENS',
+    how: 'Your Reflection stands across the mirror from you and moves as you move. The mirror slowly turns: where its line reaches you, so does your copy. Keep off the line.', dodge: 'keep off the mirror’s line',
+  },
 };
 
 // a world's light, said in a sentence (oneL where a name keeps its capital)
@@ -119,7 +129,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -1671,5 +1681,102 @@ class PanicNibiru extends Panic {
   botThreat() {
     const Hn = this.hunter;
     return !Hn.gone && Hn.stun <= 0 ? { x: Hn.x, z: Hn.z, r: 6 } : null;
+  }
+}
+
+// ---------------------------------------------------------------- the Pleiades: your Reflection
+// A mirror stands through the middle of the hall, its line glowing on the floor, and it slowly turns.
+// Across it stands your Reflection, a copy of you in glass: wherever you are, it is your mirror image,
+// so it moves as you move. The nearer you are to the mirror's line, the nearer your copy; where the
+// line reaches you, so does it. The mirror turns quicker as the starlamps are lit, and quicker still
+// while you light one (it hears it). In a lit starlamp's light your copy cannot touch you.
+const MIRROR_W = 0.12, MIRROR_LIT = 0.03, MIRROR_CALL = 2.4, REACH = 2.4, NEAR_LINE = 7;
+class PanicPleiades extends Panic {
+  build() {
+    super.build();
+    const P = this.m.player;
+    // (the mirror starts across the hall from where you stand, so your copy is far)
+    this.theta = Math.atan2(P.z || 0.01, P.x || 1) + Math.PI / 2;
+    this.spin = Math.random() < 0.5 ? 1 : -1;
+  }
+
+  // your mirror image across the line through the middle at angle theta
+  reflect(x, z) {
+    const ux = Math.cos(this.theta), uz = Math.sin(this.theta), k = x * ux + z * uz;
+    return { x: 2 * k * ux - x, z: 2 * k * uz - z };
+  }
+
+  updateHunter(dt, d, lit, play) {
+    const m = this.m, P = m.player, Hn = this.hunter;
+    Hn.g.visible = !Hn.gone;
+    if (Hn.gone > 0) {
+      Hn.gone = Math.max(0, Hn.gone - dt);
+      Hn.warn = false;
+      return;
+    }
+    this.eyeMat.color.copy(glow(this.cfg.eye, Hn.stun > 0 ? 0.6 : Hn.warn ? 4 : 2.4));
+    Hn.wait = Math.max(0, (Hn.wait || 0) - dt);
+    // the mirror turns (not while your copy is stunned, nor before it has woken)
+    if (play && Hn.stun <= 0 && Hn.wait <= 0) this.theta += this.spin * (MIRROR_W + MIRROR_LIT * this.lit) * (this.lightingNow ? MIRROR_CALL : 1) * dt;
+    // your copy: your mirror image, kept inside the hall
+    const R = this.reflect(P.x, P.z), r = Math.hypot(R.x, R.z);
+    Hn.x = r > 35 ? (R.x * 35) / r : R.x;
+    Hn.z = r > 35 ? (R.z * 35) / r : R.z;
+    Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+    if (!play || Hn.stun > 0 || Hn.wait > 0) {
+      Hn.warn = false;
+      return;
+    }
+    const w = !lit && d < NEAR_LINE;
+    if (w && !Hn.warn) m.app.sfx.play('alarm');
+    Hn.warn = w;
+    if (m.dashT > 0 && d < 2.8) return this.stunHunter();
+    if (d < REACH && !lit) this.caught();
+  }
+
+  // after it catches you (or a revive): the mirror swings a quarter turn away, your copy far again
+  onCaught() {
+    this.theta += Math.PI / 2;
+    this.hunter.warn = false;
+  }
+
+  danger() {
+    return this.hunter.warn ? '! The mirror turns to you: step off its line!' : null;
+  }
+
+  eyeFlare() {
+    const Hn = this.hunter;
+    return Hn.warn ? 1 : Hn.stun > 0 ? 0.25 : 0.75;
+  }
+
+  // the mirror's line across the floor, bright where it is near you (red while your copy reaches)
+  overlay(D) {
+    if (this.warm > 0) return;
+    const c = D.c, ux = Math.cos(this.theta), uz = Math.sin(this.theta), Hn = this.hunter;
+    const a = D.scr(-ux * 36, 0.1, -uz * 36), b = D.scr(ux * 36, 0.1, uz * 36), o = D.scr(0, 0.1, 0);
+    // (a point behind the camera cannot be drawn to: the line then runs from the middle to the end in view)
+    const ends = [a, b].filter((p) => !p.behind);
+    if (!ends.length) return;
+    const from = ends.length === 2 ? a : o.behind ? null : o, to = ends.length === 2 ? b : ends[0];
+    if (!from) return;
+    c.lineCap = 'round';
+    c.lineWidth = 3;
+    c.strokeStyle = 'rgba(159,196,255,0.16)';
+    c.beginPath();
+    c.moveTo(from.x, from.y);
+    c.lineTo(to.x, to.y);
+    c.stroke();
+    c.lineWidth = 1.4;
+    c.strokeStyle = Hn.warn ? 'rgba(255,90,120,0.75)' : 'rgba(223,232,255,0.55)';
+    c.beginPath();
+    c.moveTo(from.x, from.y);
+    c.lineTo(to.x, to.y);
+    c.stroke();
+  }
+
+  // the bot: away from its copy (which means off the mirror's line)
+  botThreat() {
+    const Hn = this.hunter;
+    return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: Hn.warn ? 8 : 5 } : null;
   }
 }
