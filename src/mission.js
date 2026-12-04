@@ -6103,7 +6103,6 @@ export class Mission {
   // shots and beams are drawn, their sounds in audio.js; it also picks which arms drop (armsPool)
   applyFireStyle() {
     this.fire = fireStyleOf(this.app.save.armsStyle);
-    this.app.sfx.fire = this.fire;
     // (the four drawn by firefx.js; Astral light and Alien tech are drawn here)
     this.fxOn = this.fire !== 'astral' && this.fire !== 'alien';
     if (!this.fxOn && this.fireFx) this.fireFx.clear();

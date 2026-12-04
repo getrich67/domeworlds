@@ -440,12 +440,8 @@ export class UI {
       app.save.armsStyle = FIRE_ORDER[(FIRE_ORDER.indexOf(fireStyleOf(app.save.armsStyle)) + 1) % FIRE_ORDER.length];
       app.saveNow();
       this.refreshPause();
-      // at once, in the battle too: its colours, its shapes and its sounds (one shot heard now)
-      app.sfx.fire = app.save.armsStyle;
+      // at once, in the battle too: its colours and its shapes (the game's own sounds in every style)
       if (app.mission) app.mission.applyFireStyle();
-      app.sfx.last.shoot = app.sfx.last.kill = 0;
-      app.sfx.play('shoot');
-      setTimeout(() => app.sfx.play('kill'), 140);
     };
     $('pMouse').onclick = () => {
       app.save.mouseFollow = !app.save.mouseFollow;
@@ -1399,7 +1395,7 @@ export class UI {
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
     set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
-    { const F = FIRE_STYLES[fireStyleOf(S.armsStyle)]; set('pArms', 'Fire style', F.name, F.tip + ' (its own sounds, the ultimate too)'); }
+    { const F = FIRE_STYLES[fireStyleOf(S.armsStyle)]; set('pArms', 'Fire style', F.name, F.tip); }
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';

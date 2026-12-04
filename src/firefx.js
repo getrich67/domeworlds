@@ -11,12 +11,12 @@ import * as THREE from 'three';
 import { Batch } from './fx.js';
 
 export const FIRE_STYLES = {
-  astral: { name: 'Astral light', tip: 'Thin lines of light in clear colours, chimes and a choir; star shards drop' },
+  astral: { name: 'Astral light', tip: 'Thin lines of light in clear colours; star shards drop' },
   prism: { name: 'Prism cubes', tip: 'Spinning cubes of every colour, small and big; a hit sprays tiny cubes' },
   ribbon: { name: 'Rainbow ribbons', tip: 'Bright points with smooth rainbow tails; a hit leaves a ring and sparkles' },
   darts: { name: 'Crystal darts', tip: 'Sharp crystal needles, a white core in a coloured shell; a hit scatters shards' },
   star: { name: 'Starlight', tip: 'Little stars with a white heart; a hit flashes a four-pointed star' },
-  alien: { name: 'Alien tech', tip: 'Plasma bolts, red lasers, laser sounds; alien guns drop' },
+  alien: { name: 'Alien tech', tip: 'Plasma bolts and red lasers; alien guns drop' },
 };
 export const FIRE_ORDER = ['astral', 'prism', 'ribbon', 'darts', 'star', 'alien'];
 export const fireStyleOf = (v) => (FIRE_STYLES[v] ? v : 'astral');
