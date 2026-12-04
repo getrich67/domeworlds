@@ -9,7 +9,7 @@ const BACKUP = KEY + '.backup';
 const fresh = () => ({
   v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
   ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
-  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'normal', noShake: false, noNums: false, glow: 'balanced', autoUlt: false, mouseFollow: false, announcer: true, pace: 1, ctlSeen: 0, tipsDone: {}, showFps: false,
+  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'close', noShake: false, noNums: false, glow: 'soft', autoUlt: false, mouseFollow: false, announcer: true, pace: 1.25, armsStyle: 'star', ctlSeen: 0, tipsDone: {}, showFps: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
   wayOpen: false, // the way home to the Source has opened once (it stays open as chapters are added)
@@ -105,20 +105,22 @@ export function sanitize(d) {
   f.autoPick = !!d.autoPick;
   f.noShake = !!d.noShake;
   f.noNums = !!d.noNums; // damage numbers hidden (the words for feats and the health you lose stay)
-  f.glow = ['full', 'balanced', 'soft'].includes(d.glow) ? d.glow : 'balanced';
+  // (a new player starts on the camera Close, Glow Soft, Game pace Quick and Fire style Starlight; a
+  // player's own choice is kept)
+  f.glow = ['full', 'balanced', 'soft'].includes(d.glow) ? d.glow : 'soft';
   f.autoUlt = !!d.autoUlt;
   f.mouseFollow = !!d.mouseFollow;
-  f.armsStyle = ['astral', 'prism', 'ribbon', 'darts', 'star', 'alien'].includes(d.armsStyle) ? d.armsStyle : 'astral'; // the Fire style: how the hero's fire looks and sounds, and which arms drop (firefx.js)
+  f.armsStyle = ['astral', 'prism', 'ribbon', 'darts', 'star', 'alien'].includes(d.armsStyle) ? d.armsStyle : 'star'; // the Fire style: how the hero's fire looks and sounds, and which arms drop (firefx.js)
   f.announcer = d.announcer !== false;
   const pace = d.pace !== undefined ? +d.pace : +d.heroSpeed;
   // (Quick and Swift were ×1.15 and ×1.3, too close to Normal to feel; a choice made then keeps its name)
-  f.pace = { 1: 1, 1.15: 1.25, 1.25: 1.25, 1.3: 1.5, 1.5: 1.5 }[pace] || 1;
+  f.pace = { 1: 1, 1.15: 1.25, 1.25: 1.25, 1.3: 1.5, 1.5: 1.5 }[pace] || 1.25;
   f.showFps = !!d.showFps;
   f.ctlSeen = int(d.ctlSeen, 0, 99);
   f.tipsDone = {};
   for (const k of ['dash', 'jump', 'step', 'gather', 'ult']) if (d.tipsDone && d.tipsDone[k]) f.tipsDone[k] = 1;
   f.quality = QUALITIES.includes(d.quality) ? d.quality : 'auto';
-  f.view = VIEWS.includes(d.view) ? d.view : 'normal';
+  f.view = VIEWS.includes(d.view) ? d.view : 'close';
   f.hints = int(d.hints, 0, 99);
   f.musicStyle = ['calm', 'space', 'heroic', 'lofi', 'off'].includes(d.musicStyle) ? d.musicStyle : 'calm';
   const vol = (v, dflt) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : dflt);
