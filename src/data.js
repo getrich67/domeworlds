@@ -2673,7 +2673,7 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 26, day: '2026-12-05', items: [
-    { icon: '🎬', text: '<b>A winner’s film.</b> Win a stage and the camera films your hero in four shots: low in front of the cheer, a crane over the arena, from below against the sky, and close up. Tap to skip to the results.' },
+    { icon: '🎬', text: '<b>A winner’s film.</b> Win a stage and the world slows down while the camera circles your hero in one unbroken move: in close on the cheer, up over the arena and the fireworks, and back in to their face. Tap to skip to the results.' },
     { icon: '⚡', text: '<b>Bots in friends’ races.</b> The host of a race can fill the empty seats with bots: they race with you, in the ranking and on the podium.' },
     { icon: '✦', text: '<b>Lighter, smoother boss fights.</b> Bosses are drawn with far fewer pieces, and the camera keeps its distance when a boss comes.' },
   ] },

@@ -151,15 +151,16 @@ const LADDER = [
   [400, 'LIGHTSTORM', 'c100'], [300, 'UNSTOPPABLE', 'c50'], [200, 'RAMPAGE', 'c25'],
 ];
 
-// the winner's film (see updateCamera): its length in seconds of real time, and its shots: distance
-// (a share of the battle view's), pitch, turn round the hero from in front of them (and how fast it
-// turns, a second), and the height looked at
-const WIN_FILM = 6.4;
-const WIN_SHOTS = [
-  { d: 0.42, p: 0.3, y0: 0, ys: 0.16, ly: 1.25 },
-  { d: 0.72, p: 0.88, y0: 0.9, ys: 0.5, ly: 0.9 },
-  { d: 0.52, p: 0.14, y0: -0.85, ys: 0.3, ly: 1.75 },
-  { d: 0.36, p: 0.4, y0: 0.3, ys: -0.07, ly: 1.3 },
+// the winner's film (see updateCamera): one unbroken move in slow motion, its length in seconds of
+// real time, and its keys: at a share of the film, the distance (a share of the battle view's), the
+// pitch and the height looked at. Between keys it eases; the camera never cuts.
+const WIN_FILM = 6.8;
+const WIN_SLOW = 0.35; // the world's speed while it runs (the fireworks drift, the cheer floats)
+const WIN_KEYS = [
+  [0, 1, null, 0.8], // (the battle view, as it was)
+  [0.2, 0.46, 0.3, 1.45], // in close and low on the cheer
+  [0.56, 0.86, 0.78, 1.0], // out and up over the arena and the fireworks
+  [1, 0.37, 0.34, 1.35], // and in again, close to the face
 ];
 
 // impact: every hit shoves a foe and rocks it back (IMPACT times the weapon's own push; a crit twice
@@ -5967,6 +5968,10 @@ export class Mission {
     }
     this.cine = { kind: 'end', t: 0, won: true };
     this.app.ui.cine(true);
+    // the film runs in slow motion (the camera on real time)
+    this.slow = WIN_FILM;
+    this.slowScale = WIN_SLOW;
+    this.fwT = 0.9;
     // (a tap, a click or a key skips the rest of the winner's film, once it has run a second)
     this.winSkip = () => {
       if (this.phase === 'won' && !this.done && this.endT > 1) this.endT = 1e3;
@@ -6253,6 +6258,14 @@ export class Mission {
     // a defeat runs on real time (its slow motion must not stretch it); a win on game time
     // (the win's film runs on real time too, whatever the game pace)
     this.endT += this.phase === 'lost' || this.phase === 'won' ? this.realDt : dt;
+    // fireworks all through the winner's film, in the hero's colour and gold, drifting in the slow motion
+    if (this.phase === 'won' && !this.done && this.fwT !== undefined && (this.fwT -= this.realDt) <= 0) {
+      this.fwT = 0.55 + Math.random() * 0.35;
+      const P = this.player, look = new THREE.Color(this.costume ? this.costume.color : this.heroDef.color).getHex();
+      const a = Math.random() * TAU, r = rand(2, 4.2);
+      this.particles.burst(P.x + Math.cos(a) * r, rand(3, 5.2), P.z + Math.sin(a) * r, Math.random() < 0.5 ? look : 0xffd27a, 22, 6, 0.09, 1.1, 0.4);
+      if (Math.random() < 0.35) this.rings.spawn(P.x, P.z, rand(3, 6), Math.random() < 0.5 ? look : 0xffd27a, 0.6);
+    }
     if (this.phase === 'lost' && this.soulT > 0) {
       this.soulT -= this.realDt;
       if (this.soulT <= 0) {
@@ -6742,7 +6755,11 @@ export class Mission {
       }
     }
     // the sun's shadow box follows the hero
-    this.sun.position.set(P.x - 8, 16, P.z + 6);
+    if (this.cine && this.cine.kind === 'end' && this.cine.won && this.cine.yawNow !== undefined) {
+      // (the winner's film: the light comes round with the camera, so the hero is always lit in front)
+      const y = this.cine.yawNow + 0.55;
+      this.sun.position.set(P.x + Math.sin(y) * 10, 16, P.z + Math.cos(y) * 10);
+    } else this.sun.position.set(P.x - 8, 16, P.z + 6);
     this.sun.target.position.set(P.x, 0, P.z);
     if (this.boss && this.boss.model.group.visible && !this.boss.castSet) {
       this.boss.castSet = true;
@@ -6833,30 +6850,27 @@ export class Mission {
         pitch = lerp(pitch, pitch - 0.16, w);
         follow = 7;
       } else if (C.kind === 'end' && C.won) {
-        // the winner's film: four shots, each eased into the next: in front and low on the cheer; a
-        // crane up over the arena and the fireworks; from below, the hero against the sky; close in
-        // front, and then the results (WIN_FILM seconds in all, real time; a tap skips to the results)
-        const LEN = WIN_FILM / WIN_SHOTS.length, i = Math.min(WIN_SHOTS.length - 1, Math.floor(C.t / LEN)), local = C.t - i * LEN;
-        const A = WIN_SHOTS[i], Bn = WIN_SHOTS[Math.min(WIN_SHOTS.length - 1, i + 1)];
-        const sm = (x) => x * x * (3 - 2 * x);
-        const kb = i < WIN_SHOTS.length - 1 ? sm(clamp((local - (LEN - 0.5)) / 0.5, 0, 1)) : 0;
-        if (C.face === undefined) C.face = P.yaw || 0; // (a turn of 0: the camera in front of the hero's face)
-        const at = (S, lt) => ({ d: S.d, p: S.p, y: C.face + S.y0 + S.ys * lt, ly: S.ly });
-        const a0 = at(A, local), b0 = at(Bn, kb > 0 ? local - LEN : 0);
-        let sd = lerp(a0.d, b0.d, kb), sp = lerp(a0.p, b0.p, kb), sy = a0.y + angleLerp(0, b0.y - a0.y, 1) * kb, sl = lerp(a0.ly, b0.ly, kb);
-        // (from the battle view into the first shot)
-        const e = sm(clamp(C.t / 0.7, 0, 1));
-        sd = lerp(1, sd, e);
-        sp = lerp(pitch, sp, e);
-        sy = angleLerp(0, sy, e);
-        sl = lerp(0.8, sl, e);
+        // the winner's film: one unbroken move, round the hero from the battle view to their face,
+        // in close on the cheer, out and up over the arena, then in again, eased all the way
+        const k = clamp(C.t / WIN_FILM, 0, 1), sm = (x) => x * x * (3 - 2 * x);
+        if (C.face === undefined) {
+          // (round to just beside their face, the long way if it is near: at least a third of a turn)
+          let turn = angleLerp(0, (P.yaw || 0) + 0.3, 1);
+          if (Math.abs(turn) < 2.2) turn += turn < 0 ? -TAU : TAU;
+          C.face = turn;
+        }
+        let j = 0;
+        while (j < WIN_KEYS.length - 2 && k > WIN_KEYS[j + 1][0]) j++;
+        const K0 = WIN_KEYS[j], K1 = WIN_KEYS[j + 1], u = sm(clamp((k - K0[0]) / (K1[0] - K0[0]), 0, 1));
+        d *= lerp(K0[1], K1[1], u);
+        pitch = lerp(K0[2] ?? pitch, K1[2] ?? pitch, u);
+        lookY = lerp(K0[3], K1[3], u);
+        // (round smoothly: from still, at the battle view, gathering pace, and slowing to still on the face)
+        yawOff = C.face * (k - Math.sin(TAU * k) / TAU);
         tgtx = P.x;
         tgtz = P.z;
-        d *= sd;
-        pitch = sp;
-        yawOff = sy;
-        lookY = sl;
         follow = 12;
+        C.yawNow = yawOff;
       } else if (C.kind === 'end') {
         // on defeat the camera comes down low
         // beside the fallen hero and tilts up after their light as it climbs its column into the
