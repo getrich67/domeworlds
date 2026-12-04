@@ -82,6 +82,78 @@ const VOICES = {
   treasure: ['treasure_1'], win: ['win_1'], lose: ['lose_1'], revive: ['revive_1'], record: ['record_1'],
 };
 
+// The sounds of the four Fire styles drawn by firefx.js (Astral light and Alien tech are in
+// Sfx.fireSound itself). Each is one family of sound, so a whole fight sounds of a piece:
+//   prism   glass and crystal plinks, a bright toy-like ring, shattering on a kill
+//   ribbon  silky glides that slide up the scale, like a ribbon through the air
+//   darts   a swish and a sharp high ting, a crack of crystal on a kill
+//   star    a music box: soft bell notes that make a tune, twinkles on a kill
+// (a sound a style leaves out is Astral light's)
+const PENT = [1047, 1175, 1319, 1568, 1760];
+const note = (a, k = 1) => PENT[(a.fireNote = ((a.fireNote || 0) + 1 + Math.floor(Math.random() * 2)) % 5)] * k;
+const FIRE_SOUNDS = {
+  prism: {
+    shoot: (a) => { const f = note(a, 1.25); a.tone('triangle', f, f * 1.5, 0.07, 0.028); a.tone('square', f * 2, 0, 0.03, 0.006); },
+    hit: (a) => { a.tone('square', 2637, 0, 0.025, 0.011); a.tone('triangle', 3520, 0, 0.04, 0.009); },
+    kill: (a) => { a.noise(0.12, 0.05, 9000, 6000); [2093, 2637, 3136].forEach((f, i) => a.tone('triangle', f, 0, 0.09, 0.022, i * 0.03)); },
+    crit: (a) => { a.tone('triangle', 3136, 0, 0.12, 0.024); a.tone('triangle', 3951, 0, 0.1, 0.016, 0.03); },
+    zap: (a) => a.tone('triangle', 1600, 3200, 0.1, 0.024),
+    pulse: (a) => [523, 784, 1047].forEach((f, i) => a.tone('triangle', f, 0, 0.32, 0.05, i * 0.04)),
+    tick: (a) => a.tone('square', 3500, 0, 0.02, 0.01),
+    flash: (a) => { a.noise(1.2, 0.08, 9000, 4000); a.tone('sine', 90, 40, 0.9, 0.2); for (let i = 0; i < 14; i++) a.tone('triangle', PENT[i % 5] * (1 + (i % 3)), 0, 0.25, 0.03, i * 0.05); },
+    whoosh: (a) => { a.noise(0.25, 0.06, 4000, 9000); a.tone('triangle', 1200, 2400, 0.18, 0.025); },
+    level: (a) => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => a.tone('triangle', f, 0, 0.3, 0.05, i * 0.04)),
+    combo: (a) => [1568, 2093, 2637, 3136].forEach((f, i) => a.tone('triangle', f, 0, 0.14, 0.035, i * 0.035)),
+    evolve: (a) => { a.noise(0.9, 0.06, 9000, 3000); [523, 659, 784, 1047, 1319, 1568, 2093, 2637].forEach((f, i) => a.tone('triangle', f, 0, 0.4, 0.05, i * 0.045)); },
+    burst: (a) => { a.noise(0.5, 0.12, 9000, 2000); [2093, 2637, 3136, 3951].forEach((f, i) => a.tone('triangle', f, 0, 0.2, 0.035, 0.04 + i * 0.035)); },
+  },
+  ribbon: {
+    shoot: (a) => { const f = note(a, 0.75); a.tone('sine', f, f * 1.6, 0.12, 0.026); },
+    hit: (a) => a.tone('sine', 1760, 1320, 0.06, 0.015),
+    kill: (a) => { a.tone('sine', 880, 1760, 0.18, 0.03); a.tone('sine', 1320, 2640, 0.18, 0.014, 0.02); },
+    crit: (a) => a.tone('sine', 2093, 3136, 0.12, 0.026),
+    zap: (a) => a.tone('sine', 600, 2400, 0.16, 0.026),
+    pulse: (a) => { a.tone('sine', 330, 660, 0.42, 0.07); a.tone('sine', 495, 990, 0.4, 0.03); },
+    tick: (a) => a.tone('sine', 2400, 3200, 0.03, 0.01),
+    flash: (a) => { a.noise(1.5, 0.1, 6000, 1500); [262, 330, 392, 523].forEach((f, i) => { a.tone('sine', f, f * 2, 1.3, 0.06, i * 0.04); a.tone('sine', f * 1.5, f * 3, 1.1, 0.02, 0.1 + i * 0.04); }); a.tone('sine', 60, 40, 1.2, 0.18); },
+    whoosh: (a) => { a.noise(0.3, 0.05, 1500, 6000); a.tone('sine', 500, 1500, 0.3, 0.035); },
+    level: (a) => [523, 659, 784, 1047].forEach((f, i) => a.tone('sine', f, f * 1.5, 0.35, 0.05, i * 0.06)),
+    combo: (a) => [784, 1047, 1319, 1568].forEach((f, i) => a.tone('sine', f, f * 1.5, 0.2, 0.035, i * 0.045)),
+    evolve: (a) => { a.noise(1, 0.05, 3000, 9000); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => a.tone('sine', f, f * 2, 0.6, 0.05, i * 0.06)); },
+    burst: (a) => { a.noise(0.5, 0.08, 3000, 9000); [784, 1047, 1319, 1568].forEach((f, i) => a.tone('sine', f, f * 1.5, 0.3, 0.035, i * 0.04)); },
+  },
+  darts: {
+    shoot: (a) => { a.noise(0.05, 0.03, 9000, 6000); a.tone('sine', 3136, 2637, 0.05, 0.012); },
+    hit: (a) => { a.tone('triangle', 4186, 0, 0.03, 0.011); a.noise(0.03, 0.025, 7000, 3000); },
+    kill: (a) => { a.noise(0.15, 0.07, 9000, 2500); a.tone('triangle', 2637, 0, 0.12, 0.02); a.tone('triangle', 3951, 0, 0.08, 0.012, 0.02); },
+    crit: (a) => { a.tone('sine', 4186, 0, 0.12, 0.02); a.noise(0.06, 0.03, 9000, 5000); },
+    zap: (a) => { a.noise(0.12, 0.05, 9000, 3000); a.tone('sine', 2400, 4800, 0.08, 0.014); },
+    pulse: (a) => { a.tone('triangle', 659, 0, 0.3, 0.05); a.noise(0.25, 0.04, 6000, 1500); },
+    tick: (a) => a.tone('triangle', 4699, 0, 0.02, 0.01),
+    flash: (a) => { a.noise(0.7, 0.2, 9000, 1200); a.tone('sine', 80, 35, 0.8, 0.22); for (let i = 0; i < 12; i++) a.tone('triangle', 2093 + Math.random() * 2400, 0, 0.18, 0.025, 0.02 + i * 0.03); },
+    whoosh: (a) => { a.noise(0.2, 0.08, 9000, 2000); a.tone('sine', 2000, 4000, 0.12, 0.015); },
+    level: (a) => [1319, 1760, 2349, 3136].forEach((f, i) => a.tone('triangle', f, 0, 0.18, 0.045, i * 0.045)),
+    combo: (a) => [2637, 3136, 3951].forEach((f, i) => a.tone('triangle', f, 0, 0.1, 0.035, i * 0.035)),
+    evolve: (a) => { a.noise(0.8, 0.1, 9000, 2000); [1319, 1760, 2349, 3136, 3951, 4699].forEach((f, i) => a.tone('triangle', f, 0, 0.3, 0.04, i * 0.05)); },
+    burst: (a) => { a.noise(0.4, 0.14, 9000, 1500); [2637, 3136, 3951].forEach((f, i) => a.tone('triangle', f, 0, 0.14, 0.035, 0.03 + i * 0.03)); },
+  },
+  star: {
+    shoot: (a) => { const f = note(a); a.tone('sine', f, 0, 0.2, 0.024); a.tone('sine', f * 3, 0, 0.08, 0.005); },
+    hit: (a) => a.tone('sine', 2637, 0, 0.05, 0.011),
+    kill: (a) => { a.tone('sine', 2093, 0, 0.25, 0.028); a.tone('sine', 3136, 0, 0.2, 0.016, 0.05); },
+    crit: (a) => { a.tone('sine', 3520, 0, 0.18, 0.024); a.tone('sine', 4699, 0, 0.12, 0.01, 0.04); },
+    zap: (a) => { a.tone('sine', 1500, 3000, 0.14, 0.022); a.noise(0.14, 0.02, 9000, 6000); },
+    pulse: (a) => { a.tone('sine', 523, 0, 0.5, 0.06); a.tone('sine', 1047, 0, 0.4, 0.03, 0.03); },
+    tick: (a) => a.tone('sine', 3951, 0, 0.04, 0.01),
+    flash: (a) => { a.noise(1.4, 0.07, 9000, 3000); [262, 392].forEach((f) => a.tone('sine', f, 0, 1.6, 0.06)); [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => a.tone('sine', f, 0, 1.0, 0.04, i * 0.06)); },
+    whoosh: (a) => { a.noise(0.3, 0.04, 6000, 9000); a.tone('sine', 1047, 2093, 0.25, 0.025); },
+    level: (a) => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => a.tone('sine', f, 0, 0.45, 0.05, i * 0.07)),
+    combo: (a) => [1568, 2093, 2637].forEach((f, i) => a.tone('sine', f, 0, 0.3, 0.04, i * 0.06)),
+    evolve: (a) => { a.noise(1.2, 0.05, 9000, 4000); [523, 659, 784, 1047, 1319, 1568, 2093, 2637].forEach((f, i) => a.tone('sine', f, 0, 0.8, 0.05, i * 0.07)); },
+    burst: (a) => { a.noise(0.6, 0.06, 9000, 4000); [2093, 2637, 3136, 3520].forEach((f, i) => a.tone('sine', f, 0, 0.4, 0.035, 0.05 + i * 0.05)); },
+  },
+};
+
 export class Sfx {
   constructor() {
     this.voiceOff = false; // the announcer can be switched off in the settings
@@ -289,6 +361,11 @@ export class Sfx {
   // zaps like a laser (square and saw sweeps, charge and discharge, a crackle of noise). The
   // world's own sounds (foes, bosses, alarms, chests, the map) are the same in both.
   fireSound(name) {
+    const FS = FIRE_SOUNDS[this.fire];
+    if (FS && FS[name]) {
+      FS[name](this);
+      return true;
+    }
     if (this.fire === 'alien') {
       switch (name) {
         case 'shoot': this.tone('square', 1600, 260, 0.09, 0.02); return true;

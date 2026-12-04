@@ -19,6 +19,7 @@ import * as SaturnSky from './saturnsky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
 import { Batch, Particles, Lightning, Rings, Numbers } from './fx.js';
+import { FireFX, fireStyleOf } from './firefx.js';
 import { Twists } from './twists.js';
 import * as BFX from './bossfx.js';
 import { makeSpecial } from './special.js';
@@ -462,6 +463,7 @@ export class Mission {
     for (const b of [this.shadows, this.shotB, this.ebB, this.xpB, this.cryB, this.rubyB, this.healB, this.chestB, this.vortexB, this.auraB]) sc.add(b.mesh);
 
     this.particles = new Particles(sc, this.app.isMobile ? 380 : 800);
+    this.fireFx = new FireFX(sc); // the Fire styles Prism, Ribbons, Darts and Starlight (firefx.js)
     this.nums = new Numbers(sc); // damage numbers, drawn in the picture (fx.js)
     this.lightning = new Lightning(sc);
     this.rings = new Rings(sc);
@@ -5286,8 +5288,12 @@ export class Mission {
           } else {
             this.hit(e, s.dmg, s.vx * 0.12, s.vz * 0.12);
             // the hit shows on the foe: one bright flash where the shot lands, and sparks thrown off it
-            this.particles.burst(e.x, 1.0, e.z, s.c, 1, 0, s.big ? 0.3 : 0.2, 0.09, 0);
-            this.particles.burst(s.x, 0.9, s.z, s.c, s.big ? 5 : 3, s.big ? 5.5 : 3.5, 0.07, 0.24, 1.4);
+            // (the four firefx.js styles have bursts of their own: cubes, a ring, shards, a star)
+            if (this.fxOn && s.fx) this.fireFx.hit(s, e.x, e.z);
+            else {
+              this.particles.burst(e.x, 1.0, e.z, s.c, 1, 0, s.big ? 0.3 : 0.2, 0.09, 0);
+              this.particles.burst(s.x, 0.9, s.z, s.c, s.big ? 5 : 3, s.big ? 5.5 : 3.5, 0.07, 0.24, 1.4);
+            }
             if (s.src === 'spire' && this.syn.has('cryo') && !e.dead) {
               e.frozen = Math.max(e.frozen || 0, 0.8);
               e.slow = Math.max(e.slow || 0, 0.45);
@@ -6096,8 +6102,11 @@ export class Mission {
   // the Fire style (Settings): Astral light or Alien tech. Their colours here, their shapes where the
   // shots and beams are drawn, their sounds in audio.js; it also picks which arms drop (armsPool)
   applyFireStyle() {
-    this.fire = this.app.save.armsStyle === 'alien' ? 'alien' : 'astral';
+    this.fire = fireStyleOf(this.app.save.armsStyle);
     this.app.sfx.fire = this.fire;
+    // (the four drawn by firefx.js; Astral light and Alien tech are drawn here)
+    this.fxOn = this.fire !== 'astral' && this.fire !== 'alien';
+    if (!this.fxOn && this.fireFx) this.fireFx.clear();
     const S = this.sigil;
     this.tintPowers(S && S.stage > 1 ? S.col : null);
     if (this.haloMat) this.haloMat.color.copy(this.fire === 'alien' ? ALIEN_HALO_C : ASTRAL_HALO_C);
@@ -6356,6 +6365,7 @@ export class Mission {
 
     this.shotB.begin();
     for (const s of this.shots) {
+      if (this.fxOn && s.src !== 'beacon') continue; // (drawn by firefx.js, below)
       // a shot leaves the hero small and grows as it flies (in its first 0.1 s), so a volley never
       // covers the hero it comes from; a Star Lance is a slim lance, long rather than fat
       // Thin streaks of light, long rather than fat: the weight of a shot shows where it lands (the
@@ -6367,6 +6377,7 @@ export class Mission {
       this.shotB.color(i, s.c.r, s.c.g, s.c.b);
     }
     this.shotB.end();
+    if (this.fxOn) this.fireFx.draw(this.shots, this.fire, this.clock, this.camera, dt);
     this.ebB.begin();
     for (const b of this.ebullets) this.ebB.push(b.x, 1.0, b.z, 0, 1 + Math.sin(this.clock * 20) * 0.15);
     this.ebB.end();

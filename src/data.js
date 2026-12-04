@@ -3043,7 +3043,8 @@ export const ARMS = {
   comets: { kind: 'astral', name: 'Comet Choir', icon: '☄', color: '#c9a0ff', dur: 8, desc: 'Little comets that seek out foes and burst into stardust' },
 };
 // which arms turn up, by the Settings choice
-export const armsPool = (style) => Object.keys(ARMS).filter((id) => style === 'astral' ? ARMS[id].kind === 'astral' : style === 'alien' ? ARMS[id].kind === 'alien' : true);
+// (every Fire style of light drops star shards; Alien tech its guns; an old 'both' save, either)
+export const armsPool = (style) => Object.keys(ARMS).filter((id) => style === 'both' ? true : style === 'alien' ? ARMS[id].kind === 'alien' : ARMS[id].kind === 'astral');
 
 // Elite traits: from stage 2 on, golden elites carry traits that call for a plan, not just damage.
 export const AFFIXES = {

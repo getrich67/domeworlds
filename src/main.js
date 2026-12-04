@@ -128,7 +128,7 @@ class App {
     this.sfx.sfxVol = this.save.sfxVol;
     this.sfx.voiceVol = this.save.voiceVol;
     this.sfx.voiceOff = this.save.announcer === false;
-    this.sfx.fire = this.save.armsStyle === 'alien' ? 'alien' : 'astral'; // the Fire style's sounds
+    this.sfx.fire = this.save.armsStyle || 'astral'; // the Fire style's sounds
     this.ui = new UI(this);
     this.input = new Input(this.canvas, this);
     // the owner's ?me link (telemetry.js): say what it did, once the game is on screen

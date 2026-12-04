@@ -1,4 +1,5 @@
 import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
+import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
@@ -436,7 +437,7 @@ export class UI {
       if (app.mission) this.ultCue(app.mission);
     };
     $('pArms').onclick = () => {
-      app.save.armsStyle = app.save.armsStyle === 'alien' ? 'astral' : 'alien';
+      app.save.armsStyle = FIRE_ORDER[(FIRE_ORDER.indexOf(fireStyleOf(app.save.armsStyle)) + 1) % FIRE_ORDER.length];
       app.saveNow();
       this.refreshPause();
       // at once, in the battle too: its colours, its shapes and its sounds (one shot heard now)
@@ -1398,7 +1399,7 @@ export class UI {
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
     set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
-    set('pArms', 'Fire style', S.armsStyle === 'alien' ? 'Alien tech' : 'Astral light', S.armsStyle === 'alien' ? 'Plasma bolts, red lasers, laser sounds (the ultimate too); alien guns drop' : 'Thin lines of light in clear colours, chimes and a choir (the ultimate too); star shards drop');
+    { const F = FIRE_STYLES[fireStyleOf(S.armsStyle)]; set('pArms', 'Fire style', F.name, F.tip + ' (its own sounds, the ultimate too)'); }
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';
