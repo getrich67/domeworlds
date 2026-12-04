@@ -2120,3 +2120,18 @@ details.about > :last-child { margin-bottom: 10px; }
 .mrow.mode.arena .mstars.arank { display: inline-flex; align-items: center; gap: 4px; color: var(--c); font-weight: 900; font-size: 11px; letter-spacing: 0.06em; }
 #ui .ar-look { margin: 0; font-size: 11.5px; font-weight: 700; color: #dff6ff; }
 #ui .ar-look b { color: var(--c); }
+
+/* the Arena's weekly cup (rooms.js cupHTML, rankLine) and the trophy shelf */
+.cup-badge { flex: none; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5)); }
+#ui .ar-cup { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 7px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); font-size: 12px; color: #c8d2ea; text-align: left; }
+#ui .ar-cup b { color: #fff; }
+#ui .ar-cup em { font-style: normal; font-weight: 900; color: #ffd36b; letter-spacing: 0.04em; }
+#ui .ar-cup.up { background: rgba(255, 211, 107, 0.12); box-shadow: 0 0 0 1px rgba(255, 211, 107, 0.35) inset; }
+#ui .ar-cup.up .cup-badge { animation: arBadge 1s cubic-bezier(0.2, 1.6, 0.4, 1) 1; }
+.rm-week { margin: -4px 2px 12px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.rm-week > b { font-size: 13px; color: #fff; }
+.rm-week > small { font-size: 11px; color: #9fb4d0; }
+.rm-week > span { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #d6e2f2; }
+.rm-shelf { display: flex; justify-content: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.rm-shelf i { display: flex; flex-direction: column; align-items: center; font-style: normal; }
+.rm-shelf small { font-size: 9px; color: #8a9ab8; }

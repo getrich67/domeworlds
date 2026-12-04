@@ -13,8 +13,8 @@
 //   also gives rank points (Bronze to Crystal: data.js ARENA_RANKS; a new rank pays once).
 // The room server: rooms.thelightworkers.co.uk (local tests: wrangler dev on localhost:8787).
 import * as THREE from 'three';
-import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore, ARENA_PTS, ARENA_RANKS, ARENA_STAR, arenaRank, RANK_LOOKS } from './data.js';
-import { arenaBadge } from './util.js';
+import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore, ARENA_PTS, ARENA_RANKS, ARENA_STAR, arenaRank, RANK_LOOKS, ARENA_CUPS, arenaWeek, cupTier, DAILY_MODS } from './data.js';
+import { arenaBadge, cupBadge } from './util.js';
 import * as Models from './models.js';
 import * as Quests from './quests.js';
 
@@ -302,13 +302,19 @@ export class Rooms {
     tick();
     setTimeout(() => {
       if (!this.racing || !this.room) return;
-      const mode = R.mode, def = roomDef(R.stage, mode);
+      const mode = R.mode;
+      let def = roomDef(R.stage, mode);
       if (!def) return this.app.ui.toast('That stage is not in this version of the game', 3);
+      // (an Arena race: this week's twist)
+      if (R.local && R.mods) def = { ...def, mods: R.mods };
       this.app.startMission(R.stage, { def, diff: 0, asc: 0, room: { mode, dur: mode === 'raid' ? RAID_S : RACE_S, fair: R.power === 'fair', bossMax: R.bossMax || 6000 * R.players.length, players: R.players.length } });
       if (!R.local) {
         clearInterval(this.botTimer);
         if (this.isHost()) this.roomBots(R);
         else this.bots = null;
+      } else if (R.mods && DAILY_MODS[R.mods[0]]) {
+        const T = DAILY_MODS[R.mods[0]];
+        this.app.ui.toast(`This week's Arena: <b>${T.icon} ${T.name}</b> · ${T.desc}`, 3.5);
       }
       this.hud();
       clearInterval(this.stTimer);
@@ -660,7 +666,9 @@ export class Rooms {
     this.lastBoss = 0;
     this.lastT = undefined;
     this.code = '';
-    this.room = { local: true, mode: 'race', stage, power: 'open', host: this.myId, phase: 'race', startAt: this.now() + 3000, players: [me, ...bots] };
+    // (this week's twist, the same for everyone: data.js arenaWeek)
+    const W = arenaWeek();
+    this.room = { local: true, mode: 'race', stage, power: 'open', host: this.myId, phase: 'race', startAt: this.now() + 3000, players: [me, ...bots], mods: [W.mod], week: W.key };
     this.ensurePanel(); // (startRace closes the lobby panel: there must be one, opened or not)
     this.startRace();
   }
@@ -880,7 +888,39 @@ export class Rooms {
     }
     S.crystals += cry;
     S.rubies += rub;
-    return { got, before, now, ups, cry, rub, look };
+    return { got, before, now, ups, cry, rub, look, cup: this.arenaCup(place) };
+  }
+
+  // the weekly cup: first places this week; a new cup pays once, and stands on the shelf (save.cups)
+  arenaCup(place) {
+    const S = this.app.save, W = arenaWeek();
+    let C = S.cup && S.cup.week === W.key ? { ...S.cup } : { week: W.key, wins: 0, tier: 0 };
+    if (place === 1) C.wins++;
+    const t = cupTier(C.wins);
+    let up = null, cry = 0, rub = 0;
+    for (let i = C.tier + 1; i <= t; i++) {
+      const p = ARENA_CUPS[i - 1].pay;
+      cry += p.cry || 0;
+      rub += p.rub || 0;
+      up = ARENA_CUPS[i - 1].name;
+    }
+    if (t > C.tier) {
+      C.tier = t;
+      S.cups = [...(S.cups || []).filter((c) => c.week !== W.key), { week: W.key, tier: t, mod: W.mod }].slice(-24);
+    }
+    S.cup = C;
+    S.crystals += cry;
+    S.rubies += rub;
+    return { mod: W.mod, wins: C.wins, tier: C.tier, up, cry, rub, next: ARENA_CUPS[C.tier] || null };
+  }
+
+  // this week's cup, as one line (the podium; the lobby says the twist too)
+  cupHTML(c) {
+    if (!c) return '';
+    const T = DAILY_MODS[c.mod] || { name: '', icon: '' }, C = ARENA_CUPS[c.tier - 1];
+    const next = c.next ? `${c.next.wins - c.wins} more win${c.next.wins - c.wins === 1 ? '' : 's'} for the ${c.next.name}` : 'the Gold cup is yours';
+    const pay = c.up ? ` · <em>NEW: ${esc(c.up)}</em> ${c.cry ? '+' + c.cry + ' <b class="ic-cry">◆</b>' : ''}${c.rub ? '+' + c.rub + ' <b class="ic-rub">♦</b>' : ''}` : '';
+    return `<p class="ar-cup ${c.up ? 'up' : ''}">${cupBadge(C ? C.col : '#5a6478', 20)}<span>Weekly cup · ${esc(T.icon + ' ' + T.name)}: <b>${c.wins} win${c.wins === 1 ? '' : 's'}</b>${pay} · ${next}</span></p>`;
   }
 
   // the rank on the podium: the badge, the points this race gave, the bar to the next rank (it fills
@@ -890,7 +930,7 @@ export class Rooms {
     const { now, before, got, ups } = rk, R = now.R;
     const next = now.N ? `${now.left} more for ${now.N.name}` : `${now.left} more for Crystal ★${now.stars + 1}`;
     const from = ups.length ? 0 : before.frac;
-    return `<div class="ar-rank ${ups.length ? 'up' : ''}" style="--c:${R.col}">${arenaBadge(now.i, R.col, 46, now.stars)}<div class="ar-info">${ups.length ? '<em>RANK UP</em>' : ''}<b>${R.name}${now.stars ? ' ★' + now.stars : ''} rank</b><small>${got ? '+' + got + ' rank point' + (got === 1 ? '' : 's') : 'No rank points (4th)'} · ${next}</small><div class="ar-bar"><i data-to="${Math.round(now.frac * 100)}" style="width:${Math.round(from * 100)}%"></i></div>${ups.length && (rk.cry || rk.rub) ? `<p class="ar-pay">${esc(ups.join(', '))}: ${rk.cry ? '+' + rk.cry + ' <b class="ic-cry">◆</b> ' : ''}${rk.rub ? '+' + rk.rub + ' <b class="ic-rub">♦</b>' : ''}</p>` : ''}${rk.look ? `<p class="ar-look">New look: <b>${esc(RANK_LOOKS[rk.look].name)}</b>, worn now by every hero</p>` : ''}</div></div>`;
+    return `<div class="ar-rank ${ups.length ? 'up' : ''}" style="--c:${R.col}">${arenaBadge(now.i, R.col, 46, now.stars)}<div class="ar-info">${ups.length ? '<em>RANK UP</em>' : ''}<b>${R.name}${now.stars ? ' ★' + now.stars : ''} rank</b><small>${got ? '+' + got + ' rank point' + (got === 1 ? '' : 's') : 'No rank points (4th)'} · ${next}</small><div class="ar-bar"><i data-to="${Math.round(now.frac * 100)}" style="width:${Math.round(from * 100)}%"></i></div>${ups.length && (rk.cry || rk.rub) ? `<p class="ar-pay">${esc(ups.join(', '))}: ${rk.cry ? '+' + rk.cry + ' <b class="ic-cry">◆</b> ' : ''}${rk.rub ? '+' + rk.rub + ' <b class="ic-rub">♦</b>' : ''}</p>` : ''}${rk.look ? `<p class="ar-look">New look: <b>${esc(RANK_LOOKS[rk.look].name)}</b>, worn now by every hero</p>` : ''}</div></div>${this.cupHTML(rk.cup)}`;
   }
 
   // ---------------------------------------------------------------- the podium
@@ -948,10 +988,16 @@ export class Rooms {
     } catch (e) { /* storage blocked */ }
   }
 
-  // the player's Arena rank, as one line (the lobby)
+  // the player's Arena rank, as one line, then this week's twist and cup, and the trophy shelf (the lobby)
   rankLine() {
-    const k = arenaRank((this.app.save.arena || {}).pts);
-    return `<p class="rm-rank" style="--c:${k.R.col}">${arenaBadge(k.i, k.R.col, 18, 0)}<b>${k.R.name}${k.stars ? ' ★' + k.stars : ''}</b> Arena rank · ${k.N ? k.left + ' points to ' + k.N.name : k.left + ' points to Crystal ★' + (k.stars + 1)}</p>`;
+    const S = this.app.save, k = arenaRank((S.arena || {}).pts), W = arenaWeek(), T = DAILY_MODS[W.mod];
+    const C = S.cup && S.cup.week === W.key ? S.cup : { wins: 0, tier: 0 }, next = ARENA_CUPS[C.tier];
+    const left = Math.max(1, Math.ceil((W.ends - Date.now()) / 864e5));
+    const shelf = (S.cups || []).slice(-8).reverse();
+    return `<p class="rm-rank" style="--c:${k.R.col}">${arenaBadge(k.i, k.R.col, 18, 0)}<b>${k.R.name}${k.stars ? ' ★' + k.stars : ''}</b> Arena rank · ${k.N ? k.left + ' points to ' + k.N.name : k.left + ' points to Crystal ★' + (k.stars + 1)}</p>
+      <div class="rm-week"><b>This week: ${esc(T.icon + ' ' + T.name)}</b><small>${esc(T.desc)} · ${left} day${left === 1 ? '' : 's'} left</small>
+      <span>${C.tier ? cupBadge(ARENA_CUPS[C.tier - 1].col, 16) + ' ' + ARENA_CUPS[C.tier - 1].name + ' · ' : ''}${C.wins} win${C.wins === 1 ? '' : 's'} · ${next ? (next.wins - C.wins) + ' more for the ' + next.name : 'Gold cup won'}</span>
+      ${shelf.length ? `<div class="rm-shelf">${shelf.map((c) => `<i title="${esc(c.week + ' · ' + ((DAILY_MODS[c.mod] || {}).name || '') + ' · ' + ARENA_CUPS[c.tier - 1].name)}">${cupBadge(ARENA_CUPS[c.tier - 1].col, 22)}<small>${esc(c.week.slice(5))}</small></i>`).join('')}</div>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- the lobby panel

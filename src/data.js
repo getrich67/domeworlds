@@ -129,6 +129,25 @@ export const ARENA_RANKS = [
   { id: 'crystal', name: 'Crystal', at: 50, col: '#7fe8ff', edge: 1.12, pay: { cry: 500, rub: 25 } },
 ];
 export const ARENA_STAR = { every: 20, rub: 5 };
+// The Arena's weekly cup: every week (Monday to Monday, UTC) the Arena runs one twist for everyone, the
+// Daily Challenge's (DAILY_MODS), in turn; first places that week win its cup, Bronze to Gold, each
+// paying once. Past cups stand on the trophy shelf (save.cups).
+export const ARENA_TWISTS = ['giants', 'tailwind', 'horde', 'glass', 'gold', 'surge'];
+export const ARENA_CUPS = [
+  { name: 'Bronze cup', wins: 1, col: '#e0965a', pay: { cry: 100 } },
+  { name: 'Silver cup', wins: 3, col: '#d6e2f2', pay: { rub: 5 } },
+  { name: 'Gold cup', wins: 6, col: '#ffd36b', pay: { rub: 12 } },
+];
+// this week's Arena: its key ('2026-W49', the ISO week), its twist, and when it ends
+export function arenaWeek(t = Date.now()) {
+  const D = 864e5, d = new Date(t), dow = (d.getUTCDay() + 6) % 7;
+  const mon = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow);
+  const th = new Date(mon + 3 * D), y = th.getUTCFullYear(), wk = 1 + Math.floor((th - Date.UTC(y, 0, 1)) / D / 7);
+  const n = Math.round(mon / (7 * D)), L = ARENA_TWISTS.length;
+  return { key: `${y}-W${String(wk).padStart(2, '0')}`, mod: ARENA_TWISTS[((n % L) + L) % L], ends: mon + 7 * D };
+}
+// the cup a number of first places has won this week (0: none yet; 1 Bronze, 2 Silver, 3 Gold)
+export const cupTier = (wins) => ARENA_CUPS.reduce((t, C, i) => (wins >= C.wins ? i + 1 : t), 0);
 // the looks the Arena's ranks unlock, for every hero, over their own look (models.js addRankLook):
 // worn from the moment the rank is reached, and taken off or changed at the Store
 export const RANK_LOOKS = {
@@ -2883,6 +2902,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 35, day: '2026-12-05', items: [
+    { icon: '🏆', text: '<b>The weekly Arena cup.</b> Every week the Arena runs one twist for everyone (Giants, Tailwind, The Horde, Glass Cannon, Golden Hour or Power Surge). Win races that week for its cup: Bronze at 1 win, Silver at 3, Gold at 6, each with its reward. Your cups stay on your trophy shelf.' },
+  ] },
   { n: 34, day: '2026-12-05', items: [
     { icon: '✦', text: '<b>The Star of Nibiru opens.</b> Win all three of Nibiru’s stages and the last star lets you in: run up its beam through storms of iron dust and rift hounds, lead the lost out of the day the rift opened, and face the Endless Road. Refuse it for a little of everything, or take it for more power and speed. Your road there counts toward the ending too.' },
   ] },

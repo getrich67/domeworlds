@@ -43,6 +43,10 @@ const fresh = () => ({
   labWins: [],
   // the rank look worn ('' none, 'gold', 'crystal': data.js RANK_LOOKS)
   rankLook: '',
+  // the Arena's weekly cup: this week's first places and the cup they have won (paid), and the shelf of
+  // past weeks' cups ({ week, tier 1 to 3, mod }; data.js ARENA_CUPS)
+  cup: { week: '', wins: 0, tier: 0 },
+  cups: [],
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -239,6 +243,12 @@ export function sanitize(d) {
   const ar = d.arena && typeof d.arena === 'object' && !Array.isArray(d.arena) ? d.arena : {};
   f.arena = { pts: int(ar.pts, 0, 1e6), top: int(ar.top, 0, 3), stars: int(ar.stars, 0, 1e5), races: int(ar.races, 0, 1e7), wins: int(ar.wins, 0, 1e7) };
   f.rankLook = d.rankLook === 'gold' || d.rankLook === 'crystal' ? d.rankLook : '';
+  const wk = (v) => (typeof v === 'string' && /^\d{4}-W\d{2}$/.test(v) ? v : '');
+  const cu = d.cup && typeof d.cup === 'object' && !Array.isArray(d.cup) ? d.cup : {};
+  f.cup = { week: wk(cu.week), wins: int(cu.wins, 0, 1e4), tier: int(cu.tier, 0, 3) };
+  f.cups = [];
+  if (Array.isArray(d.cups)) for (const c of d.cups) if (c && wk(c.week) && !f.cups.some((x) => x.week === c.week)) f.cups.push({ week: c.week, tier: int(c.tier, 1, 3), mod: typeof c.mod === 'string' ? c.mod.slice(0, 12) : '' });
+  f.cups = f.cups.slice(-24);
   f.labWins = Array.isArray(d.labWins) ? [...new Set(d.labWins.filter((w) => typeof w === 'string' && WEAPONS[w]))] : [];
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
@@ -344,6 +354,12 @@ export function merge(a, b) {
   for (const k of ['pts', 'top', 'stars', 'races', 'wins']) out.arena[k] = Math.max(arA[k] || 0, arB[k] || 0);
   out.labWins = [...new Set([...(a.labWins || []), ...(b.labWins || [])])];
   out.rankLook = a.rankLook || b.rankLook || '';
+  // the weekly cup: the later week's; the same week, the further on (a cup is never paid twice)
+  const ca = a.cup || {}, cb = b.cup || {};
+  out.cup = ca.week !== cb.week ? { ...((ca.week || '') > (cb.week || '') ? ca : cb) } : { week: ca.week || '', wins: Math.max(ca.wins || 0, cb.wins || 0), tier: Math.max(ca.tier || 0, cb.tier || 0) };
+  const shelf = new Map();
+  for (const c of [...(a.cups || []), ...(b.cups || [])]) if (!shelf.has(c.week) || shelf.get(c.week).tier < c.tier) shelf.set(c.week, c);
+  out.cups = [...shelf.values()].sort((x, y) => (x.week < y.week ? -1 : 1)).slice(-24);
   out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
   out.trials = { ...a.trials };
   for (const [h, day] of Object.entries(b.trials || {})) if (!out.trials[h] || day > out.trials[h]) out.trials[h] = day;
@@ -408,7 +424,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins', 'rankLook'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins', 'rankLook', 'cup', 'cups'];
 
 function checksum(s) {
   let h = 2166136261;

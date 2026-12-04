@@ -272,3 +272,8 @@ export function arenaBadge(i, col, size = 44, stars = 0) {
   const inner = i >= 3 ? '<path d="M20 11L28.5 21L20 35L11.5 21Z" fill="#fff" fill-opacity=".9"/><path d="M11.5 21H28.5M20 11L16 21L20 35L24 21Z" fill="none" stroke="#3aa9d0" stroke-width="1.2" stroke-opacity=".8"/>' : [16, 23, 30].slice(0, i + 1).map((y, k, a) => chev(y + (3 - a.length) * 3.5)).join('');
   return `<svg class="ar-badge" viewBox="0 0 40 48" width="${size}" height="${Math.round(size * 1.2)}" aria-hidden="true"><path d="M20 2L37 8V24C37 35 29 42 20 46C11 42 3 35 3 24V8Z" fill="${col}" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/><path d="M20 4.5L34.5 9.6V24C34.5 33 28 39.5 20 43V4.5Z" fill="#000" fill-opacity=".14"/>${inner}${stars ? `<text x="20" y="44.5" text-anchor="middle" font-size="7" font-weight="900" fill="#0b1020">★${stars}</text>` : ''}</svg>`;
 }
+
+// a cup for the trophy shelf (the Arena's weekly cup, data.js ARENA_CUPS): a chalice in the cup's colour
+export function cupBadge(col, size = 22) {
+  return `<svg class="cup-badge" viewBox="0 0 24 26" width="${size}" height="${Math.round(size * 1.08)}" aria-hidden="true"><path d="M6 3H18V8C18 12 15.5 14.5 12 14.5C8.5 14.5 6 12 6 8Z" fill="${col}" stroke="#fff" stroke-opacity=".6" stroke-width="1"/><path d="M6 5H3.2C3.2 8.5 4.6 10 6.6 10.4M18 5H20.8C20.8 8.5 19.4 10 17.4 10.4" fill="none" stroke="${col}" stroke-width="1.6"/><path d="M10.6 14.4H13.4L13.8 19H10.2Z" fill="${col}"/><rect x="7.5" y="19" width="9" height="3" rx="1" fill="${col}" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/><path d="M9 5.2V8.6C9 10.6 10 11.8 11.4 12.3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/></svg>`;
+}
