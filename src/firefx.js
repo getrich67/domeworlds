@@ -39,6 +39,10 @@ export class FireFX {
   constructor(scene) {
     const basic = () => new THREE.MeshBasicMaterial({ color: 0xffffff });
     const add = (o = {}) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...o });
+    // (shapes are laid on in their own colour, not added as light: added light vanished into white on a
+    // bright floor, the ice of Antarctica, the sand of Giza, the hero's own lamp; only the halos round
+    // them are added light, and over a bright colour the glow pass still lifts them)
+    const soft = (o = {}) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, ...o });
     const orbTex = spriteTex((g) => {
       const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
       gr.addColorStop(0, 'rgba(255,255,255,1)');
@@ -69,16 +73,30 @@ export class FireFX {
         g.restore();
       }
     });
+    // a band of light across its width: bright in the middle, fading to nothing at both edges. Tails are
+    // drawn with it, flat on the air, instead of thin boxes, whose hard edges shimmered and stepped on
+    // a phone (no edge smoothing there)
+    const bandTex = spriteTex((g) => {
+      const gr = g.createLinearGradient(0, 0, 128, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,0)');
+      gr.addColorStop(0.3, 'rgba(255,255,255,0.35)');
+      gr.addColorStop(0.5, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.7, 'rgba(255,255,255,0.35)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 128, 128);
+    });
     const quad = new THREE.PlaneGeometry(1, 1);
     this.cubes = new Batch(new THREE.BoxGeometry(1, 1, 1), basic(), 2400, true);
     this.cubeGlow = new Batch(new THREE.BoxGeometry(1, 1, 1), add({ opacity: 0.35 }), 600, true);
     this.darts = new Batch(new THREE.OctahedronGeometry(1, 0), basic(), 900, true);
-    this.shell = new Batch(new THREE.OctahedronGeometry(1, 0), add({ opacity: 0.55 }), 600, true);
-    this.segs = new Batch(new THREE.BoxGeometry(1, 1, 1), add({ opacity: 0.9 }), 3000, true);
-    this.rings = new Batch(new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2), add({ opacity: 0.8, side: THREE.DoubleSide }), 80, true);
-    this.orbs = new Batch(quad, add({ map: orbTex }), 1500, true);
-    this.stars = new Batch(quad, add({ map: starTex }), 160, true);
-    this.all = [this.cubes, this.cubeGlow, this.darts, this.shell, this.segs, this.rings, this.orbs, this.stars];
+    this.shell = new Batch(new THREE.OctahedronGeometry(1, 0), soft({ opacity: 0.6 }), 600, true);
+    this.segs = new Batch(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), soft({ map: bandTex, side: THREE.DoubleSide }), 3000, true);
+    this.rings = new Batch(new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2), soft({ opacity: 0.85, side: THREE.DoubleSide }), 80, true);
+    this.orbs = new Batch(quad, soft({ map: orbTex }), 1500, true);
+    this.stars = new Batch(quad, soft({ map: starTex }), 160, true);
+    this.glows = new Batch(quad, add({ map: orbTex }), 900, true); // the halos: added light
+    this.all = [this.cubes, this.cubeGlow, this.glows, this.darts, this.shell, this.segs, this.rings, this.orbs, this.stars];
     for (const b of this.all) {
       b.mesh.renderOrder = 3;
       scene.add(b.mesh);
@@ -94,8 +112,8 @@ export class FireFX {
     s.fx = style;
     s.fxid = id;
     s.fxspin = Math.random() * 6;
-    // (sized for the battle's camera, further off than the test page's)
-    s.fxsize = style === 'prism' ? [0.22, 0.32, 0.44][id % 3] * (s.big ? 1.4 : 1) : 1.4 * (s.big ? 1.35 : 1);
+    // (the test page's sizes; draw scales them to how far off the battle's camera is)
+    s.fxsize = style === 'prism' ? [0.18, 0.26, 0.36][id % 3] * (s.big ? 1.4 : 1) : s.big ? 1.35 : 1;
     s.fxh = style === 'prism' ? (id * 0.137) % 1 : style === 'darts' ? DART_HUES[id % 4] : (clock * 0.25 + id * 0.03) % 1;
     s.tr = new Float32Array(TRAIL * 2);
     s.trn = 0;
@@ -106,6 +124,10 @@ export class FireFX {
     for (const b of this.all) b.begin();
     const e = this._e.setFromQuaternion(camera.quaternion, 'YXZ');
     const cx = e.x, cy = e.y;
+    // How far off the camera is, against the test page's (its height over the field there: 17.7). The
+    // battle's camera sits further back (about 26 on a phone held upright), so every shot, tail, halo
+    // and burst is drawn that much larger to look as it did there
+    const vs = (this.vs = Math.min(2.2, Math.max(1, (camera.position.y - 1) / 16.7)));
     for (const s of shots) {
       if (s.life <= 0 || s.src === 'beacon') continue;
       if (s.fx !== style) this.prep(s, style, clock);
@@ -116,7 +138,7 @@ export class FireFX {
       T[1] = s.z;
       s.trn = Math.min(TRAIL, s.trn + 1);
       s.fxspin += dt * 9;
-      const g = Math.min(1, 0.3 + (1.1 - s.life) * 7); // it grows out of the hero
+      const g = Math.min(1, 0.3 + (1.1 - s.life) * 7) * vs; // it grows out of the hero
       const yaw = Math.atan2(s.vx, s.vz), h = s.fxh, y = s.y;
       if (style === 'prism') {
         const k = s.fxsize * g;
@@ -126,6 +148,10 @@ export class FireFX {
         i = this.cubeGlow.push(s.x, y, s.z, s.fxspin * 0.7, k * 1.35, k * 1.35, k * 1.35, s.fxspin);
         hsl(h, 1, 0.5, 0.35);
         this.cubeGlow.color(i, _c.r, _c.g, _c.b);
+        // (and a soft halo of its colour round it: the glow the dark test page gave it, on any ground)
+        i = this.glows.push(s.x, y, s.z, cy, k * 3, k * 3, 1, cx);
+        hsl(h, 1, 0.55, 0.45);
+        this.glows.color(i, _c.r, _c.g, _c.b);
         for (let j = 2; j < s.trn; j += 3) {
           const kk = k * 0.45 * (1 - j / TRAIL);
           i = this.cubes.push(T[j * 2], y, T[j * 2 + 1], s.fxspin + j, kk, kk, kk, s.fxspin);
@@ -137,35 +163,45 @@ export class FireFX {
           const x0 = T[j * 2], z0 = T[j * 2 + 1], x1 = T[j * 2 + 2], z1 = T[j * 2 + 3];
           const len = Math.hypot(x1 - x0, z1 - z0);
           if (len < 1e-4) continue;
-          const f = 1 - j / s.trn, w = 0.09 * f * g * s.fxsize;
-          const i = this.segs.push((x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(x0 - x1, z0 - z1), w, w * 0.6, len * 1.05);
+          const f = 1 - j / s.trn, w = 0.26 * f * g * s.fxsize; // (a soft band: wider, as its edges fade)
+          const i = this.segs.push((x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(x0 - x1, z0 - z1), w, 1, len * 1.1);
           hsl(h + j * 0.045, 1, 0.5, 1.1 * f);
           this.segs.color(i, _c.r, _c.g, _c.b);
         }
         const k = 0.36 * g * s.fxsize;
-        const i = this.orbs.push(s.x, y, s.z, cy, k, k, 1, cx);
-        hsl(h, 0.7, 0.75, 1.2);
+        let i = this.orbs.push(s.x, y, s.z, cy, k, k, 1, cx);
+        hsl(h, 1, 0.6, 1.2);
         this.orbs.color(i, _c.r, _c.g, _c.b);
+        i = this.glows.push(s.x, y, s.z, cy, k * 2.2, k * 2.2, 1, cx);
+        hsl(h, 1, 0.55, 0.45);
+        this.glows.color(i, _c.r, _c.g, _c.b);
       } else if (style === 'darts') {
         const k = g * s.fxsize;
         let i = this.darts.push(s.x, y, s.z, yaw, 0.04 * k, 0.04 * k, 0.38 * k);
-        this.darts.color(i, 1.25, 1.25, 1.25);
+        hsl(h, 0.6, 0.85, 1.25);
+        this.darts.color(i, _c.r, _c.g, _c.b);
         i = this.shell.push(s.x, y, s.z, yaw, 0.1 * k, 0.1 * k, 0.48 * k);
         hsl(h, 1, 0.5, 1);
         this.shell.color(i, _c.r, _c.g, _c.b);
+        i = this.glows.push(s.x, y, s.z, cy, 0.55 * k, 0.55 * k, 1, cx);
+        hsl(h, 1, 0.55, 0.5);
+        this.glows.color(i, _c.r, _c.g, _c.b);
         for (let j = 2; j < Math.min(8, s.trn); j++) {
-          const kk = 0.03 * (1 - j / 8);
-          i = this.segs.push(T[j * 2], y, T[j * 2 + 1], yaw, kk, kk, 0.25);
+          const kk = 0.1 * vs * (1 - j / 8);
+          i = this.segs.push(T[j * 2], y, T[j * 2 + 1], yaw, kk, 1, 0.3 * vs);
           hsl(h, 1, 0.6, 0.9 * (1 - j / 8));
           this.segs.color(i, _c.r, _c.g, _c.b);
         }
       } else if (style === 'star') {
         const wob = Math.sin(clock * 18 + s.fxspin) * 0.06, k = 0.42 * g * s.fxsize;
         let i = this.orbs.push(s.x, y + wob, s.z, cy, k, k, 1, cx);
-        hsl(h, 0.9, 0.6, 1.15);
+        hsl(h, 1, 0.6, 1.15);
         this.orbs.color(i, _c.r, _c.g, _c.b);
+        i = this.glows.push(s.x, y + wob, s.z, cy, k * 2, k * 2, 1, cx);
+        hsl(h, 1, 0.55, 0.45);
+        this.glows.color(i, _c.r, _c.g, _c.b);
         for (let j = 2; j < Math.min(10, s.trn); j += 2) {
-          const kk = 0.22 * (1 - j / 10) * s.fxsize;
+          const kk = 0.22 * (1 - j / 10) * s.fxsize * vs;
           i = this.orbs.push(T[j * 2], y, T[j * 2 + 1], cy, kk, kk, 1, cx);
           hsl(h + 0.05, 1, 0.55, 0.7);
           this.orbs.color(i, _c.r, _c.g, _c.b);
@@ -189,29 +225,29 @@ export class FireFX {
         }
         b.spin += dt * 8;
       }
-      const k = b.life / b.max;
+      const k = b.life / b.max, sz = b.size * vs; // (at the camera's scale too)
       let i, B = null;
       if (b.k === 'cube') {
-        const z = b.size * (0.4 + 0.6 * k);
+        const z = sz * (0.4 + 0.6 * k);
         i = (B = this.cubes).push(b.x, b.y, b.z, b.spin * 1.3, z, z, z, b.spin);
         hsl(b.h, 1, 0.5, 0.9 * k + 0.25);
       } else if (b.k === 'shard') {
-        i = (B = this.darts).push(b.x, b.y, b.z, b.spin, b.size * 0.6, b.size * 0.6, b.size * 1.6, b.spin);
+        i = (B = this.darts).push(b.x, b.y, b.z, b.spin, sz * 0.6, sz * 0.6, sz * 1.6, b.spin);
         hsl(b.h, 1, 0.55, 1.1 * k);
       } else if (b.k === 'flash') {
-        const z = b.size * (1.2 - 0.5 * k);
+        const z = sz * (1.2 - 0.5 * k);
         i = (B = this.orbs).push(b.x, b.y, b.z, cy, z, z, 1, cx);
         hsl(b.h, 0.5, 0.8, 1.1 * k);
       } else if (b.k === 'ring') {
-        const z = b.size * (1.6 - k);
+        const z = sz * (1.6 - k);
         i = (B = this.rings).push(b.x, b.y, b.z, 0, z, 1, z);
         hsl(b.h, 1, 0.55, 1.1 * k);
       } else if (b.k === 'orb') {
-        const z = b.size * k;
+        const z = sz * k;
         i = (B = this.orbs).push(b.x, b.y, b.z, cy, z, z, 1, cx);
         hsl(b.h, 1, 0.55, 1.1 * k);
       } else if (b.k === 'star') {
-        const z = b.size * (0.6 + 0.6 * (1 - k));
+        const z = sz * (0.6 + 0.6 * (1 - k));
         i = (B = this.stars).push(b.x, b.y, b.z, cy, z, z, 1, cx, clock * 2);
         hsl(b.h, 0.8, 0.7, 1.25 * k);
       }
@@ -228,30 +264,30 @@ export class FireFX {
   hit(s, x, z) {
     const style = s.fx, h = s.fxh || 0, B = this.bits;
     if (!style || B.length > 520) return;
-    const r = Math.random;
+    const r = () => Math.random(), V = this.vs || 1;
     if (style === 'prism') {
       for (let i = 0; i < 8; i++) {
-        const a = r() * 6.283, sp = 2 + r() * 5;
+        const a = r() * 6.283, sp = (2 + r() * 5) * V;
         B.push({ k: 'cube', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 2 + r() * 3, life: 0.45 + r() * 0.3, max: 0.75, size: 0.05 + r() * 0.15, h: h + (r() - 0.5) * 0.25, spin: r() * 10 });
       }
       B.push({ k: 'flash', x, y: 1, z, life: 0.1, max: 0.1, size: 0.55, h, spin: 0 });
     } else if (style === 'ribbon') {
       B.push({ k: 'ring', x, y: 0.12, z, life: 0.3, max: 0.3, size: 0.75, h, spin: 0 });
       for (let i = 0; i < 5; i++) {
-        const a = r() * 6.283, sp = 1.5 + r() * 3;
+        const a = r() * 6.283, sp = (1.5 + r() * 3) * V;
         B.push({ k: 'orb', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1 + r() * 2, life: 0.4, max: 0.4, size: 0.18, h: h + r() * 0.3, spin: 0 });
       }
     } else if (style === 'darts') {
       const base = Math.atan2(s.vz, s.vx);
       for (let i = 0; i < 5; i++) {
-        const a = base + (r() - 0.5) * 2.2, sp = 3 + r() * 4;
+        const a = base + (r() - 0.5) * 2.2, sp = (3 + r() * 4) * V;
         B.push({ k: 'shard', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1 + r() * 2.5, life: 0.45, max: 0.45, size: 0.07 + r() * 0.06, h, spin: r() * 10 });
       }
       B.push({ k: 'flash', x, y: 1, z, life: 0.08, max: 0.08, size: 0.5, h, spin: 0 });
     } else if (style === 'star') {
       B.push({ k: 'star', x, y: 1.1, z, life: 0.28, max: 0.28, size: 1.9, h, spin: 0 });
       for (let i = 0; i < 4; i++) {
-        const a = r() * 6.283, sp = 1 + r() * 2.5;
+        const a = r() * 6.283, sp = (1 + r() * 2.5) * V;
         B.push({ k: 'orb', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1 + r() * 1.5, life: 0.5, max: 0.5, size: 0.14, h, spin: 0 });
       }
     }
