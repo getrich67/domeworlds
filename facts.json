@@ -211,6 +211,12 @@
       "kind": "secret"
     },
     {
+      "id": "NP",
+      "name": "The Starless Waste",
+      "world": "nibiru",
+      "kind": "secret"
+    },
+    {
       "id": "ER",
       "name": "The Lost Expedition",
       "world": "earth",
@@ -292,6 +298,18 @@
       "id": "SL",
       "name": "The Eye of the Hexagon",
       "world": "saturn",
+      "kind": "secret"
+    },
+    {
+      "id": "NR",
+      "name": "The Iron Pens",
+      "world": "nibiru",
+      "kind": "secret"
+    },
+    {
+      "id": "NL",
+      "name": "The Ember Forge",
+      "world": "nibiru",
       "kind": "secret"
     },
     {
@@ -723,6 +741,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T18:47:38.701Z",
-  "version": "8d48896c3e"
+  "updated": "2026-12-04T19:28:12.454Z",
+  "version": "413c28bc2d"
 }
