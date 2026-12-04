@@ -696,7 +696,7 @@ export class Rooms {
         list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
       } catch (e) { /* none */ }
       body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div class="rm-again" data-again="${esc(h.code || '')}" role="button"><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}${h.code ? ' · tap to play again' : ''}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
-        '<div class="sheet-btns stack"><button class="btn ghost" id="rmBack">‹ Back</button></div>';
+        `<p class="muted small">Rooms close by themselves 30 minutes after their last game. This list is a record of your results on this device.</p><div class="sheet-btns stack"><button class="btn ghost" id="rmBack">‹ Back</button>${list.length ? '<button class="btn ghost small" id="rmClear">Clear the list</button>' : ''}</div>`;
     } else if (!R) {
       const stages = this.stagesOpen();
       const sel = this.pickStage && stages.includes(this.pickStage) ? this.pickStage : stages[0];
@@ -738,6 +738,19 @@ export class Rooms {
     tap($('rmClose'), () => ui.hide('roomP'));
     tap($('rmBack'), () => {
       this.view = 'home';
+      this.renderLobby();
+    });
+    // (Clear: a second tap to be sure)
+    tap($('rmClear'), () => {
+      const b = $('rmClear');
+      if (!b.dataset.sure) {
+        b.dataset.sure = '1';
+        b.textContent = 'Tap again to clear';
+        return;
+      }
+      try {
+        localStorage.removeItem(HIST_KEY);
+      } catch (e) { /* storage blocked */ }
       this.renderLobby();
     });
     tap($('rmHist'), () => {

@@ -550,7 +550,7 @@ body.portal #owHome, body.portal #owSave, body.portal #owBoards, body.portal .bt
 .rstats { grid-template-columns: repeat(3, 1fr); }
 
 /* toast */
-.toast { position: absolute; left: 50%; top: calc(var(--safe-t) + 70px); transform: translate(-50%, -20px); max-width: 92%; padding: 12px 18px; border-radius: 14px; background: rgba(8, 18, 44, 0.95); border: 1px solid rgba(255, 210, 122, 0.5); color: #fff; font-size: 14px; text-align: center; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.toast { z-index: 100; /* (above every panel, so a panel's own messages are seen) */ position: absolute; left: 50%; top: calc(var(--safe-t) + 70px); transform: translate(-50%, -20px); max-width: 92%; padding: 12px 18px; border-radius: 14px; background: rgba(8, 18, 44, 0.95); border: 1px solid rgba(255, 210, 122, 0.5); color: #fff; font-size: 14px; text-align: center; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .toast b { color: #ffd27a; }
 
