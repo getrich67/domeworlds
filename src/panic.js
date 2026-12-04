@@ -16,6 +16,8 @@
 //    be caught in it, and the Jailer charges.
 //  - Saturn (The Silent Rings): the Shepherd runs round and round on a ring of its own, and its ring
 //    creeps toward yours. Its ring glows on the ground: step off it as the Shepherd comes round.
+//  - Nibiru (The Starless Waste): the Follower walks in your footsteps, every one of them. Your steps
+//    glow behind you: keep moving, and never cross your own trail, or it takes the shortcut.
 // Shared: the dark (a small canvas over the 3D view), fear (rises in the dark and as the hunter
 // nears, falls in a lit light; full for three seconds and panic takes you, a revive calms it), the
 // heartbeat, creepers drifting in from the dark, a ping toward the next light, and Flee. Everything
@@ -30,6 +32,7 @@ import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
+import * as Nibiru from './nibiru.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -86,6 +89,13 @@ const WORLD = {
     sigil: 0xd8e4ff, lit: 0xf0f4ff, one: 'COUNCIL LANTERN', oneL: 'Council lantern', many: 'Council lanterns', exit: 'way up', out: 'THE WAY UP OPENS',
     how: 'The Shepherd runs round and round on its own ring, and its ring creeps toward yours. Its ring glows on the ground: step off it as the Shepherd comes round.', dodge: 'step off its glowing ring as it comes round',
   },
+  nibiru: {
+    title: 'THE STARLESS WASTE', rule: 'The Follower walks in your footsteps · keep moving · never cross your own trail · light the three ember braziers',
+    hunter: 'The Follower', geo: () => Nibiru.thrallGeo(), scale: 2.0, tint: 0x5a3028, eye: 0xff3a2a, eyeRGB: '255,70,50',
+    creeper: 'An iron mite', creeperGeo: () => Models.swarmerGeo(), creeperRGB: '255,160,130', dark: 'rgba(6, 1, 1, 0.965)', light: 6.5,
+    sigil: 0xff9a6a, lit: 0xffd0b0, one: 'EMBER BRAZIER', oneL: 'ember brazier', many: 'ember braziers', exit: 'way out', out: 'THE WAY OUT OPENS',
+    how: 'The Follower walks in your footsteps, every one of them, and your steps glow behind you. Keep moving, and never cross your own trail: it takes the shortcut.', dodge: 'keep moving, and never cross your own trail',
+  },
 };
 
 // a world's light, said in a sentence (oneL where a name keeps its capital)
@@ -109,7 +119,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -1540,5 +1550,125 @@ class PanicSaturn extends Panic {
     if (Hn.gone || Hn.stun > 0) return null;
     const a = Hn.ang + Hn.dir * 0.5;
     return { x: Math.cos(a) * Hn.r, z: Math.sin(a) * Hn.r, r: Hn.warn ? 7 : 4.5 };
+  }
+}
+
+// ---------------------------------------------------------------- Nibiru: the Follower in your steps
+// Your footsteps glow behind you, and the Follower walks along them, every one, a little slower than
+// you run. Stand still (to light a brazier) and it closes in. Cross your own trail where it can reach
+// it and it takes the shortcut, straight to where you went next. It cannot step into a lit brazier's
+// light: there it waits at the edge.
+const STEP_GAP = 0.6, CUT_R = 2.6, CUT_AHEAD = 12, TRAIL_MAX = 3000, BEHIND = 7;
+class PanicNibiru extends Panic {
+  build() {
+    super.build();
+    this.trail = [{ x: this.m.player.x, z: this.m.player.z }];
+    this.hunter.k = 0;
+    this.cutT = 0;
+    this.hunter.wait = 4; // (a head start: it comes out of the dark onto your first steps)
+  }
+
+  // its speed along your steps: slower than you run, quicker with each brazier lit and as time drags,
+  // and quicker still while you light one (it hears it)
+  baseSpeed() {
+    return (6.6 + 0.35 * this.lit + Math.min(1.2, this.m.t * 0.006)) * (this.lightingNow ? 1.35 : 1);
+  }
+
+  updateHunter(dt, d, lit, play) {
+    const m = this.m, P = m.player, Hn = this.hunter, T = this.trail;
+    // your steps, as you make them
+    const last = T[T.length - 1];
+    if (play && Math.hypot(P.x - last.x, P.z - last.z) > STEP_GAP) {
+      T.push({ x: P.x, z: P.z });
+      if (T.length > TRAIL_MAX) {
+        const cut = T.length - TRAIL_MAX;
+        T.splice(0, cut);
+        Hn.k = Math.max(0, Hn.k - cut);
+      }
+    }
+    Hn.g.visible = !Hn.gone;
+    if (Hn.gone > 0) {
+      Hn.gone = Math.max(0, Hn.gone - dt);
+      Hn.warn = false;
+      return;
+    }
+    this.eyeMat.color.copy(glow(this.cfg.eye, Hn.stun > 0 ? 0.6 : Hn.warn ? 4 : 2.4));
+    Hn.wait = Math.max(0, (Hn.wait || 0) - dt);
+    if (!play || Hn.stun > 0 || Hn.wait > 0) {
+      Hn.warn = false;
+      return;
+    }
+    // the shortcut: a step of yours further on, within its reach (you crossed your trail by it)
+    this.cutT -= dt;
+    if (this.cutT <= 0) {
+      this.cutT = 0.25;
+      for (let j = T.length - 1; j > Hn.k + CUT_AHEAD; j--) {
+        if (Math.hypot(T[j].x - Hn.x, T[j].z - Hn.z) < CUT_R) {
+          Hn.k = j;
+          m.app.sfx.play('alarm');
+          this.coach('cut', '! You crossed your trail: it took the shortcut!', 3, true, 8, 3);
+          break;
+        }
+      }
+    }
+    // along your steps (none ahead: straight at you)
+    let budget = this.baseSpeed() * dt;
+    for (let n = 0; budget > 1e-4 && n < 40; n++) {
+      const to = Hn.k < T.length ? T[Hn.k] : { x: P.x, z: P.z };
+      const dd = Math.hypot(to.x - Hn.x, to.z - Hn.z);
+      if (Hn.k < T.length && dd <= Math.max(budget, 0.5)) {
+        budget -= Math.min(dd, budget);
+        Hn.k++;
+        continue;
+      }
+      const before = { x: Hn.x, z: Hn.z };
+      this.stepToward(to.x, to.z, budget / dt, dt, true);
+      // (a step it cannot reach, in a lit brazier's light or hard by a rock it keeps clear of: it
+      // skips on to the next)
+      if (Hn.k < T.length && Math.hypot(Hn.x - before.x, Hn.z - before.z) < budget * 0.2) Hn.k++;
+      break;
+    }
+    if (d > 0.01) Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+    const w = !lit && d < BEHIND;
+    if (w && !Hn.warn) m.app.sfx.play('alarm');
+    Hn.warn = w;
+    if (m.dashT > 0 && d < 2.4) return this.stunHunter();
+    if (d < 1.4 && !lit) this.caught();
+  }
+
+  // after it catches you (or a revive): it comes back onto your trail some way behind you
+  onCaught() {
+    const Hn = this.hunter;
+    Hn.k = Math.max(0, this.trail.length - 45);
+    Hn.warn = false;
+  }
+
+  danger() {
+    return this.hunter.warn ? '! It is right behind you in your steps: keep moving!' : null;
+  }
+
+  eyeFlare() {
+    const Hn = this.hunter;
+    return Hn.warn ? 1 : Hn.stun > 0 ? 0.25 : 0.75;
+  }
+
+  // your steps glow behind you: the way it will come (the last ones brightest)
+  overlay(D) {
+    const T = this.trail, Hn = this.hunter, c = D.c;
+    if (this.warm > 0 || !T || T.length < 2) return;
+    const from = Math.max(Hn.gone ? 0 : Hn.k, T.length - 220);
+    for (let j = from; j < T.length; j += 2) {
+      const p = D.scr(T[j].x, 0.1, T[j].z);
+      if (p.behind) continue;
+      const a = 0.12 + 0.4 * ((j - from) / Math.max(1, T.length - from));
+      c.fillStyle = `rgba(255,120,80,${a.toFixed(3)})`;
+      c.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+    }
+  }
+
+  // the bot: away from the Follower (it walks your steps, so the bot keeps going)
+  botThreat() {
+    const Hn = this.hunter;
+    return !Hn.gone && Hn.stun <= 0 ? { x: Hn.x, z: Hn.z, r: 6 } : null;
   }
 }

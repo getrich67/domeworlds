@@ -289,6 +289,7 @@ export const GOALS = [
   G('panicB', 'Against the Pull', 'Escape the Grave of Maldek', 'mission', 1, { rubies: 20 }, { m: 'BP' }),
   G('panicO', 'Unseen', 'Escape the Cold Hold', 'mission', 1, { rubies: 25 }, { m: 'OP' }),
   G('panicS', 'Off the Ring', 'Escape the Silent Rings', 'mission', 1, { rubies: 25 }, { m: 'SP' }),
+  G('panicN', 'Off the Trail', 'Escape the Starless Waste', 'mission', 1, { rubies: 30 }, { m: 'NP' }),
   // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
   G('rescue1', 'Not Left Behind', 'Win a hidden rescue', 'rescues', 1, { rubies: 8 }),
   G('rescueAll3', 'Every Last One', 'Save every captive in a hidden rescue (★★★)', 'rescuePerfect', 1, { rubies: 12 }),
@@ -823,6 +824,7 @@ THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: 
 THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
 THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
 THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
+THEMES.panic_nibiru = { ...THEMES.redwastes, sky: 0x040101, fog: 0x0c0403, hemi: [0x805048, 0x0a0403, 0.5], sun: [0xa06050, 0.35], pad: 44 };
 THEMES.memory_moon = { ...THEMES.farside, sky: 0x04050a, fog: 0x10121a, hemi: [0xc4cadc, 0x1c1e26, 1.15], sun: [0xe0e6f2, 1.3], memory: true, memoryOf: 'farside', pad: 44 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
@@ -888,6 +890,17 @@ export const HIDDEN = {
     { id: 'SP', kind: 'panic', name: 'The Silent Rings', at: [0.2, -0.88], isle: true },
     { id: 'SR', kind: 'rescue', name: 'The Methane Cages', at: [0.45, 0.85], isle: true },
     { id: 'SL', kind: 'lair', name: 'The Eye of the Hexagon', at: [-0.5, -0.12], isle: true },
+    { id: 'harmony', kind: 'sanctum', name: 'The Harmony of the Rings', at: [-0.42, 0.5], isle: true, color: '#d8e4ff', rings: 5, steps: 10, couple: 3, reward: 240,
+      lore: 'Under the Ring-Court lies the Council’s oldest instrument: rings of ice that once sang each vote out to every world. Set them in tune and they sing for you.',
+      gift: '+15 health in every battle', pow: { hpAdd: 15 } },
+  ],
+  nibiru: [
+    { id: 'NP', kind: 'panic', name: 'The Starless Waste', at: [0.5, 0.62], isle: true },
+    { id: 'NR', kind: 'rescue', name: 'The Iron Pens', at: [-0.62, -0.55], isle: true },
+    { id: 'NL', kind: 'lair', name: 'The Ember Forge', at: [0.78, 0.12], isle: true },
+    { id: 'orrery', kind: 'sanctum', name: 'The Iron Orrery', at: [-0.15, 0.78], isle: true, color: '#ff9a6a', rings: 6, steps: 10, couple: 3, reward: 260,
+      lore: 'The Wanderer Lords steered their world through the dark with an orrery of iron. Turn its rings true and it steers by your light instead.',
+      gift: '+5% power in every battle', pow: { dmg: 0.05 } },
   ],
 };
 
@@ -1176,6 +1189,12 @@ export const MISSIONS = {
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three Council lanterns, reach the way up · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
+  NP: {
+    id: 'NP', world: 'nibiru', num: 6, tier: 12, hidden: 'panic', name: 'The Starless Waste', theme: 'panic_nibiru', hpMul: 1,
+    brief: 'A panic stage. On the far side of the wandering world the Ember moon never rises. Something lives out there in the iron dust: the Follower. It walks in your footsteps, every one of them, and your steps glow behind you. Keep moving, and never cross your own trail: it takes the shortcut. Light the three ember braziers, then reach the way out. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three ember braziers, reach the way out · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
   ER: {
     id: 'ER', world: 'earth', num: 4, tier: 2, hidden: 'rescue', name: 'The Lost Expedition', theme: 'ice', hpMul: 1.25,
     brief: 'An expedition vanished on the Greenland ice. Seven explorers still live, frozen in pods, and the Greys are coming for them.',
@@ -1449,6 +1468,43 @@ export const MISSIONS = {
     portals: [[[-24, 12], [24, -12]]],
     events: [
       { t: 12, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 34, type: 'pack', enemy: 'reaver', count: 6 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
+    ],
+  },
+  NR: {
+    id: 'NR', world: 'nibiru', num: 4, tier: 14, hidden: 'rescue', name: 'The Iron Pens', theme: 'redwastes', hpMul: 2.0,
+    brief: 'In the Red Wastes the Wanderer Lords keep the people their fleets took from every world, eight to a camp, penned in iron until they are bound as thralls. The binders are coming for them now. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 captives · ★★★ save all eight',
+    pods: 8, podLife: 18, podGuard: { enemy: 'reaver', count: 4 }, elites: ['thrall', 'reaver'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { reaver: 0.24, thrall: 0.06, scaleling: 0.45, swarmer: 0.25 } },
+      { t: 22, rate: 2.0, mix: { reaver: 0.24, thrall: 0.08, scaleling: 0.32, drone: 0.12, spitter: 0.12, swarmer: 0.12 } },
+      { t: 48, rate: 2.4, mix: { reaver: 0.24, thrall: 0.1, scaleling: 0.26, drone: 0.12, spitter: 0.12, exploder: 0.16 } },
+      { t: 70, rate: 2.7, mix: { reaver: 0.24, thrall: 0.12, scaleling: 0.22, drone: 0.12, spitter: 0.12, exploder: 0.1, guard: 0.08 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'scaleling', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'thrall', count: 3 }, { t: 68, type: 'pod' },
+    ],
+  },
+  NL: {
+    id: 'NL', world: 'nibiru', num: 5, tier: 14, hidden: 'lair', name: 'The Ember Forge', theme: 'riftgate', hpMul: 2.05,
+    brief: 'Deep in the iron of the wandering world burns the Ember Forge, where the Lords beat captives into thralls. Its keeper is the Iron Regent, who ruled Nibiru for the King while he slept. Break through the forge and put out its fire.',
+    obj: { type: 'boss', at: 50, boss: 'wanderking', arrive: 'THE IRON REGENT WAKES', label: 'The Iron Regent', bossName: 'THE IRON REGENT', bossHp: 0.6, bossScale: 1.0,
+      bossSub: 'The King’s keeper of the forge. Put out its fire' },
+    goal: 'Break through the forge’s guard, then bring down the Iron Regent',
+    mini: { at: 22, kind: 'warlord' }, elites: ['thrall', 'reaver'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { reaver: 0.28, thrall: 0.08, scaleling: 0.46, swarmer: 0.18 } },
+      { t: 20, rate: 2.1, mix: { reaver: 0.26, thrall: 0.1, scaleling: 0.3, spitter: 0.1, exploder: 0.1, guard: 0.14 } },
+      { t: 50, rate: 1.2, mix: { reaver: 0.3, thrall: 0.08, scaleling: 0.62 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 34, type: 'pack', enemy: 'thrall', count: 3 },
       { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
     ],
   },
@@ -2804,6 +2860,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 33, day: '2026-12-05', items: [
+    { icon: '♇', text: '<b>Nibiru hides three stages too.</b> Free the captives from the Iron Pens, bring down the Iron Regent in the Ember Forge, and escape the Starless Waste, where the Follower walks in your footsteps: never cross your own trail.' },
+    { icon: '✧', text: '<b>Two new sanctums.</b> The Harmony of the Rings on Saturn (+15 health in every battle) and the Iron Orrery on Nibiru (+5% power), the hardest ring puzzles yet.' },
+  ] },
   { n: 32, day: '2026-12-05', items: [
     { icon: '♄', text: '<b>Saturn hides three more stages.</b> Fly over the mist of Saturn’s map to find them: free the Council’s envoys from the Methane Cages on Titan, silence the First Herald in the Eye of the Hexagon, and escape the Silent Rings, where the Shepherd runs round on a ring of its own.' },
   ] },
