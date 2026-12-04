@@ -825,7 +825,8 @@ THEMES.plasma_orion = { ...THEMES.plasma, sky: 0x040818, fog: 0x0c1834, ground: 
 THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi: [0xc0b8cc, 0x18141e, 1.05], sun: [0xe0d8e8, 1.2], memory: true, memoryOf: 'shardbelt', pad: 44 };
 // (Venus' sun: a great hazy gold behind its clouds, bright and close)
 THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
-THEMES.memory_nibiru = { ...THEMES.redwastes, sky: 0x07050a, fog: 0x18141a, hemi: [0xc8bcc0, 0x1a1418, 1.05], sun: [0xe2d8dc, 1.2], memory: true, memoryOf: 'redwastes', pad: 45 };
+// (Nibiru has no sun, so its memory is lit more than the others, as the Moon's is: its silver can be read)
+THEMES.memory_nibiru = { ...THEMES.redwastes, sky: 0x0c0a10, fog: 0x26222a, hemi: [0xd8ccd0, 0x2a2428, 2.3], sun: [0xece2e6, 2.2], memory: true, memoryOf: 'redwastes', pad: 45 };
 THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
 // (Saturn's memory: the Ring-Court drained to silver; Enceladus: white ice over a hidden ocean)

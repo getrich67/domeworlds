@@ -1535,11 +1535,12 @@ class PanicSaturn extends Panic {
       }
       c.stroke();
     };
-    c.lineWidth = 1;
-    c.strokeStyle = 'rgba(170,215,255,0.16)';
+    // (strong enough to read on a phone: the dark is drawn at a quarter of the screen and stretched)
+    c.lineWidth = 1.2;
+    c.strokeStyle = 'rgba(170,215,255,0.3)';
     ring(0, TAU, 72);
     if (Hn.stun > 0) return;
-    c.lineWidth = 1.6;
+    c.lineWidth = 2;
     c.strokeStyle = Hn.warn ? 'rgba(255,90,110,0.7)' : 'rgba(170,235,255,0.5)';
     ring(Hn.ang, Hn.ang + Hn.dir * 1.2, 20);
   }
@@ -1660,9 +1661,9 @@ class PanicNibiru extends Panic {
     for (let j = from; j < T.length; j += 2) {
       const p = D.scr(T[j].x, 0.1, T[j].z);
       if (p.behind) continue;
-      const a = 0.12 + 0.4 * ((j - from) / Math.max(1, T.length - from));
-      c.fillStyle = `rgba(255,120,80,${a.toFixed(3)})`;
-      c.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+      const a = 0.22 + 0.5 * ((j - from) / Math.max(1, T.length - from));
+      c.fillStyle = `rgba(255,130,90,${a.toFixed(3)})`;
+      c.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
     }
   }
 
