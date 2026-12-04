@@ -418,7 +418,7 @@ export class UI {
       this.refreshPause();
     };
     $('pSpeed').onclick = () => {
-      const steps = [1, 1.15, 1.3];
+      const steps = [1, 1.25, 1.5];
       app.save.pace = steps[(steps.indexOf(app.save.pace || 1) + 1) % steps.length];
       app.saveNow();
       this.refreshPause();
@@ -1393,7 +1393,7 @@ export class UI {
     set('pAutoUlt', 'Ultimate', S.autoUlt ? 'Auto' : 'Manual', S.autoUlt ? 'Your ultimate fires by itself, when it counts' : 'You fire your ultimate');
     set('pMouse', 'Mouse', S.mouseFollow ? 'Follow' : 'Hold to move', S.mouseFollow ? 'The hero follows the mouse, no click' : 'Hold the mouse to move');
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
-    set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
+    set('pSpeed', 'Game pace', { 1: 'Normal', 1.25: 'Quick ×1.25', 1.5: 'Swift ×1.5' }[S.pace || 1] || 'Normal', 'How fast the battle runs: the hero, the foes, the clock, everything (live rooms always run at Normal)');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
     { const F = FIRE_STYLES[fireStyleOf(S.armsStyle)]; set('pArms', 'Fire style', F.name, F.tip); }
   }

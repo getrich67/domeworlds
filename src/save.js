@@ -111,7 +111,8 @@ export function sanitize(d) {
   f.armsStyle = ['astral', 'prism', 'ribbon', 'darts', 'star', 'alien'].includes(d.armsStyle) ? d.armsStyle : 'astral'; // the Fire style: how the hero's fire looks and sounds, and which arms drop (firefx.js)
   f.announcer = d.announcer !== false;
   const pace = d.pace !== undefined ? +d.pace : +d.heroSpeed;
-  f.pace = [1, 1.15, 1.3].includes(pace) ? pace : 1;
+  // (Quick and Swift were ×1.15 and ×1.3, too close to Normal to feel; a choice made then keeps its name)
+  f.pace = { 1: 1, 1.15: 1.25, 1.25: 1.25, 1.3: 1.5, 1.5: 1.5 }[pace] || 1;
   f.showFps = !!d.showFps;
   f.ctlSeen = int(d.ctlSeen, 0, 99);
   f.tipsDone = {};

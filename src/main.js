@@ -501,7 +501,9 @@ class App {
       const m = this.mission;
       // (in the Astral Vault the battle, its level-ups and its chests all wait)
       if (!this.paused && !(m.vault && m.vault.frozen)) {
-        m.update(dt * (this.save.pace || 1)); // Game pace: Quick and Swift run the whole battle faster
+        // Game pace: Quick (×1.25) and Swift (×1.5) run the whole battle faster. A live room runs at
+        // Normal for everyone: in a co-op raid a faster player would strike the shared boss more often
+        m.update(dt * (m.room ? 1 : this.save.pace || 1));
         // the first minute, step by step (where new players stop is the question): 30 seconds in,
         // then a full minute
         if (!m.s30 && m.t >= 30) {
