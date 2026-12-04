@@ -1318,6 +1318,12 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 #pause .btns.col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 #pause .btns.col > .prow { grid-column: 1 / -1; }
 #pause .btns.col > .btn { margin: 0; min-width: 0; }
+/* The pause panel's buttons are its whole content (a grid of settings), not a row to pin at the
+   bottom: the phone rule that pins a panel's last row of buttons (bottom: -14px, sticky) slid the
+   whole grid up under the title and the close button on a short phone. Here they stay in place. */
+#pause .panel > .btns.col { position: static; margin: 12px 0 0; padding: 0; background: none; z-index: auto; }
+/* the title keeps clear of the close button on either side */
+#pause .panel > h2 { min-height: 38px; display: flex; align-items: center; justify-content: center; margin: 0 44px; }
 #ui #pause .pclose { position: absolute; top: 12px; right: 12px; font-size: 19px; padding-bottom: 2px; /* (a bigger ✕, half a pixel higher) */ }
 #pause .prow .btn { padding-top: 11px; padding-bottom: 11px; }
 /* a setting: its name small over its value, every tile the same height */
