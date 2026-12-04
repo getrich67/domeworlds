@@ -205,6 +205,12 @@
       "kind": "secret"
     },
     {
+      "id": "SP",
+      "name": "The Silent Rings",
+      "world": "saturn",
+      "kind": "secret"
+    },
+    {
       "id": "ER",
       "name": "The Lost Expedition",
       "world": "earth",
@@ -274,6 +280,18 @@
       "id": "OL",
       "name": "The Magister’s Court",
       "world": "orion",
+      "kind": "secret"
+    },
+    {
+      "id": "SR",
+      "name": "The Methane Cages",
+      "world": "saturn",
+      "kind": "secret"
+    },
+    {
+      "id": "SL",
+      "name": "The Eye of the Hexagon",
+      "world": "saturn",
       "kind": "secret"
     },
     {
@@ -705,6 +723,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T00:33:17.467Z",
-  "version": "f2a1d995d0"
+  "updated": "2026-12-04T18:47:38.701Z",
+  "version": "8d48896c3e"
 }
