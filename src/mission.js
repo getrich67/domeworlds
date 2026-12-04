@@ -300,6 +300,11 @@ export class Mission {
     this.luck = ark.luck || 0;
     this.combo = 0;
     this.comboT = 0;
+    // adrenaline (0–1): kills pump it up, so a hot streak makes the hero run and shoot faster
+    // (instead of slow-motion beats, which made a busy fight feel like lag)
+    this.adren = 0;
+    this.adrenHold = 0;
+    this.adrenCalled = -99;
     this.bestCombo = 0;
     this.nextMilestone = 25;
     this.comboRung = LADDER.length; // the highest rung of the ladder this combo has called
@@ -595,7 +600,6 @@ export class Mission {
     this.frostRim.position.y = 0.08;
     this.frostDisc.visible = this.frostRim.visible = false;
     sc.add(this.frostDisc, this.frostRim);
-    this.hitstop = 0;
     this.dustT = 0;
     this.arms = null; // the alien weapon held right now ({ id, t, cd })
     this.nextCache = 120; // the kill count that drops the next Arms Cache (the gaps grow)
@@ -994,12 +998,17 @@ export class Mission {
     setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back — ' + this.def.goal.toLowerCase(), 3.2), 700);
   }
 
-  // a hit-stop beat: small ones (a brute down, a hit taken) at most every 0.4 s, so a busy
-  // fight never stutters; big moments (a boss, a chest) always get theirs
-  stopFor(t) {
-    if (t < 0.12 && this.stopCool > 0) return;
-    this.hitstop = Math.max(this.hitstop, t);
-    if (t < 0.12) this.stopCool = 0.4;
+  // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero runs 15% and
+  // shoots 15% faster. Nothing slows down: the fight speeds up as you win it.
+  rush(v) {
+    const was = this.adren;
+    this.adren = Math.min(1, this.adren + v);
+    this.adrenHold = 0.9;
+    if (was < 0.9 && this.adren >= 0.9 && this.clock - this.adrenCalled > 25 && this.phase === 'play') {
+      this.adrenCalled = this.clock;
+      this.app.ui.multikill('ADRENALINE', null, 1);
+      this.kick(0.04);
+    }
   }
 
   // ---------------------------------------------------------------- main update
@@ -1009,19 +1018,13 @@ export class Mission {
     // camera moves run on real time, even while the game is slowed
     this.realDt = dt;
     let scale = 1;
-    // hit-stop: a tiny slow-motion beat on big kills
-    if (this.hitstop > 0) {
-      this.hitstop -= dt;
-      scale = 0.3;
-    }
-    this.stopCool = Math.max(0, (this.stopCool || 0) - dt);
-    // cinematic slow motion (boss reveal, death)
+    // cinematic slow motion only (the boss reveal's camera turn, the hero's fall); kills never
+    // slow the game (they pump adrenaline instead)
     if (this.slow > 0) {
       this.slow -= dt;
       scale = Math.min(scale, this.slowScale);
     }
-    const heroDt = this.slow > 0 ? dt * scale : dt; // hit-stop freezes the world, never your hero
-    // (and the hero's own stride and sway keep their pace too, or the feet freeze while they run on)
+    const heroDt = dt * scale;
     this.heroDt = heroDt;
     this.heroClock = (this.heroClock || 0) + heroDt;
     dt *= scale;
@@ -1086,6 +1089,10 @@ export class Mission {
     this.corpses = this.corpses.filter((c) => c.t < 0.32);
     this.compact();
     if (this.phase === 'won' || this.phase === 'lost') this.updateEnd(dt);
+    // adrenaline holds a moment after the last kill, then ebbs away
+    // (it always ebbs a little, so only a real burst of kills keeps it high)
+    if (this.adrenHold > 0) this.adrenHold -= dt;
+    if (this.adren > 0) this.adren = Math.max(0, this.adren - dt * (this.adrenHold > 0 ? 0.14 : 0.4));
     this.comboT -= dt;
     if (this.comboT <= 0 && this.combo) {
       this.combo = 0;
@@ -1185,8 +1192,10 @@ export class Mission {
     }
     const mv = this.app.input.move(this);
     // (held in a hunter's snare: no running until it lets go, or a Light Step breaks free)
-    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (this.chainSlow > 0 ? CHAIN_SLOW : 1) * (this.rootT > 0 ? 0 : 1);
+    const sp = this.stats.speed * (this.powers.haste > 0 ? 1.6 : 1) * (1 + 0.15 * (this.adren || 0)) * (this.chainSlow > 0 ? CHAIN_SLOW : 1) * (this.rootT > 0 ? 0 : 1);
     if (this.powers.haste > 0 && Math.random() < 0.5) this.particles.burst(P.x - P.vx * 0.04, 0.9, P.z - P.vz * 0.04, 0x7fe8ff, 1, 0.6, 0.1, 0.35, 0.2);
+    // adrenaline shows as gold embers streaming off the running hero
+    else if (this.adren > 0.4 && P.moving > 0.4 && Math.random() < this.adren * 0.55) this.particles.burst(P.x - P.vx * 0.05, 0.7 + Math.random() * 0.6, P.z - P.vz * 0.05, 0xffb040, 1, 0.7, 0.1, 0.32, 0.4);
     // snappy: up to speed almost at once and quick to stop (a hint of weight, no slide)
     // (the same on a touch screen: answering the thumb at once, 48 and 40, passed on every little
     // wobble of the thumb and the hero felt loose on the iPhone; the user wanted it tight again)
@@ -1670,7 +1679,6 @@ export class Mission {
     this.untouchKills = this.kills;
     this.untouchDone = false;
     this.lastHit = { by, dmg: Math.round(taken) };
-    this.stopFor(taken >= 15 ? 0.05 : 0.025);
     this.rings.spawn(P.x, P.z, 2.4, 0xff3050, 0.3);
     this.particles.burst(P.x, 1.2, P.z, 0xff4060, 8, 4.5, 0.12, 0.4, 2);
     this.floater(P.x, 2.7, P.z, taken, 'hurt');
@@ -1688,7 +1696,7 @@ export class Mission {
       for (const m of this.haloMeshes) m.visible = false;
       return;
     }
-    const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1);
+    const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
     this.src = 'halo';
     if (W.bolt) {
       const s = WEAPONS.bolt.stats(W.bolt);
@@ -3585,7 +3593,7 @@ export class Mission {
       this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, vx: kx * 0.4, vz: kz * 0.4, spin: rand(-8, 8), gold: e.elite || e.runner });
     }
     if (e.type === 'brute' || e.elite || e.runner) {
-      this.stopFor(0.07);
+      this.rush(0.12);
       this.kick(e.elite || e.runner ? 0.07 : 0.03);
     }
     // a killed exploder still goes off — but only hurts its own kind (chain reactions)
@@ -3610,6 +3618,7 @@ export class Mission {
         this.dropCache();
       }
       this.ult = Math.min(1, this.ult + (e.type === 'brute' ? 0.05 : 0.013) * (1 + (this.cpow.ult || 0)) * (this.godMode ? 1.25 : 1));
+      this.rush(0.022);
       // kill combo with milestone bonuses
       this.combo++;
       this.comboT = 2.2;
@@ -5014,9 +5023,7 @@ export class Mission {
     this.shake = Math.max(this.shake, 1);
     this.kick(0.12);
     this.app.flash(0.5);
-    this.stopFor(0.15);
-    this.slow = 0.7;
-    this.slowScale = 0.35;
+    this.rush(0.5);
     this.app.sfx.play('boom');
     this.app.sfx.play('boss');
     // the armour gives way at the second phase: the core takes +25% from then on
@@ -5115,7 +5122,7 @@ export class Mission {
       B.broken = true;
       this.shake = Math.max(this.shake, 0.9);
       this.kick(0.1);
-      this.stopFor(0.12);
+      this.rush(0.3);
       this.app.sfx.play('boom');
       this.particles.burst(B.x, Math.max(1, B.y + 0.5), B.z, 0xffc070, 50, 12, 0.25, 0.9, 4);
       this.rings.spawn(B.x, B.z, 6, 0xffc070, 0.5);
@@ -5131,7 +5138,7 @@ export class Mission {
       this.shake = 1.2;
       this.app.flash(0.8);
       this.app.sfx.play('bossdie');
-      this.stopFor(0.4);
+      this.rush(1);
       // (smaller sparks for the last boss: in a duel the hero stands right beside it)
       this.particles.burst(B.x, Math.max(1, B.y), B.z, 0xff9a3a, B.mini ? 80 : 50, 14, B.mini ? 0.35 : 0.2, 1.1, 5);
       BFX.resetHeat(B);
@@ -5292,8 +5299,7 @@ export class Mission {
     } else if (p.kind === 'chest') {
       this.chestsPending++;
       this.chestWait = 0;
-      // a beat of slow motion while a pillar of light hits the chest
-      this.stopFor(0.55);
+      // a pillar of light hits the chest
       this.chestBeam(p.x, p.z);
       this.app.sfx.play('drum');
     } else if (p.kind === 'arms') {
