@@ -22,6 +22,7 @@ export const RESCUE = {
   venus: { one: 'Sentinel', many: 'Sentinels', pod: 'Syndicate cage', taker: 'the Syndicate', shape: 'cage', glass: 0xffc860, body: 0xfff0c8, beam: 0xffd88a },
   maldek: { one: 'Maldekian', many: 'Maldekians', pod: 'shard crystal', taker: 'the shades', shape: 'shard', glass: 0xb89aff, body: 0xffe6a0, beam: 0xd6c4ff },
   orion: { one: 'prisoner', many: 'prisoners', pod: 'cell capsule', taker: 'the Hunters', shape: 'cell', glass: 0x9fb8ff, body: 0xff9a5a, beam: 0xbfd0ff },
+  saturn: { one: 'envoy', many: 'envoys', pod: 'methane cage', taker: 'the Coalition', shape: 'cage', glass: 0xff9a3a, body: 0xdfe8ff, beam: 0xe8f0ff },
 };
 export const rescueOf = (def) => RESCUE[def && def.world] || RESCUE.earth;
 const an = (w) => (/^[aeiou]/i.test(w) ? 'An ' : 'A ') + w;

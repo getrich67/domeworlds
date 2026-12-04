@@ -14,6 +14,8 @@
 //    eyes watch from the dark, and are nothing.
 //  - Orion (The Cold Hold): the Jailer's searchlight sweeps the hold. Its beam cuts the dark too:
 //    be caught in it, and the Jailer charges.
+//  - Saturn (The Silent Rings): the Shepherd runs round and round on a ring of its own, and its ring
+//    creeps toward yours. Its ring glows on the ground: step off it as the Shepherd comes round.
 // Shared: the dark (a small canvas over the 3D view), fear (rises in the dark and as the hunter
 // nears, falls in a lit light; full for three seconds and panic takes you, a revive calms it), the
 // heartbeat, creepers drifting in from the dark, a ping toward the next light, and Flee. Everything
@@ -27,6 +29,7 @@ import * as Mars from './mars.js';
 import * as Venus from './venus.js';
 import * as Maldek from './maldek.js';
 import * as Orion from './orion.js';
+import * as Saturn from './saturn.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -76,6 +79,13 @@ const WORLD = {
     sigil: 0x9fb8ff, lit: 0xdfe8ff, one: 'CELL LOCK', many: 'cell locks', exit: 'airlock', out: 'THE AIRLOCK OPENS',
     how: 'Keep out of the Jailer\'s searchlight. Caught in its beam, it charges at you.', dodge: 'keep out of its searchlight',
   },
+  saturn: {
+    title: 'THE SILENT RINGS', rule: 'The Shepherd runs round on its own ring · step off its ring as it comes round · light the three Council lanterns',
+    hunter: 'The Shepherd', geo: () => Saturn.reaverGeo(), scale: 2.3, tint: 0x5a5a78, eye: 0x9ff0ff, eyeRGB: '159,240,255',
+    creeper: 'A ring-ice mite', creeperGeo: () => Models.swarmerGeo(), creeperRGB: '200,230,255', dark: 'rgba(1, 2, 7, 0.965)', light: 6.5,
+    sigil: 0xd8e4ff, lit: 0xf0f4ff, one: 'COUNCIL LANTERN', oneL: 'Council lantern', many: 'Council lanterns', exit: 'way up', out: 'THE WAY UP OPENS',
+    how: 'The Shepherd runs round and round on its own ring, and its ring creeps toward yours. Its ring glows on the ground: step off it as the Shepherd comes round.', dodge: 'step off its glowing ring as it comes round',
+  },
 };
 
 // a world's light, said in a sentence (oneL where a name keeps its capital)
@@ -99,7 +109,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -1414,5 +1424,121 @@ class PanicOrion extends Panic {
     const Hn = this.hunter;
     if (Hn.gone || Hn.stun > 0) return null;
     return { x: Hn.x + Math.sin(Hn.yaw) * 5, z: Hn.z + Math.cos(Hn.yaw) * 5, r: Hn.charge > 0 ? 10 : 7 };
+  }
+}
+
+// ---------------------------------------------------------------- Saturn: the Shepherd's ring
+// The Shepherd runs round the middle of the rings on a ring of its own, faster than you can run, and
+// its ring creeps toward the one you stand on (quicker while you light a lantern: it hears it). Its
+// ring glows faintly on the ground, and brightly just ahead of it. You cannot outrun it along its
+// ring: step off it, in or out, as it comes round. A lit lantern's light is safe: there it cannot
+// see you, and its ring stops creeping.
+const LANE_W = 1.6, SHEP_V = 10, SHEP_W = 1.25, CREEP_V = 1.5, WARN_A = 1.15;
+class PanicSaturn extends Panic {
+  build() {
+    super.build();
+    const Hn = this.hunter;
+    Hn.r = clamp(Math.hypot(Hn.x, Hn.z), 8, 30);
+    Hn.ang = Math.atan2(Hn.z, Hn.x);
+    Hn.dir = Math.random() < 0.5 ? 1 : -1;
+  }
+
+  // how far round its ring the Shepherd is behind you (0 when level with you, up to a full turn)
+  behind() {
+    const P = this.m.player, Hn = this.hunter, a = Math.atan2(P.z, P.x);
+    return ((((a - Hn.ang) * Hn.dir) % TAU) + TAU) % TAU;
+  }
+
+  onLane() {
+    const P = this.m.player;
+    return Math.abs(Math.hypot(P.x, P.z) - this.hunter.r) < LANE_W;
+  }
+
+  updateHunter(dt, d, lit, play) {
+    const m = this.m, P = m.player, Hn = this.hunter;
+    Hn.g.visible = !Hn.gone;
+    if (Hn.gone > 0) {
+      Hn.gone = Math.max(0, Hn.gone - dt);
+      Hn.warn = false;
+      return;
+    }
+    Hn.y = 0.3 + Math.sin(m.clock * 3) * 0.15;
+    Hn.wait = Math.max(0, (Hn.wait || 0) - dt);
+    // (stunned, or still watching from the dark: it stands on its ring)
+    if (!play || Hn.stun > 0 || Hn.wait > 0) {
+      Hn.warn = false;
+      return;
+    }
+    // round its ring: as fast along it at any size (but never a dizzying spin near the middle)
+    const v = SHEP_V + 0.3 * this.lit + (this.lightingNow ? 1.2 : 0);
+    Hn.ang += Hn.dir * Math.min(SHEP_W, v / Math.max(3, Hn.r)) * dt;
+    // its ring creeps toward yours (not while you stand in a lantern's light)
+    const rP = Math.hypot(P.x, P.z);
+    if (!lit) {
+      const step = CREEP_V * (this.lightingNow ? 2 : 1) * dt, dr = clamp(rP, 3, 33) - Hn.r;
+      Hn.r += clamp(dr, -step, step);
+    }
+    Hn.x = Math.cos(Hn.ang) * Hn.r;
+    Hn.z = Math.sin(Hn.ang) * Hn.r;
+    Hn.yaw = Math.atan2(-Math.sin(Hn.ang) * Hn.dir, Math.cos(Hn.ang) * Hn.dir);
+    // coming round on your ring: its eyes flare, the guide warns
+    const warn = !lit && this.onLane() && this.behind() < WARN_A;
+    if (warn && !Hn.warn) m.app.sfx.play('alarm');
+    Hn.warn = warn;
+    if (m.dashT > 0 && d < 2.4) return this.stunHunter();
+    if (d < 1.5 && !lit) this.caught();
+  }
+
+  // after it catches you (or a revive): it carries on from where it went, its ring wide of yours
+  onCaught() {
+    const Hn = this.hunter;
+    Hn.r = clamp(Math.hypot(Hn.x, Hn.z), 8, 30);
+    Hn.ang = Math.atan2(Hn.z, Hn.x);
+    Hn.warn = false;
+  }
+
+  danger() {
+    return this.hunter.warn ? '! The Shepherd comes round: step off its ring!' : null;
+  }
+
+  eyeFlare() {
+    const Hn = this.hunter;
+    return Hn.warn ? 1 : Hn.stun > 0 ? 0.25 : 0.75;
+  }
+
+  // its ring on the ground: faint all round, bright just ahead of it (red while it comes for you)
+  overlay(D) {
+    const Hn = this.hunter, c = D.c;
+    if (Hn.gone || this.warm > 0) return;
+    const ring = (a0, a1, n) => {
+      let open = false;
+      c.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + ((a1 - a0) * i) / n, p = D.scr(Math.cos(a) * Hn.r, 0.1, Math.sin(a) * Hn.r);
+        if (p.behind) {
+          open = false;
+          continue;
+        }
+        if (open) c.lineTo(p.x, p.y);
+        else c.moveTo(p.x, p.y);
+        open = true;
+      }
+      c.stroke();
+    };
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(170,215,255,0.16)';
+    ring(0, TAU, 72);
+    if (Hn.stun > 0) return;
+    c.lineWidth = 1.6;
+    c.strokeStyle = Hn.warn ? 'rgba(255,90,110,0.7)' : 'rgba(170,235,255,0.5)';
+    ring(Hn.ang, Hn.ang + Hn.dir * 1.2, 20);
+  }
+
+  // the bot: away from where the Shepherd will be in a moment, off its ring
+  botThreat() {
+    const Hn = this.hunter;
+    if (Hn.gone || Hn.stun > 0) return null;
+    const a = Hn.ang + Hn.dir * 0.5;
+    return { x: Math.cos(a) * Hn.r, z: Math.sin(a) * Hn.r, r: Hn.warn ? 7 : 4.5 };
   }
 }

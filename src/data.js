@@ -288,6 +288,7 @@ export const GOALS = [
   G('panicV', 'Through the Fog', 'Escape the Smothering Fog', 'mission', 1, { rubies: 20 }, { m: 'VP' }),
   G('panicB', 'Against the Pull', 'Escape the Grave of Maldek', 'mission', 1, { rubies: 20 }, { m: 'BP' }),
   G('panicO', 'Unseen', 'Escape the Cold Hold', 'mission', 1, { rubies: 25 }, { m: 'OP' }),
+  G('panicS', 'Off the Ring', 'Escape the Silent Rings', 'mission', 1, { rubies: 25 }, { m: 'SP' }),
   // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
   G('rescue1', 'Not Left Behind', 'Win a hidden rescue', 'rescues', 1, { rubies: 8 }),
   G('rescueAll3', 'Every Last One', 'Save every captive in a hidden rescue (★★★)', 'rescuePerfect', 1, { rubies: 12 }),
@@ -821,6 +822,7 @@ THEMES.panic_mars = { ...THEMES.cydonia, sky: 0x060201, fog: 0x100604, hemi: [0x
 THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: [0xc8a070, 0x2a1808, 0.6], sun: [0xd0a060, 0.4], pad: 44 };
 THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
 THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
+THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
 THEMES.memory_moon = { ...THEMES.farside, sky: 0x04050a, fog: 0x10121a, hemi: [0xc4cadc, 0x1c1e26, 1.15], sun: [0xe0e6f2, 1.3], memory: true, memoryOf: 'farside', pad: 44 };
 
 // Hidden places: each open home world hides some under the fog of its map. They show only once
@@ -880,6 +882,12 @@ export const HIDDEN = {
     { id: 'chart', kind: 'sanctum', name: 'The Star Chart', at: [-0.55, -0.55], color: '#9fb8ff', rings: 5, steps: 9, couple: 3, reward: 220,
       lore: 'The Syndicate charted every road between the stars on one great disc. Set its rings true and the roads open to you instead.',
       gift: 'Your Light Step is ready 8% sooner', pow: { step: 0.08 } },
+  ],
+  // (Saturn's map is mostly sea: each stands on land, with an isle of its own to be sure)
+  saturn: [
+    { id: 'SP', kind: 'panic', name: 'The Silent Rings', at: [0.2, -0.88], isle: true },
+    { id: 'SR', kind: 'rescue', name: 'The Methane Cages', at: [0.45, 0.85], isle: true },
+    { id: 'SL', kind: 'lair', name: 'The Eye of the Hexagon', at: [-0.5, -0.12], isle: true },
   ],
 };
 
@@ -1162,6 +1170,12 @@ export const MISSIONS = {
     obj: { type: 'panic', sigils: 3 }, goal: 'Open three cell locks, reach the airlock · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
   },
+  SP: {
+    id: 'SP', world: 'saturn', num: 6, tier: 11, hidden: 'panic', name: 'The Silent Rings', theme: 'panic_saturn', hpMul: 1,
+    brief: 'A panic stage. Deep in the rings, where no light from the Court reaches, the Shepherd keeps its flock of ice. It runs round and round on its own ring, and its ring creeps toward yours: step off it as the Shepherd comes round. Light the three Council lanterns, then reach the way up. Flee whenever you want.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three Council lanterns, reach the way up · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
   ER: {
     id: 'ER', world: 'earth', num: 4, tier: 2, hidden: 'rescue', name: 'The Lost Expedition', theme: 'ice', hpMul: 1.25,
     brief: 'An expedition vanished on the Greenland ice. Seven explorers still live, frozen in pods, and the Greys are coming for them.',
@@ -1399,6 +1413,43 @@ export const MISSIONS = {
     events: [
       { t: 12, type: 'ring', enemy: 'corsair', count: 22 }, { t: 34, type: 'pack', enemy: 'hunter', count: 6 },
       { t: 40, type: 'runner' }, { t: 70, type: 'gemrain' },
+    ],
+  },
+  SR: {
+    id: 'SR', world: 'saturn', num: 4, tier: 11, hidden: 'rescue', name: 'The Methane Cages', theme: 'titan', hpMul: 2.0,
+    brief: 'Coalition raiders took the Council’s envoys from the rings, eight of them, and caged them by Titan’s methane lakes for the ships to Nibiru. The Draco are loading them now. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 envoys · ★★★ save all eight',
+    pods: 8, podLife: 18, podGuard: { enemy: 'reaver', count: 4 }, elites: ['reaver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { reaver: 0.25, scaleling: 0.4, drone: 0.15, swarmer: 0.2 } },
+      { t: 22, rate: 2.0, mix: { reaver: 0.24, scaleling: 0.3, drone: 0.14, spitter: 0.12, flamer: 0.06, swarmer: 0.14 } },
+      { t: 48, rate: 2.4, mix: { reaver: 0.24, scaleling: 0.24, drone: 0.14, spitter: 0.12, exploder: 0.1, flamer: 0.06, guard: 0.1 } },
+      { t: 70, rate: 2.75, mix: { reaver: 0.24, scaleling: 0.2, drone: 0.14, spitter: 0.12, exploder: 0.1, brute: 0.06, guard: 0.14 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'scaleling', count: 20 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'reaver', count: 5 }, { t: 68, type: 'pod' },
+    ],
+  },
+  SL: {
+    id: 'SL', world: 'saturn', num: 5, tier: 12, hidden: 'lair', name: 'The Eye of the Hexagon', theme: 'hexstorm', hpMul: 2.1,
+    brief: 'In the still eye at the heart of the Hexagon the Wanderers raised a spire of red iron, and from it the First Herald sings to Nibiru, calling it out of the dark. Fight down through the storm and silence the song.',
+    obj: { type: 'boss', at: 50, boss: 'herald', arrive: 'THE FIRST HERALD DESCENDS', label: 'The First Herald', bossName: 'THE FIRST HERALD', bossHp: 0.8, bossScale: 1.15,
+      bossSub: 'The voice that calls Nibiru. Silence it' },
+    goal: 'Fight through the storm’s guard, then silence the First Herald',
+    mini: { at: 22, kind: 'warlord' }, elites: ['reaver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.45, mix: { reaver: 0.3, scaleling: 0.42, drone: 0.12, swarmer: 0.16 } },
+      { t: 20, rate: 2.15, mix: { reaver: 0.28, scaleling: 0.3, drone: 0.12, spitter: 0.12, exploder: 0.06, guard: 0.12 } },
+      { t: 50, rate: 1.2, mix: { reaver: 0.3, scaleling: 0.5, drone: 0.2 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 34, type: 'pack', enemy: 'reaver', count: 6 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
     ],
   },
   // ---- Mars: the Mantid hive (World II)
@@ -2753,6 +2804,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 32, day: '2026-12-05', items: [
+    { icon: '♄', text: '<b>Saturn hides three more stages.</b> Fly over the mist of Saturn’s map to find them: free the Council’s envoys from the Methane Cages on Titan, silence the First Herald in the Eye of the Hexagon, and escape the Silent Rings, where the Shepherd runs round on a ring of its own.' },
+  ] },
   { n: 31, day: '2026-12-05', items: [
     { icon: '♛', text: '<b>Rank looks.</b> Reach Gold in the Arena for the Gold Laurel, and Crystal for the Crystal Mantle: a look every hero wears into battle. Change or take it off at the Store.' },
     { icon: '🎬', text: '<b>A moment to enjoy the win.</b> After the winner’s film the camera now rests on your cheering hero for a few seconds before the results.' },
