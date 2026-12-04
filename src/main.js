@@ -1369,6 +1369,15 @@ class App {
     Tel.runInfo(null);
     Tel.where('map', this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra');
     openWorlds(this.save.stars);
+    // (a hero whose stage was won before the hero came to the game, or on another device, joins
+    // now: the grant at the end of a run would leave them locked until the next run)
+    for (const h of Object.values(HEROES)) {
+      const S = this.save;
+      if (!h.unlock || !h.unlock.mission || S.heroes.includes(h.id) || !((S.stars[h.unlock.mission] || 0) > 0)) continue;
+      S.heroes.push(h.id);
+      Save.save();
+      setTimeout(() => this.ui.toast(`<b>${h.name}, ${h.title.replace(/^The /, 'the ')}</b>, joins you`, 5), 2000);
+    }
     this.overworld = new Overworld(this);
     this.overworld.resize(this.w, this.h);
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
