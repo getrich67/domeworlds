@@ -6764,21 +6764,24 @@ export class Mission {
     // during the boss fight the view still follows the hero step for step. (It used to aim a third of
     // the way to the boss: on the iPhone the hero then sat 8-30% of the screen off centre and the view
     // moved only 0.7 of each step, so the hero felt loose and laggy the moment a boss came.) Only a
-    // boss far off draws the view a little its way, slowly, so it stays in sight.
+    // boss far off draws the view a little its way, slowly, so it stays in sight (from 10 units off,
+    // at most 2.5: more made the hero drift 25-60 px a second across the phone's screen).
     let bgx = 0, bgz = 0;
     if (B && B.active && !B.dead) {
-      const dx = B.x - P.x, dz = B.z - P.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(3, Math.max(0, dd - 8) * 0.3) / dd;
+      const dx = B.x - P.x, dz = B.z - P.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(2.5, Math.max(0, dd - 10) * 0.25) / dd;
       bgx = dx * k;
       bgz = dz * k;
     }
     const BB = this.bossBias || (this.bossBias = { x: 0, z: 0 });
-    BB.x = damp(BB.x, bgx, 1.5, rdt);
-    BB.z = damp(BB.z, bgz, 1.5, rdt);
+    BB.x = damp(BB.x, bgx, 1, rdt);
+    BB.z = damp(BB.z, bgz, 1, rdt);
     tgtx += BB.x;
     tgtz += BB.z;
-    // the bigger the crowd around you, the wider the view (capped so spawns stay off screen)
+    // the bigger the crowd around you, the wider the view (capped so spawns stay off screen). A boss
+    // no longer pulls the view back: that was 14% further for the whole fight (Close became about
+    // Normal), the hero smaller and slower across the screen at the same speed: it felt laggy.
     const crowd = this.query(P.x, P.z, 9).length;
-    const zoomGoal = Math.min(1.32, (B && B.active ? 1.15 : 1) * (1 + Math.min(0.12, crowd * 0.004)) * this.viewScale);
+    const zoomGoal = Math.min(1.32, (1 + Math.min(0.12, crowd * 0.004)) * this.viewScale);
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
