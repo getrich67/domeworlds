@@ -30,7 +30,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 
 /* joystick */
 .joy { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
-.joy.base { width: 120px; height: 120px; border: 2px solid rgba(111, 231, 255, 0.45); background: radial-gradient(circle, rgba(111, 231, 255, 0.12), rgba(111, 231, 255, 0.02) 70%); }
+.joy.base { width: 96px; height: 96px; border: 2px solid rgba(111, 231, 255, 0.45); background: radial-gradient(circle, rgba(111, 231, 255, 0.12), rgba(111, 231, 255, 0.02) 70%); }
 .joy.knob { width: 52px; height: 52px; background: radial-gradient(circle at 40% 35%, #ffffff, #8cecff 45%, #2a8fb8); box-shadow: 0 0 18px rgba(111, 231, 255, 0.7); }
 
 /* buttons */

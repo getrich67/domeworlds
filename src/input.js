@@ -10,7 +10,10 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set();
     this.joy = { id: null, type: null, ox: 0, oy: 0, x: 0, y: 0, cx: 0, cy: 0 };
-    this.radius = 60;
+    // a short leash: the stick's base follows the thumb 32 px behind it (it was 60). To turn back,
+    // the thumb had to cross the whole stick first, 65 px before the hero even began to turn: that
+    // was the "loose" feel on a phone. Now it is half that.
+    this.radius = 32;
     this.base = document.getElementById('joyBase');
     this.knob = document.getElementById('joyKnob');
     this.cursor = document.getElementById('cursorMark');
@@ -144,10 +147,10 @@ export class Input {
     if (k.has('KeyS') || k.has('ArrowDown')) z += 1;
     const j = this.joy;
     if (j.id !== null && j.type === 'touch') {
-      // tiny dead zone, full speed at ~35% of the stick
+      // tiny dead zone (3.5 px), full speed at 60% of the stick (19 px)
       const m = Math.hypot(j.x, j.y);
-      if (m > 0.08) {
-        const s = Math.min(1, (m - 0.08) / 0.27) / m;
+      if (m > 0.11) {
+        const s = Math.min(1, (m - 0.11) / 0.49) / m;
         x += j.x * s;
         z += j.y * s;
       }

@@ -81,7 +81,9 @@ class App {
     // shader), or a spot where many glowing layers add up past what the glow's half-precision
     // buffers can hold, was blurred across the whole screen and showed as a one-frame black flash
     const hp = this.bloom.materialHighPassFilter;
-    hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 ); texel = clamp( texel, 0.0, 48.0 );');
+    hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 ); texel = clamp( texel, 0.0, 6.0 );');
+    // (6, not 48: where many bright effects pile up, over the hero in a busy fight, the glow stays a
+    // glow and no longer swells into a white haze that hides everything under it)
     hp.needsUpdate = true;
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
@@ -232,7 +234,10 @@ class App {
   resize() {
     const w = this.root.clientWidth || window.innerWidth;
     const h = this.root.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].dpr) * (this.dprScale || 1);
+    // (a phone on High draws at up to 2.5x: its 3x screen showed the 2x picture soft; the adaptive
+    // resolution below still steps it down if the phone cannot keep up)
+    const cap = QUALITY[this.quality].dpr + (this.isMobile && this.quality === 'high' ? 0.5 : 0);
+    const dpr = Math.min(window.devicePixelRatio || 1, cap) * (this.dprScale || 1);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
@@ -247,7 +252,9 @@ class App {
       rt.dispose();
     }
     this.composer.setSize(w, h);
-    const bk = this.isMobile ? 0.35 : 0.5;
+    // (phones the same as computers now: at 0.35 the glow was worked out so coarsely that it spread
+    // into a wide haze, and the whole picture looked soft)
+    const bk = 0.5;
     this.bloom.resolution.set(w * bk, h * bk);
     this.w = w;
     this.h = h;
@@ -297,8 +304,13 @@ class App {
           // slow again soon after climbing: that step was too far, so wait longer before the next
           // climb (each bounce doubles the wait), so the sharpness does not keep stepping up and down
           if (performance.now() - (this.climbedAt || -1e9) < 6000) this.bounces = Math.min(4, (this.bounces || 0) + 1);
-          if (this.quality === 'high') {
+          if (this.quality === 'high' && this.dprScale > 0.82) {
+            // High draws at 2.5x now: give back the extra sharpness first (2.5x to 2x in two steps)
+            this.dprScale = Math.max(0.8, this.dprScale - 0.1);
+            this.resize();
+          } else if (this.quality === 'high') {
             // High was too much after all (a hot phone, a heavy moment): Medium at once, remembered
+            this.dprScale = 1;
             this.setQuality('medium');
             phoneSet(PH, 'no');
             phoneSet(PH + '.slow', String(phoneSlow() + 1));

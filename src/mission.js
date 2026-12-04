@@ -121,7 +121,7 @@ const GATHER_COOLDOWN = 25, GATHER_R = 34;
 const CS = 2.5; // spatial grid cell size
 const BOLT_C = new THREE.Color(0x6fe7ff).multiplyScalar(2.4);
 const SPIRE_C = new THREE.Color(0xc9a6ff).multiplyScalar(3);
-const LANCE_C = new THREE.Color(0xfff1b0).multiplyScalar(3.4);
+const LANCE_C = new THREE.Color(0xffc040).multiplyScalar(2.2); // (gold, not white-hot: six of them at once hid the hero)
 const PLASMA_C = new THREE.Color(0x7dffb0).multiplyScalar(2.8);
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -594,7 +594,7 @@ export class Mission {
       sc.add(m);
       this.beams.push({ m, t: 1 });
     }
-    this.frostDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), addMat(0xbfefff, 0.9, 0.16));
+    this.frostDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), addMat(0xbfefff, 0.9, 0.07)); // (faint: at 0.16 a wide field washed the ground and the hero white)
     this.frostRim = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64).rotateX(-Math.PI / 2), addMat(0x9fdcff, 1.1, 0.45));
     this.frostDisc.position.y = 0.07;
     this.frostRim.position.y = 0.08;
@@ -1923,9 +1923,10 @@ export class Mission {
     const b = this.beams.find((q) => q.t >= 0.3) || this.beams[0];
     b.t = 0;
     b.m.visible = true;
-    b.m.position.set(x, 1.0, z);
+    // (the beam is drawn from a step out of the hero, so the lances never cover the one who throws them)
+    b.m.position.set(x + dx * 1.1, 1.0, z + dz * 1.1);
     b.m.rotation.y = a;
-    b.m.scale.set(width, 1, len);
+    b.m.scale.set(width, 1, Math.max(0.1, len - 1.1));
     this.particles.burst(x + dx * 1.2, 1, z + dz * 1.2, 0xfff0a0, 6, 4, 0.1, 0.3, 1);
   }
 
@@ -5987,7 +5988,7 @@ export class Mission {
     }
     const w = this._sigW || (this._sigW = new THREE.Color());
     this.boltC.copy(c).multiplyScalar(2.4);
-    this.lanceC.copy(w.copy(c).lerp(WHITE, 0.35)).multiplyScalar(3.4);
+    this.lanceC.copy(w.copy(c).lerp(WHITE, 0.15)).multiplyScalar(2.4);
     this.spireC.copy(c).multiplyScalar(3);
     if (LG) LG.mat.color.copy(w.copy(c).lerp(WHITE, 0.4)).multiplyScalar(3);
     for (const b of S.body) b.m.color.copy(c).multiplyScalar(Math.min(b.k, 1.7));
@@ -6241,8 +6242,10 @@ export class Mission {
 
     this.shotB.begin();
     for (const s of this.shots) {
-      const k = s.big ? 2.2 : 1;
-      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, k * 1.3);
+      // a shot leaves the hero small and grows as it flies (in its first 0.1 s), so a volley never
+      // covers the hero it comes from; a Star Lance is a slim lance, long rather than fat
+      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), k = (s.big ? 1.5 : 1) * g;
+      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (s.big ? 3.2 : 1.3) * g);
       this.shotB.color(i, s.c.r, s.c.g, s.c.b);
     }
     this.shotB.end();
@@ -6510,7 +6513,7 @@ export class Mission {
     this.camZoom = damp(this.camZoom, zoomGoal, 1.2, rdt);
     this.camPunch = damp(this.camPunch, 0, 5, rdt);
     let d = this.camDist * this.camZoom * (1 - this.camPunch);
-    let pitch = this.camPitch, yawOff = 0, follow = 13, lookY = 0.8;
+    let pitch = this.camPitch, yawOff = 0, follow = 18, lookY = 0.8; // (18: the view keeps up with a quick turn; it was 13)
     const C = this.cine;
     if (C) {
       C.t += rdt;
