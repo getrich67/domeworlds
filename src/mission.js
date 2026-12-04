@@ -132,6 +132,15 @@ const SUN_C = new THREE.Color(0xffd36b).multiplyScalar(1.5);
 const RAIL_C = new THREE.Color(0x9fd0ff).multiplyScalar(1.5);
 const COMET_C = new THREE.Color(0xc9a0ff).multiplyScalar(1.6);
 const BEAM_C = glow(0xffe27a, 1.25);
+// Fire style Alien tech: toxic-green plasma bolts, red-orange lances, magenta shards, green
+// lightning, a red laser beam, teal plasma orbs (whatever the sigil's colour)
+const ALIEN_BOLT_C = new THREE.Color(0x5dff6a).multiplyScalar(1.7);
+const ALIEN_LANCE_C = new THREE.Color(0xff5a2a).multiplyScalar(1.7);
+const ALIEN_SPIRE_C = new THREE.Color(0xff3dd8).multiplyScalar(1.7);
+const ALIEN_ARC_C = new THREE.Color(0x7dff5a).multiplyScalar(1.8);
+const ALIEN_BEAM_C = new THREE.Color(0xff4a2a).multiplyScalar(1.5);
+const ALIEN_HALO_C = new THREE.Color(0x5dffb0).multiplyScalar(1.5);
+const ASTRAL_HALO_C = glow(0xffaa28, 1.45);
 const WHITE = new THREE.Color(1, 1, 1);
 
 // the combo ladder (from the top): the mark, the word, the announcer's line
@@ -466,6 +475,8 @@ export class Mission {
       sc.add(m);
       this.haloMeshes.push(m);
     }
+    this.haloMat = hm;
+    this.applyFireStyle();
     this.spireModels = [];
     for (let i = 0; i < 10; i++) {
       const s = Models.makeSpire();
@@ -1992,9 +2003,10 @@ export class Mission {
     // (the beam is drawn from a step out of the hero, so the lances never cover the one who throws them)
     b.m.position.set(x + dx * 1.1, 1.0, z + dz * 1.1);
     b.m.rotation.y = a;
-    b.m.material.color.copy(col || BEAM_C);
+    b.m.material.color.copy(col || (this.fire === 'alien' ? ALIEN_BEAM_C : BEAM_C));
     // (drawn as a fine line, a third of the width it strikes: it is the foes it hits that light up)
-    b.m.scale.set(width * 0.34, 1, Math.max(0.1, len - 1.1));
+    // (Alien tech: a laser twice as wide)
+    b.m.scale.set(width * (this.fire === 'alien' ? 0.6 : 0.34), 1, Math.max(0.1, len - 1.1));
     this.particles.burst(x + dx * 1.2, 1, z + dz * 1.2, col || 0xfff0a0, 6, 4, 0.1, 0.3, 1);
   }
 
@@ -6052,12 +6064,24 @@ export class Mission {
   tintPowers(c) {
     const S = this.sigil, LG = this.lightning; // (the lightning is made after the sigil)
     if (LG && !this.lightC0) this.lightC0 = LG.mat.color.clone();
+    // Alien tech keeps its own plasma colours, whatever the sigil (the body still takes its colour)
+    if (this.fire === 'alien') {
+      this.boltC.copy(ALIEN_BOLT_C);
+      this.lanceC.copy(ALIEN_LANCE_C);
+      this.spireC.copy(ALIEN_SPIRE_C);
+      if (LG) LG.mat.color.copy(ALIEN_ARC_C);
+      if (S) for (const b of S.body) {
+        if (c) b.m.color.copy(c).multiplyScalar(Math.min(b.k, 1.7));
+        else b.m.color.copy(b.c0);
+      }
+      return;
+    }
     if (!c) {
       this.boltC.copy(BOLT_C);
       this.lanceC.copy(LANCE_C);
       this.spireC.copy(SPIRE_C);
       if (LG && this.lightC0) LG.mat.color.copy(this.lightC0);
-      for (const b of S.body) b.m.color.copy(b.c0);
+      if (S) for (const b of S.body) b.m.color.copy(b.c0);
       return;
     }
     const w = this._sigW || (this._sigW = new THREE.Color());
@@ -6066,7 +6090,17 @@ export class Mission {
     this.lanceC.copy(c).multiplyScalar(1.6);
     this.spireC.copy(c).multiplyScalar(1.7);
     if (LG) LG.mat.color.copy(w.copy(c).lerp(WHITE, 0.2)).multiplyScalar(1.8);
-    for (const b of S.body) b.m.color.copy(c).multiplyScalar(Math.min(b.k, 1.7));
+    if (S) for (const b of S.body) b.m.color.copy(c).multiplyScalar(Math.min(b.k, 1.7));
+  }
+
+  // the Fire style (Settings): Astral light or Alien tech. Their colours here, their shapes where the
+  // shots and beams are drawn, their sounds in audio.js; it also picks which arms drop (armsPool)
+  applyFireStyle() {
+    this.fire = this.app.save.armsStyle === 'alien' ? 'alien' : 'astral';
+    this.app.sfx.fire = this.fire;
+    const S = this.sigil;
+    this.tintPowers(S && S.stage > 1 ? S.col : null);
+    if (this.haloMat) this.haloMat.color.copy(this.fire === 'alien' ? ALIEN_HALO_C : ASTRAL_HALO_C);
   }
 
   updateSigil(dt) {
@@ -6326,8 +6360,10 @@ export class Mission {
       // covers the hero it comes from; a Star Lance is a slim lance, long rather than fat
       // Thin streaks of light, long rather than fat: the weight of a shot shows where it lands (the
       // flash and sparks on the foe, see updateShots), and the field and the hero stay readable.
-      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), k = (s.big ? 0.8 : s.needle ? 0.45 : 0.75) * g;
-      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (s.big ? 3.8 : s.needle ? 2.4 : 1.7) * g);
+      // (Alien tech: round plasma bolts, short and fat; Astral light: thin streaks)
+      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), al = this.fire === 'alien' && !s.needle;
+      const k = (al ? (s.big ? 2.0 : 1.5) : s.big ? 0.8 : s.needle ? 0.45 : 0.75) * g;
+      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (al ? (s.big ? 1.9 : 1.0) : s.big ? 3.8 : s.needle ? 2.4 : 1.7) * g);
       this.shotB.color(i, s.c.r, s.c.g, s.c.b);
     }
     this.shotB.end();

@@ -2673,7 +2673,7 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 24, day: '2026-12-05', items: [
-    { icon: '✷', text: '<b>Astral arms.</b> A hot streak can now drop a <b>star shard</b> as well as an Arms Cache. Take it and a gift of light floats at your shoulder for a while: <b>Star Needles</b>, the <b>Sunthread</b> or the <b>Comet Choir</b>. Like the alien guns, or the light? Choose in Settings · Arms: both, astral or alien.' },
+    { icon: '✷', text: '<b>Astral arms.</b> A hot streak can now drop a <b>star shard</b> as well as an Arms Cache. Take it and a gift of light floats at your shoulder for a while: <b>Star Needles</b>, the <b>Sunthread</b> or the <b>Comet Choir</b>. Like the alien guns better? Settings · <b>Fire style</b>: <b>Astral light</b> (thin lines of light, chimes, star shards) or <b>Alien tech</b> (plasma bolts, red lasers, laser sounds, Arms Caches).' },
     { icon: '✦', text: '<b>A clearer, smoother fight.</b> Your fire shows in its own clear colours with no glare, foes flash when struck and redden as they weaken, and phones keep their frame rate in the busiest fights.' },
   ] },
   { n: 23, day: '2026-12-04', items: [
@@ -3029,8 +3029,8 @@ export const POWERUPS = {
 };
 
 // Arms: a run of kills drops one, out in the open. Grab it and it floats at your shoulder for a
-// while, striking on its own over and above your weapons. Two kinds, and the player chooses which
-// turn up (Settings · Arms: both, astral or alien):
+// while, striking on its own over and above your weapons. Two kinds, by the player's Fire style
+// (Settings: Astral light or Alien tech; old saves had 'both', which still works here):
 //   alien: an Arms Cache, a dark crate; the gun of a fallen invader (the first three)
 //   astral: a star shard, a crystal of light; a gift of the stars (the last three)
 // The three of each kind strike the same ways: a stream, a line, seekers that burst.

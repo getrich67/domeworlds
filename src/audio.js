@@ -283,6 +283,36 @@ export class Sfx {
     s.start(t);
     s.stop(t + dur + 0.02);
   }
+  // The sounds of the hero's fire, by the Fire style chosen in Settings: Astral light rings like
+  // glass and bells (notes of a pentatonic scale, so a stream of them makes a tune), Alien tech
+  // zaps like a laser (square and saw sweeps, a crackle of noise). Other sounds are shared.
+  fireSound(name) {
+    if (this.fire === 'alien') {
+      switch (name) {
+        case 'shoot': this.tone('square', 1600, 260, 0.09, 0.02); return true;
+        case 'hit': this.tone('square', 190, 90, 0.05, 0.026); this.noise(0.04, 0.025, 3000, 800); return true;
+        case 'kill': this.noise(0.12, 0.06, 4000, 300); this.tone('sawtooth', 300, 80, 0.1, 0.03); return true;
+        case 'crit': this.tone('sawtooth', 900, 1800, 0.07, 0.025); return true;
+        case 'zap': this.tone('sawtooth', 220, 110, 0.18, 0.04); this.tone('square', 880, 440, 0.12, 0.014); return true;
+        case 'pulse': this.tone('sawtooth', 110, 55, 0.35, 0.07); this.noise(0.3, 0.06, 1200, 150); return true;
+        default: return false;
+      }
+    }
+    switch (name) {
+      case 'shoot': {
+        const f = [1047, 1175, 1319, 1568, 1760][(this.fireNote = ((this.fireNote || 0) + 1 + Math.floor(Math.random() * 2)) % 5)];
+        this.tone('sine', f, 0, 0.13, 0.03);
+        this.tone('sine', f * 2.01, 0, 0.07, 0.01);
+        return true;
+      }
+      case 'hit': this.tone('triangle', 2093, 1760, 0.05, 0.016); return true;
+      case 'kill': this.tone('sine', 1568, 0, 0.16, 0.032); this.tone('sine', 2349, 0, 0.12, 0.018, 0.03); return true;
+      case 'crit': this.tone('sine', 2637, 0, 0.14, 0.028); this.tone('triangle', 3136, 0, 0.1, 0.014, 0.02); return true;
+      case 'zap': this.tone('sine', 1200, 2400, 0.14, 0.03); this.noise(0.14, 0.025, 9000, 4000); return true;
+      case 'pulse': this.tone('sine', 392, 0, 0.5, 0.08); this.tone('sine', 784, 0, 0.35, 0.03); return true;
+      default: return false;
+    }
+  }
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
@@ -290,6 +320,7 @@ export class Sfx {
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
+    if (this.fireSound(name)) return;
     switch (name) {
       case 'shoot': this.tone('sine', 980, 1500, 0.06, 0.035); break;
       case 'hit': this.tone('square', 240, 120, 0.05, 0.025); break;

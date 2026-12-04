@@ -436,10 +436,15 @@ export class UI {
       if (app.mission) this.ultCue(app.mission);
     };
     $('pArms').onclick = () => {
-      const order = ['both', 'astral', 'alien'];
-      app.save.armsStyle = order[(order.indexOf(app.save.armsStyle || 'both') + 1) % order.length];
+      app.save.armsStyle = app.save.armsStyle === 'alien' ? 'astral' : 'alien';
       app.saveNow();
       this.refreshPause();
+      // at once, in the battle too: its colours, its shapes and its sounds (one shot heard now)
+      app.sfx.fire = app.save.armsStyle;
+      if (app.mission) app.mission.applyFireStyle();
+      app.sfx.last.shoot = app.sfx.last.kill = 0;
+      app.sfx.play('shoot');
+      setTimeout(() => app.sfx.play('kill'), 140);
     };
     $('pMouse').onclick = () => {
       app.save.mouseFollow = !app.save.mouseFollow;
@@ -1393,7 +1398,7 @@ export class UI {
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
     set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
-    set('pArms', 'Arms', { both: 'Astral & alien', astral: 'Astral light', alien: 'Alien tech' }[S.armsStyle || 'both'], 'Which arms a hot streak can drop: star shards with gifts of light, alien Arms Caches with guns, or both');
+    set('pArms', 'Fire style', S.armsStyle === 'alien' ? 'Alien tech' : 'Astral light', S.armsStyle === 'alien' ? 'Plasma bolts, red lasers and laser sounds; alien guns drop' : 'Thin lines of light in clear colours, chimes; star shards drop');
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';
