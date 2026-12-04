@@ -2076,7 +2076,174 @@ export function makeAurel(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: cape, anim } };
 }
 
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, aurel: makeAurel };
+// Merope, the Hidden Sister: the faintest of the Seven Sisters, who veiled her own light so the false
+// light never found her to copy. A gown of pale starlight deepening to violet at the hem (a hue none
+// of the Pleiades' glass has: on their dark blue floors she stands out), a veil of night sewn with
+// small stars falling from her head down her back, long silver-lilac hair, a circlet of the Seven
+// Sisters over her brow (six bright, her own the faintest), and a hooded lantern of hidden light
+export function makeMerope(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xc9a6ff;
+  const C = { gown: P.suit ?? 0xf6f0ff, gown2: 0x8a4fd6, trim: P.armor ?? 0xf2bde4, veil: 0x352c78, skin: 0xeadcd8, hair: P.hair ?? 0xe2d6ff, boot: 0x5e3a9e };
+  const M = legendMats(glowCol, P.gglow ?? 0xffd8f2);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.6, emissive: 0x3a1a40 });
+  M.matte.emissive = new THREE.Color(0x261c3e);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+  // the bodice, pale at the breast and violet at the waist, a rose-silver collar and belt
+  S.matte.push(paint(place(G.cap(0.14, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.8]), C.gown2));
+  S.matte.push(paint(place(G.cap(0.15, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.74]), C.gown2, C.gown, 1.0, 1.4));
+  S.metal.push(paint(place(G.torus(0.145, 0.028, 6, 22), [0, 1.44, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.trim));
+  S.metal.push(paint(place(G.torus(0.15, 0.022, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]), C.trim));
+  // a small star of light at the breast, a violet stone at the belt
+  S.light.push(paint(place(G.oct(0.045), [0, 1.31, 0.12], [0, 0, 0], [1, 1.4, 0.5]), 0xffffff));
+  S.metal.push(paint(place(G.oct(0.04), [0, 1.05, 0.13], [0, 0, 0], [1, 1.3, 0.6]), C.gown2));
+  // neck, head, silver-lilac hair, two pale eyes
+  S.matte.push(paint(place(G.cap(0.045, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.13, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.9, 1.05, 1]), C.skin));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.148, 18, 12, 0, TAU, 0, Math.PI * 0.62), [0, 1.71, -0.01], [-0.2, 0, 0], [1.02, 1.05, 1.05]), C.hair));
+  S.matte.push(paint(place(G.box(0.22, 0.5, 0.06), [0, 1.42, -0.13], [0.12, 0, 0]), C.hair));
+  for (const sx of [-1, 1]) {
+    // (two pale eyes, set out to the face: inside it they did not show, and the face read blank)
+    S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.048, 1.69, 0.134], [0, 0, 0], [1.4, 0.75, 0.6]), 0xffffff));
+    // a long lock falling over each shoulder to the breast
+    const c = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.11, 1.74, 0.02), new THREE.Vector3(sx * 0.15, 1.57, 0.06), new THREE.Vector3(sx * 0.14, 1.36, 0.1), new THREE.Vector3(sx * 0.1, 1.16, 0.12)]);
+    S.matte.push(paint(taperTube(c, 0.038, 12, 0.3), C.hair));
+    // a rose-silver cap on each shoulder
+    S.metal.push(paint(place(new THREE.SphereGeometry(0.085, 12, 8, 0, TAU, 0, Math.PI * 0.5), [sx * 0.22, 1.44, 0], [0, 0, sx * -0.35], [1, 0.7, 1]), C.trim));
+  }
+  // seams of lilac light down the gown's front
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.box(0.012, 0.42, 0.012), [sx * 0.06, 1.2, 0.12], [0, 0, sx * 0.05]), 0xffffff));
+  kit(body, M, S);
+
+  // the gown falls to the ground, wide at the hem: pale at the waist, violet at the hem, a seam of light round it
+  const gown = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, g = new THREE.PlaneGeometry(0.17, 0.78, 1, 5);
+      g.translate(0, -0.39, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.78;
+        p.setX(j, p.getX(j) * (1 + k * 0.62));
+        p.setZ(j, 0.15 + 0.21 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.gown2, C.gown, -0.7, -0.1));
+      K.light.push(paint(place(G.box(0.18, 0.014, 0.014), [Math.sin(a) * 0.365, -0.75, Math.cos(a) * 0.365], [0, a, 0]), 0xffffff));
+    }
+    kit(gown, M, K);
+  }
+
+  // the veil of night: from the back of her head down her back, sewn with small stars (it sways as she
+  // runs: animateHero swings a hero's cape)
+  const cape = limb(body, 0, 1.76, -0.12);
+  {
+    const g = new THREE.PlaneGeometry(0.4, 1.46, 6, 10);
+    g.translate(0, -0.73, 0);
+    const p = g.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const k = -p.getY(j) / 1.46, x = p.getX(j);
+      // (narrow at the head, wide at the hem; its edges curve forward round her back)
+      const xw = x * (0.55 + k * 0.9);
+      p.setX(j, xw);
+      p.setZ(j, -0.05 - k * 0.12 + xw * xw * 1.6);
+    }
+    g.computeVertexNormals();
+    const V = { matte: [paint(g, 0x5e4cb0, C.veil, -1.46, 0)], light: [] };
+    const stars = [[-0.12, -0.3], [0.1, -0.45], [-0.02, -0.62], [0.18, -0.8], [-0.2, -0.88], [0.04, -1.02], [-0.1, -1.2], [0.22, -1.25], [-0.26, -1.36]];
+    for (const [x, y] of stars) {
+      const k = -y / 1.46, xs = x * 0.9, z = -0.05 - k * 0.12 + xs * xs * 1.6;
+      V.light.push(paint(place(G.oct(0.022), [xs, y, z - 0.012], [0, 0, 0], [1, 1, 0.4]), 0xffffff));
+    }
+    kit(cape, M, V);
+  }
+
+  // legs under the gown
+  const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.gown2), paint(place(G.cyl(0.062, 0.052, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.095, 0.07, 0.2), [0, -0.86, 0.04]), C.boot)] });
+  // arms in long pale sleeves, violet at the wrist, rose-silver cuffs
+  const armL = limb(body, -0.24, 1.4, 0), armR = limb(body, 0.24, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.055, 0.24), [0, -0.18, 0]), C.gown), paint(place(G.cyl(0.078, 0.056, 0.18, 12), [0, -0.42, 0]), C.gown2), paint(place(G.sphere(0.044, 10, 8), [0, -0.57, 0]), C.skin)],
+      metal: [paint(place(G.torus(0.062, 0.014, 4, 16), [0, -0.5, 0], [Math.PI / 2, 0, 0]), C.trim)],
+    });
+  }
+
+  // the hooded lantern of hidden light, hanging from her right hand
+  const lantern = limb(armR, 0, -0.6, 0.04);
+  const lampMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) });
+  {
+    const Lm = { metal: [], light: [] };
+    Lm.metal.push(paint(place(G.cyl(0.006, 0.006, 0.14, 4), [0, -0.07, 0]), C.trim));
+    Lm.metal.push(paint(place(G.cone(0.085, 0.08, 8), [0, -0.17, 0]), C.trim)); // (the hood)
+    Lm.metal.push(paint(place(G.cyl(0.07, 0.07, 0.016, 8), [0, -0.37, 0]), C.trim)); // (the base)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + Math.PI / 4;
+      Lm.metal.push(paint(place(G.box(0.01, 0.17, 0.01), [Math.cos(a) * 0.058, -0.29, Math.sin(a) * 0.058]), C.trim));
+    }
+    kit(lantern, M, Lm);
+  }
+  const flame = new THREE.Mesh(place(G.oct(0.05), [0, 0, 0], [0, 0, 0], [1, 1.5, 1]), lampMat);
+  flame.position.y = -0.28;
+  lantern.add(flame);
+  const lampGlowMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 1.5), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+  const lampGlow = new THREE.Mesh(G.sphere(0.13, 12, 8), lampGlowMat);
+  lampGlow.position.y = -0.28;
+  lantern.add(lampGlow);
+
+  // the circlet of the Seven Sisters over her brow: six bright stars and her own, the faintest
+  const circlet = limb(body, 0, 1.83, 0.01);
+  circlet.rotation.x = -0.2;
+  const starGeo = place(G.oct(0.032), [0, 0, 0], [0, 0, 0], [1, 1.5, 1]);
+  const starMat = new THREE.MeshBasicMaterial({ color: glow(0xffffff, 1.6) });
+  const faintMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 1.0), transparent: true, opacity: 0.55 });
+  const band = new THREE.Mesh(G.torus(0.15, 0.009, 4, 32), new THREE.MeshBasicMaterial({ color: glow(C.trim, 1.3) }));
+  band.rotation.x = Math.PI / 2;
+  circlet.add(band);
+  const stars = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + Math.PI / 2;
+    const s = new THREE.Mesh(starGeo, i === 3 ? faintMat : starMat);
+    s.position.set(Math.cos(a) * 0.15, 0.03, Math.sin(a) * 0.15);
+    if (i === 3) s.scale.setScalar(0.7);
+    circlet.add(s);
+    stars.push(s);
+  }
+
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  // (animateHero turns a hero's halo round z: hers is an empty mount)
+  const halo = limb(body, 0, 1.7, 0);
+  const wake = (k) => {
+    faintMat.opacity = 0.45 + 0.55 * k;
+    stars[3].scale.setScalar(0.7 + 0.5 * k);
+  };
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    gown.rotation.x = run * 0.22 + Math.sin(t * 2.4) * 0.02;
+    // the lantern hangs straight down from her swinging hand, rocking a little
+    lantern.rotation.x = -armR.rotation.x + Math.sin(t * 2.6) * 0.12 * (0.4 + run);
+    lantern.rotation.z = -armR.rotation.z + Math.sin(t * 1.9) * 0.06;
+    lampGlowMat.opacity = 0.26 + Math.sin(t * 5.3) * 0.06 + Math.sin(t * 8.1) * 0.03;
+    // the Sisters twinkle in turn (her own, the faintest, wakes as her ultimate fills: see wake)
+    stars.forEach((s, i) => {
+      if (i !== 3) s.scale.setScalar(0.85 + Math.max(0, Math.sin(t * 2.2 + i * 1.7)) * 0.45);
+    });
+    circlet.rotation.y = Math.sin(t * 0.7) * 0.15;
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, coat: gown, lantern, anim, wake } };
+}
+
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, aurel: makeAurel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

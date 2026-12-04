@@ -96,6 +96,16 @@ export const HEROES = {
     unlock: { mission: 'S3', text: 'Win the Council’s vote' },
     price: 400,
   },
+  // the hero of World IX: free the Pleiades and the Sister who hid comes to you
+  merope: {
+    id: 'merope', name: 'Merope', title: 'The Hidden Sister', lineage: 'Seventh of the Seven Sisters', color: '#c9a6ff',
+    desc: 'The faintest of the Seven Sisters, who veiled her light when the false light came, so it never found her to copy. She fights with pulses and wisps of hidden light; her true reflection draws the foes away from her, and at her call the Sisters fall as stars.',
+    hp: 108, speed: 7.5, start: { pulse: 1, wisp: 1 },
+    tier: 'epic', trait: { id: 'reflection', name: 'True Reflection', text: 'Every 9 s her reflection draws the foes near, then bursts' },
+    ult: 'sisters', ultName: 'THE SEVEN<br>SISTERS', ultLabel: 'The Seven Sisters',
+    unlock: { mission: 'P3', text: 'Free the Pleiades' },
+    price: 420,
+  },
   // the mythic hero of the endgame: he comes only to one who has walked every star, and is truly
   // stronger (three weapons from the start, +15% power and health, healed by every level-up). Not for
   // sale
@@ -3094,6 +3104,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 39, day: '2026-12-06', items: [
+    { icon: '✧', go: 'hero:merope', text: '<b>New hero: Merope, the Hidden Sister.</b> Free the Pleiades and the Sister who hid her light joins you, with pulses and wisps of hidden light. Every 9 seconds her true reflection forms where she stands and the foes near it turn to it, then it bursts. Her ultimate, the Seven Sisters: seven stars fall round her, then her own falls on her and mends her.' },
+  ] },
   { n: 38, day: '2026-12-06', items: [
     { icon: '✦', text: '<b>The Star of the Pleiades.</b> Win the three stages of the Pleiades and their star opens: run up its torn beam with floating leaps, free the souls the false light held in its mirrors, and face the Perfect Copy. Refuse it for reach and a quicker Light Step, or take it for sharper strikes.' },
     { icon: '☀', text: '<b>The Three Sisters.</b> The Pleiades’ three blue suns open a trial of their own: three pools of light dance round the floor. Alcyone’s makes you strike harder, Maia’s mends you, Electra’s burns your foes; when they meet in the middle, they flare.' },

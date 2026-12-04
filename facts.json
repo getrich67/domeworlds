@@ -773,6 +773,14 @@
       "legendary": false
     },
     {
+      "id": "merope",
+      "name": "Merope",
+      "title": "The Hidden Sister",
+      "lineage": "Seventh of the Seven Sisters",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
       "id": "aurel",
       "name": "Sunel",
       "title": "The Source-Born",
@@ -819,6 +827,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T22:25:50.892Z",
-  "version": "5e71a45099"
+  "updated": "2026-12-04T23:43:58.198Z",
+  "version": "197ed3f127"
 }

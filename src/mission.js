@@ -109,6 +109,9 @@ const FIXED = {
 };
 const TOWER_SHIELD = 0.65; // the damage a hero still takes standing in a tower's light
 const EVENING_R = 14, EVENING_EVERY = 5; // Vesper's Evening Star: how far it looks, how often it falls
+// Merope's True Reflection: how often it forms, how long it stands, how far foes turn to it, its burst
+const REFLECT_EVERY = 9, REFLECT_T = 3, REFLECT_LURE = 11, REFLECT_R = 4.5, REFLECT_DMG = 50;
+const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the stars fall in; her colour
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
 const SIGIL = [
@@ -1152,6 +1155,7 @@ export class Mission {
     if (this.binders) this.updateChain(dt);
     if (this.snares) this.updateSnares(dt);
     if (this.volley) this.updateVolley(dt);
+    if (this.sisters) this.updateSisters(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -2346,6 +2350,7 @@ export class Mission {
     else if (this.heroDef.ult === 'source') this.returnToSource();
     else if (this.heroDef.ult === 'moonfall') this.moonfall();
     else if (this.heroDef.ult === 'eclipse') this.earthsShadow();
+    else if (this.heroDef.ult === 'sisters') this.sevenSisters();
     else this.solarFlash(false);
     return true;
   }
@@ -2615,6 +2620,119 @@ export class Mission {
     this.app.sfx.play('flash');
   }
 
+  // Merope's ultimate, the Seven Sisters: seven stars fall at once in a ring round her, then the
+  // eighth, her own hidden star, falls on her: the hardest blow, and it mends her
+  sevenSisters() {
+    const P = this.player, a0 = rand(0, TAU);
+    // (the eight falling stars, made once and kept: solid, so they show on a bright floor too)
+    if (!this.sisterFx) {
+      const geo = new THREE.OctahedronGeometry(0.42, 0).scale(1, 2.4, 1);
+      const white = new THREE.MeshBasicMaterial({ color: 0xffffff }), own = new THREE.MeshBasicMaterial({ color: MEROPE });
+      this.sisterFx = [];
+      for (let i = 0; i < 8; i++) {
+        const s = new THREE.Mesh(geo, i < 7 ? white : own);
+        if (i === 7) s.scale.setScalar(1.7);
+        s.visible = false;
+        this.scene.add(s);
+        this.sisterFx.push(s);
+      }
+    }
+    this.sisters = [];
+    for (let i = 0; i < 7; i++) {
+      const a = a0 + (i / 7) * TAU, x = P.x + Math.cos(a) * SISTERS_R, z = P.z + Math.sin(a) * SISTERS_R;
+      this.sisters.push({ x, z, t: 0, delay: 0.35 + i * 0.06, r: 3.2, dmg: 90, boss: 45, i });
+      this.rings.spawn(x, z, 3.2, MEROPE, 0.45);
+    }
+    this.sisters.push({ own: true, t: 0, delay: 1.15, r: 5, dmg: 150, boss: 110 });
+    this.app.flash(0.2);
+    this.app.ui.banner('THE SEVEN SISTERS', 'Seven stars fall round you, then the hidden one', 1.3);
+    this.app.sfx.play('flash');
+  }
+  updateSisters(dt) {
+    const P = this.player, B = this.boss;
+    this.sisters.forEach((S, j) => {
+      S.t += dt;
+      if (S.done) return;
+      // (her own star falls where she is when it lands)
+      const x = S.own ? P.x : S.x, z = S.own ? P.z : S.z, fx = this.sisterFx[j];
+      if (S.t < S.delay) {
+        const k = S.t / S.delay;
+        fx.visible = true;
+        fx.position.set(x, 0.8 + 16 * (1 - k * k), z);
+        fx.rotation.y += dt * 7;
+        return;
+      }
+      S.done = true;
+      fx.visible = false;
+      this.src = 'ult';
+      for (const e of this.query(x, z, S.r).slice()) {
+        if (e.dead) continue;
+        const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
+        this.hit(e, S.dmg * this.stats.dmg, (dx / d) * 8, (dz / d) * 8);
+      }
+      if (B && B.active && !B.dead && dist2(B.x, B.z, x, z) < (S.r + B.r) ** 2) this.hitBoss(S.boss * this.stats.dmg);
+      this.src = null;
+      // the star: a streak of light falling, a burst and a ring where it lands
+      const col = S.own ? MEROPE : 0xf2ecff;
+      for (let k = 0; k < 6; k++) this.particles.burst(x, 1 + k * 1.6, z, col, 3, 0.4, 0.22, 0.25 + k * 0.03, -6);
+      this.particles.burst(x, 0.6, z, S.own ? MEROPE : 0xdcd0ff, S.own ? 40 : 16, S.own ? 10 : 7, 0.16, 0.6, 3);
+      this.rings.spawn(x, z, S.r + 0.6, S.own ? 0xff8fd8 : MEROPE, 0.5);
+      this.rings.spawn(x, z, S.r * 0.5, 0xffffff, 0.3);
+      if (S.own) {
+        if (!P.dead) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.1);
+        this.rings.spawn(x, z, 2, 0xffffff, 0.35);
+        this.app.flash(0.3);
+        this.shake = Math.max(this.shake, 0.6);
+        this.app.sfx.play('boom');
+      } else if (S.i % 2 === 0) this.app.sfx.play('zap');
+    });
+    if (this.sisters.every((S) => S.done)) this.sisters = null;
+  }
+
+  // Merope's True Reflection: a likeness of her left where she stood (her model as it stood, every
+  // part in one see-through lilac); the foes near it turn to it, and when it bursts it strikes them
+  // and throws them back
+  formReflection() {
+    const P = this.player;
+    // (solid lilac seen through, not added light: added light vanished on a bright floor such as Earth’s sand)
+    if (!this.reflMat) this.reflMat = new THREE.MeshBasicMaterial({ color: MEROPE, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+    const g = this.hero.group.clone(true);
+    g.traverse((o) => {
+      if (o.isMesh) o.material = this.reflMat;
+      else if (o.isPoints || o.isSprite || o.isLine) o.visible = false;
+    });
+    g.visible = true;
+    g.position.set(P.x, P.y || 0, P.z);
+    g.rotation.y = P.yaw;
+    this.scene.add(g);
+    this.lure = { x: P.x, z: P.z, t: REFLECT_T, fx: g };
+    this.rings.spawn(P.x, P.z, REFLECT_LURE, MEROPE, 0.5);
+    this.rings.spawn(P.x, P.z, 1.4, 0xffffff, 0.3);
+    this.particles.burst(P.x, 1.2, P.z, MEROPE, 14, 3, 0.12, 0.5, 1);
+    this.app.sfx.play('zap');
+  }
+  burstReflection() {
+    const L = this.lure, B = this.boss;
+    this.dropReflection();
+    this.src = 'trait';
+    for (const e of this.query(L.x, L.z, REFLECT_R).slice()) {
+      if (e.dead || e.fixed) continue;
+      const dx = e.x - L.x, dz = e.z - L.z, d = Math.hypot(dx, dz) || 1;
+      this.hit(e, REFLECT_DMG * this.stats.dmg, (dx / d) * 6, (dz / d) * 6);
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, L.x, L.z) < (REFLECT_R + B.r) ** 2) this.hitBoss(25 * this.stats.dmg);
+    this.src = null;
+    this.rings.spawn(L.x, L.z, REFLECT_R, MEROPE, 0.45);
+    this.rings.spawn(L.x, L.z, REFLECT_R * 0.6, 0xffffff, 0.3);
+    this.particles.burst(L.x, 1, L.z, MEROPE, 30, 8, 0.15, 0.6, 3);
+    this.app.sfx.play('zap');
+  }
+  dropReflection() {
+    if (!this.lure) return;
+    this.scene.remove(this.lure.fx); // (its parts share the hero's own geometry: nothing to free)
+    this.lure = null;
+  }
+
   huntersVolley() {
     this.src = 'ult';
     if (!this.arrowFx) this.arrowFx = Orion.makeArrows(this.scene, 32);
@@ -2786,8 +2904,34 @@ export class Mission {
   // second; Sera's Undertow shows as a slow ring of sea-light (its pull is in the foes' movement);
   // Vesper's Evening Star falls on the toughest foe near her every few seconds
   updateTrait(dt) {
-    if (!this.trait || this.phase !== 'play' || this.player.dead) return;
+    if (!this.trait || this.phase !== 'play' || this.player.dead) {
+      if (this.lure) this.dropReflection();
+      return;
+    }
     const P = this.player;
+    // Merope's True Reflection: every few seconds (when foes are near) a likeness of her forms where
+    // she stands; the foes near it turn to it, it flickers quicker and quicker, then bursts
+    if (this.trait === 'reflection') {
+      this.reflT = (this.reflT ?? 3) - dt;
+      const L = this.lure;
+      if (L) {
+        L.t -= dt;
+        const k = 1 - L.t / REFLECT_T;
+        this.reflMat.opacity = 0.45 + 0.3 * Math.abs(Math.sin(this.clock * (3 + k * 9)));
+        if (L.t <= 0) this.burstReflection();
+        return;
+      }
+      if (this.reflT > 0) return;
+      let near = false;
+      for (const e of this.query(P.x, P.z, REFLECT_LURE)) if (!e.dead && !e.fixed) near = true;
+      if (!near) {
+        this.reflT = 0.5;
+        return;
+      }
+      this.reflT = REFLECT_EVERY;
+      this.formReflection();
+      return;
+    }
     // Selen's Mirror Ward: a ring of moonlight round her while it stands; it forms again after a hit
     if (this.trait === 'mirror') {
       if (!this.mirrorFx) {
@@ -3222,6 +3366,10 @@ export class Mission {
       if (FT) {
         tx = FT.x;
         tz = FT.z;
+      } else if (this.lure && !e.raider && dist2(e.x, e.z, this.lure.x, this.lure.z) < REFLECT_LURE * REFLECT_LURE) {
+        // (Merope's True Reflection: the foes near it go to it instead of her)
+        tx = this.lure.x;
+        tz = this.lure.z;
       }
       let dx = tx - e.x, dz = tz - e.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -6372,6 +6520,7 @@ export class Mission {
     this.updateSigil(dt);
     if (H.cheer) H.cheer = Math.min(1, H.cheer + dt * 3);
     Models.animateHero(H, this.heroClock || this.clock, P.moving, this.heroDt || dt, P.dead, this.blink > 0, P.lean || 0);
+    if (H.parts.wake) H.parts.wake(this.ult || 0); // (Merope’s faint seventh star wakes as her ultimate fills)
     // the hero's mastery look: from level 5 a ring of light at their feet, cut into more arcs at each
     // fifth level (bronze, silver, gold), and at 20 a radiant halo too; God Mode's own aura covers it
     if (this.mLook === undefined) this.mLook = this.makeMasteryLook();
