@@ -18,7 +18,7 @@ import * as OrionSky from './orionsky.js';
 import * as SaturnSky from './saturnsky.js';
 import * as Lum from './luminaries.js';
 import { earthMapCanvas } from './worldmap.js';
-import { Batch, Particles, Lightning, Rings } from './fx.js';
+import { Batch, Particles, Lightning, Rings, Numbers } from './fx.js';
 import { Twists } from './twists.js';
 import * as BFX from './bossfx.js';
 import { makeSpecial } from './special.js';
@@ -444,6 +444,7 @@ export class Mission {
     for (const b of [this.shadows, this.shotB, this.ebB, this.xpB, this.cryB, this.rubyB, this.healB, this.chestB, this.vortexB, this.auraB]) sc.add(b.mesh);
 
     this.particles = new Particles(sc, this.app.isMobile ? 380 : 800);
+    this.nums = new Numbers(sc); // damage numbers, drawn in the picture (fx.js)
     this.lightning = new Lightning(sc);
     this.rings = new Rings(sc);
 

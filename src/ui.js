@@ -455,14 +455,7 @@ export class UI {
       app.saveNow();
       this.refreshPause();
     };
-    this.floaterEls = [];
-    const fl = $('floaters');
-    for (let i = 0; i < 40; i++) {
-      const d = document.createElement('div');
-      d.className = 'fl';
-      fl.appendChild(d);
-      this.floaterEls.push(d);
-    }
+    this.floaterEls = []; // (damage numbers are drawn in the battle's picture now: fx.js Numbers)
     this._v = new THREE.Vector3();
     this.root.addEventListener('click', (e) => {
       if (e.target.closest('button')) app.sfx.play('click');
@@ -654,7 +647,15 @@ export class UI {
   hideHUD() {
     this.hide('hud');
   }
+  // The HUD is brought up to date ten times a second, not every frame. In a busy fight its numbers
+  // change on every frame (the score, the combo, the light bar, the ultimate's ring), and each change
+  // made the browser lay out and repaint the page over the game: on the iPhone that was most of the
+  // late frames in a heavy fight (17% late with the HUD, 1% without it; measured 2026-12-04).
   updateHUD(m) {
+    const now = performance.now();
+    if (m === this._hudM && now - (this._hudAt || 0) < 100) return;
+    this._hudM = m;
+    this._hudAt = now;
     this.set('hLvl', 't', m.level, (el, v) => (el.textContent = v));
     this.set('hLvl', 'pend', m.pendingLevels > 0, (el, v) => el.classList.toggle('pending', v));
     this.set('hXp', 'w', Math.round((m.xp / m.need) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
@@ -712,10 +713,11 @@ export class UI {
     this.set('hCombo', 'n', m.combo >= 5 ? m.combo : 0, (el, v) => {
       el.classList.toggle('hidden', !v);
       if (v) {
-        $('hComboN').textContent = v;
-        el.classList.remove('pop');
-        void el.offsetWidth;
-        el.classList.add('pop');
+        const cn = $('hComboN');
+        cn.textContent = v;
+        // (the pop is played by the browser's own animation call: restarting a CSS animation meant
+        // asking for the element's width, which made the browser lay the whole page out on the spot)
+        if (cn.animate) cn.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
         el.style.setProperty('--h', Math.min(1, v / 150));
       }
     });
@@ -1222,33 +1224,9 @@ export class UI {
   }
 
   // ------------------------------------------------------------ damage numbers
+  // (drawn in the battle's own picture, not as web elements over it: see fx.js Numbers)
   updateFloaters(m) {
-    const els = this.floaterEls;
-    const list = m ? m.floaters : [];
-    const w = this.app.w, h = this.app.h;
-    for (let i = 0; i < els.length; i++) {
-      const el = els[i], f = list[i];
-      if (!f) {
-        if (el._on) {
-          el.style.opacity = 0;
-          el._on = false;
-        }
-        continue;
-      }
-      const v = this._v.set(f.x, f.y + f.t * 1.6, f.z).project(m.camera);
-      const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
-      if (el._txt !== f.text || el._crit !== f.crit) {
-        el.textContent = f.text;
-        el.className = 'fl' + (f.crit === 'hurt' ? ' hurt' : f.crit ? ' crit' : '');
-        el._txt = f.text;
-        el._crit = f.crit;
-      }
-      const k = f.t / 0.75;
-      const s = f.crit ? 1.25 - Math.min(0.25, k) : 1;
-      el.style.opacity = String(1 - k * k);
-      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
-      el._on = true;
-    }
+    if (m && m.nums) m.nums.set(m.floaters, this.app.w, this.app.h);
   }
 
   // ------------------------------------------------------------ guide

@@ -191,3 +191,94 @@ export class Rings {
     }
   }
 }
+
+// Damage numbers and feat words, drawn in the battle's own picture: one InstancedMesh of small quads
+// that face the camera, one per character, from a sheet of glyphs made once. They were web-page
+// elements laid over the game (40 of them, each its own layer): on the iPhone, in a busy fight, that
+// layer and the HUD cost every late frame there was (17% of frames late with them, none without;
+// measured 2026-12-04). A character keeps the same size on screen wherever it stands.
+const GLYPHS = "0123456789-+ ABCDEFGHIJKLMNOPQRSTUVWXYZ!'.";
+const GCOLS = 8, GROWS = 6, GW = 56, GH = 72;
+const NUM_WHITE = new THREE.Color(0xffffff), NUM_CRIT = new THREE.Color(0xffd84d), NUM_HURT = new THREE.Color(0xff5a6e);
+export class Numbers {
+  constructor(scene, max = 320) {
+    const cv = document.createElement('canvas');
+    cv.width = GCOLS * GW;
+    cv.height = GROWS * GH;
+    const g = cv.getContext('2d');
+    g.font = '900 46px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    for (let i = 0; i < GLYPHS.length; i++) {
+      const x = ((i % GCOLS) + 0.5) * GW, y = (Math.floor(i / GCOLS) + 0.5) * GH + 2;
+      // a dark edge round each white character: it reads over any ground, and a tint leaves the edge dark
+      g.lineWidth = 9;
+      g.strokeStyle = 'rgba(0,0,0,0.85)';
+      g.strokeText(GLYPHS[i], x, y);
+      g.fillStyle = '#fff';
+      g.fillText(GLYPHS[i], x, y);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    this.max = max;
+    this.pos = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    this.info = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); // offset along the word, glyph, size (px), opacity
+    this.col = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    for (const a of [this.pos, this.info, this.col]) a.setUsage(THREE.DynamicDrawUsage);
+    const geo = new THREE.InstancedBufferGeometry();
+    const quad = new THREE.PlaneGeometry(1, 1);
+    geo.index = quad.index;
+    geo.setAttribute('position', quad.attributes.position);
+    geo.setAttribute('uv', quad.attributes.uv);
+    geo.setAttribute('aPos', this.pos);
+    geo.setAttribute('aInfo', this.info);
+    geo.setAttribute('aCol', this.col);
+    geo.instanceCount = 0;
+    this.px = new THREE.Vector2(2 / 400, 2 / 800);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: tex }, uPx: { value: this.px } },
+      transparent: true, depthTest: false, depthWrite: false, fog: false,
+      vertexShader: `attribute vec3 aPos; attribute vec4 aInfo; attribute vec3 aCol; uniform vec2 uPx; varying vec2 vUv; varying vec4 vCol;
+        void main() {
+          vec4 c = projectionMatrix * viewMatrix * vec4(aPos, 1.0);
+          float h = aInfo.z * ${(GH / 46).toFixed(4)}, w = h * ${(GW / GH).toFixed(4)};
+          c.xy += vec2(position.x * w + aInfo.x * aInfo.z * 0.64, position.y * h) * uPx * c.w;
+          gl_Position = c;
+          float col = mod(aInfo.y, ${GCOLS}.0), row = floor(aInfo.y / ${GCOLS}.0);
+          vUv = vec2((col + uv.x) / ${GCOLS}.0, 1.0 - (row + 1.0 - uv.y) / ${GROWS}.0);
+          vCol = vec4(aCol, aInfo.w);
+        }`,
+      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec4 vCol;
+        void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a); }`,
+    });
+    this.geo = geo;
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 60;
+    scene.add(this.mesh);
+  }
+  // list: the mission's floaters ({ x, y, z, text, crit, t }); w, h: the view's size in CSS pixels
+  set(list, w, h) {
+    this.px.set(2 / Math.max(1, w), 2 / Math.max(1, h));
+    const P = this.pos.array, I = this.info.array, C = this.col.array;
+    let n = 0;
+    for (const f of list) {
+      const text = f.text, len = text.length, k = f.t / 0.75;
+      const c = f.crit === 'hurt' ? NUM_HURT : f.crit ? NUM_CRIT : NUM_WHITE;
+      const size = f.crit === 'hurt' ? 16 : f.crit ? 19 * (1.25 - Math.min(0.25, k)) : 13;
+      const op = 1 - k * k, y = f.y + f.t * 1.6;
+      for (let i = 0; i < len && n < this.max; i++) {
+        const gi = GLYPHS.indexOf(text[i]);
+        if (gi < 0 || text[i] === ' ') continue;
+        P[n * 3] = f.x; P[n * 3 + 1] = y; P[n * 3 + 2] = f.z;
+        I[n * 4] = i - (len - 1) / 2; I[n * 4 + 1] = gi; I[n * 4 + 2] = size; I[n * 4 + 3] = op;
+        C[n * 3] = c.r; C[n * 3 + 1] = c.g; C[n * 3 + 2] = c.b;
+        n++;
+      }
+    }
+    this.geo.instanceCount = n;
+    if (n) this.pos.needsUpdate = this.info.needsUpdate = this.col.needsUpdate = true;
+  }
+}
