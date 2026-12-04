@@ -9,7 +9,7 @@ const BACKUP = KEY + '.backup';
 const fresh = () => ({
   v: 1, crystals: 0, stars: {}, diffs: {}, heroes: ['lyra'], hero: 'lyra',
   ark: { hp: 0, power: 0, magnet: 0, reroll: 0, luck: 0 }, seenIntro: false, lastSeen: 0,
-  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'close', noShake: false, noNums: false, glow: 'soft', autoUlt: false, mouseFollow: false, announcer: true, pace: 1.25, armsStyle: 'star', ctlSeen: 0, tipsDone: {}, showFps: false,
+  muted: false, quality: 'auto', runs: 0, best: {}, autoPick: false, hints: 0, view: 'close', noShake: false, noNums: false, glow: 'soft', autoUlt: false, mouseFollow: false, announcer: true, pace: 1.25, armsStyle: 'star', defaults2: true, ctlSeen: 0, tipsDone: {}, showFps: false,
   musicStyle: 'calm', musicVol: 0.6, sfxVol: 0.8, voiceVol: 0.45,
   homecoming: false, // the journey home to the Source is complete
   wayOpen: false, // the way home to the Source has opened once (it stays open as chapters are added)
@@ -121,6 +121,16 @@ export function sanitize(d) {
   for (const k of ['dash', 'jump', 'step', 'gather', 'ult']) if (d.tipsDone && d.tipsDone[k]) f.tipsDone[k] = 1;
   f.quality = QUALITIES.includes(d.quality) ? d.quality : 'auto';
   f.view = VIEWS.includes(d.view) ? d.view : 'close';
+  // Once (2026-12-05), every player already playing moves to the new defaults too: Camera Close, Glow
+  // Soft, Game pace Quick, Fire style Starlight. The mark keeps it to once: a setting changed after
+  // that is the player's own and stays.
+  if (!d.defaults2) {
+    f.view = 'close';
+    f.glow = 'soft';
+    f.pace = 1.25;
+    f.armsStyle = 'star';
+  }
+  f.defaults2 = true;
   f.hints = int(d.hints, 0, 99);
   f.musicStyle = ['calm', 'space', 'heroic', 'lofi', 'off'].includes(d.musicStyle) ? d.musicStyle : 'calm';
   const vol = (v, dflt) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : dflt);
