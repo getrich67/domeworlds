@@ -157,7 +157,7 @@ const FIRE_SOUNDS = {
 // Recorded sounds for each Fire style (ElevenLabs sound effects, audio/sfx/fire/<style>_<name>.mp3):
 // the shot, a hit, a kill and the ultimate, at these levels. Until a style's files have loaded, and
 // for every other sound, the synthesized ones below play.
-const FIRE_SAMPLES = { shoot: 0.07, hit: 0.14, kill: 0.12, flash: 0.65 }; // (hits at 0.14: at 0.06 they were barely heard)
+const FIRE_SAMPLES = { shoot: 0.07, hit: 0.14, kill: 0.12, flash: 0.35 }; // (hits at 0.14: at 0.06 they were barely heard; the ultimate at 0.35, some 11 dB over a kill: at 0.65 it was 17)
 
 export class Sfx {
   constructor() {
