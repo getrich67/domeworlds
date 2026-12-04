@@ -1021,6 +1021,9 @@ export class Mission {
       scale = Math.min(scale, this.slowScale);
     }
     const heroDt = this.slow > 0 ? dt * scale : dt; // hit-stop freezes the world, never your hero
+    // (and the hero's own stride and sway keep their pace too, or the feet freeze while they run on)
+    this.heroDt = heroDt;
+    this.heroClock = (this.heroClock || 0) + heroDt;
     dt *= scale;
     this.clock += dt;
     for (const k in this.powers) {
@@ -6097,7 +6100,7 @@ export class Mission {
     this.pool.material.opacity = P.dead ? 0.2 : 0.85 + Math.sin(this.clock * 3) * 0.15;
     this.updateSigil(dt);
     if (H.cheer) H.cheer = Math.min(1, H.cheer + dt * 3);
-    Models.animateHero(H, this.clock, P.moving, dt, P.dead, this.blink > 0, P.lean || 0);
+    Models.animateHero(H, this.heroClock || this.clock, P.moving, this.heroDt || dt, P.dead, this.blink > 0, P.lean || 0);
     // the hero's mastery look: from level 5 a ring of light at their feet, cut into more arcs at each
     // fifth level (bronze, silver, gold), and at 20 a radiant halo too; God Mode's own aura covers it
     if (this.mLook === undefined) this.mLook = this.makeMasteryLook();
