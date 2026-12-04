@@ -154,6 +154,11 @@ const FIRE_SOUNDS = {
   },
 };
 
+// Recorded sounds for each Fire style (ElevenLabs sound effects, audio/sfx/fire/<style>_<name>.mp3):
+// the shot, a hit, a kill and the ultimate, at these levels. Until a style's files have loaded, and
+// for every other sound, the synthesized ones below play.
+const FIRE_SAMPLES = { shoot: 0.07, hit: 0.06, kill: 0.12, flash: 0.65 };
+
 export class Sfx {
   constructor() {
     this.voiceOff = false; // the announcer can be switched off in the settings
@@ -272,7 +277,7 @@ export class Sfx {
     });
   }
   // a recorded effect: true if it played (else the caller falls back to the synthesized one)
-  sample(file, vol = 0.9) {
+  sample(file, vol = 0.9, rate = 1) {
     const key = 'sfx/' + file;
     const b = this.vBufs[key];
     if (!b) {
@@ -282,6 +287,7 @@ export class Sfx {
     if (!b.ready) return false;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = b.ready;
+    s.playbackRate.value = rate;
     g.gain.value = vol;
     s.connect(g).connect(this.sfxBus);
     s.start();
@@ -361,6 +367,16 @@ export class Sfx {
   // zaps like a laser (square and saw sweeps, charge and discharge, a crackle of noise). The
   // world's own sounds (foes, bosses, alarms, chests, the map) are the same in both.
   fireSound(name) {
+    const st = this.fire || 'astral', sv = FIRE_SAMPLES[name];
+    if (sv !== undefined) {
+      // (the style's four files load as soon as it is first heard)
+      if (this._firePre !== st) {
+        this._firePre = st;
+        for (const n in FIRE_SAMPLES) if (!this.vBufs[`sfx/fire/${st}_${n}`]) this.loadFile(`sfx/fire/${st}_${n}`);
+      }
+      // (each shot a touch higher or lower, so a stream of them never sounds like one sound looped)
+      if (this.sample(`fire/${st}_${name}`, sv, name === 'shoot' || name === 'hit' ? 0.94 + Math.random() * 0.12 : 1)) return true;
+    }
     const FS = FIRE_SOUNDS[this.fire];
     if (FS && FS[name]) {
       FS[name](this);

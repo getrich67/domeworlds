@@ -4,3 +4,6 @@ README.md
 dist/
 .DS_Store
 Thumbs.db
+# dev-only test pages (Fire style looks and sounds)
+tools/fx-lab.html
+tools/sfx-board.html
