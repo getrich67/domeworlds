@@ -104,7 +104,7 @@ const WORLD = {
     hunter: 'The Reflection', geo: () => Pleiades.mimicGeo(), scale: 2.0, tint: 0x8a9ad0, eye: 0xdfe8ff, eyeRGB: '223,232,255',
     creeper: 'A glass splinter', creeperGeo: () => Pleiades.glintGeo(), creeperRGB: '191,216,255', dark: 'rgba(1, 2, 10, 0.965)', light: 6.5,
     sigil: 0x9fc4ff, lit: 0xe6f0ff, one: 'STARLAMP', many: 'starlamps', exit: 'way out', out: 'THE WAY OUT OPENS',
-    how: 'Your Reflection stands across the mirror from you and moves as you move. The mirror slowly turns: where its line reaches you, so does your copy. Keep off the line.', dodge: 'keep off the mirror’s line',
+    how: 'Your Reflection stands across the mirror from you and moves as you move. The mirror slowly turns round the hall: where its line reaches you, so does your copy. Keep off the line.', dodge: 'keep off the mirror’s line',
   },
 };
 
@@ -1685,25 +1685,26 @@ class PanicNibiru extends Panic {
 }
 
 // ---------------------------------------------------------------- the Pleiades: your Reflection
-// A mirror stands through the middle of the hall, its line glowing on the floor, and it slowly turns.
-// Across it stands your Reflection, a copy of you in glass: wherever you are, it is your mirror image,
-// so it moves as you move. The nearer you are to the mirror's line, the nearer your copy; where the
-// line reaches you, so does it. The mirror turns quicker as the starlamps are lit, and quicker still
-// while you light one (it hears it). In a lit starlamp's light your copy cannot touch you.
-const MIRROR_W = 0.12, MIRROR_LIT = 0.03, MIRROR_CALL = 2.4, REACH = 2.4, NEAR_LINE = 7;
+// A mirror stands in the hall, its line glowing on the floor, and it slowly turns round the middle at
+// a distance (MIRROR_OFF), as a door turns round its post: the middle, where you start, is never on its
+// line. Across it stands your Reflection, a copy of you in glass: wherever you are, it is your mirror
+// image, so it moves as you move. The nearer you are to the mirror's line, the nearer your copy; where
+// the line reaches you, so does it. The mirror turns quicker as the starlamps are lit, and quicker
+// still while you light one (it hears it). In a lit starlamp's light your copy cannot touch you.
+const MIRROR_W = 0.2, MIRROR_LIT = 0.04, MIRROR_CALL = 2.2, MIRROR_OFF = 9, REACH = 2.4, NEAR_LINE = 7;
 class PanicPleiades extends Panic {
   build() {
     super.build();
     const P = this.m.player;
-    // (the mirror starts across the hall from where you stand, so your copy is far)
-    this.theta = Math.atan2(P.z || 0.01, P.x || 1) + Math.PI / 2;
+    // (theta: the way the mirror faces from the middle; its line stands MIRROR_OFF out that way)
+    this.theta = rand(0, TAU);
     this.spin = Math.random() < 0.5 ? 1 : -1;
   }
 
-  // your mirror image across the line through the middle at angle theta
+  // your mirror image across the mirror's line (the points MIRROR_OFF out along theta's way)
   reflect(x, z) {
-    const ux = Math.cos(this.theta), uz = Math.sin(this.theta), k = x * ux + z * uz;
-    return { x: 2 * k * ux - x, z: 2 * k * uz - z };
+    const nx = Math.cos(this.theta), nz = Math.sin(this.theta), k = x * nx + z * nz - MIRROR_OFF;
+    return { x: x - 2 * k * nx, z: z - 2 * k * nz };
   }
 
   updateHunter(dt, d, lit, play) {
@@ -1734,9 +1735,9 @@ class PanicPleiades extends Panic {
     if (d < REACH && !lit) this.caught();
   }
 
-  // after it catches you (or a revive): the mirror swings a quarter turn away, your copy far again
+  // after it catches you (or a revive): the mirror swings round to the far side, your copy far again
   onCaught() {
-    this.theta += Math.PI / 2;
+    this.theta += Math.PI;
     this.hunter.warn = false;
   }
 
@@ -1752,8 +1753,10 @@ class PanicPleiades extends Panic {
   // the mirror's line across the floor, bright where it is near you (red while your copy reaches)
   overlay(D) {
     if (this.warm > 0) return;
-    const c = D.c, ux = Math.cos(this.theta), uz = Math.sin(this.theta), Hn = this.hunter;
-    const a = D.scr(-ux * 36, 0.1, -uz * 36), b = D.scr(ux * 36, 0.1, uz * 36), o = D.scr(0, 0.1, 0);
+    const c = D.c, nx = Math.cos(this.theta), nz = Math.sin(this.theta), Hn = this.hunter;
+    // (the line: through the point MIRROR_OFF out along theta, running across that way)
+    const bx = nx * MIRROR_OFF, bz = nz * MIRROR_OFF, ux = -nz, uz = nx;
+    const a = D.scr(bx - ux * 36, 0.1, bz - uz * 36), b = D.scr(bx + ux * 36, 0.1, bz + uz * 36), o = D.scr(bx, 0.1, bz);
     // (a point behind the camera cannot be drawn to: the line then runs from the middle to the end in view)
     const ends = [a, b].filter((p) => !p.behind);
     if (!ends.length) return;
