@@ -251,10 +251,7 @@ class App {
       rt.dispose();
     }
     this.composer.setSize(w, h);
-    // (phones the same as computers now: at 0.35 the glow was worked out so coarsely that it spread
-    // into a wide haze, and the whole picture looked soft)
-    const bk = 0.5;
-    this.bloom.resolution.set(w * bk, h * bk);
+    // (the glow works at half the drawing size on every device: the composer sets that itself)
     this.w = w;
     this.h = h;
     if (this.mission) {
@@ -266,7 +263,7 @@ class App {
   setQuality(q) {
     this.quality = q;
     this.resize();
-    if (this.mission) this.mission.applyShadows(q === 'high');
+    if (this.mission) this.mission.applyShadows(q === 'high' && !this.isMobile);
   }
   cycleQuality() {
     const order = ['auto', 'high', 'medium', 'low'];

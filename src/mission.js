@@ -25,7 +25,7 @@ import { makeSpecial } from './special.js';
 import * as Vault from './vault.js';
 import { lastingPower, masteryLook } from './power.js';
 import { cleanupPanic, creeperGeo } from './panic.js';
-import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree } from './util.js';
+import { TAU, clamp, rand, lerp, damp, dist2, weightedPick, shuffle, angleLerp, pick, easeOut, easeOutBack, fmtTime, fmtInt, glow, disposeTree, bakeStatic } from './util.js';
 
 export const ARENA_R = 38;
 // big flying bosses take every shot in a duel, so they need more health to last as long
@@ -618,7 +618,7 @@ export class Mission {
     for (const k in this.etypes) this.etypes[k].body.mesh.castShadow = true;
     this.arena.ground.receiveShadow = true;
     for (const o of this.arena.casters) o.castShadow = true;
-    this.applyShadows(this.app.quality === 'high');
+    this.applyShadows(this.app.quality === 'high' && !this.app.isMobile);
     this.buildObjective();
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
@@ -927,9 +927,11 @@ export class Mission {
     this.ebullets.length = 0;
     for (const p of this.pickups) if (p.kind !== 'chest') p.done = true;
     this.warn.clear();
-    this.applyShadows(this.app.quality === 'high');
+    this.applyShadows(this.app.quality === 'high' && !this.app.isMobile);
   }
 
+  // (real shadows on computers only: on a phone they drew every caster a second time, a fifth of
+  // the battle's draws; phones keep the soft round shadows under each figure)
   applyShadows(on) {
     const r = this.app.renderer;
     if (r.shadowMap.enabled !== on) {
@@ -5930,6 +5932,10 @@ export class Mission {
       const m = new THREE.Mesh(geo, matB);
       rays.add(m);
     }
+    // each turning part is one or two meshes, not up to eighteen: the sigil was 34 separate draws
+    // under a level-16 hero, a fifth of everything the battle drew (the iPhone's frame time in a
+    // fight is mostly the number of draws)
+    for (const g of [compass, hexa, star]) bakeStatic(g, [], [matA, matB]);
     this.pool.add(G);
     const look = new THREE.Color(this.costume ? this.costume.color : this.heroDef.color);
     const norm = (c) => {
