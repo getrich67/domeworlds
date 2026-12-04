@@ -925,8 +925,7 @@ body.scan .scanfx { display: block; }
 #ui .minbtn { padding: 0; } /* (its chevron is drawn: ui.js sheetMini) */
 #ui .minbtn svg { display: block; }
 .sheet.mini { max-height: none !important; overflow: hidden; cursor: pointer; }
-.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns):not(.placecard):not(.today) { display: none !important; }
-.sheet.mini .today { margin: 8px 0 0; }
+.sheet.mini > :not(.sheet-head):not(.sheet-grab):not(.sheet-btns):not(.placecard) { display: none !important; }
 .sheet.mini .sheet-btns { margin-top: 8px; padding-top: 4px; background: none; }
 .sheet.mini .sheet-head p { display: none; }
 .sheet.mini .sheet-head h3 { font-size: 18px; }

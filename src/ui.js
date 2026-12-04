@@ -3469,7 +3469,7 @@ export class UI {
     return (w.missions || []).find(open) || (w.trials || []).find(open) || null;
   }
 
-  // the Today card, on a world's sheet (folded too): why come back today, at a glance. The Daily
+  // the Today card, on a world's sheet (hidden while it is folded): why come back today, at a glance. The Daily
   // Challenge streak (a tap: today's Daily), the first quest not yet done with its bar (a tap: the
   // quests), and the rubies toward the cheapest hero not yet had (a tap: that hero). Shown once the
   // first stage is won (a newcomer's first screen stays plain).
@@ -3488,7 +3488,7 @@ export class UI {
     const H = Object.values(HEROES).filter((h) => h.price && !S.heroes.includes(h.id)).sort((a, b) => a.price - b.price)[0];
     const r = S.rubies || 0;
     const hero = H
-      ? `<button class="tday thero" data-today="hero:${H.id}" style="--c:${H.color}"><i>★</i><b>${esc(H.name)}</b><span class="tbar"><em style="width:${Math.round(Math.min(1, r / H.price) * 100)}%"></em></span><small>Next hero · ${r >= H.price ? 'ready to take' : `♦ ${fmtNum(r)}/${H.price}`}</small></button>`
+      ? `<button class="tday thero" data-today="hero:${H.id}" style="--c:${H.color}"><i>★</i><b>${esc(H.name)}</b><span class="tbar"><em style="width:${Math.round(Math.min(1, r / H.price) * 100)}%"></em></span><small>Next hero · ${r >= H.price ? 'ready to take' : `<b class="ic-rub">♦</b> ${fmtNum(r)}/${H.price}`}</small></button>`
       : '';
     return `<div class="today">${streak}${quest}${hero}</div>`;
   }
