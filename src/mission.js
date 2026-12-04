@@ -2177,6 +2177,7 @@ export class Mission {
   }
 
   fireBolts(x, z, tgt, s) {
+    this.gunKick = 0.22; // (Alien tech: the blaster kicks)
     const base = Math.atan2(tgt.x - x, tgt.z - z);
     // bolts aimed at the flying mothership fly high, over the ground swarm
     const air = tgt === this.boss && this.boss.flying;
@@ -6098,9 +6099,42 @@ export class Mission {
   applyFireStyle() {
     this.fire = this.app.save.armsStyle === 'alien' ? 'alien' : 'astral';
     this.app.sfx.fire = this.fire;
+    // Alien tech: an alien blaster in the hero's right hand (their own staff, spear or bow put away);
+    // Astral light: their own weapon again, their light from the body
+    if (this.hero) {
+      const al = this.fire === 'alien', p = this.hero.parts;
+      if (al && !this.heldArm) this.heldArm = this.buildHeldArm();
+      if (this.heldArm) this.heldArm.visible = al;
+      for (const k of ['staff', 'spear', 'bow']) if (p[k]) p[k].visible = !al;
+    }
     const S = this.sigil;
     this.tintPowers(S && S.stage > 1 ? S.col : null);
     if (this.haloMat) this.haloMat.color.copy(this.fire === 'alien' ? ALIEN_HALO_C : ASTRAL_HALO_C);
+  }
+
+  // the alien blaster: a dark metal barrel along the arm (so with the arm raised it points ahead),
+  // two coils and an emitter glowing alien green, a grip in the hand
+  buildHeldArm() {
+    const p = this.hero.parts;
+    if (!p.armR) return null;
+    const g = new THREE.Group();
+    g.position.set(0, -0.56, 0.05);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x252d44, metalness: 0.7, roughness: 0.35 });
+    const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5dff6a).multiplyScalar(1.6) });
+    const add = (geo, mat, x, y, z) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      g.add(m);
+      return m;
+    };
+    add(new THREE.BoxGeometry(0.08, 0.13, 0.13), metal, 0, 0.03, -0.05);
+    add(new THREE.CylinderGeometry(0.05, 0.075, 0.44, 10), metal, 0, -0.2, 0);
+    add(new THREE.BoxGeometry(0.03, 0.22, 0.12), metal, 0, -0.12, 0.08);
+    for (const y of [-0.1, -0.24]) add(new THREE.TorusGeometry(0.085, 0.018, 6, 18).rotateX(Math.PI / 2), glowM, 0, y, 0);
+    add(new THREE.ConeGeometry(0.045, 0.12, 10).rotateX(Math.PI), glowM, 0, -0.47, 0);
+    g.visible = false;
+    p.armR.add(g);
+    return g;
   }
 
   updateSigil(dt) {
@@ -6217,6 +6251,12 @@ export class Mission {
     this.updateSigil(dt);
     if (H.cheer) H.cheer = Math.min(1, H.cheer + dt * 3);
     Models.animateHero(H, this.heroClock || this.clock, P.moving, this.heroDt || dt, P.dead, this.blink > 0, P.lean || 0);
+    // Alien tech: the blaster arm stays raised, aiming ahead, and kicks back at each volley
+    if (this.fire === 'alien' && this.heldArm && !P.dead && !H.cheer && H.parts.armR) {
+      this.gunKick = Math.max(0, (this.gunKick || 0) - (this.heroDt || dt) * 6);
+      H.parts.armR.rotation.x = -1.3 + this.gunKick;
+      H.parts.armR.rotation.z = 0.1;
+    }
     // the hero's mastery look: from level 5 a ring of light at their feet, cut into more arcs at each
     // fifth level (bronze, silver, gold), and at 20 a radiant halo too; God Mode's own aura covers it
     if (this.mLook === undefined) this.mLook = this.makeMasteryLook();

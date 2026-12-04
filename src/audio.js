@@ -283,9 +283,11 @@ export class Sfx {
     s.start(t);
     s.stop(t + dur + 0.02);
   }
-  // The sounds of the hero's fire, by the Fire style chosen in Settings: Astral light rings like
-  // glass and bells (notes of a pentatonic scale, so a stream of them makes a tune), Alien tech
-  // zaps like a laser (square and saw sweeps, a crackle of noise). Other sounds are shared.
+  // Every sound of the hero, by the Fire style chosen in Settings: their fire, its hits and kills,
+  // the ultimate, the Light Step, a level, a combo, an evolution. Astral light rings like glass,
+  // bells and a choir (notes of a pentatonic scale, so a stream of them makes a tune); Alien tech
+  // zaps like a laser (square and saw sweeps, charge and discharge, a crackle of noise). The
+  // world's own sounds (foes, bosses, alarms, chests, the map) are the same in both.
   fireSound(name) {
     if (this.fire === 'alien') {
       switch (name) {
@@ -295,6 +297,14 @@ export class Sfx {
         case 'crit': this.tone('sawtooth', 900, 1800, 0.07, 0.025); return true;
         case 'zap': this.tone('sawtooth', 220, 110, 0.18, 0.04); this.tone('square', 880, 440, 0.12, 0.014); return true;
         case 'pulse': this.tone('sawtooth', 110, 55, 0.35, 0.07); this.noise(0.3, 0.06, 1200, 150); return true;
+        case 'tick': this.tone('square', 2400, 0, 0.02, 0.014); return true;
+        // the ultimate: a rising charge, then the discharge (a crack, a falling square, a low thump)
+        case 'flash': this.tone('sawtooth', 80, 1400, 0.45, 0.06); this.tone('square', 160, 2800, 0.45, 0.02); this.noise(1.0, 0.26, 6000, 80, 0.45); this.tone('square', 1800, 60, 0.9, 0.1, 0.45); this.tone('sine', 70, 28, 1.0, 0.3, 0.45); return true;
+        case 'whoosh': this.tone('sawtooth', 300, 1800, 0.18, 0.04); this.noise(0.2, 0.06, 2000, 6000); return true;
+        case 'level': [440, 554, 659, 880].forEach((f, i) => this.tone('square', f, 0, 0.12, 0.04, i * 0.05)); return true;
+        case 'combo': [880, 1175, 1568, 2093].forEach((f, i) => this.tone('square', f, 0, 0.08, 0.03, i * 0.04)); return true;
+        case 'evolve': this.tone('sawtooth', 110, 880, 0.6, 0.06); [440, 554, 659, 880, 1109, 1319].forEach((f, i) => this.tone('square', f, 0, 0.14, 0.035, 0.3 + i * 0.05)); this.noise(0.8, 0.06, 4000, 400, 0.3); return true;
+        case 'burst': this.noise(0.5, 0.2, 5000, 200); [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, 0, 0.12, 0.04, 0.05 + i * 0.04)); return true;
         default: return false;
       }
     }
@@ -310,6 +320,14 @@ export class Sfx {
       case 'crit': this.tone('sine', 2637, 0, 0.14, 0.028); this.tone('triangle', 3136, 0, 0.1, 0.014, 0.02); return true;
       case 'zap': this.tone('sine', 1200, 2400, 0.14, 0.03); this.noise(0.14, 0.025, 9000, 4000); return true;
       case 'pulse': this.tone('sine', 392, 0, 0.5, 0.08); this.tone('sine', 784, 0, 0.35, 0.03); return true;
+      case 'tick': this.tone('sine', 3136, 0, 0.04, 0.012); return true;
+      // the ultimate: a breath of air, a choir chord swelling, bells falling through it
+      case 'flash': this.noise(1.5, 0.12, 9000, 2500); [262, 330, 392, 523].forEach((f) => { this.tone('sine', f, 0, 1.6, 0.06); this.tone('triangle', f * 2, 0, 1.2, 0.015); }); [2637, 2093, 1568, 1319, 1047].forEach((f, i) => this.tone('sine', f, 0, 0.6, 0.035, 0.12 + i * 0.08)); this.tone('sine', 65, 40, 1.2, 0.2); return true;
+      case 'whoosh': this.noise(0.35, 0.07, 3000, 9000); this.tone('sine', 880, 1760, 0.25, 0.03); return true;
+      case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone('sine', f, 0, 0.5, 0.06, i * 0.05)); return true;
+      case 'combo': [1047, 1319, 1568, 2093].forEach((f, i) => this.tone('sine', f, 0, 0.3, 0.04, i * 0.04)); return true;
+      case 'evolve': [392, 523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => this.tone('sine', f, 0, 0.7, 0.06, i * 0.05)); this.noise(1.2, 0.06, 9000, 3000); return true;
+      case 'burst': this.noise(0.6, 0.1, 9000, 3000); [1568, 2093, 2637, 3136].forEach((f, i) => this.tone('sine', f, 0, 0.4, 0.04, 0.05 + i * 0.04)); return true;
       default: return false;
     }
   }

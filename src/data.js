@@ -2673,7 +2673,7 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 24, day: '2026-12-05', items: [
-    { icon: '✷', text: '<b>Astral arms.</b> A hot streak can now drop a <b>star shard</b> as well as an Arms Cache. Take it and a gift of light floats at your shoulder for a while: <b>Star Needles</b>, the <b>Sunthread</b> or the <b>Comet Choir</b>. Like the alien guns better? Settings · <b>Fire style</b>: <b>Astral light</b> (thin lines of light, chimes, star shards) or <b>Alien tech</b> (plasma bolts, red lasers, laser sounds, Arms Caches).' },
+    { icon: '✷', text: '<b>Astral arms.</b> A hot streak can now drop a <b>star shard</b> as well as an Arms Cache. Take it and a gift of light floats at your shoulder for a while: <b>Star Needles</b>, the <b>Sunthread</b> or the <b>Comet Choir</b>. Like the alien guns better? Settings · <b>Fire style</b>: <b>Astral light</b> (thin lines of light, chimes, star shards) or <b>Alien tech</b> (an alien blaster in your hero’s hand, plasma bolts, red lasers, Arms Caches). Every sound of your fire changes with it, your ultimate too.' },
     { icon: '✦', text: '<b>A clearer, smoother fight.</b> Your fire shows in its own clear colours with no glare, foes flash when struck and redden as they weaken, and phones keep their frame rate in the busiest fights.' },
   ] },
   { n: 23, day: '2026-12-04', items: [
