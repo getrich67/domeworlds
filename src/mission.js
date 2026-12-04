@@ -3669,9 +3669,14 @@ export class Mission {
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
     const col = e.runner || e.elite ? 0xffc94d : e.type === 'corsair' || e.type === 'warden' ? 0xa898ff : e.type === 'shade' || e.type === 'binder' ? Maldek.GHOST : e.type === 'hunter' || e.type === 'hound' || e.type === 'anchor' ? Orion.RIFT : e.type === 'drone' || e.type === 'walker' || e.type === 'relay' ? 0x7dffd8 : e.type === 'brute' || e.type === 'burrower' || e.type === 'vent' || e.type === 'flare' ? 0xff6a3a : 0x9dff6a;
-    this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
+    // (with the Fire styles Prism, Ribbons, Darts and Starlight a foe breaks apart into the style itself:
+    // cubes, rings and sparks, shards, stars; firefx.js breakUp. The other two: sparks, and the body
+    // flips up and shrinks away)
+    const broke = this.fxOn && !e.fixed && this.phase === 'play';
+    if (broke) this.fireFx.breakUp(this.fire, e.x, e.z, (E.r || 0.5) * (E.scale || 1), col, e.type === 'brute' || e.elite || e.runner);
+    else this.particles.burst(e.x, 0.9, e.z, col, e.type === 'brute' || e.elite ? 16 : 7, 5, 0.13, 0.5, 2.5);
     // death pop: the body flips up and shrinks away instead of vanishing
-    if (this.corpses.length < 90 && !e.fixed) {
+    if (!broke && this.corpses.length < 90 && !e.fixed) {
       const kx = e.kx + e.vx * 0.3, kz = e.kz + e.vz * 0.3;
       this.corpses.push({ type: e.type, x: e.x, z: e.z, yaw: e.yaw, t: 0, vx: kx * 0.4, vz: kz * 0.4, spin: rand(-8, 8), gold: e.elite || e.runner });
     }

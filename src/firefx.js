@@ -103,6 +103,8 @@ export class FireFX {
     }
     this.bits = [];
     this.n = 0;
+    this._bc = new THREE.Color();
+    this._hsl = { h: 0, s: 0, l: 0 };
     this._e = new THREE.Euler();
   }
 
@@ -266,29 +268,68 @@ export class FireFX {
     if (!style || B.length > 520) return;
     const r = () => Math.random(), V = this.vs || 1;
     if (style === 'prism') {
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 10; i++) {
         const a = r() * 6.283, sp = (2 + r() * 5) * V;
         B.push({ k: 'cube', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 2 + r() * 3, life: 0.45 + r() * 0.3, max: 0.75, size: 0.05 + r() * 0.15, h: h + (r() - 0.5) * 0.25, spin: r() * 10 });
       }
       B.push({ k: 'flash', x, y: 1, z, life: 0.1, max: 0.1, size: 0.55, h, spin: 0 });
     } else if (style === 'ribbon') {
       B.push({ k: 'ring', x, y: 0.12, z, life: 0.3, max: 0.3, size: 0.75, h, spin: 0 });
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         const a = r() * 6.283, sp = (1.5 + r() * 3) * V;
         B.push({ k: 'orb', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1 + r() * 2, life: 0.4, max: 0.4, size: 0.18, h: h + r() * 0.3, spin: 0 });
       }
     } else if (style === 'darts') {
       const base = Math.atan2(s.vz, s.vx);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         const a = base + (r() - 0.5) * 2.2, sp = (3 + r() * 4) * V;
         B.push({ k: 'shard', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1 + r() * 2.5, life: 0.45, max: 0.45, size: 0.07 + r() * 0.06, h, spin: r() * 10 });
       }
       B.push({ k: 'flash', x, y: 1, z, life: 0.08, max: 0.08, size: 0.5, h, spin: 0 });
     } else if (style === 'star') {
       B.push({ k: 'star', x, y: 1.1, z, life: 0.28, max: 0.28, size: 1.9, h, spin: 0 });
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         const a = r() * 6.283, sp = (1 + r() * 2.5) * V;
         B.push({ k: 'orb', x, y: 1, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1 + r() * 1.5, life: 0.5, max: 0.5, size: 0.14, h, spin: 0 });
+      }
+    }
+  }
+
+  // a foe killed by a shot of these styles breaks apart into the style itself, in its own colour and the
+  // style's: into a heap of spinning cubes (Prism), a burst of crystal shards (Darts), rings and a shower
+  // of rainbow sparks (Ribbons), or a big four-pointed star and starlets (Starlight). r: its size.
+  breakUp(style, x, z, r, colHex, big) {
+    const B = this.bits;
+    if (B.length > 760) return;
+    const V = this.vs || 1, rnd = Math.random, k = Math.max(0.7, r / 0.5);
+    const eh = this._bc.set(colHex).getHSL(this._hsl).h;
+    const n = big ? 20 : 12;
+    const hue = (i) => (i % 3 === 0 ? (eh + rnd() * 0.08) : (eh + 0.15 + i * 0.09)) % 1; // its own colour, and the rainbow from it
+    if (style === 'prism') {
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, sp = (2.5 + rnd() * 5) * V;
+        B.push({ k: 'cube', x, y: 0.7 + rnd() * 0.8 * k, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 3 + rnd() * 3.5, life: 0.75 + rnd() * 0.45, max: 1.2, size: (0.07 + rnd() * 0.2) * k, h: hue(i), spin: rnd() * 10 });
+      }
+      B.push({ k: 'flash', x, y: 1, z, life: 0.14, max: 0.14, size: 0.9 * k, h: eh, spin: 0 });
+    } else if (style === 'darts') {
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, sp = (3.5 + rnd() * 5.5) * V;
+        B.push({ k: 'shard', x, y: 0.7 + rnd() * 0.8 * k, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 2 + rnd() * 3, life: 0.6 + rnd() * 0.3, max: 0.9, size: (0.07 + rnd() * 0.1) * k, h: i % 2 ? eh : DART_HUES[i % 4], spin: rnd() * 10 });
+      }
+      B.push({ k: 'flash', x, y: 1, z, life: 0.12, max: 0.12, size: 0.8 * k, h: eh, spin: 0 });
+    } else if (style === 'ribbon') {
+      B.push({ k: 'ring', x, y: 0.12, z, life: 0.45, max: 0.45, size: 1.1 * k, h: eh, spin: 0 });
+      B.push({ k: 'ring', x, y: 0.14, z, life: 0.32, max: 0.32, size: 0.7 * k, h: eh + 0.33, spin: 0 });
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, sp = (2 + rnd() * 4) * V;
+        B.push({ k: 'orb', x, y: 0.8 + rnd() * 0.6, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1.5 + rnd() * 2.5, life: 0.55 + rnd() * 0.25, max: 0.8, size: 0.2 * k, h: eh + i / n, spin: 0 });
+      }
+    } else if (style === 'star') {
+      B.push({ k: 'star', x, y: 1.1, z, life: 0.42, max: 0.42, size: 2.6 * k, h: eh, spin: 0 });
+      for (let i = 0; i < (big ? 3 : 2); i++) B.push({ k: 'star', x: x + (rnd() - 0.5) * 1.2, y: 1 + rnd() * 0.8, z: z + (rnd() - 0.5) * 1.2, life: 0.3 + rnd() * 0.15, max: 0.45, size: 1.1 * k, h: hue(i + 1), spin: 0 });
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, sp = (1.5 + rnd() * 3) * V;
+        B.push({ k: 'orb', x, y: 0.9 + rnd() * 0.5, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 1.5 + rnd() * 2, life: 0.6 + rnd() * 0.3, max: 0.9, size: 0.16 * k, h: hue(i), spin: 0 });
       }
     }
   }
