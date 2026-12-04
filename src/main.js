@@ -25,6 +25,9 @@ import * as Store from './store.js';
 import { playEnding } from './ending.js';
 import { Rooms } from './rooms.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
+import { installTexFix } from './texfix.js';
+// (on Apple's WebKit: canvas textures lose the colour speckle of Safari's gradient dither: texfix.js)
+installTexFix();
 
 const params = new URLSearchParams(location.search);
 // on a game portal (see portal.js) the page hides what leads out of the game (style.css: body.portal)

@@ -157,7 +157,8 @@ function groundRow(decor, y, data) {
         const tx = (x % 128) < 3 || (y % 128) < 3 ? -0.28 : 0;
         v = 0.88 + (n - 0.5) * 0.3 + (m - 0.5) * 0.15 + tx;
       }
-      if (pHash(x * 7, y * 13, 9973) > 0.985) v += 0.18; // sparkle grains
+      // (no single-pixel "sparkle grains" any more: through the bump map each one became a sharp lit dot,
+      // and on the iPhone the lit ground round the hero, the Frost Field and light pools was speckled)
       const c = Math.max(0, Math.min(255, v * 255));
       const i = (y * S + x) * 4;
       data[i] = data[i + 1] = data[i + 2] = c;
