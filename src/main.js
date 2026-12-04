@@ -234,10 +234,9 @@ class App {
   resize() {
     const w = this.root.clientWidth || window.innerWidth;
     const h = this.root.clientHeight || window.innerHeight;
-    // (a phone on High draws at up to 2.5x: its 3x screen showed the 2x picture soft; the adaptive
-    // resolution below still steps it down if the phone cannot keep up)
-    const cap = QUALITY[this.quality].dpr + (this.isMobile && this.quality === 'high' ? 0.5 : 0);
-    const dpr = Math.min(window.devicePixelRatio || 1, cap) * (this.dprScale || 1);
+    // (2x at most, on a 3x phone too: at 2.5x the iPhone fell to 52–56 fps in a busy fight and
+    // stepped itself down to Medium, softer than before; measured 2026-12-04)
+    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].dpr) * (this.dprScale || 1);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
@@ -304,13 +303,8 @@ class App {
           // slow again soon after climbing: that step was too far, so wait longer before the next
           // climb (each bounce doubles the wait), so the sharpness does not keep stepping up and down
           if (performance.now() - (this.climbedAt || -1e9) < 6000) this.bounces = Math.min(4, (this.bounces || 0) + 1);
-          if (this.quality === 'high' && this.dprScale > 0.82) {
-            // High draws at 2.5x now: give back the extra sharpness first (2.5x to 2x in two steps)
-            this.dprScale = Math.max(0.8, this.dprScale - 0.1);
-            this.resize();
-          } else if (this.quality === 'high') {
+          if (this.quality === 'high') {
             // High was too much after all (a hot phone, a heavy moment): Medium at once, remembered
-            this.dprScale = 1;
             this.setQuality('medium');
             phoneSet(PH, 'no');
             phoneSet(PH + '.slow', String(phoneSlow() + 1));
