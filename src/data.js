@@ -2672,6 +2672,11 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 26, day: '2026-12-05', items: [
+    { icon: '🎬', text: '<b>A winner’s film.</b> Win a stage and the camera films your hero in four shots: low in front of the cheer, a crane over the arena, from below against the sky, and close up. Tap to skip to the results.' },
+    { icon: '⚡', text: '<b>Bots in friends’ races.</b> The host of a race can fill the empty seats with bots: they race with you, in the ranking and on the podium.' },
+    { icon: '✦', text: '<b>Lighter, smoother boss fights.</b> Bosses are drawn with far fewer pieces, and the camera keeps its distance when a boss comes.' },
+  ] },
   { n: 25, day: '2026-12-05', items: [
     { icon: '⚡', text: '<b>The Arena.</b> No friends online? Race three bots for three minutes on any stage you have opened, with a live ranking and a podium. Find it at the top of Challenges, or in Play with friends.' },
     { icon: '➹', text: '<b>Hits that land.</b> Your blows shove foes back and rock them on their feet. A hard blow (a crit, your ultimate, a big push) launches the body: it flies, tumbles and bowls over the foes in its path, and a knock-on kill flies on in turn.' },

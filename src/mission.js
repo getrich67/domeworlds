@@ -151,6 +151,17 @@ const LADDER = [
   [400, 'LIGHTSTORM', 'c100'], [300, 'UNSTOPPABLE', 'c50'], [200, 'RAMPAGE', 'c25'],
 ];
 
+// the winner's film (see updateCamera): its length in seconds of real time, and its shots: distance
+// (a share of the battle view's), pitch, turn round the hero from in front of them (and how fast it
+// turns, a second), and the height looked at
+const WIN_FILM = 6.4;
+const WIN_SHOTS = [
+  { d: 0.42, p: 0.3, y0: 0, ys: 0.16, ly: 1.25 },
+  { d: 0.72, p: 0.88, y0: 0.9, ys: 0.5, ly: 0.9 },
+  { d: 0.52, p: 0.14, y0: -0.85, ys: 0.3, ly: 1.75 },
+  { d: 0.36, p: 0.4, y0: 0.3, ys: -0.07, ly: 1.3 },
+];
+
 // impact: every hit shoves a foe and rocks it back (IMPACT times the weapon's own push; a crit twice
 // more). A killing blow that lands hard (a crit, the ultimate, a big push, or a body flying into it)
 // launches the body: it flies and tumbles, bowls over the foes in its path (a knock-on: a little damage,
@@ -1324,7 +1335,9 @@ export class Mission {
       }
     }
     if (this.dashT > 0) P.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
-    else if (spd > 0.4 || steer) {
+    else if (this.phase === 'won') {
+      // (the winner stands facing the film's camera: a thumb left on the stick no longer turns them)
+    } else if (spd > 0.4 || steer) {
       // face where you steer, not where the run still carries you
       const want = steer ? Math.atan2(mv.x, mv.z) : Math.atan2(P.vx, P.vz);
       const diff = angleLerp(0, want - P.yaw, 1);
@@ -5954,6 +5967,12 @@ export class Mission {
     }
     this.cine = { kind: 'end', t: 0, won: true };
     this.app.ui.cine(true);
+    // (a tap, a click or a key skips the rest of the winner's film, once it has run a second)
+    this.winSkip = () => {
+      if (this.phase === 'won' && !this.done && this.endT > 1) this.endT = 1e3;
+    };
+    addEventListener('pointerdown', this.winSkip);
+    addEventListener('keydown', this.winSkip);
   }
 
   // a panic stage left by its Flee button: an ending of its own, no fall, no revive (main.js
@@ -6232,7 +6251,8 @@ export class Mission {
 
   updateEnd(dt) {
     // a defeat runs on real time (its slow motion must not stretch it); a win on game time
-    this.endT += this.phase === 'lost' ? this.realDt : dt;
+    // (the win's film runs on real time too, whatever the game pace)
+    this.endT += this.phase === 'lost' || this.phase === 'won' ? this.realDt : dt;
     if (this.phase === 'lost' && this.soulT > 0) {
       this.soulT -= this.realDt;
       if (this.soulT <= 0) {
@@ -6241,7 +6261,12 @@ export class Mission {
       }
     }
     // a win lingers a second longer: the hero cheering under the fireworks
-    if (this.endT > (this.phase === 'won' ? 3.4 : 5.2) && !this.done) {
+    if (this.endT > (this.phase === 'won' ? (this.special || this.room ? 3.4 : WIN_FILM) : 5.2) && !this.done) {
+      if (this.winSkip) {
+        removeEventListener('pointerdown', this.winSkip);
+        removeEventListener('keydown', this.winSkip);
+        this.winSkip = null;
+      }
       const won = this.phase === 'won';
       const hpR = this.hp / this.stats.maxHp;
       const objR = this.beacon ? this.beacon.hp / this.beacon.max : 1;
@@ -6807,8 +6832,33 @@ export class Mission {
         d *= lerp(1, C.mini ? 0.9 : 0.82, w);
         pitch = lerp(pitch, pitch - 0.16, w);
         follow = 7;
+      } else if (C.kind === 'end' && C.won) {
+        // the winner's film: four shots, each eased into the next: in front and low on the cheer; a
+        // crane up over the arena and the fireworks; from below, the hero against the sky; close in
+        // front, and then the results (WIN_FILM seconds in all, real time; a tap skips to the results)
+        const LEN = WIN_FILM / WIN_SHOTS.length, i = Math.min(WIN_SHOTS.length - 1, Math.floor(C.t / LEN)), local = C.t - i * LEN;
+        const A = WIN_SHOTS[i], Bn = WIN_SHOTS[Math.min(WIN_SHOTS.length - 1, i + 1)];
+        const sm = (x) => x * x * (3 - 2 * x);
+        const kb = i < WIN_SHOTS.length - 1 ? sm(clamp((local - (LEN - 0.5)) / 0.5, 0, 1)) : 0;
+        if (C.face === undefined) C.face = P.yaw || 0; // (a turn of 0: the camera in front of the hero's face)
+        const at = (S, lt) => ({ d: S.d, p: S.p, y: C.face + S.y0 + S.ys * lt, ly: S.ly });
+        const a0 = at(A, local), b0 = at(Bn, kb > 0 ? local - LEN : 0);
+        let sd = lerp(a0.d, b0.d, kb), sp = lerp(a0.p, b0.p, kb), sy = a0.y + angleLerp(0, b0.y - a0.y, 1) * kb, sl = lerp(a0.ly, b0.ly, kb);
+        // (from the battle view into the first shot)
+        const e = sm(clamp(C.t / 0.7, 0, 1));
+        sd = lerp(1, sd, e);
+        sp = lerp(pitch, sp, e);
+        sy = angleLerp(0, sy, e);
+        sl = lerp(0.8, sl, e);
+        tgtx = P.x;
+        tgtz = P.z;
+        d *= sd;
+        pitch = sp;
+        yawOff = sy;
+        lookY = sl;
+        follow = 12;
       } else if (C.kind === 'end') {
-        // the hero alone in frame: a slow orbit on victory. On defeat the camera comes down low
+        // on defeat the camera comes down low
         // beside the fallen hero and tilts up after their light as it climbs its column into the
         // sky (seen from straight above, the rise could not be seen at all)
         const e = easeOut(Math.min(1, C.t / 2.2));
@@ -6936,6 +6986,11 @@ export class Mission {
   }
 
   dispose() {
+    if (this.winSkip) {
+      removeEventListener('pointerdown', this.winSkip);
+      removeEventListener('keydown', this.winSkip);
+      this.winSkip = null;
+    }
     if (this.roomGhosts) for (const g of this.roomGhosts.values()) g.tag.remove();
     if (this.stillHint) this.app.ui.moveHint(false);
     if (this.vault) this.vault.dispose();
