@@ -340,3 +340,104 @@ export function courtGround(n, m, x, y) {
   const seam = x % 128 < 2 || y % 128 < 2 ? -0.1 : 0;
   return 0.92 + (m - 0.5) * 0.1 + vein + seam;
 }
+
+// ---------------------------------------------------------------------------
+// The Three Sisters' trial (data.js: PSN): the light of the three blue suns falls in three pools that
+// dance round the floor in a turning triangle, now wide, now close. In Alcyone's your blows strike
+// harder; Maia's mends you; Electra's burns the foes in it. When the three meet in the middle they flare,
+// and every foe near the middle is struck.
+export function makePleiadesTwist(m) {
+  return m.def.twist === 'sisters' ? new SistersLight(m) : null;
+}
+// (each Sister its own colour, solid enough to read on a sun's bright floor: blue for power, mint for
+// mending, rose for burning)
+const SISTERS = [
+  { name: 'ALCYONE', col: 0x4f7dff, what: 'your blows strike harder' },
+  { name: 'MAIA', col: 0x3fe0b0, what: 'its light mends you' },
+  { name: 'ELECTRA', col: 0xff5aa0, what: 'the foes in it burn' },
+];
+const SIS_R = 5, SIS_POWER = 0.25, SIS_HEAL = 3, SIS_BURN = 4, SIS_BURN_T = 0.5, SIS_CYCLE = 26, MEET_R = 11, MEET_DMG = 40;
+class SistersLight {
+  constructor(m) {
+    this.m = m;
+    this.a = rand(0, TAU);
+    this.burnT = SIS_BURN_T;
+    this.met = false;
+    this.pools = SISTERS.map((S) => {
+      const mat = new THREE.MeshBasicMaterial({ color: S.col, transparent: true, opacity: 0.2, depthWrite: false });
+      const rim = new THREE.MeshBasicMaterial({ color: S.col, transparent: true, opacity: 0.85, depthWrite: false });
+      const g = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(SIS_R, 40).rotateX(-Math.PI / 2), mat);
+      disc.position.y = 0.06;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(SIS_R - 0.4, SIS_R, 40).rotateX(-Math.PI / 2), rim);
+      ring.position.y = 0.07;
+      g.add(disc, ring);
+      m.scene.add(g);
+      return { ...S, g, mat, x: 0, z: 0 };
+    });
+    m.app.ui.banner('THE THREE SISTERS', 'Three pools of their light dance round the floor · Alcyone: strike harder · Maia: mend · Electra: foes burn', 3.4, true);
+  }
+
+  in(p, x, z) {
+    return (x - p.x) ** 2 + (z - p.z) ** 2 < SIS_R * SIS_R;
+  }
+
+  // the hero in Alcyone's light strikes harder (mission.js asks: a twist's dmgMul)
+  dmgMul() {
+    return this.heroIn === 0 ? 1 + SIS_POWER : 1;
+  }
+
+  update(dt) {
+    const m = this.m, P = m.player, play = m.phase === 'play' && !P.dead;
+    // the triangle turns, and breathes: wide, then close (where they meet), then wide again
+    this.a += 0.22 * dt;
+    const k = 0.5 + 0.5 * Math.cos((m.t / SIS_CYCLE) * TAU), R = 7 + 11 * k;
+    this.pools.forEach((p, i) => {
+      const a = this.a + (i / 3) * TAU;
+      p.x = Math.cos(a) * R;
+      p.z = Math.sin(a) * R;
+      p.g.position.set(p.x, 0, p.z);
+      p.mat.opacity = 0.18 + Math.sin(m.clock * 2 + i) * 0.04 + (this.heroIn === i ? 0.08 : 0);
+    });
+    this.heroIn = play ? this.pools.findIndex((p) => this.in(p, P.x, P.z)) : -1;
+    if (this.heroIn !== this.was && this.heroIn >= 0 && m.t > 3) m.app.ui.multikill(`IN ${this.pools[this.heroIn].name}'S LIGHT`, null, 0.9);
+    this.was = this.heroIn;
+    // Maia mends
+    if (this.heroIn === 1) m.hp = Math.min(m.stats.maxHp, m.hp + SIS_HEAL * dt);
+    // Electra burns
+    if (play && (this.burnT -= dt) <= 0) {
+      this.burnT = SIS_BURN_T;
+      const E = this.pools[2];
+      for (const e of m.enemies) if (!e.dead && this.in(E, e.x, e.z)) m.hit(e, SIS_BURN, 0, 0);
+    }
+    // the Sisters meet in the middle, and flare
+    if (play && k < 0.04 && !this.met) {
+      this.met = true;
+      m.app.ui.multikill('THE SISTERS MEET', null, 1.4);
+      m.app.flash(0.35);
+      m.rings.spawn(0, 0, MEET_R, 0xdfe8ff, 0.8);
+      m.particles.burst(0, 1.5, 0, 0xdfe8ff, 40, 9, 0.16, 0.9, 4);
+      m.app.sfx.play('crit');
+      for (const e of m.enemies) if (!e.dead && e.x * e.x + e.z * e.z < MEET_R * MEET_R) m.hit(e, MEET_DMG, e.x * 0.3, e.z * 0.3);
+    } else if (k > 0.3) this.met = false;
+  }
+
+  // the balance bot: into Alcyone's light when it is near
+  botSteer(mv) {
+    const P = this.m.player, A = this.pools[0], d = Math.hypot(A.x - P.x, A.z - P.z);
+    if (d < SIS_R * 0.6 || d > 14) return false;
+    mv.x = (A.x - P.x) / d;
+    mv.z = (A.z - P.z) / d;
+    return true;
+  }
+
+  dispose() {
+    for (const p of this.pools) {
+      this.m.scene.remove(p.g);
+      p.g.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+    }
+  }
+}

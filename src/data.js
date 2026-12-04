@@ -852,9 +852,13 @@ THEMES.memory_orion = { ...THEMES.docks, sky: 0x04050c, fog: 0x10121c, hemi: [0x
 THEMES.plasma_orion = { ...THEMES.plasma, sky: 0x040818, fog: 0x0c1834, ground: [0x0c1838, 0x24448a], accent: 0xcfe0ff, hemi: [0xd8e4ff, 0x0a1430, 1.0], sun: [0xe8f0ff, 1.25], plasma: { lane: [0.05, 0.1, 0.32], hot: [0.78, 0.88, 1.0], loop: [0.5, 0.66, 1.0] } };
 THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi: [0xc0b8cc, 0x18141e, 1.05], sun: [0xe0d8e8, 1.2], memory: true, memoryOf: 'shardbelt', pad: 44 };
 // (Venus' sun: a great hazy gold behind its clouds, bright and close)
+// (the Pleiades' three blue suns, Alcyone, Maia and Electra: a floor of pale periwinkle fire)
+THEMES.plasma_pleiades = { ...THEMES.plasma, sky: 0x040818, fog: 0x0e1a3a, ground: [0x0e1a3c, 0x26407e], accent: 0xdfe8ff, hemi: [0xd8e4ff, 0x0a1430, 1.0], sun: [0xeef4ff, 1.2], plasma: { lane: [0.12, 0.14, 0.36], hot: [0.86, 0.9, 1.0], loop: [0.7, 0.78, 1.0] } };
 THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
 // (Nibiru has no sun, so its memory is lit more than the others, as the Moon's is: its silver can be read)
 THEMES.memory_nibiru = { ...THEMES.redwastes, sky: 0x0c0a10, fog: 0x26222a, hemi: [0xd8ccd0, 0x2a2428, 2.3], sun: [0xece2e6, 2.2], memory: true, memoryOf: 'redwastes', pad: 45 };
+// (the Pleiades' memory: the Glass Shore drained to silver, lit well: its floor is dark glass)
+THEMES.memory_pleiades = { ...THEMES.glassshore, sky: 0x0a0c16, fog: 0x24282e, hemi: [0xd4d8e4, 0x22242c, 2.2], sun: [0xeaecf4, 2.1], memory: true, memoryOf: 'glassshore', pad: 45 };
 THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
 // (Saturn's memory: the Ring-Court drained to silver; Enceladus: white ice over a hidden ocean)
@@ -2398,6 +2402,40 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'herald', bossHp: 4.5, duel: false, levels: 13 }, goal: 'Refuse the broken peace and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (the Pleiades): the Seven Sisters' star, its light true again. Its beam is broken by
+  // the false light's gaps, and there your leaps float as on the isles; its memory is the day the false
+  // light first copied them, some souls held in its mirrors; at its heart waits the perfect copy
+  SP1: {
+    id: 'SP1', world: 'pleiades', inStar: 'pleiades', num: 1, tier: 15, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'The Sisters’ light climbs to their star, and the false light has torn gaps in its beam. Run up it with no weapons: your light is your health. Here your leaps float, as on the isles: leap the gaps and the shadow.',
+    obj: { type: 'ascent', time: 90, broken: true, lowg: true }, goal: 'Run up the torn beam, your leaps floating over the gaps',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SP2: {
+    id: 'SP2', world: 'pleiades', inStar: 'pleiades', num: 2, tier: 15, name: 'The Memory', theme: 'memory_pleiades', hpMul: 1, requires: 'SP1',
+    brief: 'The star remembers the day the false light first copied the Pleiadians: their souls were held in its mirrors while the copies walked. Lead the lost souls into the light; a Light Step breaks a mirror, and a freed soul counts twice. Wraiths come up through the glass, and the glass cracks under the lost. No weapons work in a memory.',
+    obj: { type: 'memory', need: 14, time: 185, gate: [0, -8], keep: [[0, -8]], chains: true, burrow: true, quakes: true }, goal: 'Lead 14 lost souls into the light · a soul freed from a mirror counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SP3: {
+    id: 'SP3', world: 'pleiades', inStar: 'pleiades', num: 3, tier: 15, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SP2',
+    brief: 'At the heart of the star waits the shadow the war left in the Pleiades: the perfect copy, the false light wearing your hero’s own light. Refuse it and break it in the light, or take its power, and face the Sisters’ light itself.',
+    obj: { type: 'bargain', boss: 'falselyra', bossHp: 4.3, duel: false, levels: 13 }, goal: 'Refuse the perfect copy and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- the Pleiades' three suns (opened once the Counterfeit Lyra has fallen; any of the three opens it)
+  PSN: {
+    id: 'PSN', world: 'pleiades', num: 1, tier: 15, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'sisters', name: 'The Three Sisters', theme: 'plasma_pleiades', hpMul: 2.0, requires: 'P3',
+    brief: 'Over the Pleiades three blue suns turn together, and their light falls in three pools that dance round the floor: Alcyone’s makes your blows strike harder, Maia’s mends you, Electra’s burns the foes in it. When the three meet in the middle, they flare.',
+    obj: { type: 'survive', time: 140, boss: 'mothership', bossName: 'THE LAST MIRROR SHIP', bossHp: 0.75, bossScale: 0.95 }, goal: 'Survive 2:20 in the Three Sisters’ light, then bring down the last mirror ship',
+    shard: '+4% speed in every battle', gift: { speed: 0.04 }, elites: ['mimic', 'brute'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { glint: 0.3, mimic: 0.06, scaleling: 0.4, swarmer: 0.24 } },
+      { t: 45, rate: 1.47, mix: { glint: 0.28, mimic: 0.1, scaleling: 0.32, swarmer: 0.18, splitter: 0.12 } },
+      { t: 95, rate: 1.85, mix: { glint: 0.26, mimic: 0.12, scaleling: 0.28, swarmer: 0.14, splitter: 0.1, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
   // ---- Inside the Star (Nibiru): the last star, the wandering world's, lit only by its Ember moon. Its
   // beam climbs through storms of iron dust while rift hounds run down it; its memory is the day the
   // Wanderers first came through the rift, the ground breaking under the lost; at its heart waits the
@@ -2489,7 +2527,7 @@ export const WORLDS = [
   // Orion and Nibiru moved left, the Pleiades and Lyra right. seed: the land their old places gave them)
   // the Pleiades (World IX), opened by Sol's heart: the false light holds the Seven Sisters
   { id: 'pleiades', name: 'Pleiades', tag: 'World IX · The False Light', color: 0x7da2ff, land: 0xbfd2ff, pos: [20, 7.5, -10], seed: -36.2, r: 3.0,
-    opensAfter: 'SOL', missions: ['P1', 'P2', 'P3'], sites: { P1: [0, 0.1], P2: [0.9, -0.6], P3: [-0.9, -0.6] },
+    opensAfter: 'SOL', missions: ['P1', 'P2', 'P3'], trials: ['PSN'], sites: { P1: [0, 0.1], P2: [0.9, -0.6], P3: [-0.9, -0.6] },
     lore: 'Seven sister isles. Lyra\'s home. The false light copied them.',
     teaser: 'The Glass Shore · the Mirror Spires · the Counterfeit Lyra' },
   { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
@@ -3056,6 +3094,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 38, day: '2026-12-06', items: [
+    { icon: '✦', text: '<b>The Star of the Pleiades.</b> Win the three stages of the Pleiades and their star opens: run up its torn beam with floating leaps, free the souls the false light held in its mirrors, and face the Perfect Copy. Refuse it for reach and a quicker Light Step, or take it for sharper strikes.' },
+    { icon: '☀', text: '<b>The Three Sisters.</b> The Pleiades’ three blue suns open a trial of their own: three pools of light dance round the floor. Alcyone’s makes you strike harder, Maia’s mends you, Electra’s burns your foes; when they meet in the middle, they flare.' },
+  ] },
   { n: 37, day: '2026-12-06', items: [
     { icon: '◉', text: '<b>The Pleiades hide four places.</b> Free the real Pleiadians from the Mirror Cells, break the First Counterfeit, and escape the Hall of Mirrors, where your own Reflection waits across a turning mirror. On Sterope, the Loom of Light: the Sisters’ ring puzzle.' },
   ] },
@@ -3273,6 +3315,13 @@ export const STAR = {
     shadow: { name: 'THE ENDLESS ROAD', sub: 'The shadow the war left in Nibiru', offer: 'I am the road the Wanderers never stopped walking. Take me, and nothing will ever hold you in one place again.' },
     light: { name: 'THE EMBER MOON’S LIGHT', sub: 'The light the Ember moon kept through the starless years, come to stop you' },
   },
+  pleiades: {
+    missions: ['SP1', 'SP2', 'SP3'], col: 0xbcd8ff,
+    memory: 'the day the false light first copied the Pleiadians',
+    chains: ['MIRRORED SOULS', 'The false light holds some of them in its mirrors · Light Step through a mirror: a freed soul counts twice'],
+    shadow: { name: 'THE PERFECT COPY', sub: 'The shadow the war left in the Pleiades', offer: 'I am the copy of you the false light made, and I never fail. Take me, and you will never fail again.' },
+    light: { name: 'THE SISTERS’ LIGHT', sub: 'The light of the Seven Sisters, true again, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -3289,6 +3338,8 @@ export const STAR_GIFTS = {
   saturn: { light: { xp: 0.06 }, shadow: { xp: 0.1, hp: -0.04 } },
   // (Nibiru's, the last: a little of everything; or more power and speed, for health)
   nibiru: { light: { dmg: 0.03, hp: 0.03, speed: 0.03 }, shadow: { dmg: 0.06, speed: 0.05, hp: -0.06 } },
+  // (the Pleiades': the light's reach and a quicker step; or a sharper strike, for health)
+  pleiades: { light: { magnet: 0.1, step: 0.06 }, shadow: { crit: 0.05, dmg: 0.04, hp: -0.05 } },
 };
 const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance', xp: 'experience' };
 export function starGift(world, road) {

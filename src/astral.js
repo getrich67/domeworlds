@@ -36,6 +36,7 @@ function sideDecor(world, col) {
   if (world === 'orion') return orionSide();
   if (world === 'saturn') return saturnSide();
   if (world === 'nibiru') return nibiruSide();
+  if (world === 'pleiades') return pleiadesSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -432,8 +433,69 @@ function nibiruRing() {
   g.add(moon);
   return g;
 }
+// the Pleiades: pale crystal prisms along the beam and slabs of mirror, true again, between them; round
+// the arena seven crystal spires, one for each Sister, and the Seven Sisters themselves high over it
+const PL_SISTER = 0x9fc4ff;
+function pleiadesSide() {
+  const out = [];
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcfdcf4, roughness: 0.12, metalness: 0.5, emissive: new THREE.Color(PL_SISTER).multiplyScalar(0.12) });
+  const mirror = new THREE.MeshStandardMaterial({ color: 0xe8eeff, roughness: 0.05, metalness: 0.85 });
+  const edge = new THREE.MeshBasicMaterial({ color: glow(PL_SISTER, 1.9) });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (s > 0 ? 1 : 0)) % 2 === 0) {
+        // a crystal prism, leaning out, a light at its tip
+        const h = rand(6, 10);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, h, 6), glass);
+        p.position.y = h / 2;
+        p.rotation.z = s * rand(0.05, 0.2);
+        const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), edge);
+        tip.position.set(-Math.sin(p.rotation.z) * h, h + 0.3, 0);
+        g.add(p, tip);
+      } else {
+        // a slab of mirror in a crystal frame
+        const h = rand(3, 5);
+        const sl = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 0.15), mirror);
+        sl.position.y = h / 2;
+        sl.rotation.y = s * rand(0.3, 0.8);
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.15, 0.3), edge);
+        fr.position.y = h;
+        fr.rotation.y = sl.rotation.y;
+        g.add(sl, fr);
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function pleiadesRing() {
+  const g = new THREE.Group(), n = 7;
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcfdcf4, roughness: 0.12, metalness: 0.5, emissive: new THREE.Color(PL_SISTER).multiplyScalar(0.12) });
+  const edge = new THREE.MeshBasicMaterial({ color: glow(PL_SISTER, 1.9) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(8, 11);
+    const p = new THREE.Group();
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.95, h, 6), glass);
+    sp.position.y = h / 2;
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), edge);
+    tip.position.y = h + 0.4;
+    p.add(sp, tip);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  // the Seven Sisters high over the far side, in their own shape
+  for (const [x, y, b] of [[0, 0, 1], [1.1, 0.35, 0.8], [1.9, 0.1, 0.7], [1.5, -0.7, 0.75], [0.6, -0.9, 0.7], [-0.6, -0.5, 0.6], [2.6, 0.9, 0.45]]) {
+    const s = addSprite(new THREE.Color(0xdfe8ff), 0.5 + b * 0.4, 6 + b * 6);
+    s.position.set(-14 + x * 10, 30 + y * 10, -100);
+    g.add(s);
+  }
+  return g;
+}
 function ringDecor(world, col) {
   if (world === 'saturn') return saturnRing();
+  if (world === 'pleiades') return pleiadesRing();
   if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
@@ -1981,7 +2043,9 @@ class Memory {
     if (this.o.tractor) this.updateTractor(dt);
     if (this.o.chains && !this.chainHint && m.t > 8.5 && this.souls.some((s) => s.state === 'bound')) {
       this.chainHint = true;
-      m.app.ui.banner('CHAINED SOULS', 'The Syndicate\'s chains hold some of them · Light Step through the chains: a freed soul counts twice', 3);
+      // (a star may say it in its own words: the Pleiades' souls are held in mirrors)
+      const CH = starOf(m).chains || ['CHAINED SOULS', 'The Syndicate’s chains hold some of them · Light Step through the chains: a freed soul counts twice'];
+      m.app.ui.banner(CH[0], CH[1], 3);
     }
     for (const s of this.souls) {
       s.t += dt;

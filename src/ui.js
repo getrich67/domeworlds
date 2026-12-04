@@ -15,7 +15,7 @@ import { fmtNum, fmtInt, fmtTime, clamp, wbarsMarkup, arenaBadge } from './util.
 
 const $ = (id) => document.getElementById(id);
 // a star's world as its name reads: "the Star of Mars", but "the Star of the Moon"
-const starOfName = (w) => (w.id === 'moon' ? 'the Moon' : w.name);
+const starOfName = (w) => (w.id === 'moon' ? 'the Moon' : w.id === 'pleiades' ? 'the Pleiades' : w.name);
 // a hero's rarity: its class on the cards and its label (data.js HEROES tier). Epic: the heroes of the
 // worlds; legendary and mythic: the heroes of the endgame, truly stronger
 const tierOf = (h) => ({ epic: ['epic', 'EPIC'], legend: ['legend', 'LEGENDARY'], mythic: ['legend mythic', 'MYTHIC'] })[h.tier] || ['', ''];
