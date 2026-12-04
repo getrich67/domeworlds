@@ -1943,3 +1943,17 @@ details.about > :last-child { margin-bottom: 10px; }
 #roomP .rm-code-btns svg { width: 16px; height: 16px; fill: none; stroke: #6fe7ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rm-hist .rm-again { cursor: pointer; }
 .rm-hist .rm-again:active { background: rgba(111, 231, 255, 0.12); }
+
+/* Phones: the page layer over the game, kept light. Measured on the iPhone in a heavy fight
+   (2026-12-04): with this layer the game ran at 54 fps with 22% of frames late; with it hidden, 60
+   and 3%. The 3D picture itself was never the cost. So on a touch screen: no full-screen layers
+   that sit over the picture all the time (the dark edge, the ultimate's screen glow), no blur of
+   the live picture behind the "ready" sign, and no animation that repaints on every frame. */
+.touch .vignette, .touch .ultglow, .touch #floaters { display: none; }
+.touch .ultcue { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(6, 12, 30, 0.84); }
+.touch .ultcue.on { animation: none; box-shadow: 0 0 16px var(--c, var(--cyan)); }
+.touch .streak.on b span { animation: stkLetter 0.46s cubic-bezier(0.2, 1.7, 0.4, 1) backwards; animation-delay: calc(var(--i) * 0.032s); }
+/* (everywhere: a full-screen effect that is not playing is not drawn at all) */
+.hurt:not(.on), .warp:not(.on) { visibility: hidden; }
+.lowhp { visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+.lowhp.on { visibility: visible; transition: opacity 0.4s, visibility 0s; }

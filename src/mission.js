@@ -5209,7 +5209,9 @@ export class Mission {
             } else if (Math.random() < 0.2) this.app.sfx.play('tick');
           } else {
             this.hit(e, s.dmg, s.vx * 0.12, s.vz * 0.12);
-            this.particles.burst(s.x, 0.9, s.z, s.c, 3, 3, 0.07, 0.22, 1);
+            // the hit shows on the foe: one bright flash where the shot lands, and sparks thrown off it
+            this.particles.burst(e.x, 1.0, e.z, s.c, 1, 0, s.big ? 0.42 : 0.28, 0.1, 0);
+            this.particles.burst(s.x, 0.9, s.z, s.c, s.big ? 5 : 3, s.big ? 5.5 : 3.5, 0.07, 0.24, 1.4);
             if (s.src === 'spire' && this.syn.has('cryo') && !e.dead) {
               e.frozen = Math.max(e.frozen || 0, 0.8);
               e.slow = Math.max(e.slow || 0, 0.45);
@@ -6252,8 +6254,10 @@ export class Mission {
     for (const s of this.shots) {
       // a shot leaves the hero small and grows as it flies (in its first 0.1 s), so a volley never
       // covers the hero it comes from; a Star Lance is a slim lance, long rather than fat
-      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), k = (s.big ? 1.5 : 1) * g;
-      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (s.big ? 3.2 : 1.3) * g);
+      // Thin streaks of light, long rather than fat: the weight of a shot shows where it lands (the
+      // flash and sparks on the foe, see updateShots), and the field and the hero stay readable.
+      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), k = (s.big ? 0.8 : 0.75) * g;
+      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (s.big ? 3.8 : 1.7) * g);
       this.shotB.color(i, s.c.r, s.c.g, s.c.b);
     }
     this.shotB.end();

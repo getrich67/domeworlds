@@ -858,11 +858,16 @@ export class UI {
     this.toastTimer = setTimeout(() => t.classList.remove('on'), dur * 1000);
   }
 
+  // (restarted without asking the page for a measurement, which made it lay everything out on the spot,
+  // at every hit taken; and when the flash has played the layer is let go, so it is not drawn at all)
   hurt() {
     const h = $('hurt');
+    if (h._t) clearTimeout(h._t);
     h.classList.remove('on');
-    void h.offsetWidth;
-    h.classList.add('on');
+    requestAnimationFrame(() => {
+      h.classList.add('on');
+      h._t = setTimeout(() => h.classList.remove('on'), 500);
+    });
   }
 
   // ------------------------------------------------------------ cards
