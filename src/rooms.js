@@ -179,9 +179,21 @@ export class Rooms {
         this.renderLobby();
         break;
       }
-      case 'st':
-        this.peers.set(m.id, { ...m, got: performance.now() });
+      case 'st': {
+        // (each update also gives their speed, from the one before: between updates the ghost runs on
+        // at that speed, so a friend's run looks smooth rather than stopping and starting)
+        const now = performance.now(), old = this.peers.get(m.id);
+        let vx = 0, vz = 0;
+        if (old && !m.dead) {
+          const gap = Math.min(0.6, Math.max(0.08, (now - old.got) / 1000));
+          const k = old.vx !== undefined ? 0.6 : 1; // (a little smoothing, so one late update does not jolt it)
+          vx = (old.vx || 0) * (1 - k) + ((m.x - old.x) / gap) * k;
+          vz = (old.vz || 0) * (1 - k) + ((m.z - old.z) / gap) * k;
+          if (Math.hypot(vx, vz) > 30) vx = vz = 0; // (a jump: a revive or a teleport, not a run)
+        }
+        this.peers.set(m.id, { ...m, got: now, vx, vz, emote: old && old.emote });
         break;
+      }
       case 'emote':
         this.emoteShow(m.id, m.e);
         break;
@@ -492,22 +504,25 @@ export class Rooms {
       let g = m.roomGhosts.get(id);
       if (!g) g = this.makeGhost(m, id, s.hero || (R.players.find((q) => q.id === id) || {}).hero, tagsEl);
       g.grp.visible = true;
-      // facing where they run, the run's pace from how far they moved
-      const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz);
-      if (d > 0.02) g.yaw = Math.atan2(dx, dz);
-      g.grp.rotation.y += (((g.yaw || 0) - g.grp.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
-      g.moving += ((d > 0.05 ? 1 : 0) - g.moving) * Math.min(1, dt * 6);
-      g.t += dt;
-      Models.animateHero(g.H, g.t, g.moving, dt, false, false, 0);
-      // eased toward the last place heard, so five updates a second look smooth
+      // where they are now: the last place heard, carried on at their speed for the time since (at most
+      // 0.35 s, so a dropped update never sends them running off), and eased into
       if (!g.placed) {
         g.placed = true;
         g.x = s.x;
         g.z = s.z;
       }
-      const k = 1 - Math.exp(-dt * 10);
-      g.x += (s.x - g.x) * k;
-      g.z += (s.z - g.z) * k;
+      const age = Math.min(0.35, (now - s.got) / 1000);
+      const tx = s.x + (s.vx || 0) * age, tz = s.z + (s.vz || 0) * age;
+      const k = 1 - Math.exp(-dt * 14);
+      g.x += (tx - g.x) * k;
+      g.z += (tz - g.z) * k;
+      // facing the way they run, the run's pace from their speed
+      const sp = Math.hypot(s.vx || 0, s.vz || 0);
+      if (sp > 0.4) g.yaw = Math.atan2(s.vx, s.vz);
+      g.grp.rotation.y += (((g.yaw || 0) - g.grp.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
+      g.moving += (Math.min(1, sp / 3) - g.moving) * Math.min(1, dt * 8);
+      g.t += dt;
+      Models.animateHero(g.H, g.t, g.moving, dt, false, false, 0);
       g.grp.position.set(g.x, 0, g.z);
       g.grp.visible = !s.dead;
       v.set(g.x, 2.3, g.z).project(m.camera);
@@ -537,12 +552,19 @@ export class Rooms {
     const grp = new THREE.Group();
     grp.add(H.group);
     grp.add(Models.lightPool(col.getHex(), 2.2));
-    grp.visible = false;
     m.scene.add(grp);
+    // (its shaders built now, at the race's start, not the first time it comes into view mid-race)
+    const r = this.app.renderer;
+    try {
+      if (r && r.compileAsync) r.compileAsync(grp, m.camera, m.scene).catch(() => {}).finally(() => { if (!g.placed) grp.visible = false; });
+      else if (r) r.compile(grp, m.camera, m.scene);
+    } catch (e) { /* the first sight builds what is missing */ }
     const tag = document.createElement('div');
     tag.className = 'roomtag';
     tagsEl.appendChild(tag);
     const g = { grp, H, tag, x: 0, z: 0, yaw: 0, moving: 0, t: 0, placed: false };
+    if (!(r && r.compileAsync)) grp.visible = false;
+    grp.position.y = -60; // (out of sight until its first update)
     m.roomGhosts.set(id, g);
     return g;
   }
