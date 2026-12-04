@@ -209,6 +209,7 @@ export class UI {
           <button class="btn set" id="pVoice"></button>
           <button class="btn set" id="pSpeed"></button>
           <button class="btn set" id="pFps"></button>
+          <button class="btn set" id="pArms"></button>
           <small class="pmore">MORE</small>
           <button class="btn link" id="pNews">✦ What's new</button>
           <button class="btn link web" id="pFb">✉ Feedback ↗</button>
@@ -433,6 +434,12 @@ export class UI {
       app.saveNow();
       this.refreshPause();
       if (app.mission) this.ultCue(app.mission);
+    };
+    $('pArms').onclick = () => {
+      const order = ['both', 'astral', 'alien'];
+      app.save.armsStyle = order[(order.indexOf(app.save.armsStyle || 'both') + 1) % order.length];
+      app.saveNow();
+      this.refreshPause();
     };
     $('pMouse').onclick = () => {
       app.save.mouseFollow = !app.save.mouseFollow;
@@ -1386,6 +1393,7 @@ export class UI {
     set('pVoice', 'Announcer', S.announcer === false ? 'Off' : 'On', 'The voice that calls out combos and feats', S.announcer === false);
     set('pSpeed', 'Game pace', { 1: 'Normal', 1.15: 'Quick ×1.15', 1.3: 'Swift ×1.3' }[S.pace || 1], 'How fast the battle runs');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
+    set('pArms', 'Arms', { both: 'Astral & alien', astral: 'Astral light', alien: 'Alien tech' }[S.armsStyle || 'both'], 'Which arms a hot streak can drop: star shards with gifts of light, alien Arms Caches with guns, or both');
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';

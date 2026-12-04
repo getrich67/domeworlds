@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, armsPool, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
@@ -126,6 +126,12 @@ const BOLT_C = new THREE.Color(0x38d4ff).multiplyScalar(1.5);
 const SPIRE_C = new THREE.Color(0xb07cff).multiplyScalar(1.7);
 const LANCE_C = new THREE.Color(0xffb020).multiplyScalar(1.6);
 const PLASMA_C = new THREE.Color(0x4dff9a).multiplyScalar(1.6);
+// the astral arms: starlight cyan, sunlight gold, comet violet; and the lances' own beam
+const NEEDLE_C = new THREE.Color(0x7fe9ff).multiplyScalar(1.6);
+const SUN_C = new THREE.Color(0xffd36b).multiplyScalar(1.5);
+const RAIL_C = new THREE.Color(0x9fd0ff).multiplyScalar(1.5);
+const COMET_C = new THREE.Color(0xc9a0ff).multiplyScalar(1.6);
+const BEAM_C = glow(0xffe27a, 1.25);
 const WHITE = new THREE.Color(1, 1, 1);
 
 // the combo ladder (from the top): the mark, the word, the announcer's line
@@ -502,6 +508,24 @@ export class Mission {
     // the Arms Cache: a dark alien crate with a glowing band in its weapon's colour
     this.crateB = add(new Batch(new THREE.BoxGeometry(1.1, 0.66, 0.78), new THREE.MeshStandardMaterial({ color: 0x2c3650, roughness: 0.45, metalness: 0.65 }), 4));
     this.crateBandB = add(new Batch(new THREE.BoxGeometry(1.16, 0.12, 0.84), new THREE.MeshBasicMaterial({ color: 0xffffff }), 4, true));
+    // the star shard (astral arms): a crystal of light standing on its point, a fine ring round it
+    this.shardB = add(new Batch(new THREE.OctahedronGeometry(0.42, 0).scale(1, 1.7, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 4, true));
+    this.shardRingB = add(new Batch(new THREE.TorusGeometry(0.62, 0.025, 4, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }), 4, true));
+    // the Comet Choir's comets: small turning stars
+    this.cometB = add(new Batch(new THREE.OctahedronGeometry(0.17, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 64, true));
+    // the astral emblem at the hero's shoulder while a gift lasts: a long crystal pointing where it
+    // strikes, inside two fine rings that turn
+    {
+      const g = new THREE.Group(), glowM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0).scale(1, 1, 2.4), glowM);
+      const rA = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.018, 4, 28), glowM);
+      const rB = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.018, 4, 28), glowM);
+      rB.rotation.y = Math.PI / 2;
+      g.add(core, rA, rB);
+      g.visible = false;
+      sc.add(g);
+      this.armsStar = { g, mat: glowM, aim: undefined, rA, rB };
+    }
     // the alien gun that floats at the hero's shoulder
     {
       const g = new THREE.Group(), glowM = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -605,7 +629,7 @@ export class Mission {
     this.frostDisc.visible = this.frostRim.visible = false;
     sc.add(this.frostDisc, this.frostRim);
     this.dustT = 0;
-    this.arms = null; // the alien weapon held right now ({ id, t, cd })
+    this.arms = null; // the arms held right now ({ id, t, cd }): an alien gun or an astral gift
     this.nextCache = 120; // the kill count that drops the next Arms Cache (the gaps grow)
     this.cachesDropped = 0;
     this.dmgBy = {}; // damage dealt, by weapon (for the run report)
@@ -1315,8 +1339,9 @@ export class Mission {
     return false;
   }
 
-  // ---------------------------------------------------------------- alien arms
-  // An Arms Cache drops out in the open; taking it wakes an ambush, so it is a risk worth weighing
+  // ---------------------------------------------------------------- arms (alien and astral)
+  // An Arms Cache or a star shard drops out in the open; taking it wakes an ambush, so it is a risk
+  // worth weighing. Which kinds turn up is the player's choice (Settings · Arms).
   dropCache() {
     const P = this.player;
     let cx = 0, cz = 0;
@@ -1332,12 +1357,13 @@ export class Mission {
       x *= (ARENA_R - 3) / rr;
       z *= (ARENA_R - 3) / rr;
     }
-    const id = pick(Object.keys(ARMS).filter((k) => !this.arms || k !== this.arms.id));
+    const pool = armsPool(this.app.save.armsStyle);
+    const id = pick(pool.length > 1 ? pool.filter((k) => !this.arms || k !== this.arms.id) : pool);
     this.pickups.push({ kind: 'arms', id, x, z, t: 0, mag: false, sp: 0 });
     const col = new THREE.Color(ARMS[id].color).getHex();
     this.rings.spawn(x, z, 3.2, col, 0.7);
     this.particles.burst(x, 1, z, col, 24, 6, 0.14, 0.7, 4);
-    this.app.ui.banner('ARMS CACHE', `${ARMS[id].name} inside · the swarm will come for it`, 2.2);
+    this.app.ui.banner(ARMS[id].kind === 'astral' ? 'A STAR SHARD' : 'ARMS CACHE', `${ARMS[id].name} inside · the swarm will come for it`, 2.2);
     this.app.sfx.play('chest');
   }
 
@@ -1345,9 +1371,12 @@ export class Mission {
     const A = ARMS[id], P = this.player, col = new THREE.Color(A.color);
     this.arms = { id, t: A.dur, cd: 0.2 };
     this.armsTaken++;
-    this.armsGun.mat.color.copy(col).multiplyScalar(2.4);
-    this.armsGun.g.visible = true;
-    this.armsGun.aim = undefined;
+    // (an astral gift shows as the star emblem, an alien one as the gun; the other one is put away)
+    const astral = A.kind === 'astral', G = astral ? this.armsStar : this.armsGun;
+    (astral ? this.armsGun : this.armsStar).g.visible = false;
+    G.mat.color.copy(col).multiplyScalar(astral ? 1.6 : 2.4);
+    G.g.visible = true;
+    G.aim = undefined;
     this.rings.spawn(P.x, P.z, 4.5, col.getHex(), 0.5);
     this.particles.burst(P.x, 1.3, P.z, col.getHex(), 30, 7, 0.14, 0.6, 3);
     this.kick(0.08);
@@ -1376,11 +1405,12 @@ export class Mission {
     this.app.sfx.play('alarm');
   }
 
-  // the gun floats at the hero's shoulder, turns to its target and fires on its own
+  // the gun (or the star emblem) floats at the hero's shoulder, turns to its target and strikes on its own
   updateArms(dt, cdm) {
-    const A = this.arms, G = this.armsGun, P = this.player;
+    const A = this.arms, P = this.player;
+    const G = A && ARMS[A.id].kind === 'astral' ? this.armsStar : this.armsGun;
     if (!A) {
-      G.g.visible = false;
+      this.armsGun.g.visible = this.armsStar.g.visible = false;
       return;
     }
     A.t -= dt;
@@ -1398,6 +1428,10 @@ export class Mission {
     const side = G.aim + Math.PI / 2;
     G.g.position.set(P.x + Math.sin(side) * 0.75, 1.55 + Math.sin(this.clock * 4) * 0.06, P.z + Math.cos(side) * 0.75);
     G.g.rotation.y = G.aim;
+    if (G.rA) {
+      G.rA.rotation.x = this.clock * 3;
+      G.rB.rotation.z = this.clock * 2.2;
+    }
     G.g.visible = A.t > 2.5 || Math.sin(this.clock * 20) > 0; // it flickers as it runs out
     A.cd -= dt;
     if (!tgt || A.cd > 0) return;
@@ -1407,7 +1441,27 @@ export class Mission {
     for (const w in this.weapons) lv += this.weapons[w];
     const k = Math.sqrt(this.tier.hp) * clamp(0.35 + 0.08 * lv, 0.5, 2);
     this.src = 'arms_' + A.id;
-    if (A.id === 'plasma') {
+    if (A.id === 'needles') {
+      // fine needles of starlight, from either side of the emblem in turn
+      A.cd = 0.1 * cdm;
+      A.side = -(A.side || 1);
+      const a = G.aim + rand(-0.04, 0.04), sx = Math.cos(G.aim) * 0.18 * A.side, sz = -Math.sin(G.aim) * 0.18 * A.side;
+      this.shots.push({ x: mx + sx, z: mz + sz, y: 1.45, vx: Math.sin(a) * 38, vz: Math.cos(a) * 38, dmg: 5 * k, life: 0.7, pierce: 1, last: null, c: NEEDLE_C, src: 'arms_needles', needle: true });
+      this.app.sfx.play('shoot');
+    } else if (A.id === 'sunthread') {
+      // a thread of sunlight through the line (a thin gold beam; the foes it crosses light up)
+      A.cd = 0.65 * cdm;
+      this.fireBeam(P.x, P.z, G.aim, 24, 1.1 * this.stats.area, 20 * k, SUN_C);
+      this.app.sfx.play('zap');
+    } else if (A.id === 'comets') {
+      // three little comets that seek out foes and burst into stardust
+      A.cd = 0.85 * cdm;
+      for (let i = 0; i < 3; i++) {
+        const a = G.aim + (i - 1) * 0.5;
+        this.wisps.push({ x: mx, z: mz, vx: Math.sin(a) * 9, vz: Math.cos(a) * 9, sp: 16, turn: 6, dmg: 10 * k, life: 2.6, tgt: null, rocket: 2.2, comet: true });
+      }
+      this.app.sfx.play('shoot');
+    } else if (A.id === 'plasma') {
       A.cd = 0.1 * cdm;
       const a = G.aim + rand(-0.05, 0.05);
       this.shots.push({ x: mx, z: mz, y: 1.45, vx: Math.sin(a) * 34, vz: Math.cos(a) * 34, dmg: 5 * k, life: 0.75, pierce: 1, last: null, c: PLASMA_C, src: 'arms_plasma' });
@@ -1415,7 +1469,7 @@ export class Mission {
       this.app.sfx.play('shoot');
     } else if (A.id === 'rail') {
       A.cd = 0.65 * cdm;
-      this.fireBeam(P.x, P.z, G.aim, 24, 1.1 * this.stats.area, 20 * k);
+      this.fireBeam(P.x, P.z, G.aim, 24, 1.1 * this.stats.area, 20 * k, RAIL_C);
       this.particles.burst(mx, 1.45, mz, 0x9fd0ff, 8, 4, 0.1, 0.3, 1);
       this.kick(0.02);
       this.app.sfx.play('zap');
@@ -1430,8 +1484,8 @@ export class Mission {
     this.src = null;
   }
 
-  // a rocket bursts: a small blast (no screen shake: there are many of them)
-  rocketBurst(x, z, r, dmg) {
+  // a rocket bursts (or a comet, into stardust): a small blast (no screen shake: there are many of them)
+  rocketBurst(x, z, r, dmg, comet) {
     for (const o of this.query(x, z, r + 1).slice()) {
       if (o.dead || o.under) continue;
       const ox = o.x - x, oz = o.z - z, od = Math.hypot(ox, oz) || 0.1;
@@ -1439,8 +1493,13 @@ export class Mission {
     }
     const B = this.boss;
     if (B && B.active && !B.dead && dist2(B.x, B.z, x, z) < (r + B.r) ** 2) this.hitBoss(dmg);
-    this.particles.burst(x, 0.7, z, 0xffa050, 10, 6, 0.15, 0.45, 3);
-    this.rings.spawn(x, z, r * 1.2, 0xffa050, 0.3);
+    if (comet) {
+      this.particles.burst(x, 0.8, z, COMET_C, 8, 5, 0.09, 0.4, 2.5);
+      this.rings.spawn(x, z, r, 0xc9a0ff, 0.25);
+    } else {
+      this.particles.burst(x, 0.7, z, 0xffa050, 10, 6, 0.15, 0.45, 3);
+      this.rings.spawn(x, z, r * 1.2, 0xffa050, 0.3);
+    }
   }
 
   // a level-up: a ring of light bursts out and throws the nearest foes back (a breath of room)
@@ -1913,7 +1972,7 @@ export class Mission {
     this.updateArms(dt, cdm);
   }
 
-  fireBeam(x, z, a, len, width, dmg) {
+  fireBeam(x, z, a, len, width, dmg, col) {
     const dx = Math.sin(a), dz = Math.cos(a);
     for (const e of this.enemies) {
       if (e.dead) continue;
@@ -1933,9 +1992,10 @@ export class Mission {
     // (the beam is drawn from a step out of the hero, so the lances never cover the one who throws them)
     b.m.position.set(x + dx * 1.1, 1.0, z + dz * 1.1);
     b.m.rotation.y = a;
+    b.m.material.color.copy(col || BEAM_C);
     // (drawn as a fine line, a third of the width it strikes: it is the foes it hits that light up)
     b.m.scale.set(width * 0.34, 1, Math.max(0.1, len - 1.1));
-    this.particles.burst(x + dx * 1.2, 1, z + dz * 1.2, 0xfff0a0, 6, 4, 0.1, 0.3, 1);
+    this.particles.burst(x + dx * 1.2, 1, z + dz * 1.2, col || 0xfff0a0, 6, 4, 0.1, 0.3, 1);
   }
 
   // enemy lobs, acid puddles, meteor strikes, chakrams, spear beams
@@ -2048,8 +2108,8 @@ export class Mission {
         if (d < (w.tgt.r || 0.5) + 0.35) {
           w.done = true;
           if (w.rocket) {
-            this.src = 'arms_swarm';
-            this.rocketBurst(w.x, w.z, w.rocket, w.dmg);
+            this.src = w.comet ? 'arms_comets' : 'arms_swarm';
+            this.rocketBurst(w.x, w.z, w.rocket, w.dmg, w.comet);
             this.src = 'wisp';
           } else if (w.tgt === B) this.hitBoss(w.dmg);
           else {
@@ -2062,7 +2122,7 @@ export class Mission {
       }
       w.x += w.vx * dt;
       w.z += w.vz * dt;
-      if (Math.random() < (w.rocket ? 0.6 : 0.25)) this.particles.burst(w.x, 1, w.z, w.rocket ? 0xffb070 : 0xb8ffcf, 1, 0.4, 0.07, 0.25, 0.2);
+      if (Math.random() < (w.rocket ? 0.6 : 0.25)) this.particles.burst(w.x, 1, w.z, w.comet ? COMET_C : w.rocket ? 0xffb070 : 0xb8ffcf, 1, 0.4, 0.07, w.comet ? 0.35 : 0.25, 0.2);
     }
     this.wisps = this.wisps.filter((w) => !w.done);
     this.src = 'gravity';
@@ -6266,8 +6326,8 @@ export class Mission {
       // covers the hero it comes from; a Star Lance is a slim lance, long rather than fat
       // Thin streaks of light, long rather than fat: the weight of a shot shows where it lands (the
       // flash and sparks on the foe, see updateShots), and the field and the hero stay readable.
-      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), k = (s.big ? 0.8 : 0.75) * g;
-      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (s.big ? 3.8 : 1.7) * g);
+      const g = Math.min(1, 0.2 + (1.1 - s.life) * 9), k = (s.big ? 0.8 : s.needle ? 0.45 : 0.75) * g;
+      const i = this.shotB.push(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), k, k, (s.big ? 3.8 : s.needle ? 2.4 : 1.7) * g);
       this.shotB.color(i, s.c.r, s.c.g, s.c.b);
     }
     this.shotB.end();
@@ -6320,11 +6380,16 @@ export class Mission {
     this.mineRingB.end();
     this.wispB.begin();
     this.rocketB.begin();
+    this.cometB.begin();
     for (const w of this.wisps) {
-      if (w.rocket) this.rocketB.push(w.x, 1.0, w.z, Math.atan2(w.vx, w.vz), 1);
+      if (w.comet) {
+        const ci = this.cometB.push(w.x, 1.0, w.z, this.clock * 6 + w.x, 1);
+        this.cometB.color(ci, COMET_C.r, COMET_C.g, COMET_C.b);
+      } else if (w.rocket) this.rocketB.push(w.x, 1.0, w.z, Math.atan2(w.vx, w.vz), 1);
       else this.wispB.push(w.x, 1.0, w.z, 0, 1);
     }
     this.rocketB.end();
+    this.cometB.end();
     this.wispB.end();
     this.wellB.begin();
     this.wellRimB.begin();
@@ -6393,6 +6458,8 @@ export class Mission {
     this.vortexB.begin();
     this.crateB.begin();
     this.crateBandB.begin();
+    this.shardB.begin();
+    this.shardRingB.begin();
     for (const p of this.pickups) {
       const y = 0.45 + Math.sin(p.t * 5 + p.x) * 0.08 + (p.fall > 0 ? p.fall * 20 : 0);
       if (p.kind === 'xp') {
@@ -6408,12 +6475,22 @@ export class Mission {
       else if (p.kind === 'chest') this.chestB.push(p.x, 0.1 + Math.abs(Math.sin(p.t * 3)) * 0.25, p.z, p.t * 1.5, 1.2);
       else if (p.kind === 'vortex') this.vortexB.push(p.x, 0.7, p.z, p.t * 4, 1 + Math.sin(p.t * 6) * 0.15, 1, 1, Math.PI / 2 - 0.4);
       else if (p.kind === 'arms' && !p.done) {
-        const s = p.t > 11 && Math.sin(p.t * 18) < 0 ? 0.001 : 1, cy = 0.36 + Math.abs(Math.sin(p.t * 2.5)) * 0.12;
-        this.crateB.push(p.x, cy, p.z, p.t * 0.8, s);
-        const i = this.crateBandB.push(p.x, cy, p.z, p.t * 0.8, s);
+        const s = p.t > 11 && Math.sin(p.t * 18) < 0 ? 0.001 : 1;
         const c = this._armsC || (this._armsC = new THREE.Color());
         c.set(ARMS[p.id].color);
-        this.crateBandB.color(i, c.r * 2.4, c.g * 2.4, c.b * 2.4);
+        if (ARMS[p.id].kind === 'astral') {
+          // a star shard: a crystal of light turning above the ground, a fine tilted ring round it
+          const sy = 1.0 + Math.sin(p.t * 2.5) * 0.15;
+          const i0 = this.shardB.push(p.x, sy, p.z, p.t * 1.2, s);
+          this.shardB.color(i0, c.r * 1.6, c.g * 1.6, c.b * 1.6);
+          const i1 = this.shardRingB.push(p.x, sy, p.z, -p.t * 0.9, s, s, s, Math.sin(p.t * 1.3) * 0.35);
+          this.shardRingB.color(i1, c.r * 1.3, c.g * 1.3, c.b * 1.3);
+        } else {
+          const cy = 0.36 + Math.abs(Math.sin(p.t * 2.5)) * 0.12;
+          this.crateB.push(p.x, cy, p.z, p.t * 0.8, s);
+          const i = this.crateBandB.push(p.x, cy, p.z, p.t * 0.8, s);
+          this.crateBandB.color(i, c.r * 2.4, c.g * 2.4, c.b * 2.4);
+        }
         if (Math.random() < 0.05) this.rings.spawn(p.x, p.z, 2.2, c.getHex(), 0.6);
         if (Math.random() < 0.3) this.particles.burst(p.x + rand(-0.4, 0.4), 0.9, p.z + rand(-0.4, 0.4), c.getHex(), 1, 0.3, 0.07, 0.6, 3);
       }
@@ -6421,6 +6498,8 @@ export class Mission {
     this.xpB.end();
     this.crateB.end();
     this.crateBandB.end();
+    this.shardB.end();
+    this.shardRingB.end();
     this.cryB.end();
     this.rubyB.end();
     this.healB.end();

@@ -108,6 +108,7 @@ export function sanitize(d) {
   f.glow = ['full', 'balanced', 'soft'].includes(d.glow) ? d.glow : 'balanced';
   f.autoUlt = !!d.autoUlt;
   f.mouseFollow = !!d.mouseFollow;
+  f.armsStyle = ['both', 'astral', 'alien'].includes(d.armsStyle) ? d.armsStyle : 'both'; // which arms turn up in battle
   f.announcer = d.announcer !== false;
   const pace = d.pace !== undefined ? +d.pace : +d.heroSpeed;
   f.pace = [1, 1.15, 1.3].includes(pace) ? pace : 1;

@@ -224,7 +224,7 @@ export const GOALS = [
   G('elite1', 'Gold Rush', 'Defeat a golden elite', 'elites', 1, { crystals: 100 }),
   G('chest1', 'Treasure Hunter', 'Open a treasure chest', 'chests', 1, { crystals: 60 }),
   G('ult10', 'Flash Point', 'Fire your ultimate 10 times', 'ults', 10, { crystals: 120 }),
-  G('arms1', 'Alien Tech', 'Take an Arms Cache', 'arms', 1, { crystals: 100 }),
+  G('arms1', 'Armed with Light', 'Take an Arms Cache or a star shard', 'arms', 1, { crystals: 100 }),
   G('syn1', 'In Harmony', 'Trigger a weapon synergy', 'synergies', 1, { rubies: 3 }),
   // the journey
   G('stars9', 'Starlit', 'Earn 9 stars', 'stars', 9, { rubies: 5 }),
@@ -283,7 +283,7 @@ export const GOALS = [
   G('chest20', 'Hoarder', 'Open 20 treasure chests', 'chests', 20, { rubies: 6 }),
   G('dash1000', 'Blink', 'Dash 1,000 times', 'dashes', 1000, { rubies: 8 }),
   G('ult100', 'Sunstorm', 'Fire your ultimate 100 times', 'ults', 100, { rubies: 10 }),
-  G('arms10', 'Arms Dealer', 'Take 10 Arms Caches', 'arms', 10, { rubies: 6 }),
+  G('arms10', 'Arms Bearer', 'Take 10 Arms Caches or star shards', 'arms', 10, { rubies: 6 }),
   G('syn10', 'Symphony', 'Trigger 10 weapon synergies', 'synergies', 10, { rubies: 8 }),
   G('runs10', 'Regular', 'Play 10 runs', 'runs', 10, { crystals: 300 }),
   G('runs50', 'Devoted', 'Play 50 runs', 'runs', 50, { rubies: 10 }),
@@ -2672,6 +2672,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 24, day: '2026-12-05', items: [
+    { icon: '✷', text: '<b>Astral arms.</b> A hot streak can now drop a <b>star shard</b> as well as an Arms Cache. Take it and a gift of light floats at your shoulder for a while: <b>Star Needles</b>, the <b>Sunthread</b> or the <b>Comet Choir</b>. Like the alien guns, or the light? Choose in Settings · Arms: both, astral or alien.' },
+    { icon: '✦', text: '<b>A clearer, smoother fight.</b> Your fire shows in its own clear colours with no glare, foes flash when struck and redden as they weaken, and phones keep their frame rate in the busiest fights.' },
+  ] },
   { n: 23, day: '2026-12-04', items: [
     { icon: '⚔', text: '<b>Play with friends, live.</b> Make a room and share its code: up to six friends race the same stage for three minutes, each with their own swarm, and see each other as glowing ghosts with a live ranking. Or team up in a <b>co-op raid</b> against one boss whose health you all share, and lift a fallen friend with your light. The host chooses Fair (everyone equal) or Open (your upgrades count). Find it under Challenges, or on your ship’s Star chart.' },
   ] },
@@ -3024,13 +3028,22 @@ export const POWERUPS = {
   vacuum: { name: 'Vacuum', icon: '⊛', color: '#a8ffef', dur: 0, desc: 'Every light on the field flies to you' },
 };
 
-// Alien arms: a run of kills drops an Arms Cache. Grab it and one of these floats at your
-// shoulder for a while, firing on its own over and above your weapons.
+// Arms: a run of kills drops one, out in the open. Grab it and it floats at your shoulder for a
+// while, striking on its own over and above your weapons. Two kinds, and the player chooses which
+// turn up (Settings · Arms: both, astral or alien):
+//   alien: an Arms Cache, a dark crate; the gun of a fallen invader (the first three)
+//   astral: a star shard, a crystal of light; a gift of the stars (the last three)
+// The three of each kind strike the same ways: a stream, a line, seekers that burst.
 export const ARMS = {
-  plasma: { name: 'Plasma Rifle', icon: '◍', color: '#7dffb0', dur: 8, desc: 'A stream of plasma at the nearest foes' },
-  rail: { name: 'Rail Lance', icon: '⟿', color: '#9fd0ff', dur: 8, desc: 'A beam through every foe in a line' },
-  swarm: { name: 'Swarm Launcher', icon: '⁂', color: '#ffb070', dur: 8, desc: 'Salvos of homing rockets that burst' },
+  plasma: { kind: 'alien', name: 'Plasma Rifle', icon: '◍', color: '#7dffb0', dur: 8, desc: 'A stream of plasma at the nearest foes' },
+  rail: { kind: 'alien', name: 'Rail Lance', icon: '⟿', color: '#9fd0ff', dur: 8, desc: 'A beam through every foe in a line' },
+  swarm: { kind: 'alien', name: 'Swarm Launcher', icon: '⁂', color: '#ffb070', dur: 8, desc: 'Salvos of homing rockets that burst' },
+  needles: { kind: 'astral', name: 'Star Needles', icon: '✷', color: '#7fe9ff', dur: 8, desc: 'A stream of fine starlight needles at the nearest foes' },
+  sunthread: { kind: 'astral', name: 'Sunthread', icon: '⟋', color: '#ffd36b', dur: 8, desc: 'A thread of sunlight through every foe in a line' },
+  comets: { kind: 'astral', name: 'Comet Choir', icon: '☄', color: '#c9a0ff', dur: 8, desc: 'Little comets that seek out foes and burst into stardust' },
 };
+// which arms turn up, by the Settings choice
+export const armsPool = (style) => Object.keys(ARMS).filter((id) => style === 'astral' ? ARMS[id].kind === 'astral' : style === 'alien' ? ARMS[id].kind === 'alien' : true);
 
 // Elite traits: from stage 2 on, golden elites carry traits that call for a plan, not just damage.
 export const AFFIXES = {
