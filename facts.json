@@ -694,7 +694,7 @@
     },
     {
       "text": "Play with friends: live three-minute races and co-op raids, joined by a room code",
-      "status": "test"
+      "status": "live"
     },
     {
       "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt, Orion and Saturn each hold three trials and a choice between light and shadow",
@@ -705,6 +705,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T00:10:22.812Z",
+  "updated": "2026-12-04T00:33:17.467Z",
   "version": "6957dbf13a"
 }
