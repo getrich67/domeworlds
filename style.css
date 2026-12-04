@@ -2039,3 +2039,6 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui #labPanel .lab-btns button { flex: 1; padding: 6px 4px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); }
 #ui #labPanel .lab-btns button.go { border-color: rgba(159, 232, 255, 0.5); background: rgba(159, 232, 255, 0.14); }
 @media (max-width: 520px) { #labPanel { width: 190px; font-size: 11px; max-height: calc(100% - 260px); } #labPanel .lab-dps em { font-size: 22px; } }
+#labPanel .lab-mini { display: none; margin-left: auto; margin-right: 8px; font-weight: 800; color: #ffd27a; letter-spacing: 0.02em; font-size: 12px; }
+#labPanel.folded .lab-mini { display: inline; }
+#labPanel.folded { width: auto; min-width: 150px; }

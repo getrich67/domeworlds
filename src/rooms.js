@@ -202,6 +202,8 @@ export class Rooms {
         this.msg = '';
         // a race was called: the countdown, then everyone's battle starts together
         if ((m.phase === 'count' || m.phase === 'race') && !this.racing && m.players.some((p) => p.id === this.myId)) this.startRace();
+        // the host left mid-race and the room made this phone the host: it takes over the bots
+        if (this.racing && was && was.host !== this.myId && m.host === this.myId && !this.bots && m.phase === 'race' && m.players.some((p) => p.bot)) this.takeBots();
         // a rematch: the battle's end is left behind, back to the lobby
         if (m.phase === 'lobby' && was && was.phase === 'done') this.backToLobby();
         this.renderLobby();
@@ -736,6 +738,40 @@ export class Rooms {
     this.lastBoss = 0;
     this.lastT = undefined;
     this.botTick = 0;
+  }
+
+  // the bots of a host who left, taken over by this phone (now the host): each goes on from where it
+  // was last seen here (its place, its kills, its score), at the pace the players have kept so far
+  takeBots() {
+    const R = this.room, m = this.app.mission;
+    this.roomBots(R);
+    if (!this.bots) return;
+    const t = Math.min(RACE_S, Math.max(0, (this.now() - R.startAt) / 1000));
+    for (const b of this.bots) {
+      const q = this.peers.get(b.id);
+      if (!q) continue;
+      b.x = q.x;
+      b.z = q.z;
+      b.k = q.k || 0;
+      b.ang = Math.atan2(q.vz || 0, q.vx || 1);
+      // (the bosses it had beaten: what its score holds beyond its kills and the time)
+      b.boss = Math.max(0, Math.round(((q.sc || 0) - Math.floor(b.k) - Math.floor(t) * 3) / 250));
+    }
+    let kills = m && m.room ? m.kills || 0 : (this.myRun && this.myRun.kills) || 0, n = 1;
+    for (const p of R.players) {
+      if (p.bot || p.id === this.myId) continue;
+      const q = this.peers.get(p.id);
+      if (q) {
+        kills += q.k || 0;
+        n++;
+      }
+    }
+    kills /= n;
+    this.pace = Math.max(1.4, kills / Math.max(15, t));
+    this.lastK = kills;
+    this.lastT = m && m.room ? m.t : undefined;
+    this.app.ui.toast('The host left: the bots race on, run from your phone now', 2.5);
+    if (this.ended) this.botsOn();
   }
 
   // the host's own run is over: its bots run on to the race's end (by the clock), then send their

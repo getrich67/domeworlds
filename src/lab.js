@@ -127,13 +127,18 @@ class WeaponLab {
     document.getElementById('labPanel')?.remove();
     const el = document.createElement('div');
     el.id = 'labPanel';
-    el.innerHTML = `<div class="lab-head"><b>⚗ WEAPON LAB</b><button class="lab-fold" id="labFold" aria-label="Fold the panel">–</button></div>
+    el.innerHTML = `<div class="lab-head"><b>⚗ WEAPON LAB</b><span class="lab-mini" id="labMini"></span><button class="lab-fold" id="labFold" aria-label="Fold or open the panel">–</button></div>
       <div class="lab-body"><div class="lab-dps"><em id="labDps">0</em><small>damage a second</small><div class="lab-top" id="labTop"></div></div>
       <button class="lab-fire" id="labFire"></button>
       <div class="lab-list" id="labList"></div>
       <div class="lab-btns"><button id="labClear">Clear all</button><button class="go" id="labLeave">Leave the lab</button></div></div>`;
     (document.getElementById('ui') || document.body).appendChild(el);
     this.el = el;
+    // (on a phone it starts folded: open it covered half the screen; folded, its head still shows
+    // the damage a second)
+    if (matchMedia('(max-width: 600px), (max-height: 500px)').matches) el.classList.add('folded');
+    const foldMark = () => (el.querySelector('#labFold').textContent = el.classList.contains('folded') ? '+' : '–');
+    foldMark();
     const tapOn = (id, fn) => {
       const b = el.querySelector('#' + id);
       if (b) b.onclick = (ev) => {
@@ -141,7 +146,10 @@ class WeaponLab {
         fn();
       };
     };
-    tapOn('labFold', () => el.classList.toggle('folded'));
+    tapOn('labFold', () => {
+      el.classList.toggle('folded');
+      foldMark();
+    });
     tapOn('labFire', () => {
       const S = app.save, i = FIRE_ORDER.indexOf(fireStyleOf(S.armsStyle));
       S.armsStyle = FIRE_ORDER[(i + 1) % FIRE_ORDER.length];
@@ -186,6 +194,8 @@ class WeaponLab {
     if (!el || !el.isConnected) return;
     const d = el.querySelector('#labDps');
     if (d) d.textContent = Math.round(this.dps).toLocaleString('en-GB');
+    const mini = el.querySelector('#labMini');
+    if (mini) mini.textContent = Math.round(this.dps).toLocaleString('en-GB') + '/s';
     const t = el.querySelector('#labTop');
     if (t) {
       const html = this.top.map(([k, v]) => {
