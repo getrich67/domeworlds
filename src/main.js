@@ -39,6 +39,16 @@ const phoneGet = (k) => { try { return localStorage.getItem(k); } catch (e) { re
 const phoneSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: this visit only */ } };
 const phoneSlow = () => +(phoneGet(PH + '.slow') || 0);
 const phoneStart = () => (phoneGet(PH) === 'ok' && phoneSlow() < 2 ? 'high' : 'medium');
+// (once: a visit to the Astral Vault used to count as slow frames, its wormhole and its board drawn
+// over a battle still being drawn, and could mark a good phone as too slow for High for good; those
+// marks are cleared, and the vault no longer counts, see perf)
+if (!phoneGet('dw.qfix1')) {
+  try {
+    localStorage.removeItem(PH + '.slow');
+    if (phoneGet(PH) === 'no') localStorage.removeItem(PH);
+  } catch (e) { /* storage blocked */ }
+  phoneSet('dw.qfix1', '1');
+}
 
 const QUALITY = {
   high: { bloom: true, dpr: 2, label: 'High' },
@@ -283,6 +293,15 @@ class App {
   // lowest resolution is still slow does the glow switch off. Computers step the level down.
   perf(dt) {
     if (!this.autoQuality || (this.mode === 'mission' && this.paused) || document.hidden) return;
+    // The Astral Vault (its wormhole in and out, its board) is not the battle: its frames never count,
+    // nor the first moments back, or one visit lowered the sharpness for the rest of the stage
+    const V = this.mode === 'mission' && this.mission && this.mission.vault;
+    if (V && V.frozen) {
+      this.perfT = this.perfSum = this.perfN = 0;
+      this.perfHold = performance.now() + 2000;
+      return;
+    }
+    if (this.perfHold && performance.now() < this.perfHold) return;
     // (a phone that earned High in battle takes it here, away from the fight)
     if (this.wantHigh && this.mode !== 'mission') {
       this.wantHigh = false;
@@ -514,6 +533,8 @@ class App {
     const ow = this.overworld;
     const view = this.mode === 'mission' ? this.mission : ow && ow.inSource ? ow.source : ow && ow.inHeart ? ow.heart : ow && ow.inWorld ? ow.worldMap : ow && ow.inside ? ow.inner : ow;
     if (!view) return;
+    // (the vault's board covers the whole screen: the frozen battle under it is not drawn at all)
+    if (this.mode === 'mission' && this.mission.vault && this.mission.vault.frozen && this.mission.vault.boardOn) return;
     // The low setting skips the glow. Every setting draws the same way (into the composer, then
     // its output pass): drawing straight to the screen came out less than half as bright on the
     // map (its many glowing layers add up differently there), so every switch to or from Low made

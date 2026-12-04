@@ -240,6 +240,8 @@ export class AstralVault {
     el.classList.remove('hidden');
     void el.offsetWidth;
     el.classList.add('on');
+    // (once it has faded in, the battle under it stops being drawn: main.js render)
+    setTimeout(() => { if (this.state === 'inside') this.boardOn = true; }, 400);
     el.querySelectorAll('.vorb').forEach((b) => (b.onclick = () => this.open(+b.dataset.i)));
     document.getElementById('vBank').onclick = () => this.leave(false);
     this.refresh();
@@ -303,6 +305,7 @@ export class AstralVault {
     for (const p of got) this.give(p);
     S.astral.seen = (S.astral.seen || 0) + 1;
     Save.save();
+    this.boardOn = false; // (the battle is drawn again, under the fading board and the wormhole)
     const el = document.getElementById('vault');
     if (el) {
       el.classList.remove('on');
