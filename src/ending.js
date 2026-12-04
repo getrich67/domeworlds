@@ -1,4 +1,4 @@
-// The ending at the Heart of Sol: once the heart is broken open, the roads chosen at the seven stars
+// The ending at the Heart of Sol: once the heart is broken open, the roads chosen at the eight stars
 // come home to it, and the story ends one of three ways (ENDINGS, endingOf in data.js):
 // - The Rekindling (mostly light): Sol burns white again, and the dome opens to the Source.
 // - The Black Throne (mostly shadow): the black sun bows, and its throne is yours.
@@ -179,7 +179,7 @@ export function playEnding(app, ending, onDone) {
       cx.fillStyle = rgba(c, 0.25 + d.z * 0.4);
       cx.fillRect(X + Math.cos(d.a) * rr, Y + Math.sin(d.a) * rr * 0.62, (1 + d.z * 1.5) * dpr, (1 + d.z * 1.5) * dpr);
     }
-    // the seven stars round the heart, each lit with the road chosen there, a beam to the heart
+    // the eight stars round the heart, each lit with the road chosen there, a beam to the heart
     const reveal = (i) => ease((t - 4.6 - i * 0.55) / 0.6);
     stars.forEach((s, i) => {
       const a = -Math.PI / 2 + (i / stars.length) * Math.PI * 2 + t * 0.03;

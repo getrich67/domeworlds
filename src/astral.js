@@ -35,6 +35,7 @@ function sideDecor(world, col) {
   if (world === 'maldek') return maldekSide();
   if (world === 'orion') return orionSide();
   if (world === 'saturn') return saturnSide();
+  if (world === 'nibiru') return nibiruSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -372,8 +373,68 @@ function saturnRing() {
   g.add(planet);
   return g;
 }
+// Nibiru: spikes of black iron along the beam, an ember burning in the seam of each, and red cracks of
+// the rift glowing in the ground between them; round the arena iron spires in a ring, and the Ember
+// moon low and red over the far side (Nibiru has no sun)
+const N_EMBER = 0xff7a3a, N_RIFT = 0xff3a2a;
+function nibiruSide() {
+  const out = [];
+  const iron = new THREE.MeshStandardMaterial({ color: 0x2a1612, roughness: 0.55, metalness: 0.6 });
+  const ember = new THREE.MeshBasicMaterial({ color: glow(N_EMBER, 2.0) });
+  const rift = new THREE.MeshBasicMaterial({ color: glow(N_RIFT, 1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < 16; i++) {
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (s > 0 ? 1 : 0)) % 2 === 0) {
+        // a spike of black iron, leaning out, an ember in its seam
+        const h = rand(6, 11);
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(rand(0.6, 0.9), h, 4), iron);
+        sp.position.y = h / 2 - 0.2;
+        sp.rotation.z = s * rand(0.05, 0.25);
+        const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), ember);
+        e.position.y = h * 0.42;
+        e.scale.set(0.6, 1.6, 0.6);
+        g.add(sp, e);
+      } else {
+        // a crack of the rift in the ground, glowing red, and a lump of iron by it
+        const c = new THREE.Mesh(new THREE.PlaneGeometry(rand(0.35, 0.6), rand(4, 7)).rotateX(-Math.PI / 2), rift);
+        c.position.y = 0.05;
+        c.rotation.y = rand(-0.6, 0.6);
+        const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.6, 1.1), 0), iron);
+        r.position.set(rand(-1.2, 1.2), 0.3, rand(-1.5, 1.5));
+        g.add(c, r);
+      }
+      g.position.set(s * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function nibiruRing() {
+  const g = new THREE.Group(), n = 12;
+  const iron = new THREE.MeshStandardMaterial({ color: 0x2a1612, roughness: 0.55, metalness: 0.6 });
+  const ember = new THREE.MeshBasicMaterial({ color: glow(N_EMBER, 1.9) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(7, 11);
+    const p = new THREE.Group();
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.9, h, 4), iron);
+    sp.position.y = h / 2;
+    const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), ember);
+    e.position.y = h * 0.45;
+    e.scale.set(0.6, 1.5, 0.6);
+    p.add(sp, e);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  // the Ember moon, low and red over the far side
+  const moon = addSprite(new THREE.Color(0xff8c6a), 0.6, 30);
+  moon.position.set(0, 14, -105);
+  g.add(moon);
+  return g;
+}
 function ringDecor(world, col) {
   if (world === 'saturn') return saturnRing();
+  if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
   if (world === 'maldek') return maldekRing();

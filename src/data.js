@@ -105,7 +105,7 @@ export const HEROES = {
     hp: 135, speed: 7.5, start: { bolt: 1, halo: 1, chakram: 1 },
     tier: 'mythic', trait: { id: 'alllight', name: 'All Light', text: '+15% power and health, and every level-up heals 15%' },
     ult: 'source', ultName: 'RETURN TO<br>THE SOURCE', ultLabel: 'Return to the Source',
-    unlock: { goal: 'heroAurel', text: 'Win the Bargain inside all seven stars' },
+    unlock: { goal: 'heroAurel', text: 'Win the Bargain inside seven of the stars' },
   },
 };
 
@@ -305,7 +305,7 @@ export const GOALS = [
   // new heroes join through goals (or rubies in the Store)
   G('heroSera', 'Tide Call', 'Defeat 5 bosses', 'bosses', 5, { hero: 'sera' }),
   G('heroKael', 'Sun Oath', 'Win 10 stages', 'wins', 10, { hero: 'kael' }),
-  G('heroAurel', 'Every Star Walked', 'Win the Bargain inside all seven stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
+  G('heroAurel', 'Every Star Walked', 'Win the Bargain inside seven of the stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
   // challenges
   G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),
@@ -369,7 +369,7 @@ export const GOALS = [
   G('allEndings', 'Every Road Walked', 'See all three endings at the Heart of Sol: walk the stars’ Bargains again on other roads', 'endings', 3, { rubies: 60 }),
 ];
 
-// The endings at the Heart of Sol: the roads chosen at the seven stars decide which (save.align, the
+// The endings at the Heart of Sol: the roads chosen at the eight stars decide which (save.align, the
 // latest road at each star). Two or more stars more on one road than the other tip it; anything
 // closer, or no star walked at all, keeps the balance. Read when the Heart falls, so walking a
 // star's Bargain again on the other road can change it.
@@ -806,6 +806,7 @@ THEMES.plasma_orion = { ...THEMES.plasma, sky: 0x040818, fog: 0x0c1834, ground: 
 THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi: [0xc0b8cc, 0x18141e, 1.05], sun: [0xe0d8e8, 1.2], memory: true, memoryOf: 'shardbelt', pad: 44 };
 // (Venus' sun: a great hazy gold behind its clouds, bright and close)
 THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
+THEMES.memory_nibiru = { ...THEMES.redwastes, sky: 0x07050a, fog: 0x18141a, hemi: [0xc8bcc0, 0x1a1418, 1.05], sun: [0xe2d8dc, 1.2], memory: true, memoryOf: 'redwastes', pad: 45 };
 THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
 // (Saturn's memory: the Ring-Court drained to silver; Enceladus: white ice over a hidden ocean)
@@ -2228,6 +2229,28 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'herald', bossHp: 4.5, duel: false, levels: 13 }, goal: 'Refuse the broken peace and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (Nibiru): the last star, the wandering world's, lit only by its Ember moon. Its
+  // beam climbs through storms of iron dust while rift hounds run down it; its memory is the day the
+  // Wanderers first came through the rift, the ground breaking under the lost; at its heart waits the
+  // road the Wanderers never stopped walking
+  SN1: {
+    id: 'SN1', world: 'nibiru', inStar: 'nibiru', num: 1, tier: 14, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'The light of Nibiru’s relics climbs to its star, the last star of all. Run up the beam with no weapons: your light is your health. Storms of iron dust blow across it, and hounds from the rift run down it at you.',
+    obj: { type: 'ascent', time: 90, storm: true, hounds: true }, goal: 'Run up the beam through the iron storms and the rift hounds',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SN2: {
+    id: 'SN2', world: 'nibiru', inStar: 'nibiru', num: 2, tier: 14, name: 'The Memory', theme: 'memory_nibiru', hpMul: 1, requires: 'SN1',
+    brief: 'The star remembers the day the Wanderers first came through the rift: the ground broke open under the people of the waste. Lead the lost souls into the light before the ground takes them; wraiths come up through it. No weapons work in a memory: your light breaks the wraiths.',
+    obj: { type: 'memory', need: 12, time: 200, gate: [0, -8], keep: [[0, -8]], quakes: true, burrow: true }, goal: 'Lead 12 lost souls into the light · keep them off the breaking ground', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  SN3: {
+    id: 'SN3', world: 'nibiru', inStar: 'nibiru', num: 3, tier: 14, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'SN2',
+    brief: 'At the heart of the last star waits the shadow the war left in Nibiru: the endless road the Wanderers walked, wearing the Wanderer King’s iron. Refuse it and break it in the light, or take its power, and face the light the Ember moon kept.',
+    obj: { type: 'bargain', boss: 'wanderking', bossHp: 3.6, duel: false, levels: 13 }, goal: 'Refuse the endless road and break it, or take its power and face the light',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
   // ---- Saturn's moon Enceladus (opened once Saturn's vote is won): ice geysers burst from its south
   // pole; foes caught in one are flung and hurt, and the hero in one is sheltered a moment
   SEN: {
@@ -2860,6 +2883,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 34, day: '2026-12-05', items: [
+    { icon: '✦', text: '<b>The Star of Nibiru opens.</b> Win all three of Nibiru’s stages and the last star lets you in: run up its beam through storms of iron dust and rift hounds, lead the lost out of the day the rift opened, and face the Endless Road. Refuse it for a little of everything, or take it for more power and speed. Your road there counts toward the ending too.' },
+  ] },
   { n: 33, day: '2026-12-05', items: [
     { icon: '♇', text: '<b>Nibiru hides three stages too.</b> Free the captives from the Iron Pens, bring down the Iron Regent in the Ember Forge, and escape the Starless Waste, where the Follower walks in your footsteps: never cross your own trail.' },
     { icon: '✧', text: '<b>Two new sanctums.</b> The Harmony of the Rings on Saturn (+15 health in every battle) and the Iron Orrery on Nibiru (+5% power), the hardest ring puzzles yet.' },
@@ -3059,6 +3085,12 @@ export const STAR = {
     shadow: { name: 'THE BROKEN PEACE', sub: 'The shadow the war left in Saturn', offer: 'I am the peace the Coalition broke. Take me, and no one will ever refuse you again.' },
     light: { name: 'THE LIGHT OF THE RINGS', sub: 'The light the Council\'s rings kept for every world, come to stop you' },
   },
+  nibiru: {
+    missions: ['SN1', 'SN2', 'SN3'], col: 0xff9a6a,
+    memory: 'the day the Wanderers first came through the rift',
+    shadow: { name: 'THE ENDLESS ROAD', sub: 'The shadow the war left in Nibiru', offer: 'I am the road the Wanderers never stopped walking. Take me, and nothing will ever hold you in one place again.' },
+    light: { name: 'THE EMBER MOON’S LIGHT', sub: 'The light the Ember moon kept through the starless years, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -3073,6 +3105,8 @@ export const STAR_GIFTS = {
   orion: { light: { crit: 0.04 }, shadow: { crit: 0.07, hp: -0.04 } },
   // (Saturn's: experience, so a hero levels up sooner in every battle)
   saturn: { light: { xp: 0.06 }, shadow: { xp: 0.1, hp: -0.04 } },
+  // (Nibiru's, the last: a little of everything; or more power and speed, for health)
+  nibiru: { light: { dmg: 0.03, hp: 0.03, speed: 0.03 }, shadow: { dmg: 0.06, speed: 0.05, hp: -0.06 } },
 };
 const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance', xp: 'experience' };
 export function starGift(world, road) {
