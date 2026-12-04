@@ -13,6 +13,7 @@ import { ENEMIES, MISSIONS } from './data.js';
 import { TAU, clamp, rand, glow, softDot, fmtTime } from './util.js';
 import { makeAstral } from './astral.js';
 import { makePanic } from './panic.js';
+import { makeLab } from './lab.js';
 
 export function makeSpecial(m) {
   const t = m.def.obj.type;
@@ -23,6 +24,8 @@ export function makeSpecial(m) {
   if (t === 'ascent' || t === 'memory' || t === 'bargain') return makeAstral(m);
   // (a panic stage: no weapons, a hunter in the dark, each world its own: panic.js)
   if (t === 'panic') return makePanic(m);
+  // (the Weapon Lab: training dummies, every weapon to try: lab.js)
+  if (t === 'lab') return makeLab(m);
   return null;
 }
 

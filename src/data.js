@@ -2672,6 +2672,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 27, day: '2026-12-05', items: [
+    { icon: '⚗', text: '<b>The Weapon Lab.</b> Try every weapon, up to its evolution, and every Fire style on training dummies, with a meter for the damage you do each second. Find it under Challenges. Nothing in the Lab counts, so play with it freely.' },
+    { icon: '◆', text: '<b>Races pay.</b> The Arena and friends’ races now pay the crystals you pick up, plus a bonus for your place: +30 for first, +20 for second, +12 for third. They count toward your daily quests too.' },
+  ] },
   { n: 26, day: '2026-12-05', items: [
     { icon: '🎬', text: '<b>A winner’s film.</b> Win a stage and the world slows down while the camera circles your hero in one unbroken move: in close on the cheer, up over the arena and the fireworks, and back in to their face. Tap to skip to the results.' },
     { icon: '⚡', text: '<b>Bots in friends’ races.</b> The host of a race can fill the empty seats with bots: they race with you, in the ranking and on the podium.' },

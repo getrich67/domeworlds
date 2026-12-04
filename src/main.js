@@ -17,6 +17,7 @@ import { Account, accountsAvailable } from './account.js';
 import { Keep } from './keep.js';
 import * as Goals from './goals.js';
 import * as Quests from './quests.js';
+import { labDef } from './lab.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
 import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
@@ -506,11 +507,11 @@ class App {
         m.update(dt * (m.room ? 1 : this.save.pace || 1));
         // the first minute, step by step (where new players stop is the question): 30 seconds in,
         // then a full minute
-        if (!m.s30 && m.t >= 30) {
+        if (!m.s30 && m.t >= 30 && !m.lab) {
           m.s30 = true;
           Tel.ev('s30');
         }
-        if (!m.min1 && m.t >= 60) {
+        if (!m.min1 && m.t >= 60 && !m.lab) {
           m.min1 = true;
           Tel.ev('min1');
         }
@@ -640,6 +641,11 @@ class App {
     preFoes(d.world);
   }
 
+  // the Weapon Lab, set in a stage's arena (lab.js): no difficulty, no Ascension, nothing counted
+  startLab(id) {
+    this.startMission(id, { def: labDef(id), lab: true, diff: 0, asc: 0 });
+  }
+
   startMission(id, opts = {}) {
     document.getElementById('keepNote')?.classList.remove('on');
     this.sfx.preloadVoices();
@@ -676,7 +682,7 @@ class App {
       Tel.ev('asc'); // (counted: players who play an Ascension)
     }
     if (opts.diff === undefined) opts.diff = Math.min(this.selDiff || 0, this.maxDiff(id));
-    Tel.ev('run');
+    if (!opts.lab) Tel.ev('run');
     if (MISSIONS[id].world === 'venus') Tel.ev('venus'); // (counted: players who reach World IV)
     if (MISSIONS[id].world === 'maldek') Tel.ev('maldek'); // (and World V)
     if (MISSIONS[id].world === 'orion') Tel.ev('orion'); // (and World VI)
@@ -924,7 +930,7 @@ class App {
   quitMission() {
     // left a run before its first minute (the funnel's "quit early")
     const m = this.mission;
-    if (m && !m.done && m.t < 60) Tel.ev('quit1');
+    if (m && !m.done && m.t < 60 && !m.lab) Tel.ev('quit1');
     this.ui.showPause(false);
     this.goOverworld();
   }
@@ -1307,6 +1313,7 @@ class App {
       this.mission.dispose();
       this.mission = null;
     }
+    document.getElementById('labPanel')?.remove(); // (the Weapon Lab's panel)
     // (an Arena race left, or done: its bots and ranking go too; a friends' room stays open)
     if (this.rooms && this.rooms.room && this.rooms.room.local) {
       document.getElementById('roomPod')?.classList.add('hidden');

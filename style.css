@@ -2013,3 +2013,29 @@ details.about > :last-child { margin-bottom: 10px; }
 /* what a race paid, on the podium (rooms.js payRun) */
 #ui .pd-pay { margin: 8px 0 2px; text-align: center; font-weight: 800; color: #9fe8ff; }
 #ui .pd-pay small { font-weight: 600; color: #b9c6e4; }
+
+/* the Weapon Lab's panel (lab.js) */
+#labPanel { position: absolute; left: calc(var(--safe-l, 0px) + 10px); top: calc(var(--safe-t, 0px) + 64px); width: 228px; max-height: calc(100% - 210px); display: flex; flex-direction: column; border-radius: 14px; background: rgba(10, 16, 32, 0.82); border: 1px solid rgba(159, 216, 255, 0.25); color: #fff; font-size: 12px; pointer-events: auto; z-index: 5; overflow: hidden; }
+#labPanel .lab-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 6px; letter-spacing: 0.12em; font-size: 11px; color: #9fe8ff; }
+#ui #labPanel button { font: inherit; color: inherit; cursor: pointer; }
+#ui #labPanel .lab-fold { width: 26px; height: 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); }
+#labPanel.folded .lab-body { display: none; }
+#labPanel .lab-body { display: flex; flex-direction: column; min-height: 0; padding: 0 8px 8px; gap: 6px; }
+#labPanel .lab-dps { text-align: center; padding: 4px 0 2px; }
+#labPanel .lab-dps em { display: block; font-style: normal; font-size: 26px; font-weight: 800; color: #ffd27a; line-height: 1.05; }
+#labPanel .lab-dps small { color: #b9c6e4; font-size: 10.5px; }
+#labPanel .lab-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; margin-top: 3px; font-size: 10.5px; color: #d6e2ff; }
+#labPanel .lab-top i { font-style: normal; margin-right: 3px; }
+#ui #labPanel .lab-fire { padding: 6px 8px; border-radius: 9px; border: 1px solid rgba(255, 210, 122, 0.45); background: rgba(255, 210, 122, 0.1); text-align: left; }
+#labPanel .lab-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 3px; }
+#labPanel .lrow { display: grid; grid-template-columns: 18px 1fr 24px 30px 24px; align-items: center; gap: 4px; padding: 3px 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+#labPanel .lrow.on { background: rgba(159, 216, 255, 0.1); }
+#labPanel .lrow i { font-style: normal; text-align: center; }
+#labPanel .lrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#labPanel .lrow b { text-align: center; font-size: 11px; color: #ffd27a; }
+#ui #labPanel .lrow button { height: 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.07); padding: 0; }
+#ui #labPanel .lrow button:disabled { opacity: 0.3; cursor: default; }
+#labPanel .lab-btns { display: flex; gap: 6px; }
+#ui #labPanel .lab-btns button { flex: 1; padding: 6px 4px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); }
+#ui #labPanel .lab-btns button.go { border-color: rgba(159, 232, 255, 0.5); background: rgba(159, 232, 255, 0.14); }
+@media (max-width: 520px) { #labPanel { width: 190px; font-size: 11px; max-height: calc(100% - 260px); } #labPanel .lab-dps em { font-size: 22px; } }

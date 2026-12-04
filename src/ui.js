@@ -2037,6 +2037,7 @@ export class UI {
       };
       $('owArk').onclick = () => this.openArk();
       if ($('owRooms')) $('owRooms').onclick = () => app.rooms && app.rooms.openLobby();
+      if ($('owLab')) $('owLab').onclick = () => app.startLab((w.missions || []).find((mid) => MISSIONS[mid] && !MISSIONS[mid].mode && !MISSIONS[mid].hidden) || 'E1');
       if ($('owArena')) $('owArena').onclick = () => app.rooms && app.rooms.arena((w.missions || []).filter((mid) => MISSIONS[mid] && !MISSIONS[mid].mode && !MISSIONS[mid].hidden && stageOpen(MISSIONS[mid], S.stars)).pop());
       $('owGoals').onclick = () => this.openGoals();
     }
@@ -2172,7 +2173,9 @@ export class UI {
     const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
     // (the Arena: a 3-minute race against bots, on this world's furthest open stage: rooms.js arena)
     const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · crystals by place</small></span><span class="mstars">NEW</span></button>`;
-    return `<div class="label">Challenges</div><div class="missions modes">${arena}${room}${rows}</div>${card}`;
+    // (the Weapon Lab: training dummies and every weapon to try, in this world's arena: lab.js)
+    const lab = `<button class="mrow mode lab" id="owLab"><span class="mnum">⚗</span><span class="minfo"><b>Weapon Lab</b><small>Try every weapon and Fire style on training dummies</small></span><span class="mstars">NEW</span></button>`;
+    return `<div class="label">Challenges</div><div class="missions modes">${arena}${room}${lab}${rows}</div>${card}`;
   }
 
   // Endless: the curses to choose (each makes it harder and pays more)
