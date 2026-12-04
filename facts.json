@@ -689,6 +689,14 @@
       "status": "live"
     },
     {
+      "text": "Your light-ship: go aboard its bridge, choose its paint, wings and trail, and fly the Asteroid Run",
+      "status": "live"
+    },
+    {
+      "text": "Play with friends: live three-minute races and co-op raids, joined by a room code",
+      "status": "test"
+    },
+    {
       "text": "Inside the Star: the stars of Earth, Mars, the Moon, Venus, the Maldek Belt, Orion and Saturn each hold three trials and a choice between light and shadow",
       "status": "live"
     },
@@ -697,6 +705,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-03T21:08:27.713Z",
-  "version": "5793a63e94"
+  "updated": "2026-12-04T00:10:22.812Z",
+  "version": "6957dbf13a"
 }
