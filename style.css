@@ -2118,3 +2118,5 @@ details.about > :last-child { margin-bottom: 10px; }
 .rm-rank { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -4px 2px 10px; font-size: 12px; color: #b9c6e4; }
 .rm-rank b { color: var(--c); }
 .mrow.mode.arena .mstars.arank { display: inline-flex; align-items: center; gap: 4px; color: var(--c); font-weight: 900; font-size: 11px; letter-spacing: 0.06em; }
+#ui .ar-look { margin: 0; font-size: 11.5px; font-weight: 700; color: #dff6ff; }
+#ui .ar-look b { color: var(--c); }

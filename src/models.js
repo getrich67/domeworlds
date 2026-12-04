@@ -492,6 +492,98 @@ function costumeExtra(cos, body, glowCol) {
   return {};
 }
 
+// The Arena's rank looks (data.js RANK_LOOKS), worn by any hero over their own look (and any costume).
+// Gold: a laurel of gold leaves over the head with a gem at the front, a gold halo at the feet and motes
+// of gold rising round the hero. Crystal: a crown of crystal spikes, three shards circling the chest, a
+// cyan halo at the feet and sparks rising. The crown sits on the body (it bobs and leans with it),
+// fitted to the top of each hero's head.
+export function addRankLook(H, kind) {
+  const p = H.parts, body = p && p.body;
+  if (!body || (kind !== 'gold' && kind !== 'crystal')) return;
+  // the top of the head: the highest solid part on the body's axis (not its glows, halo, floating
+  // crystal, or a spear or staff held beside it: those are long and off the axis)
+  H.group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(body.matrixWorld).invert(), b = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+  let top = 0;
+  body.traverse((o) => {
+    if (!o.isMesh || !o.geometry || o.material.transparent || o.material.isMeshBasicMaterial) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+    b.getCenter(c);
+    b.getSize(sz);
+    if (Math.hypot(c.x, c.z) < 0.2 && sz.y < 1.4) top = Math.max(top, b.max.y);
+  });
+  top = clamp(top || 1.8, 1.4, 2.6);
+  p.rankTop = top;
+  const gold = kind === 'gold', col = gold ? 0xffd36b : 0x7fe8ff;
+  const light = (cl, o) => new THREE.MeshBasicMaterial({ color: glow(cl, 2.2), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  // (worn on the head: the laurel round its crown, the crystal spikes rising out of it)
+  const lift = gold ? -0.07 : -0.03;
+  const crown = limb(body, 0, top + lift, 0);
+  crown.rotation.x = -0.1; // (worn tilted back a little)
+  let shards = null;
+  if (gold) {
+    // two sprays of leaves from the back of the head round to the front, meeting at a gem
+    const leafM = new THREE.MeshStandardMaterial({ color: 0xffc94d, metalness: 0.85, roughness: 0.28, emissive: 0x8a5a00, emissiveIntensity: 0.55 });
+    const leafG = G.sphere(1, 8, 6), R = 0.185;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const a = side * (Math.PI - 0.32 - i * 0.34), out = i % 2 ? 0.025 : -0.012;
+        const l = mesh(leafG, leafM, Math.sin(a) * (R + out), i * 0.012, Math.cos(a) * (R + out), crown);
+        l.scale.set(0.038, 0.015, 0.09);
+        l.rotation.set(-0.35, a + side * 1.25, side * 0.6);
+      }
+    }
+    mesh(G.oct(0.05), light(0xfff3b0, 0.95), 0, 0.05, R + 0.03, crown);
+    mesh(G.torus(R, 0.01, 4, 28), leafM, 0, 0, 0, crown).rotation.x = Math.PI / 2;
+  } else {
+    // a crown of crystal spikes, the front one tallest, each with a glowing core
+    const glass = new THREE.MeshStandardMaterial({ color: 0xc8f8ff, metalness: 0.2, roughness: 0.12, emissive: 0x2fbfe8, emissiveIntensity: 0.85, transparent: true, opacity: 0.9 });
+    const core = light(col, 0.6), oct = G.oct(1);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU, h = i === 0 ? 0.22 : i % 2 ? 0.15 : 0.12;
+      // (each spike rises from the band: its lower point just under it)
+      const s = mesh(oct, glass, Math.sin(a) * 0.15, h * 0.85, Math.cos(a) * 0.15, crown);
+      s.scale.set(0.045, h, 0.045);
+      s.rotation.set(Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.28);
+      const k = mesh(oct, core, 0, 0, 0, s);
+      k.scale.setScalar(0.55);
+    }
+    mesh(G.torus(0.15, 0.014, 4, 24), glass, 0, 0, 0, crown).rotation.x = Math.PI / 2;
+    // three shards circling the chest
+    shards = limb(body, 0, 1.05, 0);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU, s = mesh(oct, glass, Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, shards);
+      s.scale.set(0.07, 0.17, 0.07);
+      mesh(oct, core, 0, 0, 0, s).scale.setScalar(0.6);
+    }
+  }
+  // a halo at the feet, and motes rising round the hero
+  const halo = mesh(new THREE.RingGeometry(0.64, 0.72, 48).rotateX(-Math.PI / 2), light(col, 0.42), 0, 0.05, 0, H.group);
+  const motes = [];
+  for (let i = 0; i < 7; i++) motes.push(mesh(G.oct(gold ? 0.03 : 0.035), light(col, 0.9), 0, 0, 0, H.group));
+  p.rank = (t, run, dead) => {
+    if (!gold) crown.rotation.y = t * 0.5; // (the crystal crown turns slowly; the laurel stays put, its gem in front)
+    crown.position.y = top + lift;
+    if (shards) {
+      shards.rotation.y = t * 1.3;
+      shards.children.forEach((s, i) => {
+        s.position.y = Math.sin(t * 2 + i * 2.1) * 0.12;
+        s.rotation.y = t * 3 + i;
+      });
+    }
+    const f = dead ? Math.max(0, 1 - (H.fall || 0)) : 1;
+    halo.material.opacity = (0.32 + Math.sin(t * 3) * 0.1) * f;
+    halo.scale.setScalar(1 + Math.sin(t * 3) * 0.04);
+    motes.forEach((m, i) => {
+      const u = (t * 0.45 + i / motes.length) % 1, a = i * 2.4 + t * 0.8;
+      m.position.set(Math.cos(a) * (0.35 + 0.15 * (i % 2)), 0.2 + u * 2.1, Math.sin(a) * (0.35 + 0.15 * (i % 2)));
+      m.material.opacity = Math.sin(Math.PI * u) * 0.85 * f;
+      m.rotation.y = t * 2 + i;
+    });
+  };
+}
+
 export function makeLyra(cos = null) {
   const group = new THREE.Group();
   const body = new THREE.Group();
@@ -2105,6 +2197,8 @@ export function animateHero(H, t, move, dt, dead, blink, lean = 0) {
   if (p.orbit) p.orbit.rotation.y = t * 1.7;
   // the legendary heroes move in their own way too (a glide, flowing hair, rising embers)
   if (p.anim) p.anim(t, run, dt, dead);
+  // the Arena's rank look (addRankLook)
+  if (p.rank) p.rank(t, run, dead);
   // victory: both arms raised high, a little hop of joy
   if (H.cheer && !dead) {
     const c = H.cheer;

@@ -129,6 +129,13 @@ export const ARENA_RANKS = [
   { id: 'crystal', name: 'Crystal', at: 50, col: '#7fe8ff', edge: 1.12, pay: { cry: 500, rub: 25 } },
 ];
 export const ARENA_STAR = { every: 20, rub: 5 };
+// the looks the Arena's ranks unlock, for every hero, over their own look (models.js addRankLook):
+// worn from the moment the rank is reached, and taken off or changed at the Store
+export const RANK_LOOKS = {
+  gold: { name: 'Gold Laurel', rank: 2, color: '#ffd36b', text: 'A laurel of gold over your hero, a gold halo at the feet' },
+  crystal: { name: 'Crystal Mantle', rank: 3, color: '#7fe8ff', text: 'A crystal crown, three shards circling your hero, a cyan halo' },
+};
+export const rankLookOpen = (S, id) => !!RANK_LOOKS[id] && ((S.arena && S.arena.top) || 0) >= RANK_LOOKS[id].rank;
 // where rank points put a player: the rank (its index), the next, how far to it (0 to 1), Crystal stars
 export function arenaRank(pts) {
   pts = Math.max(0, Math.floor(pts || 0));
@@ -2746,6 +2753,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 31, day: '2026-12-05', items: [
+    { icon: '♛', text: '<b>Rank looks.</b> Reach Gold in the Arena for the Gold Laurel, and Crystal for the Crystal Mantle: a look every hero wears into battle. Change or take it off at the Store.' },
+    { icon: '🎬', text: '<b>A moment to enjoy the win.</b> After the winner’s film the camera now rests on your cheering hero for a few seconds before the results.' },
+  ] },
   { n: 30, day: '2026-12-05', items: [
     { icon: '⚡', text: '<b>Arena ranks.</b> Every Arena race now gives rank points for your place: climb from Bronze to Silver, Gold and Crystal. Each new rank pays crystals and rubies, and the bots get sharper as you climb.' },
     { icon: '⚗', text: '<b>Weapon trials.</b> The Weapon Lab has a Trials tab: one challenge for each weapon. Break enough dummies in 10 seconds to pass it, once, for rubies, and pass all twelve for a bonus.' },

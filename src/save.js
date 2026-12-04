@@ -41,6 +41,8 @@ const fresh = () => ({
   arena: { pts: 0, top: 0, stars: 0, races: 0, wins: 0 },
   // the Weapon Lab's trials passed (weapon ids; data.js LAB_TRIALS)
   labWins: [],
+  // the rank look worn ('' none, 'gold', 'crystal': data.js RANK_LOOKS)
+  rankLook: '',
   // the Daily Challenge: the name on its board, today's best, and the run of days in a row (UTC days)
   nick: '', dailyBest: { day: '', score: 0 }, dailyStreak: 0, dailyLast: '',
   // the collection: weapons taken (w), evolutions (x), foes defeated (e), bosses beaten (b)
@@ -236,6 +238,7 @@ export function sanitize(d) {
   // the Arena's rank, and the Lab's trials passed
   const ar = d.arena && typeof d.arena === 'object' && !Array.isArray(d.arena) ? d.arena : {};
   f.arena = { pts: int(ar.pts, 0, 1e6), top: int(ar.top, 0, 3), stars: int(ar.stars, 0, 1e5), races: int(ar.races, 0, 1e7), wins: int(ar.wins, 0, 1e7) };
+  f.rankLook = d.rankLook === 'gold' || d.rankLook === 'crystal' ? d.rankLook : '';
   f.labWins = Array.isArray(d.labWins) ? [...new Set(d.labWins.filter((w) => typeof w === 'string' && WEAPONS[w]))] : [];
   f.vaultDay = typeof d.vaultDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.vaultDay) ? d.vaultDay : '';
   f.rubyDay = typeof d.rubyDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.rubyDay) ? d.rubyDay : '';
@@ -340,6 +343,7 @@ export function merge(a, b) {
   out.arena = {};
   for (const k of ['pts', 'top', 'stars', 'races', 'wins']) out.arena[k] = Math.max(arA[k] || 0, arB[k] || 0);
   out.labWins = [...new Set([...(a.labWins || []), ...(b.labWins || [])])];
+  out.rankLook = a.rankLook || b.rankLook || '';
   out.rubyDay = a.rubyDay > b.rubyDay ? a.rubyDay : b.rubyDay;
   out.trials = { ...a.trials };
   for (const [h, day] of Object.entries(b.trials || {})) if (!out.trials[h] || day > out.trials[h]) out.trials[h] = day;
@@ -404,7 +408,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins', 'rankLook'];
 
 function checksum(s) {
   let h = 2166136261;

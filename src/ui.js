@@ -1,4 +1,4 @@
-import { weaponBars, LOGIN_GIFTS, arenaRank, LAB_TRIALS } from './data.js';
+import { weaponBars, LOGIN_GIFTS, arenaRank, LAB_TRIALS, RANK_LOOKS, rankLookOpen, ARENA_RANKS } from './data.js';
 import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
 import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import * as Quests from './quests.js';
@@ -2178,7 +2178,7 @@ export class UI {
   guideCard(kind, then) {
     const app = this.app, S = app.save;
     const G = {
-      arena: { title: '⚡ THE ARENA', lines: ['A 3-minute race against 3 bots, on this stage.', 'Score: foes defeated, +3 for every second you last, +250 for a boss.', 'The live ranking is at the top right of the screen.', 'Finish 1st, 2nd or 3rd for bonus crystals (+30, +20, +12). Every race counts toward your daily quests.', 'Places give rank points (+3, +2, +1): climb from Bronze to Silver, Gold and Crystal. Each new rank pays rubies, and the bots get sharper.'], go: 'Start the race' },
+      arena: { title: '⚡ THE ARENA', lines: ['A 3-minute race against 3 bots, on this stage.', 'Score: foes defeated, +3 for every second you last, +250 for a boss.', 'The live ranking is at the top right of the screen.', 'Finish 1st, 2nd or 3rd for bonus crystals (+30, +20, +12). Every race counts toward your daily quests.', 'Places give rank points (+3, +2, +1): climb from Bronze to Silver, Gold and Crystal. Each new rank pays rubies, and the bots get sharper. Gold and Crystal each unlock a look for every hero.'], go: 'Start the race' },
       lab: { title: '⚗ THE WEAPON LAB', lines: ['Training dummies that never hurt you. Nothing here counts: try anything.', 'Weapons and Passives: + and − set any level, up to a weapon’s evolution.', 'Hero: switch to any hero you have. Fire style changes how your shots look.', 'The meter shows the damage you do each second, and which weapon does most.', 'Trials: one challenge for each weapon. Pass it once for rubies.'], go: 'Got it' },
     }[kind];
     if (!G) return then && then();
@@ -2676,12 +2676,19 @@ export class UI {
       const how = !have && c.goal ? ' · won by the goal "' + (GOALS.find((g) => g.id === c.goal) || {}).name + '"' : '';
       return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div>${btn}</div>`;
     }).join('');
+    // the looks the Arena's ranks unlock, for every hero (data.js RANK_LOOKS)
+    const looks = Object.entries(RANK_LOOKS).map(([id, L]) => {
+      const open = rankLookOpen(S, id), worn = S.rankLook === id, need = ARENA_RANKS[L.rank].name;
+      const btn = open ? `<button class="btn ${worn ? 'primary' : 'ghost'}" data-look="${id}">${worn ? 'Wearing ✓' : 'Wear'}</button>` : `<button class="btn ghost" disabled>🔒 ${need}</button>`;
+      return `<div class="srow costume" style="--c:${L.color}"><i class="sdot"></i><div><b>${L.name}</b><small>Every hero · ${L.text}${open ? '' : ' · reach ' + need + ' rank in the Arena'}</small></div>${btn}</div>`;
+    }).join('');
     const ways = RUBY_WAYS.map(([v, how]) => `<li><b class="t-ruby">${v}</b><span>${how}</span></li>`).join('');
     $('storeBody').innerHTML = `
       <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies${S.blue ? ` and <b class="t-blue">♦ ${S.blue}</b> blue ${S.blue === 1 ? 'ruby' : 'rubies'} (for the Ark's astral upgrades)` : ''}. Rubies are earned only by playing, never bought: every battle brings some.</p>
       ${msg ? `<p class="small ${msg.ok ? '' : 'bad'}">${msg.text}</p>` : ''}
       <div class="asec"><h4>Heroes</h4>${heroes || '<p class="muted small">More heroes are coming.</p>'}</div>
       <div class="asec"><h4>Costumes</h4>${costumes}</div>
+      <div class="asec"><h4>Arena rank looks</h4>${looks}</div>
       <div class="asec"><h4>How to earn rubies</h4><ul class="rubyways">${ways}</ul><p class="muted small">About 30 rubies for an hour of play: a legendary hero in a week or so of evenings. Nothing in Domeworlds is sold for money.</p></div>`;
     $('storeBody').querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => {
       const [kind, id] = b.dataset.buy.split(':');
@@ -2689,6 +2696,13 @@ export class UI {
       if (r.ok) app.sfx.play('rare');
       this.renderStore({ ok: r.ok, text: r.ok ? (kind === 'hero' ? HEROES[id].name + ' joins you ✓' : 'Costume unlocked ✓') : r.why });
       this.rubyCount();
+    }));
+    $('storeBody').querySelectorAll('[data-look]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.look;
+      S.rankLook = S.rankLook === id ? '' : id;
+      app.saveNow();
+      app.sfx.play('click');
+      this.renderStore({ ok: true, text: S.rankLook ? 'Every hero wears the ' + RANK_LOOKS[id].name + ' ✓' : 'The rank look is off' });
     }));
     $('storeBody').querySelectorAll('[data-wear]').forEach((b) => (b.onclick = () => {
       const id = b.dataset.wear, c = COSTUMES[id];

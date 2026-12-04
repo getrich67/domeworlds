@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rankLookOpen } from './data.js';
 import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, armsPool, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
@@ -156,6 +157,7 @@ const LADDER = [
 // pitch and the height looked at. Between keys it eases; the camera never cuts.
 const WIN_FILM = 6.8;
 const WIN_SLOW = 0.35; // the world's speed while it runs (the fireworks drift, the cheer floats)
+const WIN_HOLD = 2.6; // then the camera rests, still, close on the cheering hero, before the results
 const WIN_KEYS = [
   [0, 1, null, 0.8], // (the battle view, as it was)
   [0.2, 0.46, 0.3, 1.45], // in close and low on the cheer
@@ -420,6 +422,9 @@ export class Mission {
     this.hero = (Models.HERO_MODELS[this.heroDef.id] || Models.makeLyra)(this.costume);
     // in a special stage the hero takes an ascended form (Solar inside the central sun, Eclipse in Sol)
     if (this.def.form) Models.ascend(this.hero, this.def.form);
+    // the Arena rank look worn (Gold Laurel, Crystal Mantle), on any hero
+    const S0 = this.app.save;
+    if (S0.rankLook && rankLookOpen(S0, S0.rankLook)) Models.addRankLook(this.hero, S0.rankLook);
     this.hero.group.scale.setScalar(1.3);
     sc.add(this.hero.group);
     const look = this.costume ? this.costume.color : this.heroDef.color;
@@ -6274,7 +6279,7 @@ export class Mission {
       }
     }
     // a win lingers a second longer: the hero cheering under the fireworks
-    if (this.endT > (this.phase === 'won' ? (this.special || this.room ? 3.4 : WIN_FILM) : 5.2) && !this.done) {
+    if (this.endT > (this.phase === 'won' ? (this.special || this.room ? 3.4 : WIN_FILM + WIN_HOLD) : 5.2) && !this.done) {
       if (this.winSkip) {
         removeEventListener('pointerdown', this.winSkip);
         removeEventListener('keydown', this.winSkip);

@@ -13,7 +13,7 @@
 //   also gives rank points (Bronze to Crystal: data.js ARENA_RANKS; a new rank pays once).
 // The room server: rooms.thelightworkers.co.uk (local tests: wrangler dev on localhost:8787).
 import * as THREE from 'three';
-import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore, ARENA_PTS, ARENA_RANKS, ARENA_STAR, arenaRank } from './data.js';
+import { MISSIONS, HEROES, BOSSES, WORLDS, dailyScore, ARENA_PTS, ARENA_RANKS, ARENA_STAR, arenaRank, RANK_LOOKS } from './data.js';
 import { arenaBadge } from './util.js';
 import * as Models from './models.js';
 import * as Quests from './quests.js';
@@ -862,13 +862,16 @@ export class Rooms {
     A.races++;
     if (place === 1) A.wins++;
     const now = arenaRank(A.pts), ups = [];
-    let cry = 0, rub = 0;
+    let cry = 0, rub = 0, look = '';
     for (let i = A.top + 1; i <= now.i; i++) {
       const p = ARENA_RANKS[i].pay || {};
       cry += p.cry || 0;
       rub += p.rub || 0;
       ups.push(ARENA_RANKS[i].name);
+      // (a rank that unlocks a look: worn from now on, on every hero)
+      for (const [id, L] of Object.entries(RANK_LOOKS)) if (L.rank === i) look = id;
     }
+    if (look) S.rankLook = look;
     A.top = Math.max(A.top, now.i);
     if (now.stars > A.stars) {
       rub += (now.stars - A.stars) * ARENA_STAR.rub;
@@ -877,7 +880,7 @@ export class Rooms {
     }
     S.crystals += cry;
     S.rubies += rub;
-    return { got, before, now, ups, cry, rub };
+    return { got, before, now, ups, cry, rub, look };
   }
 
   // the rank on the podium: the badge, the points this race gave, the bar to the next rank (it fills
@@ -887,7 +890,7 @@ export class Rooms {
     const { now, before, got, ups } = rk, R = now.R;
     const next = now.N ? `${now.left} more for ${now.N.name}` : `${now.left} more for Crystal ★${now.stars + 1}`;
     const from = ups.length ? 0 : before.frac;
-    return `<div class="ar-rank ${ups.length ? 'up' : ''}" style="--c:${R.col}">${arenaBadge(now.i, R.col, 46, now.stars)}<div class="ar-info">${ups.length ? '<em>RANK UP</em>' : ''}<b>${R.name}${now.stars ? ' ★' + now.stars : ''} rank</b><small>${got ? '+' + got + ' rank point' + (got === 1 ? '' : 's') : 'No rank points (4th)'} · ${next}</small><div class="ar-bar"><i data-to="${Math.round(now.frac * 100)}" style="width:${Math.round(from * 100)}%"></i></div>${ups.length && (rk.cry || rk.rub) ? `<p class="ar-pay">${esc(ups.join(', '))}: ${rk.cry ? '+' + rk.cry + ' <b class="ic-cry">◆</b> ' : ''}${rk.rub ? '+' + rk.rub + ' <b class="ic-rub">♦</b>' : ''}</p>` : ''}</div></div>`;
+    return `<div class="ar-rank ${ups.length ? 'up' : ''}" style="--c:${R.col}">${arenaBadge(now.i, R.col, 46, now.stars)}<div class="ar-info">${ups.length ? '<em>RANK UP</em>' : ''}<b>${R.name}${now.stars ? ' ★' + now.stars : ''} rank</b><small>${got ? '+' + got + ' rank point' + (got === 1 ? '' : 's') : 'No rank points (4th)'} · ${next}</small><div class="ar-bar"><i data-to="${Math.round(now.frac * 100)}" style="width:${Math.round(from * 100)}%"></i></div>${ups.length && (rk.cry || rk.rub) ? `<p class="ar-pay">${esc(ups.join(', '))}: ${rk.cry ? '+' + rk.cry + ' <b class="ic-cry">◆</b> ' : ''}${rk.rub ? '+' + rk.rub + ' <b class="ic-rub">♦</b>' : ''}</p>` : ''}${rk.look ? `<p class="ar-look">New look: <b>${esc(RANK_LOOKS[rk.look].name)}</b>, worn now by every hero</p>` : ''}</div></div>`;
   }
 
   // ---------------------------------------------------------------- the podium
