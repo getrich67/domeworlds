@@ -112,8 +112,8 @@ export const HEROES = {
   ilen: {
     id: 'ilen', name: 'Ilen', title: 'The Harper of Vega', lineage: 'Last harper of the first travellers', color: '#ffd8a0',
     desc: 'The last of the harpers who tuned the Harp of Vega, and the only one who still remembers every string. The Coalition caged her in the First Harbour so no one could mend the harp. Every foe that falls near her is a note, and when enough have rung, her chord rings out.',
-    hp: 108, speed: 7.25, start: { arc: 1, halo: 1 },
-    tier: 'epic', trait: { id: 'resonance', name: 'Resonance', text: 'Every 8 foes that fall, her chord rings out and slows' },
+    hp: 118, speed: 7.25, start: { arc: 2, pulse: 1 },
+    tier: 'epic', trait: { id: 'resonance', name: 'Resonance', text: 'Every 6 foes that fall, her chord rings out and slows' },
     ult: 'harpsong', ultName: 'THE HARP<br>SINGS AGAIN', ultLabel: 'The Harp Sings Again',
     unlock: { mission: 'H3', text: 'Free Lyra' },
     price: 480,
@@ -849,7 +849,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
-  stringcutter: { name: 'THE STRING-CUTTER', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The last of the Dark Coalition, come to silence the harp' },
+  stringcutter: { name: 'THE STRING-CUTTER', hp: 3400, flying: false, y: 0, r: 2.0, sub: 'The last of the Dark Coalition, come to silence the harp' },
   sovereign: { name: 'THE DRACO SOVEREIGN', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The cold signal’s oldest voice, risen from the Cold Throne' },
   stardrain: { name: 'THE STAR-DRAIN', hp: 3000, flying: true, y: 1.1, r: 2.4, sub: 'The Syndicate’s engine, drinking Sirius B dry', calls: 'leech' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
@@ -3851,7 +3851,7 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 52, day: '2026-12-08', items: [
-    { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every eight foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
+    { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every six foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
   ] },
   { n: 51, day: '2026-12-08', items: [
     { icon: '✦', go: 'world:lyra', text: '<b>World XII: Lyra, the Silent Harp.</b> Free Draco and the way opens to the first travellers’ harbour. The Harp of Vega sang the routes between the stars, and the last of the Dark Coalition has cut its strings. Hold Vega Shore, break the silence stakes under the Elder Arches, and face the String-Cutter under the harp itself.' },

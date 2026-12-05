@@ -128,7 +128,7 @@ const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the sta
 // what is on it, and how hard; The Old Warmth: how long, how much it mends a second, its reach and waves
 // Ilen's Resonance: how many foes fall before her chord rings, its reach, its blow and how long foes wade
 // after it; The Harp Sings Again: how long, how many strings fall, their reach and blow
-const CHORD_NOTES = 8, CHORD_R = 9, CHORD_DMG = 30, CHORD_SLOW = 1.5;
+const CHORD_NOTES = 6, CHORD_R = 9, CHORD_DMG = 38, CHORD_SLOW = 1.5;
 const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN_SONG = 0xffd8a0;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
