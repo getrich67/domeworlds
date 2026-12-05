@@ -1993,6 +1993,11 @@ export class UI {
         <div class="sheet-btns"><button class="btn ghost ico" id="owGoals" title="Goals and today's quests">${ICON.goals}<i>Goals</i>${this.questsNew() ? '<b class="qdot"></b>' : ''}</button><button class="btn ghost ico" id="owArk" title="The Ark: spend crystals on lasting power">${ICON.ark}<i>Ark</i></button>${w.id === 'earth' && !app.overworld?.inWorld ? `<button class="btn ghost ico" id="owInner" title="Inner Earth: the opening at the North Pole">${ICON.inner}<i>Inner</i></button>` : ''}${app.overworld?.inWorld ? '' : `<button class="btn ghost ico" id="owInside" title="Go inside: the world's map">${ICON.map}<i>Map</i></button>`}<button class="btn primary big playbtn" id="owPlay" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>PLAY</span></button></div>`;
       this.bindLayer(sheet);
       this.bindToday(sheet);
+      // a Watch mission (the games' link): beside the Watch, on this world
+      sheet.querySelectorAll('[data-watchgo]').forEach((b) => (b.onclick = (ev) => {
+        ev.stopPropagation();
+        this.app.launchMission(b.dataset.watchgo);
+      }));
       if ($('owInside')) $('owInside').onclick = () => app.overworld?.enterWorld(id);
       if ($('owInner')) $('owInner').onclick = () => app.overworld?.goTo('inner');
       // into the world's star (from the planet: into the world first)
@@ -3708,10 +3713,12 @@ export class UI {
   watchHTML(w) {
     const W = this.app.games && this.app.games.watchOf(w.id);
     if (!W) return '';
-    return `<a class="watchrow" href="${W.url}" target="_top" title="Open ${W.chapter} in Sealwatch">
+    const M = MISSIONS[W.mission], won = M && (this.app.save.stars[W.mission] || 0) > 0;
+    return `<div class="watchrow">
       <span class="wmark ${W.marked ? 'on' : ''}">✦✦✦</span>
-      <span><b>The Watch is here · ${W.chapter}</b><small>${W.marked ? 'The Watch’s mark is on this world ✓' : 'Win its trial in Sealwatch for the Watch’s mark (+' + W.rubies + ' ♦)'}</small></span>
-      <em>Sealwatch ↗</em></a>`;
+      <span><b>The Watch · ${W.chapter}</b><small>${!W.marked ? 'Win its trial in Sealwatch: the Watch’s mark (+' + W.rubies + ' ♦) and a mission' : M ? (won ? '✓ ' + esc(M.name) : 'Mission: ' + esc(M.name)) : 'The Watch’s mark is on this world ✓'}</small></span>
+      ${W.marked && M ? `<button class="btn small ${won ? 'ghost' : 'primary'}" data-watchgo="${W.mission}" title="${esc(M.goal)} · first win: ${esc(M.shard)}">${won ? 'Again' : 'Play'}</button>` : ''}
+      <a class="wsw" href="${W.url}" target="_top" title="Open ${W.chapter} in Sealwatch">Sealwatch ↗</a></div>`;
   }
   // the invitation to link the games, once (signed in, Sealwatch played, never answered)
   linkInvite(tries = 0) {

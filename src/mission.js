@@ -11,6 +11,7 @@ import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
 import * as Pleiades from './pleiades.js';
 import * as Sirius from './sirius.js';
+import * as Watch from './watch.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
@@ -701,7 +702,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }

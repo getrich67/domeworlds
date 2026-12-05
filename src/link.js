@@ -36,7 +36,9 @@ export class Link {
       return (u.mission && (S.stars[u.mission] || 0) > 0) || (u.goal && S.goals.includes(u.goal));
     }).map((h) => h.id);
     const worlds = Object.entries(LIBERATED_BY).filter(([, m]) => (S.stars[m] || 0) > 0).map(([w]) => w);
-    return { v: 1, heroes, worlds };
+    // (the Watch missions won here, by their chapter: Sealwatch may honour them)
+    const watch = Object.keys(WATCH).filter((ch) => (S.stars[WATCH[ch].mission] || 0) > 0);
+    return { v: 1, heroes, worlds, watch };
   }
 
   // the account's link: its switch and Sealwatch's block; then this game's block is shared, and if

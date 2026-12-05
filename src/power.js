@@ -116,7 +116,8 @@ export function lastingPower(S, heroId) {
       b.xp *= 1 + (g.xp || 0);
     }
   });
-  giftStep('story', 'Story stages won', (M) => !M.lum && !M.trial);
+  giftStep('story', 'Story stages won', (M) => !M.lum && !M.trial && !M.watch);
+  giftStep('watch', 'Beside the Watch', (M) => !!M.watch);
   giftStep('lights', 'Suns and moons of the worlds', (M) => !!(M.lum || M.trial));
   // the hero's own mastery
   const m = masteryOf(S, H.id);

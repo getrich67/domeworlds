@@ -185,9 +185,9 @@ export const rankLookOpen = (S, id) => !!RANK_LOOKS[id] && (RANK_LOOKS[id].marks
 // (the heroes Sealwatch's story frees, the only ones taken from its block: bought ones stay in their game)
 export const WATCH_HEROES = ['oru', 'tethys', 'selen', 'rigel', 'merope', 'nereus'];
 export const WATCH = {
-  Y: { name: 'Orion', world: 'orion', chapter: 'Orion Gate Yard', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=Y' },
-  P: { name: 'the Pleiades', world: 'pleiades', chapter: 'The False Light', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=P' },
-  S: { name: 'Sirius', world: 'sirius', chapter: 'The Silent Tide', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=S' },
+  Y: { name: 'Orion', world: 'orion', chapter: 'Orion Gate Yard', mission: 'WY', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=Y' },
+  P: { name: 'the Pleiades', world: 'pleiades', chapter: 'The False Light', mission: 'WP', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=P' },
+  S: { name: 'Sirius', world: 'sirius', chapter: 'The Silent Tide', mission: 'WS', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=S' },
 };
 // where rank points put a player: the rank (its index), the next, how far to it (0 to 1), Crystal stars
 export function arenaRank(pts) {
@@ -329,6 +329,11 @@ export const COSTUMES = {
     hero: 'tarn', name: 'Ghost Admiral', color: '#5fffc0', price: 180, power: '+12% weapon area', pow: { area: 0.12 },
     pal: { suit: 0x2f6a5a, suit2: 0x1e4a40, gold: 0xc8fff0, armor: 0x8ad8c0, hair: 0xe8fff6, boot: 0x1a3a32, tip: 0x5fffc8, glow: 0x5fffc0, gglow: 0xc0ffe8, emis: 0x0a3a2a, memis: 0x12402e }, extra: 'aurora',
   },
+  // (won by the goal Beside the Watch: all three Watch missions, the games' link)
+  rigel_watch: {
+    hero: 'rigel', name: 'Watch Captain', color: '#a8d8ff', price: 0, goal: 'watchAll', power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0x4a78b8, suit2: 0x2f5a90, gold: 0xeaf6ff, armor: 0xc8d4e4, hair: 0x2a2630, boot: 0x23324a, scarf: 0xa8d8ff, glow: 0xa8d8ff, gglow: 0xffffff, emis: 0x0a1a30, memis: 0x142238 },
+  },
   rigel_frost: {
     hero: 'rigel', name: 'Frost Hunter', color: '#8fe0ff', price: 180, power: '+12% ultimate charge', pow: { ult: 0.12 },
     pal: { suit: 0xe8f0f8, suit2: 0xb8c8d8, gold: 0xffffff, armor: 0x9fc8e8, hair: 0xf0f4ff, boot: 0x5a6a80, scarf: 0x2a8ad8, glow: 0x8fe0ff, gglow: 0xffffff, emis: 0x1a2a3a, memis: 0x2a3644 }, extra: 'embers',
@@ -396,6 +401,7 @@ export const GOALS = [
   G('lair6', 'Slayer of Elders', 'Defeat the elder in the hidden lair of all six worlds', 'lairs', 6, { rubies: 35 }),
   G('rescue9', 'Every World Answered', 'Win the hidden rescue on all nine worlds', 'rescues', 9, { rubies: 45 }),
   G('lair9', 'Elder Bane', 'Defeat the elder in the hidden lair of all nine worlds', 'lairs', 9, { rubies: 45 }),
+  G('watchAll', 'Beside the Watch', 'Link your games and win all three Watch missions', 'cleared', 3, { costume: 'rigel_watch', rubies: 40 }, { u: 'Watch mission', ms: ['WY', 'WP', 'WS'] }),
   G('solved9', 'Keeper of Every Sanctum', 'Solve the sanctum on all nine worlds', 'cleared', 9, { rubies: 30 }, { u: 'sanctum', sv: ['earth:seed', 'mars:pyramid', 'moon:mirror', 'venus:shrine', 'maldek:heart', 'orion:chart', 'saturn:harmony', 'nibiru:orrery', 'pleiades:loom'] }),
   // (a world's own hidden places, all of them: 'cleared' counts its stages won and sanctums solved)
   G('sisters', 'The Sisters’ Secrets', 'Free the Mirror Cells, break the First Counterfeit, escape the Hall of Mirrors and solve the Loom of Light', 'cleared', 4, { rubies: 30 }, { ms: ['PR', 'PL', 'PP'], sv: ['pleiades:loom'] }),
@@ -2700,6 +2706,44 @@ export const MISSIONS = {
       { t: 95, rate: 1.85, mix: { leech: 0.26, diver: 0.12, scaleling: 0.26, swarmer: 0.12, corsair: 0.14, brute: 0.1 } },
     ],
     portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
+  // ---- the Watch missions (the games' link, link.js): for a linked player whose Sealwatch chapter on this
+  // world is won (the Watch's mark), a stage beside the Watch: three Watch posts hold the line (watch.js)
+  WY: {
+    id: 'WY', world: 'orion', num: 1, tier: 11, watch: 'Y', twist: 'watch', name: 'The Watch at the Gate', theme: 'docks', hpMul: 2.15, requires: 'O3',
+    brief: 'At Orion’s star-gate the Watch holds the line on foot, and today you hold it with them. Three Watch posts stand round the floor; their beams strike the nearest foe, and the boss. Keep the gate until the Syndicate sends its Gate-Breaker.',
+    obj: { type: 'survive', time: 150, boss: 'magister', bossName: 'THE GATE-BREAKER', bossHp: 0.6, bossScale: 0.95 }, goal: 'Survive 2:30 beside the Watch, then break the Gate-Breaker',
+    shard: '+2% critical hit chance in every battle', gift: { crit: 0.02 }, elites: ['hunter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { hunter: 0.3, corsair: 0.5, hound: 0.08, swarmer: 0.12 } },
+      { t: 50, rate: 1.5, mix: { hunter: 0.28, corsair: 0.4, hound: 0.1, spitter: 0.1, guard: 0.12 } },
+      { t: 100, rate: 1.9, mix: { hunter: 0.26, corsair: 0.36, hound: 0.1, spitter: 0.1, exploder: 0.06, guard: 0.12 } },
+    ],
+    portals: [], events: [],
+  },
+  WP: {
+    id: 'WP', world: 'pleiades', num: 1, tier: 17, watch: 'P', twist: 'watch', name: 'The Watch on the Shore', theme: 'falsecourt', hpMul: 2.2, requires: 'P3',
+    brief: 'On Alcyone’s shore the Watch has come to guard the Sisters while their light heals. Three Watch posts stand with you against the last counterfeits; when the false light sends its last copy, break it beside them.',
+    obj: { type: 'survive', time: 150, boss: 'falselyra', bossName: 'THE LAST COUNTERFEIT', bossHp: 0.55, bossScale: 0.95 }, goal: 'Survive 2:30 beside the Watch, then break the last counterfeit',
+    shard: '+10% pickup reach in every battle', gift: { magnet: 0.1 }, elites: ['mimic', 'guard'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { glint: 0.36, mimic: 0.08, scaleling: 0.4, swarmer: 0.16 } },
+      { t: 50, rate: 1.5, mix: { glint: 0.32, mimic: 0.1, scaleling: 0.32, spitter: 0.1, guard: 0.16 } },
+      { t: 100, rate: 1.9, mix: { glint: 0.3, mimic: 0.12, scaleling: 0.28, spitter: 0.1, exploder: 0.08, guard: 0.12 } },
+    ],
+    portals: [], events: [],
+  },
+  WS: {
+    id: 'WS', world: 'sirius', num: 1, tier: 21, watch: 'S', twist: 'watch', name: 'The Watch on the White Star', theme: 'siriusb', hpMul: 2.45, requires: 'T3',
+    brief: 'On Sirius B the Watch guards the white star while the tide comes home. Three Watch posts hold the crust with you until the Syndicate’s last drain engine comes for the star.',
+    obj: { type: 'survive', time: 150, boss: 'stardrain', bossName: 'THE LAST DRAIN ENGINE', bossHp: 0.55, bossScale: 0.95 }, goal: 'Survive 2:30 beside the Watch, then break the last drain engine',
+    shard: '+5% experience in every battle', gift: { xp: 0.05 }, elites: ['diver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { leech: 0.36, diver: 0.08, scaleling: 0.4, swarmer: 0.16 } },
+      { t: 50, rate: 1.5, mix: { leech: 0.32, diver: 0.1, scaleling: 0.3, corsair: 0.1, guard: 0.18 } },
+      { t: 100, rate: 1.9, mix: { leech: 0.3, diver: 0.12, scaleling: 0.26, corsair: 0.1, exploder: 0.08, guard: 0.14 } },
+    ],
+    portals: [], events: [],
   },
   // ---- the Pleiades' three suns (opened once the Counterfeit Lyra has fallen; any of the three opens it)
   PSN: {
