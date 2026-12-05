@@ -213,12 +213,12 @@ export class UI {
           <button class="btn set" id="pArms"></button>
           <button class="btn set" id="pLink"></button>
           <small class="pmore">MORE</small>
-          <button class="btn link" id="pNews">✦ What's new</button>
-          <button class="btn link web" id="pFb">✉ Feedback ↗</button>
-          <button class="btn link" id="pAcct">☁ Account &amp; save</button>
-          <button class="btn link" id="pCtl">✥ Controls</button>
-          <button class="btn link" id="pGuide"><i class="deco">◆</i> How power works</button>
-          <button class="btn link web" id="pHome" title="Home: The Lightworkers, more games and guides">⌂ The Lightworkers ↗</button>
+          <button class="btn link" id="pNews">What's new</button>
+          <button class="btn link web" id="pFb">Feedback ↗</button>
+          <button class="btn link" id="pAcct">Account &amp; save</button>
+          <button class="btn link" id="pCtl">Controls</button>
+          <button class="btn link" id="pGuide">How power works</button>
+          <button class="btn link web" id="pHome" title="Home: The Lightworkers, more games and guides">The Lightworkers ↗</button>
         </div>
       </div></div>
       <div class="layer modal hidden" id="ark"><div class="panel">
