@@ -114,10 +114,12 @@ export class Rooms {
     return r.json();
   }
 
-  async create(mode, stage, power) {
+  // (open: the room is listed for every player to find, protocol v1.4; else only its code lets anyone in)
+  async create(mode, stage, power, open) {
     try {
-      const r = await this.http('/create', { game: 'dw', mode, stage, power });
+      const r = await this.http('/create', { game: 'dw', mode, stage, power, open: open === true });
       if (!r.code) throw new Error('no code');
+      this.roomOpen = open === true; // (the room's own messages do not say; the game remembers)
       this.connect(r.code);
     } catch (e) {
       this.busy('The rooms could not be reached. Try again in a moment, or play solo.');
@@ -1050,18 +1052,22 @@ export class Rooms {
       this.pickStage = sel;
       this.pickMode = this.pickMode || 'race';
       this.pickPower = this.pickPower || 'fair';
+      this.pickOpen = this.pickOpen || 'open';
       // (two small toggles side by side, and one line saying what the pair means)
       const seg = (k, opts) => `<div class="rm-seg" data-k="${k}">${opts.map(([v, label]) => `<button class="${this[k] === v ? 'sel' : ''}" data-v="${v}">${label}</button>`).join('')}</div>`;
-      const sum = (this.pickMode === 'raid' ? 'One shared boss, lift each other up' : '3 minutes, highest score wins') + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count');
+      const sum = (this.pickMode === 'raid' ? 'One shared boss, lift each other up' : '3 minutes, highest score wins') + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count') + ' · ' + (this.pickOpen === 'open' ? 'anyone can find it' : 'friends join by code');
       body.innerHTML = head('⚔ Play with friends') + `
         ${this.msg ? `<p class="small bad">${esc(this.msg)}</p>` : ''}
         <button class="btn primary big rm-arena" id="rmArena">⚡ Race 3 bots now</button>
         <p class="rm-sum">No friends online? A 3-minute Arena race against bots, on the stage below.</p>
         ${this.rankLine()}
-        <div class="label">Join a room</div>
+        <div class="label">Open rooms</div>
+        <div class="rm-open" id="rmOpen">${this.openHTML()}</div>
+        <div class="label">Join by code</div>
         <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
         <div class="label">Or make one</div>
         <div class="rm-segs">${seg('pickMode', [['race', '⚔ Race'], ['raid', '✦ Raid']])}${seg('pickPower', [['fair', '◇ Fair'], ['open', '⬆ Open']])}</div>
+        <div class="rm-segs">${seg('pickOpen', [['open', '🌐 Anyone'], ['friends', '🔒 Friends']])}</div>
         <p class="rm-sum">${sum}</p>
         <label class="rm-stage"><small>Stage</small><select id="rmStage">${stages.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc((WORLDS.find((w) => w.id === MISSIONS[id].world) || { name: '' }).name)} · ${esc(MISSIONS[id].name)}</option>`).join('')}</select></label>
         <div class="sheet-btns stack"><button class="btn primary big" id="rmMake">Make a room</button></div>
@@ -1072,7 +1078,7 @@ export class Rooms {
       const host = this.isHost();
       const raid = R.mode === 'raid';
       body.innerHTML = head(raid ? '✦ Co-op raid' : '⚔ Race') + `
-        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${raid ? 'one shared boss' : '3 minutes, highest score wins'}</p>
+        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${raid ? 'one shared boss' : '3 minutes, highest score wins'}${this.roomOpen === true ? ' · 🌐 listed for anyone to join' : this.roomOpen === false ? ' · 🔒 friends join by code' : ''}</p>
         <div class="rm-code"><small>Room code</small><b>${showCode(this.code)}</b>
           <div class="rm-code-btns"><button id="rmCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy code</button><button id="rmShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share link</button></div></div>
         <div class="rm-players">${R.players.map((p) => `<div class="${p.id === this.myId ? 'me' : ''} ${p.bot ? 'bot' : ''}"><i style="background:${ROOM_COLS[p.col || 0]}"></i><b>${esc(p.name)}${p.id === R.host ? ' ★' : ''}</b><small>${esc((HEROES[p.hero] || {}).name || '')}</small><em>${p.bot ? 'bot' : p.ready || p.id === R.host ? '✓ ready' : '…'}</em></div>`).join('')}</div>
@@ -1082,6 +1088,39 @@ export class Rooms {
         <div class="sheet-btns stack">${host ? `<button class="btn primary big" id="rmStart" ${R.phase !== 'lobby' ? 'disabled' : ''}>Start${R.players.length < 2 ? ' (alone)' : ''}</button>` : `<button class="btn primary big" id="rmReady">${me && me.ready ? 'Not ready' : 'Ready'}</button>`}<button class="btn ghost" id="rmLeave">Leave the room</button></div>`;
     }
     this.wireLobby();
+  }
+
+  // the open rooms of Domeworlds waiting for players (protocol v1.4): a row each, fullest first, with Join
+  openHTML() {
+    const L = this.openList;
+    if (!L) return '<p class="muted small">Looking for open rooms…</p>';
+    if (!L.length) return '<p class="muted small">No open rooms right now. Make one below with 🌐 Anyone, and other players can find it here.</p>';
+    return L.map((o) => {
+      const M = MISSIONS[o.stage], W = M && WORLDS.find((w) => w.id === M.world);
+      return `<div class="rm-orow"><div><b>${o.mode === 'raid' ? '✦ Raid' : '⚔ Race'} · ${esc(M ? M.name : o.stage)}</b><small>${W ? esc(W.name) + ' · ' : ''}${o.host ? esc(o.host) + '’s room · ' : ''}${o.players}/${o.max} players</small></div><button class="btn primary small" data-open="${esc(o.code)}">Join</button></div>`;
+    }).join('');
+  }
+  async loadOpen() {
+    clearTimeout(this.openT);
+    try {
+      const r = await this.http('/lobbies?game=dw');
+      this.openList = Array.isArray(r.list) ? r.list.filter((o) => MISSIONS[o.stage] && o.players < o.max).slice(0, 8) : [];
+    } catch (e) {
+      this.openList = this.openList || [];
+    }
+    const panel = $('roomP'), box = $('rmOpen');
+    if (!panel || panel.classList.contains('hidden') || this.room || !box) return;
+    this.openT = setTimeout(() => this.loadOpen(), 8000);
+    // (drawn again only when the list changed: a Join being tapped is not swapped out under the finger)
+    const key = JSON.stringify(this.openList);
+    if (key === box.dataset.key) return;
+    box.dataset.key = key;
+    box.innerHTML = this.openHTML();
+    box.querySelectorAll('[data-open]').forEach((btn) => tap(btn, () => {
+      this.roomOpen = true;
+      this.view = 'room';
+      this.connect(btn.dataset.open);
+    }));
   }
 
   // the host fills the empty seats of a race with bots (none to as many as there are free seats)
@@ -1133,14 +1172,22 @@ export class Rooms {
     tap($('rmJoin'), () => {
       const c = cleanCode($('rmCode').value);
       if (c.length !== 6) return ui.toast('A room code has 6 letters and digits', 2.5);
+      this.roomOpen = undefined;
       this.view = 'room';
       this.connect(c);
     });
     tap($('rmArena'), () => this.arena(this.pickStage));
     tap($('rmMake'), () => {
       this.view = 'room';
-      this.create(this.pickMode, this.pickStage, this.pickPower);
+      this.create(this.pickMode, this.pickStage, this.pickPower, this.pickOpen === 'open');
     });
+    document.querySelectorAll('#rmOpen [data-open]').forEach((btn) => tap(btn, () => {
+      this.roomOpen = true;
+      this.view = 'room';
+      this.connect(btn.dataset.open);
+    }));
+    // the open rooms: asked now, and again every few seconds while this view is up
+    if (!this.room && this.view !== 'history') this.loadOpen();
     tap($('rmShare'), () => this.share());
     tap($('rmCopy'), () => {
       const done = () => {
