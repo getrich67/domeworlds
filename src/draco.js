@@ -355,9 +355,9 @@ export function wyrmGeo() {
 // over the frozen floor. In a pool your blows strike harder and you mend a little; a foe in one burns. Solid,
 // normal-blended discs (added light vanished on bright floors), made once.
 export function makeDracoTwist(m) {
-  return m.def.twist === 'ember' ? new EmberPools(m) : null;
+  return m.def.twist === 'warmth' ? new EmberPools(m) : null;
 }
-const POOL_R = 4.2, POOL_ORBIT = 11, POOL_SPEED = 0.16, POOL_POWER = 0.25, POOL_HEAL = 0.012, POOL_BURN = 10, POOL_TICK = 0.5;
+const POOL_R = 4.2, POOL_ORBIT = 11, POOL_SPEED = 0.16, POOL_POWER = 0.25, POOL_HEAL = 0.006, POOL_BURN = 5, POOL_TICK = 0.5;
 class EmberPools {
   constructor(m) {
     this.m = m;

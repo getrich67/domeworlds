@@ -1466,14 +1466,14 @@ export const MISSIONS = {
   },
   // ---- Draco's dying sun (opened once the Sovereign has fallen)
   DSN: {
-    id: 'DSN', world: 'draco', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'ember', name: 'The Last Warmth', theme: 'plasma_draco', hpMul: 2.1, requires: 'D3',
+    id: 'DSN', world: 'draco', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'warmth', name: 'The Last Warmth', theme: 'plasma_draco', hpMul: 2.15, requires: 'D3',
     brief: 'Draco’s red giant is dying, and the cold signal has gone quiet. What warmth is left of it falls in three pools that drift over the frost: in them your blows strike harder and you mend, and a foe in one burns.',
     obj: { type: 'survive', time: 140, boss: 'warlord', bossName: 'THE LAST SCALE-LORD', bossHp: 0.5, bossScale: 1.05 }, goal: 'Survive 2:20 in the last warmth, then break the last Scale-Lord',
     shard: '+3% critical hit chance in every battle', gift: { crit: 0.03 }, elites: ['scaleguard', 'brute'],
     waves: [
       { t: 0, rate: 1.05, mix: { drakeling: 0.24, scaleguard: 0.06, scaleling: 0.44, swarmer: 0.26 } },
       { t: 45, rate: 1.47, mix: { drakeling: 0.24, scaleguard: 0.1, scaleling: 0.32, swarmer: 0.18, corsair: 0.16 } },
-      { t: 95, rate: 1.85, mix: { drakeling: 0.22, scaleguard: 0.12, scaleling: 0.28, swarmer: 0.14, corsair: 0.14, brute: 0.1 } },
+      { t: 95, rate: 1.9, mix: { drakeling: 0.22, scaleguard: 0.12, scaleling: 0.28, swarmer: 0.14, corsair: 0.14, brute: 0.1 } },
     ],
     portals: [], events: [{ t: 60, type: 'meteors' }],
   },
