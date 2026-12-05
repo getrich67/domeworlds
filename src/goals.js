@@ -3,6 +3,7 @@
 // almost at once, so a new player unlocks things in their first session; the long ones keep
 // players returning.
 import { GOALS, LOCKED_WEAPONS, MISSIONS, COSTUMES, HEROES, WEAPONS, STAR } from './data.js';
+import { masteryOf } from './power.js';
 
 // lifetime tallies kept in the save (sums, and best-in-one-run marks)
 export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 'chests', 'dashes', 'ults', 'arms', 'synergies',
@@ -30,6 +31,9 @@ export function value(g, S) {
     case 'bossKinds': return ((S.seen && S.seen.b) || []).length; // (the kinds of boss broken)
     case 'ascMax': return Math.max(0, ...Object.values(S.asc || {}));
     case 'asc3': return Object.values(S.asc || {}).filter((v) => v >= 3).length;
+    case 'mastery': return masteryOf(S, g.h).lv; // (a hero's mastery level)
+    case 'costumeSet': return (g.set || []).filter((c) => S.costumes.includes(c)).length;
+    case 'cleared': return (g.ms || []).filter((id) => (S.stars[id] || 0) > 0).length + (g.sv || []).filter((k) => S.solved.includes(k)).length;
     default: return L[g.k] || 0;
   }
 }
@@ -67,6 +71,9 @@ export function nudges(S, count = 2) {
     else if (g.k === 'maxKills') text = `Defeat ${n} foes in one run (best ${v})`;
     else if (g.k === 'ascMax') text = `Win Ascension ${n} (best ${v})`;
     else if (g.k === 'time') text = `${Math.ceil((n - v) / 60)} more minutes of play`;
+    else if (g.k === 'mastery') text = `Reach Mastery ${n} with ${HEROES[g.h].name} (now ${v})`;
+    else if (g.k === 'costumeSet') text = `${n - v} more of the newer heroes’ costumes`;
+    else if (g.k === 'cleared') text = `${n - v} more of its hidden places`;
     else if (UNIT[g.k]) text = `${n - v} more ${many(UNIT[g.k], n - v)}`;
     else continue;
     out.push({ p: p + (unlock ? 0.25 : 0), text: `${text} for <b>${g.name}</b>`, reward: rewardText(r, WEAPONS) });

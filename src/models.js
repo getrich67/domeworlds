@@ -787,7 +787,7 @@ function taperTube(curve, r, segs = 16, end = 0.25, radial = 6) {
 export function makeSera(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0x5ff0d0;
-  const C = { pearl: P.armor ?? 0xd4f2ec, teal: 0x23a594, deep: 0x0f5f63, navy: P.suit ?? 0x0c2232, silver: P.gold ?? 0xe8f2ff, hair: P.hair ?? 0x27398e, tip: 0x37d2c4, skin: 0xe6ddd6 };
+  const C = { pearl: P.armor ?? 0xd4f2ec, teal: P.teal ?? 0x23a594, deep: P.deep ?? 0x0f5f63, navy: P.suit ?? 0x0c2232, silver: P.gold ?? 0xe8f2ff, hair: P.hair ?? 0x27398e, tip: P.tip ?? 0x37d2c4, skin: 0xe6ddd6 };
   const M = legendMats(glowCol, P.gglow ?? 0x9ff6ff);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
@@ -987,7 +987,7 @@ export function makeSera(cos = null) {
       d.position.set(Math.cos(a) * 0.62, Math.sin(t * 2.6 + i * 2) * 0.22 + (i - 1) * 0.18, Math.sin(a) * 0.62);
     });
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, staff, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, staff, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Kael, the Sun Warden: a towering warden of the old sun temples in layered bronze plate, a
@@ -997,7 +997,7 @@ export function makeSera(cos = null) {
 export function makeKael(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0xffb347;
-  const C = { bronze: P.obs ?? 0x8f5a2a, bronzeHi: 0xc08a4a, gold: P.gold ?? 0xf5c75a, iron: 0x2a201b, cloth: 0x9c2a22, clothDk: 0x4a0f0d, ivory: 0xeadcbc };
+  const C = { bronze: P.obs ?? 0x8f5a2a, bronzeHi: P.obsHi ?? 0xc08a4a, gold: P.gold ?? 0xf5c75a, iron: P.iron ?? 0x2a201b, cloth: P.cloth ?? 0x9c2a22, clothDk: P.clothDk ?? 0x4a0f0d, ivory: P.ivory ?? 0xeadcbc };
   const M = legendMats(glowCol, P.gglow ?? 0xffe08a);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
@@ -1183,7 +1183,7 @@ export function makeKael(cos = null) {
     tabard.rotation.x = -run * 0.4 - Math.abs(Math.sin(t * 5)) * 0.05 * run;
     spear.rotation.z = Math.sin(t * 1.3) * 0.04;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, tabard, shield, spear, embers: emberPts, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, tabard, shield, spear, embers: emberPts, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Vesper, the Evening Star: a Sentinel of Venus in pearl plate edged with copper (Venus's own
@@ -1193,13 +1193,13 @@ export function makeKael(cos = null) {
 export function makeVesper(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0xff9ab0;
-  const C = { pearl: P.armor ?? 0xfff4ea, copper: P.gold ?? 0xd99a72, rose: 0xff8fa0, plum: P.suit ?? 0x4a2a52, wine: 0x8a3e5e, silver: 0xfffaf4, hair: P.hair ?? 0xffe6d6, tip: 0xff9ab0, skin: 0xf0e0d6 };
+  const C = { pearl: P.armor ?? 0xfff4ea, copper: P.gold ?? 0xd99a72, rose: P.rose ?? 0xff8fa0, plum: P.suit ?? 0x4a2a52, wine: P.suit2 ?? 0x8a3e5e, silver: 0xfffaf4, hair: P.hair ?? 0xffe6d6, tip: P.tip ?? 0xff9ab0, skin: 0xf0e0d6 };
   const M = legendMats(glowCol, P.gglow ?? 0xffd8b8);
   // (pearl and copper kept mostly painted: polished metal shows nothing to reflect in the arenas,
   // and reads dark)
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.14, emissive: 0x3a1c22 });
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.14, emissive: P.emis ?? 0x3a1c22 });
   // a Sentinel glows a little from within: a rose light under the pearl and the cloth
-  M.matte.emissive = new THREE.Color(0x4a2230);
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x4a2230);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1390,7 +1390,7 @@ export function makeVesper(cos = null) {
     halo.rotation.z = t * 0.5;
     spear.rotation.z = Math.sin(t * 1.4) * 0.04;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, spear, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, wings, skirt, hair, spear, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Tarn, the Last Navigator: the navigator of Maldek's lost fleet, who stayed when his world was laid
@@ -1402,12 +1402,12 @@ export function makeTarn(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0xb59bff;
   // (lighter than a navigator's coat would be: on the dark rock of the Belt a dark coat is lost)
-  const C = { coat: P.suit ?? 0x6a5a9e, coat2: 0x4a3e78, pewter: P.gold ?? 0xe2dcf2, silver: 0xfaf8ff, plate: P.armor ?? 0xb8b2d0, hair: P.hair ?? 0xf4f0ff, skin: 0xf2eaf4, boot: 0x3e3656, tip: 0xb59bff };
+  const C = { coat: P.suit ?? 0x6a5a9e, coat2: P.suit2 ?? 0x4a3e78, pewter: P.gold ?? 0xe2dcf2, silver: 0xfaf8ff, plate: P.armor ?? 0xb8b2d0, hair: P.hair ?? 0xf4f0ff, skin: 0xf2eaf4, boot: P.boot ?? 0x3e3656, tip: P.tip ?? 0xb59bff };
   const M = legendMats(glowCol, P.gglow ?? 0xd8ccff);
   // (pewter kept mostly painted, like Vesper's pearl: polished metal reads dark in the arenas)
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12, emissive: 0x2a2446 });
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12, emissive: P.emis ?? 0x2a2446 });
   // the dead glow a little from within: a lavender light under the coat
-  M.matte.emissive = new THREE.Color(0x3a2e64);
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x3a2e64);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1532,7 +1532,7 @@ export function makeTarn(cos = null) {
     lantern.rotation.x = Math.sin(t * 2.2) * 0.15 - run * 0.3;
     staff.rotation.z = Math.sin(t * 1.4) * 0.04;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, staff, lantern, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, staff, lantern, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Rigel, the Deserter: a hunter of the Orion Syndicate who would not hunt worlds. A long-coat of
@@ -1542,10 +1542,10 @@ export function makeRigel(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0x7fa8ff;
   // (lighter than a hunter's coat would be, so he reads on the dark decks)
-  const C = { coat: P.suit ?? 0x4a5aa8, coat2: 0x34407e, silver: P.gold ?? 0xe0e6f6, plate: P.armor ?? 0xa8b4d8, hair: P.hair ?? 0x2a2438, skin: 0xe8d2c2, boot: 0x2c3150, scarf: 0x8a3a4a };
+  const C = { coat: P.suit ?? 0x4a5aa8, coat2: P.suit2 ?? 0x34407e, silver: P.gold ?? 0xe0e6f6, plate: P.armor ?? 0xa8b4d8, hair: P.hair ?? 0x2a2438, skin: 0xe8d2c2, boot: P.boot ?? 0x2c3150, scarf: P.scarf ?? 0x8a3a4a };
   const M = legendMats(glowCol, P.gglow ?? 0xcfe0ff);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12, emissive: 0x1a2040 });
-  M.matte.emissive = new THREE.Color(0x1e2a50);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12, emissive: P.emis ?? 0x1a2040 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x1e2a50);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1648,7 +1648,7 @@ export function makeRigel(cos = null) {
     halo.rotation.z = t * 0.35;
     bow.rotation.z = 0.15 + Math.sin(t * 1.4) * 0.04;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, bow, quiver, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, bow, quiver, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Vael, the Twin Watcher of Mars' sky: a tall figure in a long robe of rust and dust-grey, a deep hood
@@ -1657,10 +1657,10 @@ export function makeRigel(cos = null) {
 export function makeVael(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0x9fd8ff;
-  const C = { robe: P.suit ?? 0xc8d2ea, robe2: 0x34406e, grey: P.armor ?? 0xe8ecf6, trim: P.gold ?? 0xffffff, skin: 0xd8c0b0, boot: 0x1e2440, hood: 0x2a3462 };
+  const C = { robe: P.suit ?? 0xc8d2ea, robe2: P.suit2 ?? 0x34406e, grey: P.armor ?? 0xe8ecf6, trim: P.gold ?? 0xffffff, skin: 0xd8c0b0, boot: P.boot ?? 0x1e2440, hood: P.hood ?? 0x2a3462 };
   const M = legendMats(glowCol, P.gglow ?? 0xe8f4ff);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, emissive: 0x16203e });
-  M.matte.emissive = new THREE.Color(0x18224a);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, emissive: P.emis ?? 0x16203e });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x18224a);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1760,7 +1760,7 @@ export function makeVael(cos = null) {
     crown.position.y = 2.0 + Math.sin(t * 1.6) * 0.03;
     crown.rotation.y = Math.sin(t * 0.7) * 0.3;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: orbit, ring, coat: robe, bow: staff, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: orbit, ring, coat: robe, bow: staff, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Selen, the Far-Side Keeper: the Moon's own keeper. A long gown of night-navy with silver seams (dark

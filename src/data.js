@@ -288,6 +288,31 @@ export const COSTUMES = {
     hero: 'merope', name: 'The Unveiled Star', color: '#9fc8ff', price: 240, power: '+8% damage', pow: { dmg: 0.08 }, noVeil: true,
     pal: { suit: 0xfafcff, suit2: 0x7fb0ff, armor: 0xdce8ff, hair: 0xf4f8ff, boot: 0x3a5aa8, glow: 0x9fc8ff, gglow: 0xffffff, emis: 0x182a4a, memis: 0x1a2234 }, extra: 'wings',
   },
+  // one each for the epic heroes of the first worlds
+  sera_coral: {
+    hero: 'sera', name: 'Coral Song', color: '#ff8a6a', price: 160, power: '+10% move speed', pow: { speed: 0.1 },
+    pal: { armor: 0xfff0e6, teal: 0xff7a5a, deep: 0xb83a4a, suit: 0x5a1e3a, gold: 0xffe0c8, hair: 0xff9a6a, tip: 0xffd0a0, glow: 0xff8a6a, gglow: 0xffd8b0 }, extra: 'embers',
+  },
+  kael_dawn: {
+    hero: 'kael', name: 'Dawn Warden', color: '#7ab4ff', price: 180, power: '+15% max health', pow: { hp: 0.15 },
+    pal: { obs: 0xe8e2d4, obsHi: 0xffffff, gold: 0xffd36a, iron: 0x6a7a9a, cloth: 0x3a7ad8, clothDk: 0x1a3a7a, ivory: 0xfff8ec, glow: 0xffe08a, gglow: 0xfff6d0 }, extra: 'crown',
+  },
+  vesper_morning: {
+    hero: 'vesper', name: 'Morning Star', color: '#ffc24a', price: 180, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { armor: 0xfffaf0, gold: 0xffd36a, rose: 0xffb347, suit: 0x5a6ab8, suit2: 0x3a4a8a, hair: 0xfff2c0, tip: 0xffd36a, glow: 0xffc24a, gglow: 0xfff0c0, emis: 0x3a2a10, memis: 0x2a2a40 }, extra: 'crown',
+  },
+  tarn_ghost: {
+    hero: 'tarn', name: 'Ghost Admiral', color: '#5fffc0', price: 180, power: '+12% weapon area', pow: { area: 0.12 },
+    pal: { suit: 0x2f6a5a, suit2: 0x1e4a40, gold: 0xc8fff0, armor: 0x8ad8c0, hair: 0xe8fff6, boot: 0x1a3a32, tip: 0x5fffc8, glow: 0x5fffc0, gglow: 0xc0ffe8, emis: 0x0a3a2a, memis: 0x12402e }, extra: 'aurora',
+  },
+  rigel_frost: {
+    hero: 'rigel', name: 'Frost Hunter', color: '#8fe0ff', price: 180, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0xe8f0f8, suit2: 0xb8c8d8, gold: 0xffffff, armor: 0x9fc8e8, hair: 0xf0f4ff, boot: 0x5a6a80, scarf: 0x2a8ad8, glow: 0x8fe0ff, gglow: 0xffffff, emis: 0x1a2a3a, memis: 0x2a3644 }, extra: 'embers',
+  },
+  vael_dusk: {
+    hero: 'vael', name: 'Dusk Watcher', color: '#ff9a8a', price: 160, power: '+12% max health', pow: { hp: 0.12 },
+    pal: { suit: 0xffd8c8, suit2: 0xc85a6a, armor: 0xffe0d0, gold: 0xffc0a0, boot: 0x3a2440, hood: 0x6a3a6a, glow: 0xff9a8a, gglow: 0xffe0c8, emis: 0x3a1a20, memis: 0x3a2030 }, extra: 'crown',
+  },
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
@@ -325,6 +350,8 @@ export const GOALS = [
   G('venus', 'The Towers Burn', 'Win The Golden Plains on Venus', 'mission', 1, { rubies: 30 }, { m: 'V3' }),
   G('maldek', 'Laid to Rest', 'Lay Maldek to rest', 'mission', 1, { rubies: 35 }, { m: 'B3' }),
   G('orion', 'The Gates Shut', "Win The Magister's Court on Orion", 'mission', 1, { rubies: 40 }, { m: 'O3' }),
+  G('saturn', 'The Vote Won', 'Win the Council’s vote in the Ring-Court', 'mission', 1, { rubies: 45 }, { m: 'S3' }),
+  G('nibiru', 'The Wanderer Falls', 'Break the Wanderer King on his throne', 'mission', 1, { rubies: 50 }, { m: 'N3' }),
   G('pleiades', 'The Light Is Real', 'Break the Counterfeit Lyra in the False Court', 'mission', 1, { rubies: 50 }, { m: 'P3' }),
   G('panic1', 'Fearless', 'Escape the Dark Side through its rift', 'mission', 1, { rubies: 15 }, { m: 'LP' }),
   G('panicE', 'Silent Steps', 'Climb out of the Tomb Under the Sand', 'mission', 1, { rubies: 10 }, { m: 'EP' }),
@@ -341,6 +368,11 @@ export const GOALS = [
   G('rescue6', 'No One Left Behind', 'Win the hidden rescue on all six worlds', 'rescues', 6, { rubies: 35 }),
   G('lair1', 'Into the Lair', 'Win a hidden lair', 'lairs', 1, { rubies: 8 }),
   G('lair6', 'Slayer of Elders', 'Defeat the elder in the hidden lair of all six worlds', 'lairs', 6, { rubies: 35 }),
+  G('rescue9', 'Every World Answered', 'Win the hidden rescue on all nine worlds', 'rescues', 9, { rubies: 45 }),
+  G('lair9', 'Elder Bane', 'Defeat the elder in the hidden lair of all nine worlds', 'lairs', 9, { rubies: 45 }),
+  G('solved9', 'Keeper of Every Sanctum', 'Solve the sanctum on all nine worlds', 'solved', 9, { rubies: 30 }),
+  // (a world's own hidden places, all of them: 'cleared' counts its stages won and sanctums solved)
+  G('sisters', 'The Sisters’ Secrets', 'Free the Mirror Cells, break the First Counterfeit, escape the Hall of Mirrors and solve the Loom of Light', 'cleared', 4, { rubies: 30 }, { ms: ['PR', 'PL', 'PP'], sv: ['pleiades:loom'] }),
   G('stars36', 'Nebula', 'Earn 36 stars', 'stars', 36, { rubies: 20 }),
   G('stars54', 'Every Light', 'Earn 54 stars', 'stars', 54, { rubies: 30 }),
   G('found3', 'Under the Mist', 'Find 3 hidden places', 'found', 3, { rubies: 6 }),
@@ -352,6 +384,8 @@ export const GOALS = [
   G('heroKael', 'Sun Oath', 'Win 10 stages', 'wins', 10, { hero: 'kael' }),
   G('heroAurel', 'Every Star Walked', 'Win the Bargain inside seven of the stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
+  G('meropeM5', 'The Hidden Light', 'Reach Mastery 5 with Merope', 'mastery', 5, { rubies: 15 }, { h: 'merope' }),
+  G('wardrobe', 'Starlit Wardrobe', 'Own the costumes of the newer heroes: Blood Moon, Polar Aurora and The Unveiled Star', 'costumeSet', 3, { rubies: 25 }, { set: ['selen_bloodmoon', 'tethys_aurora', 'merope_unveiled'] }),
   // challenges
   G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),
   G('rush1', 'Gauntlet', 'Win the Boss Rush', 'rushWins', 1, { crystals: 300 }),
@@ -409,6 +443,12 @@ export const GOALS = [
   G('starS1', 'Through the Hexagon', 'Win The Ascent, inside the Star of Saturn', 'mission', 1, { rubies: 12 }, { m: 'SS1' }),
   G('starS2', 'The Envoys Unbound', 'Win The Memory, inside the Star of Saturn', 'mission', 1, { rubies: 14 }, { m: 'SS2' }),
   G('starS3', 'Peace Kept', 'Win The Bargain inside the Star of Saturn, on either road', 'mission', 1, { rubies: 20 }, { m: 'SS3' }),
+  G('starN1', 'Up the Red Beam', 'Win The Ascent, inside the Star of Nibiru', 'mission', 1, { rubies: 13 }, { m: 'SN1' }),
+  G('starN2', 'The Lost Remembered', 'Win The Memory, inside the Star of Nibiru', 'mission', 1, { rubies: 15 }, { m: 'SN2' }),
+  G('starN3', 'The Wandering Broken', 'Win The Bargain inside the Star of Nibiru, on either road', 'mission', 1, { rubies: 21 }, { m: 'SN3' }),
+  G('starP1', 'Up the Torn Beam', 'Win The Ascent, inside the Star of the Pleiades', 'mission', 1, { rubies: 14 }, { m: 'SP1' }),
+  G('starP2', 'The Mirrors Emptied', 'Win The Memory, inside the Star of the Pleiades', 'mission', 1, { rubies: 16 }, { m: 'SP2' }),
+  G('starP3', 'The Copy Broken', 'Win The Bargain inside the Star of the Pleiades, on either road', 'mission', 1, { rubies: 22 }, { m: 'SP3' }),
   // the end of the road: the Heart of Sol, and every ending it has
   G('heartSol', 'The End of the Road', 'Break the Shroud of Sol and see where your roads lead', 'mission', 1, { rubies: 40 }, { m: 'SOL' }),
   G('allEndings', 'Every Road Walked', 'See all three endings at the Heart of Sol: walk the stars’ Bargains again on other roads', 'endings', 3, { rubies: 60 }),
@@ -3118,6 +3158,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 41, day: '2026-12-06', items: [
+    { icon: '♛', text: '<b>Six more costumes.</b> Sera’s Coral Song (+10% move speed), Kael’s Dawn Warden (+15% max health), Vesper’s Morning Star (+8% damage), Tarn’s Ghost Admiral (+12% weapon area), Rigel’s Frost Hunter (+12% ultimate charge) and Vael’s Dusk Watcher (+12% max health). Every epic hero now has a look to earn in the Store.' },
+    { icon: '★', text: '<b>Fourteen new goals.</b> Free Saturn and Nibiru, walk the Stars of Nibiru and the Pleiades, win every hidden rescue and lair and solve every sanctum on all nine worlds, uncover the Sisters’ Secrets, master Merope, and own the newer heroes’ costumes: up to 386 rubies. Goals you have already met pay at the end of your next run.' },
+  ] },
   { n: 40, day: '2026-12-06', items: [
     { icon: '♛', text: '<b>Three new costumes.</b> Selen as the Blood Moon, under Earth’s copper shadow with a crown of its light (+10% ultimate charge). Tethys in the Polar Aurora of Saturn’s pole, ribbons of it circling her (+12% weapon area). Merope as the Unveiled Star: her veil cast off, wings of blue-white starlight, all seven stars lit (+8% damage). In the Store, for rubies.' },
   ] },
