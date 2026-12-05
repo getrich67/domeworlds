@@ -211,6 +211,24 @@
       "kind": "secret"
     },
     {
+      "id": "TP",
+      "name": "The Singing Caves",
+      "world": "sirius",
+      "kind": "secret"
+    },
+    {
+      "id": "TR",
+      "name": "The Tide Pens",
+      "world": "sirius",
+      "kind": "secret"
+    },
+    {
+      "id": "TL",
+      "name": "The Gate-Warden",
+      "world": "sirius",
+      "kind": "secret"
+    },
+    {
       "id": "PP",
       "name": "The Hall of Mirrors",
       "world": "pleiades",
@@ -619,6 +637,24 @@
       "kind": "stage"
     },
     {
+      "id": "T1",
+      "name": "The Still Reef",
+      "world": "sirius",
+      "kind": "stage"
+    },
+    {
+      "id": "T2",
+      "name": "The Drowned Docks",
+      "world": "sirius",
+      "kind": "stage"
+    },
+    {
+      "id": "T3",
+      "name": "The Star-Drain",
+      "world": "sirius",
+      "kind": "stage"
+    },
+    {
       "id": "SS1",
       "name": "The Ascent",
       "world": "saturn",
@@ -827,6 +863,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-04T23:43:58.198Z",
-  "version": "202dc72993"
+  "updated": "2026-12-05T11:38:55.240Z",
+  "version": "dca24a0a91"
 }
