@@ -1988,22 +1988,26 @@ details.about > :last-child { margin-bottom: 10px; }
 
 /* the Today card on a world's sheet: streak, a quest, the next hero (ui.js todayHTML) */
 .today { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 10px; }
-#ui .tday { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 7px 9px 7px 30px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: #fff; text-align: left; font-size: 12px; line-height: 1.2; }
-#ui .tday > i { position: absolute; left: 8px; top: 8px; font-style: normal; font-size: 15px; line-height: 1; }
-#ui .tday > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; overflow: hidden; font-weight: 800; }
-#ui .tday small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; overflow: hidden; font-size: 10.5px; color: #b9c6e4; }
-#ui .tday .tbar { display: block; width: 100%; height: 5px; margin: 3px 0 1px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-#ui .tday .tbar em { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ffd27a, #ff9a5a); }
-#ui .tday.hot { border-color: rgba(255, 154, 90, 0.6); background: linear-gradient(160deg, rgba(255, 120, 60, 0.22), rgba(255, 210, 122, 0.06)); }
-#ui .tday.hot small { color: #ffd2a8; }
-#ui .tday.done { opacity: 0.7; }
-#ui .thero { border-color: color-mix(in srgb, var(--c) 45%, transparent); }
-#ui .thero > i { color: var(--c); }
+/* each card: a short title on one line, a bar, one small line; the three the same height */
+#ui .tday { display: flex; flex-direction: column; justify-content: space-between; gap: 5px; min-width: 0; padding: 7px 8px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); color: #fff; text-align: left; font-size: 10.5px; line-height: 1.15; }
+#ui .tday .th { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; color: #eef4ff; }
+#ui .tday small { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9px; font-weight: 400; color: #a9b8d6; }
+#ui .tday .tbar { display: block; width: 100%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#ui .tday .tbar em { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #ffd27a, #ff9a5a); }
+#ui .tday .tdots { display: flex; gap: 2px; width: 100%; }
+#ui .tday .tdots em { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
+#ui .tday .tdots em.on { background: linear-gradient(90deg, #ffd27a, #ff9a5a); box-shadow: 0 0 4px rgba(255, 154, 90, 0.5); }
+#ui .tday.hot { border-color: rgba(255, 154, 90, 0.55); background: linear-gradient(165deg, rgba(255, 120, 60, 0.2), rgba(255, 210, 122, 0.04)); }
+#ui .tday.hot small { color: #ffcf9e; }
+#ui .tday.done { border-color: rgba(120, 230, 170, 0.25); background: linear-gradient(165deg, rgba(120, 230, 170, 0.08), rgba(255, 255, 255, 0.02)); }
+#ui .tday.done .th { color: #cfe9dc; }
+#ui .tday.done .tbar em { background: linear-gradient(90deg, #6fe0a0, #3fc488); }
+#ui .thero { border-color: color-mix(in srgb, var(--c) 40%, transparent); background: linear-gradient(165deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(255, 255, 255, 0.025)); }
 #ui .thero .tbar em { background: linear-gradient(90deg, #ff6b8b, #ff3d6e); }
 @media (max-width: 420px) {
-  #ui .tday { padding: 6px 7px 6px 25px; font-size: 11px; }
-  #ui .tday > i { left: 6px; font-size: 13px; }
-  #ui .tday small { font-size: 9.5px; }
+  #ui .tday { gap: 4px; padding: 6px 7px; font-size: 10px; }
+  #ui .tday small { font-size: 8.5px; }
 }
 
 /* bots in a friends race lobby (rooms.js botsHTML) */

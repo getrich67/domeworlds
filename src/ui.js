@@ -3563,16 +3563,21 @@ export class UI {
     Quests.refresh(S);
     const today = utcDay(), alive = S.dailyLast === today || S.dailyLast === utcDay(Date.now() - 86400000);
     const n = alive ? S.dailyStreak || 0 : 0, played = S.dailyLast === today;
-    const streak = `<button class="tday tstreak ${played ? 'done' : 'hot'}" data-today="daily"><i>🔥</i><b>${n ? `${n}-day streak` : 'Start a streak'}</b><small>${played ? '✓ Daily played today' : n ? 'Play the Daily to keep it' : "Play today's Daily"}</small></button>`;
+    // (each card: a short title on one line, a bar, one small line; the three the same height)
+    const card = (cls, data, title, bar, sub, tip, style = '') => `<button class="tday ${cls}" data-today="${data}" title="${tip}"${style}><b class="th">${title}</b>${bar}<small>${sub}</small></button>`;
+    const fill = (k) => `<span class="tbar"><em style="width:${Math.round(Math.min(1, k) * 100)}%"></em></span>`;
+    // the streak: a dot for each day of the week it has run
+    const dots = `<span class="tdots">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<em class="${i < Math.min(n, 7) ? 'on' : ''}"></em>`).join('')}</span>`;
+    const streak = card(`tstreak ${played ? 'done' : 'hot'}`, 'daily', n ? `${n}-day streak` : 'Start a streak', dots, played ? 'Daily played ✓' : n ? 'Play the Daily to keep it' : 'One Daily a day', 'The Daily Challenge: play it every day to grow your streak');
     const q = S.quests.list.find((x) => !x.done), D = q && Quests.def(q);
-    const k = D ? Math.min(1, q.p / D.n) : 1;
+    const soon = Quests.untilNext().replace(' h ', 'h ').replace(' min', 'm');
     const quest = D
-      ? `<button class="tday tquest" data-today="quests"><i>${D.icon}</i><b>${esc(Quests.text(q))}</b><span class="tbar"><em style="width:${Math.round(k * 100)}%"></em></span><small>${D.k === 'time' ? `${Math.floor(q.p / 60)}/${D.n / 60} min` : `${fmtNum(q.p)}/${fmtNum(D.n)}`} · +${D.ruby} ♦</small></button>`
-      : `<button class="tday tquest done" data-today="quests"><i>✓</i><b>Today's quests done</b><small>New ones in ${Quests.untilNext()}</small></button>`;
+      ? card('tquest', 'quests', esc(Quests.short(q)), fill(q.p / D.n), `${D.k === 'time' ? `${Math.floor(q.p / 60)}/${D.n / 60} min` : `${fmtNum(q.p)}/${fmtNum(D.n)}`} · +${D.ruby} ♦`, esc(Quests.text(q)))
+      : card('tquest done', 'quests', 'Quests done ✓', fill(1), `New in ${soon}`, "Today's quests are done: new ones in " + Quests.untilNext());
     const H = Object.values(HEROES).filter((h) => h.price && !S.heroes.includes(h.id)).sort((a, b) => a.price - b.price)[0];
     const r = S.rubies || 0;
     const hero = H
-      ? `<button class="tday thero" data-today="hero:${H.id}" style="--c:${H.color}"><i>★</i><b>${esc(H.name)}</b><span class="tbar"><em style="width:${Math.round(Math.min(1, r / H.price) * 100)}%"></em></span><small>Next hero · ${r >= H.price ? 'ready to take' : `<b class="ic-rub">♦</b> ${fmtNum(r)}/${H.price}`}</small></button>`
+      ? card('thero', 'hero:' + H.id, 'Next: ' + esc(H.name), fill(r / H.price), r >= H.price ? 'Ready to take' : `<b class="ic-rub">♦</b> ${fmtNum(r)} / ${H.price}`, 'The next hero your rubies can bring: ' + esc(H.name), ` style="--c:${H.color}"`)
       : '';
     return `<div class="today">${streak}${quest}${hero}</div>`;
   }

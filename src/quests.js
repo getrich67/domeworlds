@@ -13,6 +13,12 @@ export function text(q) {
   if (!D) return '';
   return D.text.replace('{hero}', (HEROES[q.hero] || {}).name || '').replace('{world}', (WORLDS.find((w) => w.id === q.world) || {}).name || '');
 }
+// (its short name, for the Today card)
+export function short(q) {
+  const D = QUESTS.find((x) => x.id === q.id);
+  if (!D) return '';
+  return (D.short || D.text).replace('{hero}', (HEROES[q.hero] || {}).name || '').replace('{world}', (WORLDS.find((w) => w.id === q.world) || {}).name || '');
+}
 export const def = (q) => QUESTS.find((x) => x.id === q.id);
 
 // what can be asked of this player today (a hero win needs two heroes; a world win an open world
