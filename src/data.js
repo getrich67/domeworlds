@@ -332,7 +332,7 @@ export const COSTUMES = {
   // (won by the goal Beside the Watch: all three Watch missions, the games' link)
   rigel_watch: {
     hero: 'rigel', name: 'Watch Captain', color: '#a8d8ff', price: 0, goal: 'watchAll', power: '+8% damage', pow: { dmg: 0.08 },
-    pal: { suit: 0x4a78b8, suit2: 0x2f5a90, gold: 0xeaf6ff, armor: 0xc8d4e4, hair: 0x2a2630, boot: 0x23324a, scarf: 0xa8d8ff, glow: 0xa8d8ff, gglow: 0xffffff, emis: 0x0a1a30, memis: 0x142238 },
+    pal: { suit: 0xe6eef8, suit2: 0x9db4d4, gold: 0xffd36b, armor: 0x3f6fb0, hair: 0x2a2630, boot: 0x23324a, scarf: 0xffc94d, glow: 0xa8d8ff, gglow: 0xffffff, emis: 0x1a2a40, memis: 0x1a2a44 },
   },
   rigel_frost: {
     hero: 'rigel', name: 'Frost Hunter', color: '#8fe0ff', price: 180, power: '+12% ultimate charge', pow: { ult: 0.12 },
