@@ -1,61 +1,72 @@
-// Brings heroes made in Sealwatch (the second game) into Domeworlds, the way Sealwatch's tools/port-dw.mjs brings
-// Domeworlds' heroes the other way. A trial (2026-12-05, the user: "let's try one single hero and test it"): Lyra with
-// a skeleton (Sealwatch src/lyraSkin.js) and the two helpers it is drawn with. The files are copied, not linked, so
-// each game ships on its own; run this again after Sealwatch changes them. Never edit the copies by hand: change
-// Sealwatch's file, or a patch here.
+// Brings the heroes remade in Sealwatch (the second game) into Domeworlds, the way Sealwatch's tools/port-dw.mjs
+// brings Domeworlds' classic heroes the other way. The files are copied, not linked, so each game ships on its own;
+// run this again after Sealwatch changes a hero. Never edit the copies by hand: change Sealwatch's file, or a patch here.
 //   node tools/port-sw.mjs
-// Changes made on the way in:
-// - imports point at the copies (flat in src/, so tools/stamp.mjs versions them);
-// - her own movement is made by lyraAnim(H, bones), so each copy of her moves on its own bones;
-// - Lyra takes a Domeworlds costume: its palette (armor, gold, suit, hair, cape, glow, gglow) recolours her as she is
-//   built (her colours are painted into the mesh), the darker tones derived from each; no costume, her own colours.
+// Begun 2026-12-05 as a trial with Lyra (the user: "let's try one single hero and test it"); all fifteen once
+// Sealwatch had released them (the user: "wait for their release").
+// What is copied: the three helpers (art.js, sculpt.js, herokit.js) as skinart.js, skinsculpt.js and skinherokit.js,
+// and each hero as skin<id>.js (flat in src/, so tools/stamp.mjs versions them).
+// Changes on the way in:
+// - imports point at the copies (and Sealwatch's copy of Domeworlds' util.js at Domeworlds' own);
+// - each hero takes a Domeworlds costume: <name>Steps(cos) recolours its colour table (K) with skinpal.js before it
+//   builds; which of the hero's colours each palette key stands for (ROLE) is read here from the hero's classic model
+//   in models.js (where `role: P.key ?? ...` names it), kept where the remade hero has a colour of that name;
+// - Lyra's one fixed colour (her wings' blue) becomes a tone of her glow.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SW = join(root, '..', 'COUNTER STRIKE DOME', 'sealwatch', 'src');
+const nl = (s) => s.replace(/\r\n/g, '\n');
 const head = (from) => `// COPIED from Sealwatch src/${from} by tools/port-sw.mjs: do not edit here (edit Sealwatch's, or the patch in port-sw.mjs).\n`;
 const rep = (s, a, b, file) => {
-  if (s.split(a).length !== 2) throw new Error(`${file}: expected exactly one of: ${a.slice(0, 80)}`);
+  if (s.split(a).length !== 2) throw new Error(`${file}: expected exactly one of: ${a.slice(0, 90)}`);
   return s.replace(a, () => b);
 };
-const nl = (s) => s.replace(/\r\n/g, '\n');
+const imports = (s) => s.split("from './art.js'").join("from './skinart.js'").split("from './sculpt.js'").join("from './skinsculpt.js'")
+  .split("from './herokit.js'").join("from './skinherokit.js'").split("from './dw/util.js'").join("from './util.js'");
 
-// the two helpers, as they are
-writeFileSync(join(root, 'src', 'skinart.js'), head('art.js') + nl(readFileSync(join(SW, 'art.js'), 'utf8')));
-writeFileSync(join(root, 'src', 'skinsculpt.js'), head('sculpt.js') + nl(readFileSync(join(SW, 'sculpt.js'), 'utf8')));
+// [Sealwatch file and builder name, Domeworlds hero id, its classic model in models.js]
+export const HEROES = [
+  ['lyraSkin', 'lyra', 'makeLyra'], ['sera', 'sera', 'makeSera'], ['kael', 'kael', 'makeKael'], ['vesper', 'vesper', 'makeVesper'],
+  ['tarn', 'tarn', 'makeTarn'], ['rigel', 'rigel', 'makeRigel'], ['vael', 'vael', 'makeVael'], ['selen', 'selen', 'makeSelen'],
+  ['tethys', 'tethys', 'makeTethys'], ['aurel', 'aurel', 'makeAurel'], ['merope', 'merope', 'makeMerope'], ['nereus', 'nereus', 'makeNereus'],
+  ['oru', 'oru', 'makeOru'], ['ysra', 'ysra', 'makeYsra'], ['ilen', 'ilen', 'makeIlen'],
+];
 
-// Lyra
-let s = nl(readFileSync(join(SW, 'lyraSkin.js'), 'utf8'));
-const F = 'lyraSkin.js';
-s = rep(s, "from './art.js';", "from './skinart.js';", F);
-s = rep(s, "from './sculpt.js';", "from './skinsculpt.js';", F);
-const k0 = s.match(/const K = (\{[^\n]*\});/);
-if (!k0) throw new Error(F + ': the colours (const K) not found');
-s = rep(s, k0[0], `const K0 = ${k0[1].replace(/ \};?$/, '').replace(/\}$/, '')}, wing: 0x2aa8e8 };
-let K = K0;
-// a Domeworlds costume's palette over her own colours (the darker tones derived from each)
-const _pa = new THREE.Color();
-const dk = (hex, k) => _pa.set(hex).multiplyScalar(k).getHex();
-function palette(cos) {
-  const p = cos && cos.pal;
-  if (!p) return K0;
-  const o = { ...K0 };
-  if (p.armor != null) { o.armor = p.armor; o.armor2 = dk(p.armor, 0.62); }
-  if (p.gold != null) { o.gold = p.gold; o.gold2 = dk(p.gold, 0.62); }
-  if (p.suit != null) { o.suit = p.suit; o.suit2 = dk(p.suit, 0.55); }
-  if (p.hair != null) { o.hair = p.hair; o.hair2 = dk(p.hair, 0.72); }
-  if (p.cape != null) { o.cape = p.cape; o.cape2 = dk(p.cape, 0.5); }
-  if (p.glow != null) { o.glow = p.glow; o.wing = dk(p.glow, 0.6); }
-  if (p.gglow != null) o.halo = p.gglow;
-  return o;
-}`, F);
-s = rep(s, 'export function lyraSkin() {\n', 'export function lyraSkin(cos = null) {\n  K = palette(cos);\n', F);
-s = rep(s, 'c.copy(lit(0x2aa8e8, 0.75))', 'c.copy(lit(K.wing, 0.75))', F);
-// her own movement made by a function of its own (lyraAnim), so a copy of her (models.js makeLyraSkin hands out
-// copies of one built Lyra) moves on its own bones
-s = rep(s, '  HR2.parts.anim = (t, run, dt, dead) => {\n', '  HR2.parts.anim = lyraAnim(HR2, B);\n  return HR2;\n}\nexport function lyraAnim(HR2, B) {\n  return (t, run, dt, dead) => {\n', F);
-s = rep(s, '  };\n  return HR2;\n}\n', '  };\n}\n', F);
-writeFileSync(join(root, 'src', 'skinlyra.js'), head('lyraSkin.js') + s);
-console.log('ported: skinart.js, skinsculpt.js, skinlyra.js');
+// the helpers
+for (const [from, to] of [['art.js', 'skinart.js'], ['sculpt.js', 'skinsculpt.js'], ['herokit.js', 'skinherokit.js']]) {
+  writeFileSync(join(root, 'src', to), head(from) + imports(nl(readFileSync(join(SW, from), 'utf8'))));
+}
+
+// which colour each palette key stands for, from the classic model (`role: P.key ?? default`)
+const models = nl(readFileSync(join(root, 'src', 'models.js'), 'utf8'));
+function rolesOf(classic, K0keys) {
+  const i = models.indexOf(`export function ${classic}(`);
+  if (i < 0) throw new Error('models.js: no ' + classic);
+  const j = models.indexOf('\nexport function', i + 10), body = models.slice(i, j < 0 ? undefined : j), R = {};
+  for (const m of body.matchAll(/(\w+)\s*:\s*[^,\n]*?P\.(\w+)\s*\?\?/g)) if (K0keys.includes(m[1]) && !(m[2] in R)) R[m[2]] = m[1];
+  if (K0keys.includes('glow') && !R.glow) R.glow = 'glow';
+  if (!R.gglow) { if (K0keys.includes('halo')) R.gglow = 'halo'; else if (K0keys.includes('gglow')) R.gglow = 'gglow'; }
+  return R;
+}
+
+const out = [];
+for (const [name, id, classic] of HEROES) {
+  const F = name + '.js';
+  let s = imports(nl(readFileSync(join(SW, F), 'utf8')));
+  const k = s.match(/^const K = (\{[^\n]*\});$/m);
+  if (!k) throw new Error(F + ': its colour table (const K = {...};) not found');
+  let table = k[1];
+  if (name === 'lyraSkin') table = table.replace(/ \}$/, ', glowDk: 0x2aa8e8 }');
+  const K0keys = [...table.matchAll(/(\w+)\s*:/g)].map((m) => m[1]);
+  const ROLE = rolesOf(classic, K0keys);
+  s = rep(s, k[0], `const K0 = ${table};\nlet K = K0;\n// a Domeworlds costume's colours: which of hers (or his) each palette key stands for (port-sw.mjs, from ${classic})\nconst ROLE = ${JSON.stringify(ROLE).replace(/"/g, "'").replace(/,/g, ', ').replace(/:/g, ': ')};`, F);
+  s = rep(s, "import * as THREE from 'three';\n", "import * as THREE from 'three';\nimport { skinPalette } from './skinpal.js';\n", F);
+  s = rep(s, `export function* ${name}Steps() {\n`, `export function* ${name}Steps(cos = null) {\n  K = skinPalette(K0, cos, ROLE);\n`, F);
+  if (name === 'lyraSkin') s = rep(s, 'c.copy(lit(0x2aa8e8, 0.75))', 'c.copy(lit(K.glowDk, 0.75))', F);
+  writeFileSync(join(root, 'src', `skin${id}.js`), head(F) + s);
+  out.push(`${id} (${Object.keys(ROLE).length} costume colours)`);
+}
+console.log('ported: skinart.js, skinsculpt.js, skinherokit.js; ' + out.join(', '));

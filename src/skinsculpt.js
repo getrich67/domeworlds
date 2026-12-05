@@ -10,23 +10,31 @@ const _u = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color()
 export const tint = (out, a, b, t) => out.set(a).lerp(_d.set(b), Math.max(0, Math.min(1, t)));
 
 // shape a geometry point by point, smooth its normals across seams, paint each point: ready to fuse
-export function sculpt(geo, shape, paint) {
+export function sculpt(geo, shape, paint) { return runSteps(sculptSteps(geo, shape, paint)); }
+// run a building generator to its end at once (the same work done in small steps: see sculptSteps, herokit's *Steps)
+export function runSteps(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }
+// the same as sculpt, pausing (yield) every few hundred points, so a big piece can be built a little at a time between
+// frames (the remade heroes are built on the menu without a stutter, 2026-12-05)
+export function* sculptSteps(geo, shape, paint, every = 500) {
   const p = geo.attributes.position, n = p.count, col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     _u.fromBufferAttribute(p, i); _v.copy(_u);
     const k = shape(_v, _u) || 0; p.setXYZ(i, _v.x, _v.y, _v.z);
     paint(_c, _v, _u, k); col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
+    if (i % every === every - 1) yield;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   if (geo.attributes.normal) geo.deleteAttribute('normal');
-  geo.computeVertexNormals();
+  geo.computeVertexNormals(); yield;
   const nm = geo.attributes.normal, spot = new Map();
   for (let i = 0; i < n; i++) {
     const key = Math.round(p.getX(i) * 2e4) + ',' + Math.round(p.getY(i) * 2e4) + ',' + Math.round(p.getZ(i) * 2e4);
     let a = spot.get(key); if (!a) spot.set(key, (a = [0, 0, 0, []]));
     a[0] += nm.getX(i); a[1] += nm.getY(i); a[2] += nm.getZ(i); a[3].push(i);
+    if (i % (every * 4) === every * 4 - 1) yield;
   }
   for (const a of spot.values()) if (a[3].length > 1) { const l = Math.hypot(a[0], a[1], a[2]) || 1; for (const i of a[3]) nm.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+  yield;
   const out = geo.index ? geo.toNonIndexed() : geo;
   if (out.attributes.uv) out.deleteAttribute('uv');
   return out;

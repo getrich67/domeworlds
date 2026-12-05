@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission, preFoes, ARENA_R } from './mission.js';
-import { setGroundAniso, preArena, prepareHero } from './models.js';
+import { setGroundAniso, preArena, prepareHero, heroPrepSteps } from './models.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -219,8 +219,7 @@ class App {
     this.cloud.init();
     // the hero's look built now, behind the loading screen, if it is slow to build (models.js prepareHero)
     try {
-      const S = this.save, id = S.hero, cid = S.costume && S.costume[id];
-      prepareHero(id, cid && S.costumes.includes(cid) && COSTUMES[cid] && COSTUMES[cid].hero === id ? COSTUMES[cid] : null);
+      prepareHero(this.save.hero, this.costumeOf(this.save.hero));
     } catch (e) { /* built at its first battle instead */ }
 
     const loading = document.getElementById('loading');
@@ -419,6 +418,7 @@ class App {
     // frame is drawn, never after it, or the screen shows one blank frame: a flicker)
     this.perf(Math.min(dt, 1 / 20));
     this.frame(dt);
+    this.heroPrep(dt);
     // the optional frame-rate readout (Settings: Show FPS)
     if (this.save.showFps) {
       this.fpsN = (this.fpsN || 0) + 1;
@@ -714,7 +714,31 @@ class App {
     if (!this.save.tips.lab) setTimeout(() => this.mode === 'mission' && this.mission && this.mission.lab && this.ui.guideCard('lab'), 900);
   }
 
+  // the costume a hero wears (if it is the player's), as the battle reads it (mission.js)
+  costumeOf(id) {
+    const S = this.save, cid = S.costume && S.costume[id];
+    return cid && S.costumes.includes(cid) && COSTUMES[cid] && COSTUMES[cid].hero === id ? COSTUMES[cid] : null;
+  }
+
+  // On the map, the look of the hero (and costume) the player has picked is built a little at a time, a few ms a
+  // frame, if it is not built yet (models.js heroPrepSteps), so the next battle does not wait half a second for it
+  heroPrep(dt) {
+    if (this.mode !== 'overworld') return;
+    if (!this.prepGen) {
+      this.prepT = (this.prepT || 0) + dt;
+      if (this.prepT < 0.8) return;
+      this.prepT = 0;
+      try { this.prepGen = heroPrepSteps(this.save.hero, this.costumeOf(this.save.hero)); } catch (e) { this.prepGen = null; }
+      if (!this.prepGen) return;
+    }
+    const t0 = performance.now();
+    try {
+      while (performance.now() - t0 < 5) if (this.prepGen.next().done) { this.prepGen = null; break; }
+    } catch (e) { this.prepGen = null; }
+  }
+
   startMission(id, opts = {}) {
+    this.prepGen = null; // (an unfinished look is dropped: the battle builds its own at once if it needs it)
     document.getElementById('keepNote')?.classList.remove('on');
     this.sfx.preloadVoices();
     if (this.overworld) {

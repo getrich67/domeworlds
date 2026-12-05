@@ -14,7 +14,21 @@ import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, t
 import { decorGlassshore, decorMirrorspires, decorFalsecourt, glassGround, mirrorGround, courtGround } from './pleiades.js';
 import { decorStillreef, decorDrowneddocks, decorSiriusb, reefGround, tidedockGround, siriusbGround } from './sirius.js';
 import { decorFrostgate, decorScalespire, decorColdthrone, dracoFrostGround, dracoSpireGround, dracoThroneGround } from './draco.js';
-import { lyraSkin, lyraAnim } from './skinlyra.js';
+import { lyraSkin as sw_lyra, lyraSkinSteps as sw_lyraSteps } from './skinlyra.js';
+import { sera as sw_sera, seraSteps as sw_seraSteps } from './skinsera.js';
+import { kael as sw_kael, kaelSteps as sw_kaelSteps } from './skinkael.js';
+import { vesper as sw_vesper, vesperSteps as sw_vesperSteps } from './skinvesper.js';
+import { tarn as sw_tarn, tarnSteps as sw_tarnSteps } from './skintarn.js';
+import { rigel as sw_rigel, rigelSteps as sw_rigelSteps } from './skinrigel.js';
+import { vael as sw_vael, vaelSteps as sw_vaelSteps } from './skinvael.js';
+import { selen as sw_selen, selenSteps as sw_selenSteps } from './skinselen.js';
+import { tethys as sw_tethys, tethysSteps as sw_tethysSteps } from './skintethys.js';
+import { aurel as sw_aurel, aurelSteps as sw_aurelSteps } from './skinaurel.js';
+import { merope as sw_merope, meropeSteps as sw_meropeSteps } from './skinmerope.js';
+import { nereus as sw_nereus, nereusSteps as sw_nereusSteps } from './skinnereus.js';
+import { oru as sw_oru, oruSteps as sw_oruSteps } from './skinoru.js';
+import { ysra as sw_ysra, ysraSteps as sw_ysraSteps } from './skinysra.js';
+import { ilen as sw_ilen, ilenSteps as sw_ilenSteps } from './skinilen.js';
 import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
@@ -2584,44 +2598,75 @@ export function makeIlen(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, harp, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
-// Lyra with a skeleton (a trial, 2026-12-05): Sealwatch's Lyra, brought over by tools/port-sw.mjs. Knees, elbows,
-// her cape and her tail of hair bend on bones; the rig's parts are the same, so animateHero moves her as before. A
-// costume recolours her as she is built and adds its cinematic piece (her own wings of light step aside for its wings).
-// makeLyra stays: the Pleiades' False Light is made from it, and it is the way back if the trial is dropped.
-// She is slow to build (half a second on an iPhone, 3 ms for the old Lyra), so each look of her (no costume, each
-// costume) is built once and the game is handed copies of it (a copy: about a millisecond). What a copy shares with
-// the kept one, its shapes and surfaces, is never thrown away with a battle (util.js KEEP), so the shaders of her
-// skin stay built from one battle to the next: they are used by nothing else, and were built again for every battle.
-const _skins = new Map();
-function lyraSkinOnce(cos) {
-  const key = cos ? JSON.stringify([cos.pal || null, cos.extra || null]) : '';
-  let H = _skins.get(key);
-  if (!H) {
-    H = lyraSkin(cos);
-    const p = H.parts;
-    if (cos && cos.extra === 'wings') for (const w of p.wings) w.visible = false;
-    Object.assign(p, costumeExtra(cos, p.body, (cos && cos.pal && cos.pal.glow) ?? 0x6fe7ff));
-    H.group.traverse((o) => {
-      if (o.geometry) KEEP.add(o.geometry);
-      for (const m of [].concat(o.material || [])) KEEP.add(m);
-    });
-    _skins.set(key, H);
-  }
+// ---------------------------------------------------------------------------
+// The heroes remade in Sealwatch (2026-12-05), brought over by tools/port-sw.mjs: sculpted, with faces, one-mesh hair,
+// and bones (knees, elbows, capes, coats and hair bend). Their rigs keep the classic parts (body, legs, arms, crystal,
+// halo, ring, cape, wings...), so animateHero moves them as before. A costume recolours one as it is built (skinpal.js)
+// and adds its cinematic piece (a hero's own wings of light step aside for a costume's wings).
+// The classic models stay: another player's hero on a phone (makeRoomHero), the Pleiades' False Light (makeLyra).
+// A remade hero is slow to build (about half a second on an iPhone; a classic one, a few ms), so each look (each hero,
+// no costume or each costume) is built once and the game is handed copies (a copy: about a millisecond). What copies
+// share with the kept one, their shapes and surfaces, is never thrown away with a battle (util.js KEEP).
+// The saved hero's look is built at boot, behind the loading screen (prepareHero), and on the map any other hero or
+// costume the player picks is built in small steps, a few ms a frame (heroPrepSteps), so no battle waits for it.
+const SW_HEROES = { lyra: sw_lyra, sera: sw_sera, kael: sw_kael, vesper: sw_vesper, tarn: sw_tarn, rigel: sw_rigel, vael: sw_vael, selen: sw_selen, tethys: sw_tethys, aurel: sw_aurel, merope: sw_merope, nereus: sw_nereus, oru: sw_oru, ysra: sw_ysra, ilen: sw_ilen };
+const SW_STEPS = { lyra: sw_lyraSteps, sera: sw_seraSteps, kael: sw_kaelSteps, vesper: sw_vesperSteps, tarn: sw_tarnSteps, rigel: sw_rigelSteps, vael: sw_vaelSteps, selen: sw_selenSteps, tethys: sw_tethysSteps, aurel: sw_aurelSteps, merope: sw_meropeSteps, nereus: sw_nereusSteps, oru: sw_oruSteps, ysra: sw_ysraSteps, ilen: sw_ilenSteps };
+const CLASSIC = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
+const _looks = new Map();
+const lookKey = (id, cos) => id + '|' + (cos ? JSON.stringify([cos.pal || null, cos.extra || null]) : '');
+// a built look finished: the costume's piece, and its shapes and surfaces kept from battle to battle
+function keepLook(id, cos, H) {
+  const p = H.parts;
+  if (cos && cos.extra === 'wings' && p.wings) for (const w of p.wings) w.visible = false;
+  const col = cos && cos.pal ? cos.pal.glow ?? cos.pal.gglow : null;
+  Object.assign(p, costumeExtra(cos, p.body, col ?? (cos && cos.color ? new THREE.Color(cos.color).getHex() : 0x6fe7ff)));
+  H.group.traverse((o) => {
+    if (o.geometry) KEEP.add(o.geometry);
+    for (const m of [].concat(o.material || [])) KEEP.add(m);
+  });
+  _looks.set(lookKey(id, cos), H);
   return H;
 }
-export function makeLyraSkin(cos = null) {
-  const S = lyraSkinOnce(cos), { out, map } = cloneMapped(S.group);
+function lookOnce(id, cos) {
+  return _looks.get(lookKey(id, cos)) || keepLook(id, cos, SW_HEROES[id](cos));
+}
+// a copy of a kept look. Its own movement (the hero's anim: knees, coat tails, hair) was written for the kept one's
+// bones, so a copy lends the kept one its pose, lets it move, and takes the result back, every frame (any number of
+// copies of one look can move this way, one after another)
+function copyLook(S) {
+  const { out, map } = cloneMapped(S.group);
   const to = (v) => (v && v.isObject3D ? map.get(v) || v : Array.isArray(v) ? v.map(to) : v instanceof Map ? new Map([...v].map(([a, b]) => [to(a), to(b)])) : v && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, to(x)])) : v);
   const parts = {};
   for (const k in S.parts) if (k !== 'anim') parts[k] = to(S.parts[k]);
   const H = { group: out, phase: 0, fall: 0, parts };
-  parts.ring.material = parts.ring.material.clone(); // (its own: a battle fades it at a fall and tints it)
-  parts.anim = lyraAnim(H, parts.bones);
+  if (parts.ring && parts.ring.material) parts.ring.material = parts.ring.material.clone(); // (its own: a battle fades it at a fall and tints it)
+  const f = S.parts.anim;
+  if (f) {
+    const pairs = [...map];
+    parts.anim = (t, run, dt, dead) => {
+      for (const [a, b] of pairs) { a.position.copy(b.position); a.quaternion.copy(b.quaternion); a.scale.copy(b.scale); a.visible = b.visible; }
+      S.phase = H.phase; S.fall = H.fall; S.cheer = H.cheer;
+      f(t, run, dt, dead);
+      for (const [a, b] of pairs) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible; }
+    };
+  }
   return H;
 }
-// her look built ahead (the game's boot, behind its loading screen), so her first battle does not wait for it
+function makeRemade(id) {
+  return (cos = null) => copyLook(lookOnce(id, cos));
+}
+// the saved hero's look built ahead (the game's boot, behind its loading screen)
 export function prepareHero(id, cos = null) {
-  if (HERO_MODELS[id] === makeLyraSkin) lyraSkinOnce(cos);
+  if (SW_HEROES[id]) lookOnce(id, cos);
+}
+// a look built a little at a time (main.js runs it on the map, a few ms a frame); nothing when it is built already.
+// A battle drops it unfinished (a hero's colour table is shared while it builds: see port-sw.mjs)
+export function heroPrepSteps(id, cos = null) {
+  if (!SW_STEPS[id] || _looks.has(lookKey(id, cos))) return null;
+  return (function* () {
+    const H = yield* SW_STEPS[id](cos);
+    if (!_looks.has(lookKey(id, cos))) keepLook(id, cos, H);
+  })();
 }
 
 // a copy of a hero, each piece's copy found by its original (map). Object3D.clone keeps a skinned mesh tied to the
@@ -2637,12 +2682,11 @@ function cloneMapped(group) {
   });
   return { out, map };
 }
-// Another player's hero in a live room. On a phone, a hero drawn on bones comes in its light body (the classic one,
-// without bones): measured on an iPhone in a heavy battle, three more skeleton Lyras on screen cost it 3 to 5 frames a
-// second (53-56 fps against 58-59). A computer draws them in full. Your own hero is always the full one.
-const LIGHT_HEROES = { lyra: makeLyra };
+// Another player's hero in a live room. On a phone it comes in its light body (the classic model, without bones):
+// three more remade heroes on screen cost an iPhone 3 to 5 frames a second in a heavy battle. A computer draws them in
+// full. Your own hero is always the full one.
 export function makeRoomHero(id, light = false) {
-  return ((light && LIGHT_HEROES[id]) || HERO_MODELS[id] || makeLyra)();
+  return ((light && CLASSIC[id]) || HERO_MODELS[id] || makeLyra)();
 }
 
 // (a dash's after-images, Merope's reflection). still: a copy that never moves its limbs (an after-image): its skin
@@ -2664,7 +2708,7 @@ export function cloneHero(group, still = false) {
   return out;
 }
 
-export const HERO_MODELS = { lyra: makeLyraSkin, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
+export const HERO_MODELS = { ...CLASSIC, ...Object.fromEntries(Object.keys(SW_HEROES).map((id) => [id, makeRemade(id)])) };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

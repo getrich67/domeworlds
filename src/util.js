@@ -245,7 +245,7 @@ export function bakeStatic(root, keep = [], live = []) {
 }
 
 // shapes and surfaces kept from one battle to the next (a hero built once and handed out as copies: see models.js
-// makeLyraSkin); disposeTree leaves them, so their shaders stay built
+// the remade heroes); disposeTree leaves them, so their shaders stay built
 export const KEEP = new WeakSet();
 export function disposeTree(root) {
   root.traverse((o) => {
