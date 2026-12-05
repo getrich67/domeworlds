@@ -234,7 +234,9 @@ const PLACES = {
     stageRegions: { T1: 'The Still Reef', T2: 'The Drowned Docks', T3: 'Sirius B Hollow' } },
   orion: { sea: 0.5, regions: [['Alnitak', -0.4, 0.1], ['Alnilam', 0, 0], ['Mintaka', 0.4, -0.1], ['Syndicate Docks', 0.3, 0.55]],
     stageRegions: { O1: 'Syndicate Docks', O2: 'Alnitak', O3: 'Alnilam' } },
-  draco: { sea: 0.6, regions: [['Throne of Scales', 0, -0.1], ['The Hatcheries', -0.45, 0.35], ['War-Forges', 0.5, 0.3], ['Shed Skins', -0.3, -0.55]] },
+  // (seven places: the three stages, and room for the hidden ones still to come)
+  draco: { sea: 0.6, regions: [['The Frost Gate', 0, 0.55], ['The Spire of Scales', 0.5, -0.2], ['The Cold Throne', 0, -0.45], ['The Hatcheries', -0.5, 0.25], ['The War-Forges', 0.55, 0.4], ['Shed Skins', -0.5, -0.4], ['The Signal Well', -0.05, 0.05]],
+    stageRegions: { D1: 'The Frost Gate', D2: 'The Spire of Scales', D3: 'The Cold Throne' } },
   lyra: { sea: 0.45, regions: [['Vega Shore', 0.3, 0.2], ['The First Harbour', -0.35, -0.2], ['Elder Arches', 0.1, -0.5]] },
   nibiru: { sea: 0.65, regions: [["The Wanderer's Throne", 0, 0], ['Red Wastes', -0.5, 0.3], ['Rift Gate', 0.55, -0.4]],
     stageRegions: { N1: 'Red Wastes', N2: 'Rift Gate', N3: "The Wanderer's Throne" } },

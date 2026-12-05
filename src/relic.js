@@ -41,6 +41,9 @@ const THEMES = {
   pleiades: { core: 'prism', sigil: 9, aura: 0x9fc4ff, edge: 0xf0f6ff, base: 0x26306a, metal: 0.55, stone: 0x7a86b8, stone2: 0x5a6498 },
   // Sirius: the twin stars turning round each other over a ring of the tide, the sigil the two stars
   // over the tide's three lines, in sea-blue
+  // Draco: a serpent of scales coiled round the pole star, a crown of frozen horns over it; the sigil the
+  // serpent spiralling in to its eye, in the cold signal's ice-green
+  draco: { core: 'coil', sigil: 11, aura: 0x7affd8, edge: 0xe8fff6, base: 0x1e3a22, metal: 0.6, stone: 0x6a8a70, stone2: 0x4a6a50 },
   sirius: { core: 'twin', sigil: 10, aura: 0x7fd6ff, edge: 0xeaf8ff, base: 0x183a52, metal: 0.55, stone: 0x6a90a8, stone2: 0x4a6a80 },
   saturn: { core: 'ringed', sigil: 7, aura: 0xffb84d, edge: 0xfff2d0, base: 0x6a4a22, metal: 0.7, stone: 0xb89a6a, stone2: 0x8a7048 },
 };
@@ -194,6 +197,19 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 10.5) {
+      // Draco: the serpent spiralling in round the pole star to its eye, a crown of five horns over it
+      float ang = atan(p.y, p.x), tt = (ang + 3.14159) / 6.28318;
+      for (int k = 0; k < 3; k++) {
+        float rr = 0.16 + (tt + float(k)) * 0.15;
+        L += ring(r, rr, w) * step(rr, 0.6);
+      }
+      L += ring(r, 0.07, w) + ring(r, 0.025, w * 1.5);
+      for (int i = 0; i < 5; i++) {
+        vec2 c = vec2(-0.2 + float(i) * 0.1, 0.62 + (i == 2 ? 0.04 : 0.0));
+        L += ring(length(p - c), 0.025, w);
+      }
+      L += ring(r, 0.72, w) + ring(r, 0.66, w * 0.5) * 0.6;
     } else if (uKind > 9.5) {
       // Sirius: the bright star and the little one turning round each other, over the tide's three lines
       float ta = uTime * 0.2;
@@ -464,6 +480,18 @@ export function makeRelic(theme, x, z, floorAt) {
     cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
     core.add(cr);
     spin.push([cr, 0.3]);
+  } else if (T.core === 'coil') {
+    // Draco: a serpent of scales knotted round the pole star, a crown of frozen horns over it
+    const co = new THREE.Group();
+    co.add(new THREE.Mesh(withEdges(new THREE.TorusKnotGeometry(1.15, 0.2, 72, 6, 2, 3)), relicMat));
+    co.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.45, 0)), relicMat));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU, h = new THREE.Mesh(withEdges(new THREE.ConeGeometry(0.15, 0.7, 5)), relicMat);
+      h.position.set(Math.cos(a) * 0.8, 1.75, Math.sin(a) * 0.8);
+      co.add(h);
+    }
+    core.add(co);
+    spin.push([co, 0.35]);
   } else if (T.core === 'twin') {
     // the twin stars: the bright giant and the little white dwarf turning round each other, a ring of
     // the tide under them

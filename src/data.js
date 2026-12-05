@@ -381,6 +381,7 @@ export const GOALS = [
   G('orion', 'The Gates Shut', "Win The Magister's Court on Orion", 'mission', 1, { rubies: 40 }, { m: 'O3' }),
   G('saturn', 'The Vote Won', 'Win the Council’s vote in the Ring-Court', 'mission', 1, { rubies: 45 }, { m: 'S3' }),
   G('nibiru', 'The Wanderer Falls', 'Break the Wanderer King on his throne', 'mission', 1, { rubies: 50 }, { m: 'N3' }),
+  G('draco', 'The Signal Falls Silent', 'Break the Draco Sovereign on the Cold Throne', 'mission', 1, { rubies: 60 }, { m: 'D3' }),
   G('sirius', 'The Tide Returns', 'Break the Star-Drain on Sirius B', 'mission', 1, { rubies: 55 }, { m: 'T3' }),
   G('pleiades', 'The Light Is Real', 'Break the Counterfeit Lyra in the False Court', 'mission', 1, { rubies: 50 }, { m: 'P3' }),
   G('panic1', 'Fearless', 'Escape the Dark Side through its rift', 'mission', 1, { rubies: 15 }, { m: 'LP' }),
@@ -737,6 +738,11 @@ export const ENEMIES = {
   facet: { name: 'Mirror Spire', hp: 640, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   // Sirius: the Syndicate's drain. Leeches are its drones, drinking the light out of the sea, in swarms;
   // divers are its dredge-workers in heavy suits; the drain pylons pump the light up to its fleet (fixed)
+  // Draco: the Sovereign's own. Drakelings are its young hunters, low and quick, in packs; scaleguards
+  // are the throne's armoured warriors; the signal spires send the cold signal out (fixed)
+  drakeling: { name: 'Drakeling', hp: 18, speed: 4.3, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
+  scaleguard: { name: 'Scaleguard', hp: 66, speed: 2.0, dmg: 13, xp: 6, r: 0.65, scale: 1.1, cry: 0.22 },
+  spire: { name: 'Signal Spire', hp: 760, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   leech: { name: 'Tide Leech', hp: 15, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
   diver: { name: 'Syndicate Diver', hp: 58, speed: 2.1, dmg: 12, xp: 6, r: 0.62, scale: 1.1, cry: 0.2 },
   pylon: { name: 'Drain Pylon', hp: 680, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
@@ -775,6 +781,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
+  sovereign: { name: 'THE DRACO SOVEREIGN', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The cold signal’s oldest voice, risen from the Cold Throne' },
   stardrain: { name: 'THE STAR-DRAIN', hp: 3000, flying: true, y: 1.1, r: 2.4, sub: 'The Syndicate’s engine, drinking Sirius B dry', calls: 'leech' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
   solheart: { name: 'THE SHROUD OF SOL', hp: 4700, flying: true, y: 4.4, r: 3.0, sub: 'Every war’s shadow, wrapped round the dome’s own heart' },
@@ -943,6 +950,25 @@ export const THEMES = {
     ground: [0x3a3654, 0x6a6488], accent: 0xffffff,
     hemi: [0xdcd8ff, 0x141028, 0.88], sun: [0xf0ecff, 1.05], decor: 'falsecourt', pad: 45,
     meteor: ['FALSE STARS', 'The false light drops its stars: dodge the circles'],
+  },
+  // Draco: the Dark Coalition's home, scales under a dying red sun, frost on everything (draco.js)
+  frostgate: {
+    sky: 0x1a0c10, fog: 0x3a2a34, fogNear: 30, fogFar: 100,
+    ground: [0x2a3a30, 0x6a8a78], accent: 0x7affd8,
+    hemi: [0xe8f0ff, 0x1a1418, 0.85], sun: [0xffb8a0, 1.0], decor: 'frostgate', pad: 45,
+    meteor: ['FALLING ICE', 'Frost breaks off the towers and falls: dodge the circles'],
+  },
+  scalespire: {
+    sky: 0x180a12, fog: 0x34243a, fogNear: 30, fogFar: 100,
+    ground: [0x26302e, 0x5a6e66], accent: 0x7affd8,
+    hemi: [0xdcecff, 0x161018, 0.85], sun: [0xffa890, 1.0], decor: 'scalespire', pad: 45,
+    meteor: ['SIGNAL STRIKE', 'The spires throw the cold signal down: dodge the circles'],
+  },
+  coldthrone: {
+    sky: 0x140810, fog: 0x2e1e30, fogNear: 32, fogFar: 110,
+    ground: [0x1e2626, 0x4e605a], accent: 0xd8f0ff,
+    hemi: [0xe0eeff, 0x120c14, 0.9], sun: [0xff9a80, 1.05], decor: 'coldthrone', pad: 45,
+    meteor: ['COLD FIRE', 'The Sovereign calls the cold down from the sky: dodge the circles'],
   },
   // Sirius: Sera's sea under twin suns, drained by the Syndicate (sirius.js)
   stillreef: {
@@ -2707,6 +2733,74 @@ export const MISSIONS = {
     ],
     portals: [], events: [{ t: 60, type: 'meteors' }],
   },
+  // ---- Draco: the Dark Coalition's home (World XI). The Cold Throne: the cold signal that first found its
+  // hosts here still goes out from the Sovereign's throne, under a dying red sun that gives no warmth
+  D1: {
+    id: 'D1', world: 'draco', num: 1, tier: 21, name: 'The Frost Gate', theme: 'frostgate', hpMul: 2.45, requires: 'T3',
+    brief: 'With Sirius free, the way opens to Draco itself, where the cold signal began. Under its dying red sun frost lies on every scale. Hold the Frost Gate against the Sovereign’s young, then break the warlord who keeps it.',
+    obj: { type: 'survive', time: 150, boss: 'warlord', bossName: 'THE FROST WARLORD', bossHp: 0.7, bossScale: 1.0,
+      bossSub: 'The keeper of the Frost Gate. Break it, and the way to the throne is open' },
+    goal: 'Survive 2:30 at the Frost Gate, then break the Frost Warlord',
+    elites: ['scaleguard', 'guard'],
+    waves: [
+      { t: 0, rate: 1.0, mix: { drakeling: 0.4, scaleling: 0.4, swarmer: 0.2 } },
+      { t: 20, rate: 1.35, mix: { drakeling: 0.32, scaleguard: 0.08, scaleling: 0.3, spitter: 0.12, swarmer: 0.18 } },
+      { t: 50, rate: 1.67, mix: { drakeling: 0.3, scaleguard: 0.1, scaleling: 0.24, spitter: 0.12, exploder: 0.12, hunter: 0.12 } },
+      { t: 85, rate: 1.95, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.2, spitter: 0.1, hunter: 0.1, brute: 0.06, guard: 0.14 } },
+      { t: 120, rate: 2.14, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.18, spitter: 0.1, hunter: 0.12, brute: 0.06, guard: 0.14 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 26, type: 'ring', enemy: 'drakeling', count: 18 },
+      { t: 40, type: 'runner' },
+      { t: 52, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'scaleguard', count: 4 },
+      { t: 90, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'scaleling', count: 14 },
+      { t: 118, type: 'meteors' },
+    ],
+  },
+  D2: {
+    id: 'D2', world: 'draco', num: 2, tier: 22, name: 'The Spire of Scales', theme: 'scalespire', hpMul: 2.5, requires: 'D1',
+    brief: 'In the city round the throne three signal spires send the cold signal out to every Draco host in the dome. Break them, and the Spire-Keeper comes down to meet you.',
+    obj: { type: 'vents', kind: 'spire', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'warlord', bossName: 'THE SPIRE-KEEPER', bossHp: 0.45, bossScale: 1.1,
+      bossSub: 'The Sovereign’s herald, who keeps the signal going out' },
+    goal: 'Break the three signal spires, then bring down the Spire-Keeper',
+    start: [0, 26], elites: ['scaleguard', 'guard'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { drakeling: 0.42, scaleguard: 0.06, scaleling: 0.32, swarmer: 0.2 } },
+      { t: 25, rate: 1.5, mix: { drakeling: 0.34, scaleguard: 0.08, scaleling: 0.22, spitter: 0.14, hunter: 0.12, swarmer: 0.1 } },
+      { t: 60, rate: 1.9, mix: { drakeling: 0.3, scaleguard: 0.1, scaleling: 0.2, spitter: 0.1, hunter: 0.12, exploder: 0.08, guard: 0.1 } },
+      { t: 100, rate: 2.25, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.18, hunter: 0.14, exploder: 0.08, brute: 0.06, guard: 0.14 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'scaleguard', count: 5 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'drakeling', count: 20 },
+      { t: 130, type: 'meteors' },
+    ],
+  },
+  D3: {
+    id: 'D3', world: 'draco', num: 3, tier: 23, name: 'The Cold Throne', theme: 'coldthrone', hpMul: 2.55, requires: 'D1',
+    brief: 'In the throne hall open to the dying sun, the Sovereign waits on the Cold Throne: the oldest of the Draco, the cold signal’s first host. Hold the hall against its guard, then break the Sovereign, and the signal goes silent.',
+    obj: { type: 'boss', at: 55, boss: 'sovereign', arrive: 'THE SOVEREIGN RISES IN', label: 'The Draco Sovereign' }, goal: 'Hold the throne hall, then break the Draco Sovereign',
+    mini: { at: 24, kind: 'warlord' }, elites: ['scaleguard', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { drakeling: 0.4, scaleguard: 0.08, scaleling: 0.36, swarmer: 0.16 } },
+      { t: 24, rate: 2.0, mix: { drakeling: 0.32, scaleguard: 0.12, scaleling: 0.24, hunter: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 55, rate: 1.2, mix: { drakeling: 0.44, scaleguard: 0.1, scaleling: 0.46 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'drakeling', count: 20 },
+      { t: 36, type: 'pack', enemy: 'scaleguard', count: 4 },
+      { t: 44, type: 'runner' },
+      { t: 75, type: 'gemrain' },
+    ],
+  },
   // ---- the Watch missions (the games' link, link.js): for a linked player whose Sealwatch chapter on this
   // world is won (the Watch's mark), a stage beside the Watch: three Watch posts hold the line (watch.js)
   WY: {
@@ -2863,7 +2957,11 @@ export const WORLDS = [
     lore: 'The hunter\'s belt of gates.',
     teaser: 'The Syndicate\'s docks · three star-gates · the Magister',
   },
-  { id: 'draco', name: 'Draco', color: 0x2e6b33, land: 0x4f9a46, pos: [-21, 6.6, 6], r: 3.4, lore: 'Homeworld of the swarm.' },
+  // Draco (World XI), opened by Sirius: the Dark Coalition's home, where the cold signal began
+  { id: 'draco', name: 'Draco', tag: 'World XI · The Cold Throne', color: 0x2e6b33, land: 0x7fa890, pos: [-21, 6.6, 6], r: 3.4,
+    opensAfter: 'T3', missions: ['D1', 'D2', 'D3'], sites: { D1: [0, 0.6], D2: [0.8, -0.2], D3: [0, -0.5] },
+    lore: 'Homeworld of the swarm, frost on its scales under a dying red sun.',
+    teaser: 'The Frost Gate · the Spire of Scales · the Cold Throne' },
   { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [15, 8.2, -21], seed: -71.2, r: 2.4, lore: 'Cradle of the first travellers.' },
   {
     id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
@@ -3362,13 +3460,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3', draco: 'D3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'sirius';
+const NEWEST = 'draco';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -3421,6 +3519,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 46, day: '2026-12-06', items: [
+    { icon: '✦', go: 'world:draco', text: '<b>World XI: Draco, the Cold Throne.</b> Free Sirius and the way opens to the Dark Coalition’s own home, where the cold signal began. Under a dying red sun frost lies on every scale. Hold the Frost Gate, break the signal spires of the Spire of Scales, and face the Draco Sovereign on the Cold Throne.' },
+  ] },
   { n: 45, day: '2026-12-06', items: [
     { icon: '≈', go: 'hero:nereus', text: '<b>New hero: Nereus, the Tide Elder.</b> Free Sirius and the Tide Singers’ eldest, who taught Sera her first song, comes home with the tide. He throws a trident of coral and bolts of sea-light. Every 9 seconds a whirlpool opens in the thickest crowd near him and drags it in. His ultimate, The Tide Comes Home: the sea floods back, mending him, and three waves break on his foes.' },
   ] },
