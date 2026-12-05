@@ -1774,10 +1774,10 @@ export function makeSelen(cos = null) {
   const glowCol = P.glow ?? 0xffe2a0;
   // (white alone matched the Moon's pale ground and its grey walkers: the gold is what sets her
   // apart, a hue none of them has)
-  const C = { gown: P.suit ?? 0xfff6e2, gown2: 0xe2a434, silver: P.armor ?? 0xffc23a, trim: P.gold ?? 0xffd36a, skin: 0xeadfd8, hair: P.hair ?? 0xffe08a, boot: 0xb8801e };
+  const C = { gown: P.suit ?? 0xfff6e2, gown2: P.suit2 ?? 0xe2a434, silver: P.armor ?? 0xffc23a, trim: P.gold ?? 0xffd36a, skin: 0xeadfd8, hair: P.hair ?? 0xffe08a, boot: P.boot ?? 0xb8801e };
   const M = legendMats(glowCol, P.gglow ?? 0xfff2cc);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6, emissive: 0x4a3008 });
-  M.matte.emissive = new THREE.Color(0x3e3018);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6, emissive: P.emis ?? 0x4a3008 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x3e3018);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1856,7 +1856,7 @@ export function makeSelen(cos = null) {
   // the plates of her Mirror Ward, circling her waist
   const ward = new THREE.Group();
   ward.position.set(0, 1.05, 0);
-  const plateMat = new THREE.MeshBasicMaterial({ color: glow(0xffe8b0, 1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const plateMat = new THREE.MeshBasicMaterial({ color: glow(P.plate ?? 0xffe8b0, 1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const plates = [];
   for (let i = 0; i < 5; i++) {
     const pl = new THREE.Mesh(new THREE.CircleGeometry(0.085, 6), plateMat);
@@ -1882,7 +1882,7 @@ export function makeSelen(cos = null) {
     });
     mirror.rotation.y = 0.5 + Math.sin(t * 1.1) * 0.15;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: ward, ring, coat: gown, bow: mirror, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo: ward, ring, coat: gown, bow: mirror, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // every hero's model by id
@@ -1892,10 +1892,10 @@ export function makeSelen(cos = null) {
 export function makeTethys(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0xf5b84d;
-  const C = { gown: P.suit ?? 0xf2ece0, gown2: 0xd8ccb4, gold: P.gold ?? 0xe8c070, sash: P.armor ?? 0xc89a4a, hair: P.hair ?? 0xe8e8f0, skin: 0xead6c6, boot: 0x8a7458 };
+  const C = { gown: P.suit ?? 0xf2ece0, gown2: P.suit2 ?? 0xd8ccb4, gold: P.gold ?? 0xe8c070, sash: P.armor ?? 0xc89a4a, hair: P.hair ?? 0xe8e8f0, skin: 0xead6c6, boot: P.boot ?? 0x8a7458 };
   const M = legendMats(glowCol, P.gglow ?? 0xffe6b0);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35, emissive: 0x2a1e08 });
-  M.matte.emissive = new THREE.Color(0x2a2418);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35, emissive: P.emis ?? 0x2a1e08 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x2a2418);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [], soft: [] };
@@ -1981,7 +1981,7 @@ export function makeTethys(cos = null) {
     rings[0].rotation.set(t * 1.6, 0, t * 0.9);
     rings[1].rotation.set(-t * 1.4, 0, -t * 0.8);
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: gown, anim } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: gown, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
 // Aurel, the Source-Born (mythic): a figure of white light in pale gold armour, a cape of light, eyes
@@ -2084,10 +2084,10 @@ export function makeAurel(cos = null) {
 export function makeMerope(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0xc9a6ff;
-  const C = { gown: P.suit ?? 0xf6f0ff, gown2: 0x8a4fd6, trim: P.armor ?? 0xf2bde4, veil: 0x352c78, skin: 0xeadcd8, hair: P.hair ?? 0xe2d6ff, boot: 0x5e3a9e };
+  const C = { gown: P.suit ?? 0xf6f0ff, gown2: P.suit2 ?? 0x8a4fd6, trim: P.armor ?? 0xf2bde4, veil: P.veil ?? 0x352c78, veil2: P.veil2 ?? 0x5e4cb0, skin: 0xeadcd8, hair: P.hair ?? 0xe2d6ff, boot: P.boot ?? 0x5e3a9e };
   const M = legendMats(glowCol, P.gglow ?? 0xffd8f2);
-  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.6, emissive: 0x3a1a40 });
-  M.matte.emissive = new THREE.Color(0x261c3e);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.6, emissive: P.emis ?? 0x3a1a40 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x261c3e);
   const group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   const S = { metal: [], matte: [], light: [] };
@@ -2139,9 +2139,10 @@ export function makeMerope(cos = null) {
   }
 
   // the veil of night: from the back of her head down her back, sewn with small stars (it sways as she
-  // runs: animateHero swings a hero's cape)
-  const cape = limb(body, 0, 1.76, -0.12);
-  {
+  // runs: animateHero swings a hero's cape). A costume may cast it off (noVeil).
+  const unveiled = !!(cos && cos.noVeil);
+  const cape = unveiled ? null : limb(body, 0, 1.76, -0.12);
+  if (cape) {
     const g = new THREE.PlaneGeometry(0.4, 1.46, 6, 10);
     g.translate(0, -0.73, 0);
     const p = g.attributes.position;
@@ -2153,7 +2154,7 @@ export function makeMerope(cos = null) {
       p.setZ(j, -0.05 - k * 0.12 + xw * xw * 1.6);
     }
     g.computeVertexNormals();
-    const V = { matte: [paint(g, 0x5e4cb0, C.veil, -1.46, 0)], light: [] };
+    const V = { matte: [paint(g, C.veil2, C.veil, -1.46, 0)], light: [] };
     const stars = [[-0.12, -0.3], [0.1, -0.45], [-0.02, -0.62], [0.18, -0.8], [-0.2, -0.88], [0.04, -1.02], [-0.1, -1.2], [0.22, -1.25], [-0.26, -1.36]];
     for (const [x, y] of stars) {
       const k = -y / 1.46, xs = x * 0.9, z = -0.05 - k * 0.12 + xs * xs * 1.6;
@@ -2208,9 +2209,10 @@ export function makeMerope(cos = null) {
   const stars = [];
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * TAU + Math.PI / 2;
-    const s = new THREE.Mesh(starGeo, i === 3 ? faintMat : starMat);
+    // (unveiled, her own star shines as bright as her sisters')
+    const s = new THREE.Mesh(starGeo, i === 3 && !unveiled ? faintMat : starMat);
     s.position.set(Math.cos(a) * 0.15, 0.03, Math.sin(a) * 0.15);
-    if (i === 3) s.scale.setScalar(0.7);
+    if (i === 3 && !unveiled) s.scale.setScalar(0.7);
     circlet.add(s);
     stars.push(s);
   }
@@ -2222,6 +2224,7 @@ export function makeMerope(cos = null) {
   // (animateHero turns a hero's halo round z: hers is an empty mount)
   const halo = limb(body, 0, 1.7, 0);
   const wake = (k) => {
+    if (unveiled) return;
     faintMat.opacity = 0.45 + 0.55 * k;
     stars[3].scale.setScalar(0.7 + 0.5 * k);
   };
@@ -2240,7 +2243,7 @@ export function makeMerope(cos = null) {
     });
     circlet.rotation.y = Math.sin(t * 0.7) * 0.15;
   };
-  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, coat: gown, lantern, anim, wake } };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, coat: gown, lantern, anim, wake, ...costumeExtra(cos, body, glowCol) } };
 }
 
 export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, aurel: makeAurel };

@@ -274,6 +274,20 @@ export const COSTUMES = {
     hero: 'oru', name: 'Prism Architect', color: '#8ff3ff', price: 0, goal: 'rush5', power: '+15% weapon area', pow: { area: 0.15 },
     pal: { obs: 0x16304a, stone: 0x5f7f9c, gold: 0x9fdcff, glow: 0x4fc8ff, gglow: 0x8ff3ff }, extra: 'crown',
   },
+  // the newer heroes: Selen in the Moon under Earth’s shadow, Tethys in the aurora over Saturn’s pole,
+  // Merope with her veil cast off and her own star lit, blue-white as the Pleiades burn
+  selen_bloodmoon: {
+    hero: 'selen', name: 'Blood Moon', color: '#ff7a52', price: 200, power: '+10% ultimate charge', pow: { ult: 0.1 },
+    pal: { suit: 0xffe6dc, suit2: 0xb8283a, armor: 0xe0763a, gold: 0xffb27a, hair: 0xfff0e8, boot: 0x7a1a24, glow: 0xff6a4a, gglow: 0xffc8a0, plate: 0xffa070, emis: 0x4a1408, memis: 0x3a1418 }, extra: 'crown',
+  },
+  tethys_aurora: {
+    hero: 'tethys', name: 'Polar Aurora', color: '#5ff0c8', price: 220, power: '+12% weapon area', pow: { area: 0.12 },
+    pal: { suit: 0xe6fff8, suit2: 0x3fc9a8, gold: 0xbff6ff, armor: 0x8a6cff, hair: 0xd8fff4, boot: 0x23786a, glow: 0x5ff0c8, gglow: 0xc8a0ff, emis: 0x0a3a30, memis: 0x12302a }, extra: 'aurora',
+  },
+  merope_unveiled: {
+    hero: 'merope', name: 'The Unveiled Star', color: '#9fc8ff', price: 240, power: '+8% damage', pow: { dmg: 0.08 }, noVeil: true,
+    pal: { suit: 0xfafcff, suit2: 0x7fb0ff, armor: 0xdce8ff, hair: 0xf4f8ff, boot: 0x3a5aa8, glow: 0x9fc8ff, gglow: 0xffffff, emis: 0x182a4a, memis: 0x1a2234 }, extra: 'wings',
+  },
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
@@ -3104,6 +3118,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 40, day: '2026-12-06', items: [
+    { icon: '♛', text: '<b>Three new costumes.</b> Selen as the Blood Moon, under Earth’s copper shadow with a crown of its light (+10% ultimate charge). Tethys in the Polar Aurora of Saturn’s pole, ribbons of it circling her (+12% weapon area). Merope as the Unveiled Star: her veil cast off, wings of blue-white starlight, all seven stars lit (+8% damage). In the Store, for rubies.' },
+  ] },
   { n: 39, day: '2026-12-06', items: [
     { icon: '✧', go: 'hero:merope', text: '<b>New hero: Merope, the Hidden Sister.</b> Free the Pleiades and the Sister who hid her light joins you, with pulses and wisps of hidden light. Every 9 seconds her true reflection forms where she stands and the foes near it turn to it, then it bursts. Her ultimate, the Seven Sisters: seven stars fall round her, then her own falls on her and mends her.' },
   ] },
