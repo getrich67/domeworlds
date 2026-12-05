@@ -715,6 +715,24 @@
       "kind": "trial"
     },
     {
+      "id": "D1",
+      "name": "The Frost Gate",
+      "world": "draco",
+      "kind": "stage"
+    },
+    {
+      "id": "D2",
+      "name": "The Spire of Scales",
+      "world": "draco",
+      "kind": "stage"
+    },
+    {
+      "id": "D3",
+      "name": "The Cold Throne",
+      "world": "draco",
+      "kind": "stage"
+    },
+    {
       "id": "WY",
       "name": "The Watch at the Gate",
       "world": "orion",
@@ -913,6 +931,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-05T14:26:50.481Z",
-  "version": "209b9e02b9"
+  "updated": "2026-12-05T15:31:55.061Z",
+  "version": "1cebf91059"
 }
