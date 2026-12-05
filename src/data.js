@@ -3342,23 +3342,24 @@ export const ascRuby = (lv) => (lv <= 4 ? 2 : lv <= 7 ? 3 : 5);
 // when the quest is given (a hero the player has, a world that is open). All three done pays
 // QUEST_ALL more.
 export const QUEST_ALL = 5;
+// (short: the name on the Today card, where a line is narrow)
 export const QUESTS = [
-  { id: 'kill300', icon: '✕', text: 'Defeat 300 foes', k: 'kills', n: 300, ruby: 2 },
-  { id: 'kill800', icon: '✕', text: 'Defeat 800 foes', k: 'kills', n: 800, ruby: 4 },
-  { id: 'boss2', icon: '☠', text: 'Defeat 2 bosses', k: 'bosses', n: 2, ruby: 3 },
-  { id: 'elite3', icon: '★', text: 'Defeat 3 golden elites', k: 'elites', n: 3, ruby: 3 },
-  { id: 'win2', icon: '⚑', text: 'Win 2 stages', k: 'wins', n: 2, ruby: 3 },
-  { id: 'time10', icon: '⏱', text: 'Fight for 10 minutes in all', k: 'time', n: 600, ruby: 3 },
-  { id: 'ult4', icon: '✺', text: 'Use your ultimate 4 times', k: 'ults', n: 4, ruby: 2 },
-  { id: 'dash25', icon: '»', text: 'Light Step 25 times', k: 'dashes', n: 25, ruby: 2 },
-  { id: 'chest2', icon: '▣', text: 'Open 2 chests', k: 'chests', n: 2, ruby: 2 },
-  { id: 'evo1', icon: '✦', text: 'Evolve a weapon', k: 'evolutions', n: 1, ruby: 3 },
-  { id: 'combo60', icon: '⚡', text: 'Reach a 60 kill combo', k: 'combo', n: 60, best: true, ruby: 3 },
-  { id: 'lvl15', icon: '▲', text: 'Reach level 15 in one run', k: 'level', n: 15, best: true, ruby: 3 },
-  { id: 'daily', icon: '☼', text: 'Play the Daily Challenge', k: 'daily', n: 1, ruby: 2 },
-  { id: 'hard', icon: '◆', text: 'Win a stage on Hard', k: 'hard', n: 1, ruby: 4 },
-  { id: 'hero', icon: '♟', text: 'Win a stage with {hero}', k: 'heroWin', n: 1, ruby: 3 },
-  { id: 'world', icon: '◍', text: 'Win a stage on {world}', k: 'worldWin', n: 1, ruby: 3 },
+  { id: 'kill300', icon: '✕', text: 'Defeat 300 foes', short: 'Defeat 300 foes', k: 'kills', n: 300, ruby: 2 },
+  { id: 'kill800', icon: '✕', text: 'Defeat 800 foes', short: 'Defeat 800 foes', k: 'kills', n: 800, ruby: 4 },
+  { id: 'boss2', icon: '☠', text: 'Defeat 2 bosses', short: 'Defeat 2 bosses', k: 'bosses', n: 2, ruby: 3 },
+  { id: 'elite3', icon: '★', text: 'Defeat 3 golden elites', short: '3 golden elites', k: 'elites', n: 3, ruby: 3 },
+  { id: 'win2', icon: '⚑', text: 'Win 2 stages', short: 'Win 2 stages', k: 'wins', n: 2, ruby: 3 },
+  { id: 'time10', icon: '⏱', text: 'Fight for 10 minutes in all', short: 'Fight 10 min', k: 'time', n: 600, ruby: 3 },
+  { id: 'ult4', icon: '✺', text: 'Use your ultimate 4 times', short: 'Ultimate ×4', k: 'ults', n: 4, ruby: 2 },
+  { id: 'dash25', icon: '»', text: 'Light Step 25 times', short: 'Light Step ×25', k: 'dashes', n: 25, ruby: 2 },
+  { id: 'chest2', icon: '▣', text: 'Open 2 chests', short: 'Open 2 chests', k: 'chests', n: 2, ruby: 2 },
+  { id: 'evo1', icon: '✦', text: 'Evolve a weapon', short: 'Evolve a weapon', k: 'evolutions', n: 1, ruby: 3 },
+  { id: 'combo60', icon: '⚡', text: 'Reach a 60 kill combo', short: '60 kill combo', k: 'combo', n: 60, best: true, ruby: 3 },
+  { id: 'lvl15', icon: '▲', text: 'Reach level 15 in one run', short: 'Reach level 15', k: 'level', n: 15, best: true, ruby: 3 },
+  { id: 'daily', icon: '☼', text: 'Play the Daily Challenge', short: 'Play the Daily', k: 'daily', n: 1, ruby: 2 },
+  { id: 'hard', icon: '◆', text: 'Win a stage on Hard', short: 'Win on Hard', k: 'hard', n: 1, ruby: 4 },
+  { id: 'hero', icon: '♟', text: 'Win a stage with {hero}', short: 'Win with {hero}', k: 'heroWin', n: 1, ruby: 3 },
+  { id: 'world', icon: '◍', text: 'Win a stage on {world}', short: 'Win on {world}', k: 'worldWin', n: 1, ruby: 3 },
 ];
 
 // What's new: shown once on the map to a player who played before it (newest first; n only grows).

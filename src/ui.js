@@ -2931,15 +2931,14 @@ export class UI {
         <div class="btns"><button class="btn primary" id="acctIn">Sign in</button>${C.registerUrl ? '<button class="btn" id="acctReg">Create account</button>' : ''}</div>
         <p class="muted small" id="acctLeave"></p>`;
     } else {
-      acct = `<p>Signed in as <b id="acctName"></b> · ${C.lastSync ? 'synced ' + ago(C.lastSync) : 'not synced yet'}</p>
-        <div class="btns"><button class="btn" id="acctSync">${C.busy ? 'Syncing…' : 'Sync now'}</button></div>`;
+      acct = `<div class="pacts"><button class="btn small" id="acctSync">${C.busy ? 'Syncing…' : '⟳ Sync now'}</button></div>`;
     }
     const K = app.keep;
     const days = S.codeAt ? Math.floor((Date.now() - S.codeAt) / 864e5) : -1;
     let keep = '';
     // signed in: the save lives in the account too, so clearing this browser loses nothing
     const inAcct = C && C.state === 'signed';
-    if (inAcct) keep = '<p>✓ Your progress is saved to your account as you play: clearing this browser loses nothing. Sign in on any device to carry on where you left off.</p>';
+    if (inAcct) keep = '';
     else if (K.standalone) keep = '<p>✓ Installed as an app: it keeps your save.</p>';
     else if (K.canInstall) keep = '<p>Install Domeworlds as an app: it opens full screen, and your save is kept.</p><div class="btns"><button class="btn primary" id="keepInstall">Install the game</button></div>';
     else if (K.ios) keep = '<p>Safari clears the save of a site you have not opened for 7 days. Tap <b>Share</b>, then <b>Add to Home Screen</b>: the app keeps it.</p>';
@@ -2948,23 +2947,83 @@ export class UI {
     // not signed in, where accounts work: the account is the safest keeper
     if (!inAcct && C && (C.kind === 'pk' || C.state === 'guest')) keep += '<p class="small"><b>Safest:</b> sign in (Account) and your progress is kept in your account, on every device.</p>';
     if (K.persisted && !K.standalone) keep += '<p class="muted small">✓ This browser has agreed to keep the save.</p>';
-    keep += `<p class="muted small">${days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`}</p>`;
+    const codeAge = days < 0 ? 'No save code copied yet.' : days === 0 ? 'Save code copied today ✓' : `Save code last copied ${days} day${days > 1 ? 's' : ''} ago.`;
+    // the journey in numbers: the profile card's grid
+    const won = (m) => (S.stars[m] || 0) > 0, L = S.life || {};
+    const freed = Object.values(LIBERATED_BY).filter(won).length, worlds = Object.keys(LIBERATED_BY).length;
+    const perfect = Object.values(S.stars).filter((v) => v >= 3).length;
+    const today = utcDay(), alive = S.dailyLast === today || S.dailyLast === utcDay(Date.now() - 86400000), streak = alive ? S.dailyStreak || 0 : 0;
+    const hrs = Math.floor((L.time || 0) / 3600), mins = Math.floor(((L.time || 0) % 3600) / 60);
+    const rank = arenaRank((S.arena && S.arena.pts) || 0);
+    const tile = (v, label, sub = '') => `<div class="pstat"><b>${v}${sub ? ` <em>${sub}</em>` : ''}</b><small>${label}</small></div>`;
+    const grid = [
+      tile('★ ' + stars, perfect ? 'Stars · ' + perfect + ' perfect' : 'Stars'),
+      tile(freed, 'Worlds freed', '/ ' + worlds),
+      tile(S.heroes.length, 'Heroes', '/ ' + Object.keys(HEROES).length),
+      tile(S.goals.length, 'Goals', '/ ' + GOALS.length),
+      tile(fmtNum(L.kills || 0), 'Foes defeated'),
+      tile(fmtNum(L.bosses || 0), 'Bosses broken'),
+      tile(hrs ? `${hrs}h ${mins}m` : `${mins}m`, 'Time played'),
+      tile(streak ? streak + (streak > 1 ? ' days' : ' day') : '–', 'Daily streak'),
+      tile(`<span style="color:${rank.R.col}">${rank.R.name}</span>`, 'Arena rank'),
+    ].join('');
+    const hero = HEROES[S.hero] || HEROES.lyra, ago2 = C && C.lastSync ? ago(C.lastSync) : '';
+    const where = inAcct ? `<span class="psave" title="Saved to your account: it follows you to every device">Synced${ago2 ? ' · ' + ago2 : ''}</span>` : '<span class="psave local" title="Your save lives in this browser only: sign in to keep it safe">This device only</span>';
     // what the player was typing survives a redraw (a sync, a message, "Sending…")
     const typed = {};
     for (const id of ['pkNameIn', 'mailIn', 'mailCode']) if ($(id)) typed[id] = $(id).value;
+    const keepSec = keep ? `<div class="asec"><h4>Keep this save safe</h4>${keep}</div>` : '';
+    const acctSec = `<div class="asec"><h4>Account</h4>${acct}</div>`;
     $('acctBody').innerHTML = `
-      <p class="muted">★ ${stars} stars · ◆ ${fmtNum(S.crystals)} crystals · <span class="t-ruby">♦ ${fmtNum(S.rubies || 0)}</span> rubies${S.blue ? ` · <span class="t-blue">♦ ${S.blue}</span> blue` : ''} · ${S.runs} runs · ${inAcct ? 'saved to your account' : 'saved on this device'}</p>
-      <p class="small dashrow"><a class="dashlink" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener">Your dashboard ↗</a> <span class="muted">your saves, Daily results, weekly place and fastest clears, on thelightworkers.co.uk</span></p>
-      ${C && C.kind === 'pk' ? `<div class="asec"><h4>Account</h4>${acct}</div><div class="asec"><h4>Keep this save safe</h4>${keep}</div>` : `<div class="asec"><h4>Keep this save safe</h4>${keep}</div>
-      <div class="asec"><h4>Account</h4>${acct}</div>`}
-      <div class="asec"><h4>Move to another device</h4>
-        <p>Copy this code, then paste it on the other device under “Load a save code”.</p>
+      <div class="pcard" style="--c:${hero.color}">
+        <div class="pava" id="pAva"></div>
+        <div class="pwho"><b id="pWho"></b>${where}</div>
+        <a class="pdash" href="https://thelightworkers.co.uk/dashboard/" target="_blank" rel="noopener" title="Your saves, Daily results, weekly place and fastest clears, on thelightworkers.co.uk">Dashboard ↗</a>
+      </div>
+      <div class="pcur">
+        <span class="t-blue2"><b>◆ ${fmtNum(S.crystals)}</b><small>Crystals</small></span>
+        <span class="t-ruby"><b>♦ ${fmtNum(S.rubies || 0)}</b><small>Rubies</small></span>
+        <span class="t-blue"><b>♦ ${fmtNum(S.blue || 0)}</b><small>Blue rubies</small></span>
+      </div>
+      <div class="pstats">${grid}</div>
+      ${inAcct || (C && C.kind === 'pk') ? acctSec + keepSec : keepSec + acctSec}
+      <details class="asec pfold"><summary>Move to another device</summary>
+        <p class="small">Copy this code, then paste it on the other device under “Load a save code”.</p>
         <textarea id="codeOut" readonly rows="3"></textarea>
-        <div class="btns"><button class="btn" id="codeCopy">Copy code</button></div></div>
-      <div class="asec"><h4>Load a save code</h4>
+        <div class="btns"><button class="btn small" id="codeCopy">Copy code</button></div>
+        <p class="muted small">${codeAge}</p></details>
+      <details class="asec pfold"><summary>Load a save code</summary>
         <textarea id="codeIn" rows="3" placeholder="Paste a DW1… code here"></textarea>
-        <div class="btns" id="codeBtns"><button class="btn" id="codeLoad">Load</button></div>
-        <p class="small" id="codeMsg"></p></div>`;
+        <div class="btns" id="codeBtns"><button class="btn small" id="codeLoad">Load</button></div>
+        <p class="small" id="codeMsg"></p></details>`;
+    // (the name comes from the account or the player: never as HTML)
+    const who = (inAcct && C.name) || S.nick || 'Lightworker';
+    $('pWho').textContent = who;
+    $('pAva').textContent = (Array.from(who.trim())[0] || '?').toUpperCase();
+    // the profile photo from the website (an approved one, by the account's public handle): shown once it
+    // has loaded, else the initial stays
+    const pic = inAcct && C.handle && Tel.API ? `${Tel.API}/pic?p=${encodeURIComponent(C.handle)}` : '';
+    if (pic) {
+      const put = () => {
+        const av = $('pAva');
+        if (!av) return;
+        const im = document.createElement('img');
+        im.alt = '';
+        im.src = pic;
+        av.textContent = '';
+        av.appendChild(im);
+        av.classList.add('photo');
+      };
+      if (this.picSeen === pic) put();
+      else {
+        const im = new Image();
+        im.onload = () => {
+          this.picSeen = pic;
+          put();
+        };
+        im.src = pic;
+      }
+    }
     for (const id in typed) if ($(id)) $(id).value = typed[id];
     if ($('keepInstall')) {
       $('keepInstall').onclick = async () => {
@@ -3057,11 +3116,10 @@ export class UI {
       const mail = C.mailOpen || C.mailTo ? this.mailHTML(C)
         : C.mail ? '<p class="muted small">✓ You can also sign in with a code sent to your email. <button class="linkbtn" id="mailOpen">Use another email</button></p>'
         : '<p class="muted small">Add your email and you can sign in with a code on any device, even without your passkey. <button class="linkbtn" id="mailOpen">Add email</button></p>';
-      return `<p>Signed in as <b id="pkName"></b> · ${ago < 0 ? 'saving…' : ago < 1 ? 'saved just now' : 'saved ' + ago + ' min ago'}</p>
-        <p class="muted small">Your progress is saved to your account and follows you to every device you sign in on.</p>
-        <div class="btns"><button class="btn" id="pkSync">Sync now</button>${addPk ? '<button class="btn" id="pkAdd">Add a passkey on this device</button>' : ''}<button class="btn ghost" id="pkOut">Sign out</button></div>
-        ${addPk ? '<p class="muted small">Add a passkey here and this device signs in on its own, with Face ID, Touch ID or its PIN.</p>' : ''}
-        ${mail}${msg}<button class="btn ghost small" id="pkDel">Delete my account</button>`;
+      return `<p class="muted small">Your progress follows you to every device you sign in on${ago < 0 ? ' · saving…' : ''}.</p>
+        <div class="pacts"><button class="btn small" id="pkSync">⟳ Sync now</button>${addPk ? '<button class="btn small" id="pkAdd">＋ Passkey</button>' : ''}<button class="btn small ghost" id="pkOut">Sign out</button></div>
+        ${addPk ? '<p class="muted small">A passkey lets this device sign in on its own, with Face ID, Touch ID or its PIN.</p>' : ''}
+        ${mail}${msg}<div class="pdanger"><button class="linkbtn" id="pkDel">Delete my account</button></div>`;
     }
     const nameRow = `<label class="pkname"><small>Your name (on the boards)</small><input id="pkNameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Lightworker" value="${esc(S.nick || '')}"></label>`;
     const err = C.state === 'error' ? '<p class="small">Your account could not be reached. Your progress is safe on this device.</p>' : '';
@@ -3563,16 +3621,21 @@ export class UI {
     Quests.refresh(S);
     const today = utcDay(), alive = S.dailyLast === today || S.dailyLast === utcDay(Date.now() - 86400000);
     const n = alive ? S.dailyStreak || 0 : 0, played = S.dailyLast === today;
-    const streak = `<button class="tday tstreak ${played ? 'done' : 'hot'}" data-today="daily"><i>🔥</i><b>${n ? `${n}-day streak` : 'Start a streak'}</b><small>${played ? '✓ Daily played today' : n ? 'Play the Daily to keep it' : "Play today's Daily"}</small></button>`;
+    // (each card: a short title on one line, a bar, one small line; the three the same height)
+    const card = (cls, data, title, bar, sub, tip, style = '') => `<button class="tday ${cls}" data-today="${data}" title="${tip}"${style}><b class="th">${title}</b>${bar}<small>${sub}</small></button>`;
+    const fill = (k) => `<span class="tbar"><em style="width:${Math.round(Math.min(1, k) * 100)}%"></em></span>`;
+    // the streak: a dot for each day of the week it has run
+    const dots = `<span class="tdots">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<em class="${i < Math.min(n, 7) ? 'on' : ''}"></em>`).join('')}</span>`;
+    const streak = card(`tstreak ${played ? 'done' : 'hot'}`, 'daily', n ? `${n}-day streak` : 'Start a streak', dots, played ? 'Daily played ✓' : n ? 'Play the Daily to keep it' : 'One Daily a day', 'The Daily Challenge: play it every day to grow your streak');
     const q = S.quests.list.find((x) => !x.done), D = q && Quests.def(q);
-    const k = D ? Math.min(1, q.p / D.n) : 1;
+    const soon = Quests.untilNext().replace(' h ', 'h ').replace(' min', 'm');
     const quest = D
-      ? `<button class="tday tquest" data-today="quests"><i>${D.icon}</i><b>${esc(Quests.text(q))}</b><span class="tbar"><em style="width:${Math.round(k * 100)}%"></em></span><small>${D.k === 'time' ? `${Math.floor(q.p / 60)}/${D.n / 60} min` : `${fmtNum(q.p)}/${fmtNum(D.n)}`} · +${D.ruby} ♦</small></button>`
-      : `<button class="tday tquest done" data-today="quests"><i>✓</i><b>Today's quests done</b><small>New ones in ${Quests.untilNext()}</small></button>`;
+      ? card('tquest', 'quests', esc(Quests.short(q)), fill(q.p / D.n), `${D.k === 'time' ? `${Math.floor(q.p / 60)}/${D.n / 60} min` : `${fmtNum(q.p)}/${fmtNum(D.n)}`} · +${D.ruby} ♦`, esc(Quests.text(q)))
+      : card('tquest done', 'quests', 'Quests done ✓', fill(1), `New in ${soon}`, "Today's quests are done: new ones in " + Quests.untilNext());
     const H = Object.values(HEROES).filter((h) => h.price && !S.heroes.includes(h.id)).sort((a, b) => a.price - b.price)[0];
     const r = S.rubies || 0;
     const hero = H
-      ? `<button class="tday thero" data-today="hero:${H.id}" style="--c:${H.color}"><i>★</i><b>${esc(H.name)}</b><span class="tbar"><em style="width:${Math.round(Math.min(1, r / H.price) * 100)}%"></em></span><small>Next hero · ${r >= H.price ? 'ready to take' : `<b class="ic-rub">♦</b> ${fmtNum(r)}/${H.price}`}</small></button>`
+      ? card('thero', 'hero:' + H.id, 'Next: ' + esc(H.name), fill(r / H.price), r >= H.price ? 'Ready to take' : `<b class="ic-rub">♦</b> ${fmtNum(r)} / ${H.price}`, 'The next hero your rubies can bring: ' + esc(H.name), ` style="--c:${H.color}"`)
       : '';
     return `<div class="today">${streak}${quest}${hero}</div>`;
   }
