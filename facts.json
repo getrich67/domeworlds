@@ -211,6 +211,48 @@
       "kind": "secret"
     },
     {
+      "id": "DS1",
+      "name": "The Ascent",
+      "world": "draco",
+      "kind": "star"
+    },
+    {
+      "id": "DS2",
+      "name": "The Memory",
+      "world": "draco",
+      "kind": "star"
+    },
+    {
+      "id": "DS3",
+      "name": "The Bargain",
+      "world": "draco",
+      "kind": "star"
+    },
+    {
+      "id": "DSN",
+      "name": "The Last Warmth",
+      "world": "draco",
+      "kind": "trial"
+    },
+    {
+      "id": "DP",
+      "name": "The Signal Well",
+      "world": "draco",
+      "kind": "secret"
+    },
+    {
+      "id": "DR",
+      "name": "The Hatcheries",
+      "world": "draco",
+      "kind": "secret"
+    },
+    {
+      "id": "DL",
+      "name": "The War-Forges",
+      "world": "draco",
+      "kind": "secret"
+    },
+    {
       "id": "TP",
       "name": "The Singing Caves",
       "world": "sirius",
@@ -877,6 +919,14 @@
       "legendary": false
     },
     {
+      "id": "ysra",
+      "name": "Ysra",
+      "title": "The Warm-Blooded",
+      "lineage": "Who refused the cold signal",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
       "id": "nereus",
       "name": "Nereus",
       "title": "The Tide Elder",
@@ -923,7 +973,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -931,6 +981,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-05T15:31:55.061Z",
-  "version": "1cebf91059"
+  "updated": "2026-12-05T16:08:11.672Z",
+  "version": "8faac69080"
 }
