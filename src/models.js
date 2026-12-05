@@ -2674,7 +2674,15 @@ function copyLook(S) {
   const parts = {};
   for (const k in S.parts) if (k !== 'anim') parts[k] = to(S.parts[k]);
   const H = { group: out, phase: 0, fall: 0, parts };
-  if (parts.ring && parts.ring.material) parts.ring.material = parts.ring.material.clone(); // (its own: a battle fades it at a fall and tints it)
+  // its own glowing surfaces (the ring, the lines of light, a costume's wings or crown): a battle fades the ring at a
+  // fall and tints it, and brightens the glow in the hero's colour as the sigil grows (mission.js setSigilStage), which
+  // must not carry over to the next copy, nor to other heroes' copies sharing a surface
+  const own = new Map();
+  out.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.isMeshBasicMaterial) return;
+    if (!own.has(o.material)) own.set(o.material, o.material.clone());
+    o.material = own.get(o.material);
+  });
   const f = S.parts.anim;
   if (f) {
     const pairs = [...map];
