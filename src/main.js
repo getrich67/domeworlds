@@ -31,6 +31,17 @@ import { installTexFix } from './texfix.js';
 installTexFix();
 
 const params = new URLSearchParams(location.search);
+// a link from the website to a world (?world=pleiades) or one of its stages (&stage=P2): read once, then
+// taken off the address, so a reload or a copied address does not open it again
+const LINK = params.has('world') || params.has('stage') ? { world: params.get('world'), stage: params.get('stage') } : null;
+if (LINK) {
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete('world');
+    u.searchParams.delete('stage');
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  } catch (e) { /* (an address that cannot be changed: the link still opens) */ }
+}
 // on a game portal (see portal.js) the page hides what leads out of the game (style.css: body.portal)
 if (PORTAL) document.body.classList.add('portal', 'portal-' + PORTAL);
 // the local date as YYYY-MM-DD (daily things turn over at the player's midnight)
@@ -193,6 +204,7 @@ class App {
 
     // first visit: straight into the action, no menus (and nothing is "new" to a new player)
     const skip = params.has('map');
+    this.link = LINK; // (opened once the map is ready: afterMap)
     if (!this.save.seenIntro && !this.save.runs) this.save.newsSeen = NEWS[0].n;
     if (!this.save.seenIntro && !skip) this.startMission('E1', { surge: true });
     else this.goOverworld(true);
@@ -1440,8 +1452,38 @@ class App {
   }
 
   // back on the map: what was waiting (the gift for time away, goals already done, keeping the save)
+  // ?world=<id>: that world's card on the map (a sealed world's too). &stage=<id>, a stage of that
+  // world that is open: inside the world, with the stage's card open (never the battle itself).
+  // Unknown ids are ignored. (A stage alone finds its world.)
+  openLink({ world, stage }) {
+    const ow = this.overworld;
+    if (this.mode !== 'overworld' || !ow || ow.inSource || this.awayDome != null || this.insideDome) return;
+    const M = stage && MISSIONS[stage];
+    const find = (id) => WORLDS.find((x) => x.id === id && ow.island(id));
+    const w = find(world) || (M && find(M.world));
+    if (!w) return;
+    const hasStage = !!M && M.world === w.id && w.open && ((w.missions || []).includes(stage) || (w.trials || []).includes(stage)) && stageOpen(M, this.save.stars);
+    try {
+      if (hasStage) {
+        ow.enterWorld(w.id, true);
+        this.selMission = stage;
+        this.ui.openWorld(w.id);
+      } else {
+        if (ow.inWorld) ow.exitWorld(true);
+        ow.inspect(w.id);
+      }
+    } catch (e) { /* (a link must never break the map) */ }
+  }
   afterMap(boot) {
     if (boot) this.idleReward();
+    // a link from the website: its world's card (and its stage's) once the map is up. A new player
+    // still plays the first battle and sees the story's beginning first; the link waits for them
+    const linked = !!this.link;
+    if (linked) {
+      const L = this.link;
+      this.link = null;
+      setTimeout(() => this.openLink(L), 500);
+    }
     if (boot && this.preGoals && this.preGoals.length) {
       const n = this.preGoals.length;
       this.preGoals = null;
@@ -1449,7 +1491,8 @@ class App {
     }
     // what changed since this player last played: once, a moment after the map opens
     const onMap = () => this.mode === 'overworld' && !(this.overworld && this.overworld.inSource);
-    const news = boot && (this.save.newsSeen || 0) < NEWS[0].n;
+    // (not over a linked world's card: the news waits for the next visit)
+    const news = boot && !linked && (this.save.newsSeen || 0) < NEWS[0].n;
     if (news) setTimeout(() => onMap() && this.ui.openNews(), 1500);
     // (the weekly "keep it safe" reminder waits for a visit without news)
     else setTimeout(() => onMap() && this.keep.nudge(), boot ? 6500 : 2200);
