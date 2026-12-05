@@ -349,3 +349,80 @@ export function wyrmGeo() {
   ]);
   return { body, glow: glowGeo };
 }
+
+// ---------------------------------------------------------------------------
+// The Last Warmth (the sky trial under the dying red sun): three pools of the sun's last warmth drift slowly
+// over the frozen floor. In a pool your blows strike harder and you mend a little; a foe in one burns. Solid,
+// normal-blended discs (added light vanished on bright floors), made once.
+export function makeDracoTwist(m) {
+  return m.def.twist === 'ember' ? new EmberPools(m) : null;
+}
+const POOL_R = 4.2, POOL_ORBIT = 11, POOL_SPEED = 0.16, POOL_POWER = 0.25, POOL_HEAL = 0.012, POOL_BURN = 10, POOL_TICK = 0.5;
+class EmberPools {
+  constructor(m) {
+    this.m = m;
+    this.g = new THREE.Group();
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xff8a4a, transparent: true, opacity: 0.4, depthWrite: false });
+    this.rimMat = new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.85, depthWrite: false });
+    this.pools = [0, 1, 2].map((i) => {
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(POOL_R, 40).rotateX(-Math.PI / 2), this.mat);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(POOL_R - 0.12, POOL_R, 40).rotateX(-Math.PI / 2), this.rimMat);
+      disc.position.y = 0.05;
+      rim.position.y = 0.06;
+      const p = new THREE.Group();
+      p.add(disc, rim);
+      this.g.add(p);
+      return { g: p, a: (i / 3) * TAU, x: 0, z: 0 };
+    });
+    this.tick = 0;
+    m.scene.add(this.g);
+    this.place(0);
+    m.app.ui.banner('THE LAST WARMTH', 'The dying sun’s last warmth drifts over the frost · in it your blows strike harder and you mend · foes in it burn', 3.4, true);
+  }
+
+  place(dt) {
+    for (const [i, P] of this.pools.entries()) {
+      P.a += dt * POOL_SPEED * (i % 2 ? -1 : 1);
+      const r = POOL_ORBIT * (0.55 + 0.45 * Math.sin(this.m.clock * 0.2 + i * 2.1));
+      P.x = Math.cos(P.a) * r;
+      P.z = Math.sin(P.a) * r;
+      P.g.position.set(P.x, 0, P.z);
+    }
+  }
+
+  warm(x, z) {
+    return this.pools.some((P) => (x - P.x) ** 2 + (z - P.z) ** 2 < POOL_R * POOL_R);
+  }
+
+  update(dt) {
+    const m = this.m, H = m.player;
+    this.place(dt);
+    this.mat.opacity = 0.36 + Math.sin(m.clock * 2.2) * 0.06;
+    if (m.phase !== 'play') return;
+    if (!H.dead && this.warm(H.x, H.z)) m.hp = Math.min(m.stats.maxHp, m.hp + m.stats.maxHp * POOL_HEAL * dt);
+    this.tick -= dt;
+    if (this.tick > 0) return;
+    this.tick = POOL_TICK;
+    for (const P of this.pools) {
+      for (const e of m.query(P.x, P.z, POOL_R)) {
+        if (e.dead || e.fixed) continue;
+        m.hit(e, POOL_BURN * m.stats.dmg, 0, 0);
+      }
+    }
+  }
+
+  // the hero in the warmth strikes harder (mission.js asks: a twist's dmgMul)
+  dmgMul() {
+    const H = this.m.player;
+    return this.warm(H.x, H.z) ? 1 + POOL_POWER : 1;
+  }
+
+  dispose() {
+    this.m.scene.remove(this.g);
+    this.g.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+    });
+    this.mat.dispose();
+    this.rimMat.dispose();
+  }
+}

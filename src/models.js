@@ -2400,7 +2400,90 @@ export function makeNereus(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, staff, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, aurel: makeAurel };
+// Ysra, the Warm-Blooded: a young Draco who refused the cold signal. Amber scales (warm, so she stands out on
+// Draco's frost and on most worlds), a cream belly, a crest of soft horns, a red wrap at her shoulders, a
+// tail, and in her left hand an ember of the old warmth; embers drift round her
+export function makeYsra(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xffa860;
+  const C = { scale: P.suit ?? 0xf29c4a, scale2: P.suit2 ?? 0xcc7a3a, belly: P.gold ?? 0xffe0b0, wrap: P.armor ?? 0x9a2a20, horn: P.hair ?? 0xf4e2c0, claw: P.boot ?? 0x4a2a1a };
+  const M = legendMats(glowCol, P.gglow ?? 0xffd8a0);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, emissive: P.emis ?? 0x3a1a08 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x2a160c);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+  // the body: amber scales, a cream belly, the red wrap round her shoulders
+  S.matte.push(paint(place(G.cap(0.15, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.84]), C.scale2));
+  S.matte.push(paint(place(G.cap(0.165, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.8]), C.scale2, C.scale, 1.0, 1.4));
+  S.matte.push(paint(place(G.cap(0.09, 0.22, 4, 10), [0, 1.18, 0.07], [0, 0, 0], [1, 1, 0.6]), C.belly));
+  S.metal.push(paint(place(G.torus(0.2, 0.05, 6, 24), [0, 1.42, 0], [Math.PI / 2, 0, 0], [1, 1, 0.82]), C.wrap));
+  S.metal.push(paint(place(G.box(0.16, 0.34, 0.04), [-0.1, 1.26, -0.15], [0.2, 0, 0.2]), C.wrap)); // the wrap's end down her back
+  // scales down her back: a row of small plates
+  for (let i = 0; i < 4; i++) S.metal.push(paint(place(G.cone(0.035, 0.09, 4), [0, 1.42 - i * 0.12, -0.14], [-0.6, 0, 0]), C.scale2));
+  // neck and head: a short snout, golden eyes, a crest of soft horns
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.scale));
+  S.matte.push(paint(place(G.sphere(0.13, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.92, 1.0, 1.02]), C.scale));
+  S.matte.push(paint(place(G.cone(0.07, 0.14, 8), [0, 1.64, 0.15], [Math.PI / 2, 0, 0], [1, 1, 0.7]), C.belly)); // the snout
+  for (const sx of [-1, 1]) {
+    S.light.push(paint(place(G.sphere(0.02, 8, 6), [sx * 0.05, 1.71, 0.12], [0, 0, 0], [1.3, 0.8, 0.6]), 0xffd040));
+    S.metal.push(paint(place(G.cone(0.025, 0.16, 5), [sx * 0.07, 1.82, -0.04], [-0.7, 0, sx * 0.35]), C.horn));
+    S.metal.push(paint(place(G.cone(0.02, 0.12, 5), [sx * 0.11, 1.76, -0.08], [-0.9, 0, sx * 0.6]), C.horn));
+  }
+  S.metal.push(paint(place(G.cone(0.03, 0.2, 5), [0, 1.84, -0.06], [-0.6, 0, 0]), C.horn)); // the crest's middle horn
+  kit(body, M, S);
+  // the tail, in segments behind her (it sways as she runs)
+  const tail = limb(body, 0, 0.95, -0.12);
+  const tailSegs = [];
+  for (let i = 0; i < 5; i++) {
+    const seg = limb(tail, 0, -0.04 * i, -0.1 - i * 0.11);
+    kit(seg, M, { matte: [paint(place(G.sphere(0.075 - i * 0.011, 10, 8), [0, 0, 0]), i % 2 ? C.scale2 : C.scale)] });
+    tailSegs.push(seg);
+  }
+  // legs and clawed feet
+  const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.065, 0.36), [0, -0.24, 0]), C.scale), paint(place(G.cyl(0.062, 0.05, 0.38, 12), [0, -0.66, 0]), C.scale2)], metal: [paint(place(G.box(0.1, 0.06, 0.2), [0, -0.86, 0.05]), C.claw)] });
+  // arms; in her left hand the ember of the old warmth
+  const armL = limb(body, -0.24, 1.4, 0), armR = limb(body, 0.24, 1.4, 0);
+  for (const A of [armL, armR]) kit(A, M, { matte: [paint(place(G.cap(0.055, 0.24), [0, -0.18, 0]), C.scale), paint(place(G.cap(0.05, 0.16), [0, -0.42, 0]), C.scale2)], metal: [paint(place(G.torus(0.06, 0.016, 4, 14), [0, -0.3, 0], [Math.PI / 2, 0, 0]), C.wrap)] });
+  const emberMat = new THREE.MeshBasicMaterial({ color: glow(0xffc070, 2.4) });
+  const ember = new THREE.Mesh(G.oct(0.07), emberMat);
+  ember.position.set(0, -0.6, 0.04);
+  armL.add(ember);
+  const emberGlowMat = new THREE.MeshBasicMaterial({ color: glow(P.gglow ?? 0xffd8a0, 1.4), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+  const emberGlow = new THREE.Mesh(G.sphere(0.14, 12, 8), emberGlowMat);
+  emberGlow.position.copy(ember.position);
+  armL.add(emberGlow);
+  // embers drifting round her
+  const motes = [];
+  const moteMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.2) });
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(G.oct(0.035), moteMat);
+    body.add(d);
+    motes.push(d);
+  }
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  // (animateHero turns a hero's halo round z: hers is an empty mount)
+  const halo = limb(body, 0, 1.7, 0);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    tail.rotation.y = Math.sin(t * (run > 0.1 ? 7 : 2)) * (0.15 + run * 0.25);
+    tailSegs.forEach((s, i) => (s.rotation.y = Math.sin(t * 3 - i * 0.6) * 0.12));
+    ember.rotation.y = t * 2;
+    emberGlowMat.opacity = 0.26 + Math.sin(t * 3.4) * 0.08;
+    motes.forEach((d, i) => {
+      const u = (t * 0.5 + i / 3) % 1, a = t * 1.3 + i * 2.1;
+      d.position.set(Math.cos(a) * 0.45, 0.9 + u * 1.1, Math.sin(a) * 0.45);
+      d.scale.setScalar(1 - u * 0.6);
+    });
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, tail, anim, ...costumeExtra(cos, body, glowCol) } };
+}
+
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, aurel: makeAurel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

@@ -121,6 +121,10 @@ const REFLECT_EVERY = 9, REFLECT_T = 3, REFLECT_LURE = 11, REFLECT_R = 4.5, REFL
 const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the stars fall in; her colour
 // Nereus's Whirlpool: how often, how long it pulls, its reach and pull, how far he looks for a crowd, its
 // closing blow; The Tide Comes Home: how long the flood lasts, how much it mends a second, its waves
+// Ysra's Ember Trail: an ember falls every so far she runs, how long it burns, its reach, how often it burns
+// what is on it, and how hard; The Old Warmth: how long, how much it mends a second, its reach and waves
+const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
+const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
 const FLOOD_T = 6, FLOOD_HEAL = 0.02, FLOOD_R = 22, FLOOD_DMG = 45, FLOOD_WAVES = [1, 3, 5], NEREUS_SEA = 0x14a07e;
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
@@ -705,7 +709,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -1168,6 +1172,7 @@ export class Mission {
     if (this.volley) this.updateVolley(dt);
     if (this.sisters) this.updateSisters(dt);
     if (this.floodT > 0) this.updateFlood(dt);
+    if (this.warmT > 0) this.updateWarm(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -2364,6 +2369,7 @@ export class Mission {
     else if (this.heroDef.ult === 'eclipse') this.earthsShadow();
     else if (this.heroDef.ult === 'sisters') this.sevenSisters();
     else if (this.heroDef.ult === 'homecoming') this.tideHome();
+    else if (this.heroDef.ult === 'oldwarmth') this.oldWarmth();
     else this.solarFlash(false);
     return true;
   }
@@ -2702,6 +2708,49 @@ export class Mission {
     if (this.sisters.every((S) => S.done)) this.sisters = null;
   }
 
+  // Ysra's ultimate, The Old Warmth: the first Draco's warmth breaks out of her in three waves of warm
+  // flame over the frost; it mends her while it lasts, and the waves burn the foes near her. (Solid warm light
+  // on the floor, made once: added light vanished on a bright floor)
+  oldWarmth() {
+    this.warmT = WARM_T;
+    this.warmN = 0;
+    if (!this.warmFx) {
+      this.warmMat = new THREE.MeshBasicMaterial({ color: YSRA_WARM, transparent: true, opacity: 0, depthWrite: false });
+      this.warmFx = new THREE.Mesh(new THREE.CircleGeometry(WARM_R, 56).rotateX(-Math.PI / 2), this.warmMat);
+      this.warmFx.position.y = 0.05;
+      this.scene.add(this.warmFx);
+    }
+    this.warmFx.visible = true;
+    this.app.flash(0.2);
+    this.app.ui.banner('THE OLD WARMTH', 'The first Draco’s warmth breaks out of her · it mends her, and its waves burn her foes', 1.4);
+    this.app.sfx.play('flash');
+  }
+  updateWarm(dt) {
+    const P = this.player, B = this.boss;
+    this.warmT = Math.max(0, this.warmT - dt);
+    const el = WARM_T - this.warmT;
+    this.warmFx.position.set(P.x, 0.05, P.z);
+    this.warmMat.opacity = 0.16 * clamp(Math.min(el / 0.5, this.warmT / 0.8), 0, 1); // (soft: a strong wash hid the whole field on a phone)
+    if (!P.dead) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * WARM_HEAL * dt);
+    if (this.warmN < WARM_WAVES.length && el >= WARM_WAVES[this.warmN]) {
+      this.warmN++;
+      this.src = 'ult';
+      for (const e of this.query(P.x, P.z, WARM_R).slice()) {
+        if (e.dead) continue;
+        const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+        this.hit(e, WARM_DMG * this.stats.dmg, (dx / d) * 7, (dz / d) * 7);
+      }
+      if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (WARM_R + B.r) ** 2) this.hitBoss(42 * this.stats.dmg);
+      this.src = null;
+      this.rings.spawn(P.x, P.z, WARM_R, 0xffd8a0, 0.8);
+      this.rings.spawn(P.x, P.z, WARM_R * 0.6, YSRA_WARM, 0.6);
+      this.particles.burst(P.x, 0.6, P.z, 0xffc070, 30, 10, 0.16, 0.7, 2);
+      this.shake = Math.max(this.shake, 0.35);
+      this.app.sfx.play('boom');
+    }
+    if (this.warmT <= 0) this.warmFx.visible = false;
+  }
+
   // Nereus's ultimate, The Tide Comes Home: the sea floods back over the whole floor for a while. It mends
   // him, every foe in it wades, and three waves break outward from him on the foes near him. (The water:
   // solid sea-green seen through, made once, as the Turning Tide's is: added light vanished on a bright floor)
@@ -3000,6 +3049,52 @@ export class Mission {
       return;
     }
     const P = this.player;
+    // Ysra's Ember Trail: an ember falls every few steps she runs and burns for a while; every foe on one
+    // burns too. (A pool of embers made once and reused, the oldest first)
+    if (this.trait === 'embers') {
+      if (!this.embers) {
+        const geo = new THREE.CircleGeometry(EMBER_R, 18).rotateX(-Math.PI / 2);
+        this.embers = Array.from({ length: EMBER_MAX }, () => {
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0, depthWrite: false }));
+          mesh.position.y = 0.04;
+          mesh.visible = false;
+          this.scene.add(mesh);
+          return { mesh, x: 0, z: 0, life: 0 };
+        });
+        this.emberAt = 0;
+        this.emberLX = P.x;
+        this.emberLZ = P.z;
+        this.emberRun = 0;
+      }
+      this.emberRun += Math.hypot(P.x - this.emberLX, P.z - this.emberLZ);
+      this.emberLX = P.x;
+      this.emberLZ = P.z;
+      if (this.emberRun >= EMBER_STEP) {
+        this.emberRun = 0;
+        const E = this.embers[this.emberAt];
+        this.emberAt = (this.emberAt + 1) % EMBER_MAX;
+        E.x = P.x;
+        E.z = P.z;
+        E.life = EMBER_LIFE;
+        E.mesh.position.set(P.x, 0.04, P.z);
+        E.mesh.visible = true;
+      }
+      this.emberTick = (this.emberTick ?? EMBER_TICK) - dt;
+      const burn = this.emberTick <= 0;
+      if (burn) this.emberTick = EMBER_TICK;
+      for (const E of this.embers) {
+        if (E.life <= 0) continue;
+        E.life -= dt;
+        E.mesh.material.opacity = 0.45 * clamp(E.life / EMBER_LIFE, 0, 1);
+        if (E.life <= 0) E.mesh.visible = false;
+        else if (burn) {
+          this.src = 'trait';
+          for (const e of this.query(E.x, E.z, EMBER_R)) if (!e.dead && !e.fixed) this.hit(e, EMBER_DMG * this.stats.dmg, 0, 0);
+          this.src = null;
+        }
+      }
+      return;
+    }
     // Nereus's Whirlpool: every few seconds (when there is a crowd) it opens in the thickest one near him,
     // drags it in for a while, round and round, then closes on it
     if (this.trait === 'whirlpool') {

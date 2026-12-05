@@ -107,6 +107,16 @@ export const HEROES = {
     price: 420,
   },
   // the hero of World X: free Sirius and the Tide Singers' eldest comes home with the tide
+  // the hero of World XI: free Draco and a hatchling who refused the cold signal comes out of the Hatcheries
+  ysra: {
+    id: 'ysra', name: 'Ysra', title: 'The Warm-Blooded', lineage: 'Who refused the cold signal', color: '#ffb060',
+    desc: 'When the cold signal came for her she would not take it, and the Sovereign’s guard shut her in the Hatcheries to wait until she did. She never did. She carries the old warmth the first Draco had before the cold: embers fall where she runs, and they burn.',
+    hp: 112, speed: 7.3, start: { chakram: 1, meteor: 1 },
+    tier: 'epic', trait: { id: 'embers', name: 'Ember Trail', text: 'Warm embers fall where she runs and burn foes on them' },
+    ult: 'oldwarmth', ultName: 'THE OLD<br>WARMTH', ultLabel: 'The Old Warmth',
+    unlock: { mission: 'D3', text: 'Free Draco' },
+    price: 460,
+  },
   nereus: {
     id: 'nereus', name: 'Nereus', title: 'The Tide Elder', lineage: 'Eldest of the Sirian Tide Singers', color: '#ff8f70',
     desc: 'The eldest of the Tide Singers, who taught Sera her first song. When the drain stilled the sea he fell silent with it; now the tide is home, and so is his voice. He throws a trident of coral and bolts of sea-light, and his whirlpools drag whole crowds in.',
@@ -393,6 +403,9 @@ export const GOALS = [
   G('panicS', 'Off the Ring', 'Escape the Silent Rings', 'mission', 1, { rubies: 25 }, { m: 'SP' }),
   G('panicN', 'Off the Trail', 'Escape the Starless Waste', 'mission', 1, { rubies: 30 }, { m: 'NP' }),
   G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
+  G('starD1', 'Through the Storm', 'Win The Ascent, inside the Star of Draco', 'mission', 1, { rubies: 15 }, { m: 'DS1' }),
+  G('starD2', 'The Chains Broken', 'Win The Memory, inside the Star of Draco', 'mission', 1, { rubies: 17 }, { m: 'DS2' }),
+  G('starD3', 'The Cold Refused', 'Win The Bargain inside the Star of Draco, on either road', 'mission', 1, { rubies: 23 }, { m: 'DS3' }),
   G('panicD', 'Out of the Well', 'Escape the Signal Well', 'mission', 1, { rubies: 30 }, { m: 'DP' }),
   G('panicT', 'Against the Tide', 'Escape the Singing Caves', 'mission', 1, { rubies: 30 }, { m: 'TP' }),
   // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
@@ -1031,6 +1044,9 @@ THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: 
 THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
 THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
 THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
+// (the dying red giant: a dull ember sun, so the warm pools read over its frost)
+THEMES.plasma_draco = { ...THEMES.plasma, sky: 0x1a0808, fog: 0x3a1e1e, ground: [0x3a2a2a, 0x7a5a52], accent: 0xffa860, hemi: [0xffe0d0, 0x1a0c0c, 1.0], sun: [0xffb090, 1.15], plasma: { lane: [0.4, 0.16, 0.12], hot: [1.0, 0.7, 0.5], loop: [1.0, 0.55, 0.4] } };
+THEMES.memory_draco = { ...THEMES.frostgate, sky: 0x0e0a0c, fog: 0x2a2428, hemi: [0xe0e4e8, 0x22202a, 2.2], sun: [0xf0e8e4, 2.1], memory: true, memoryOf: 'frostgate', pad: 45 };
 THEMES.panic_draco = { ...THEMES.coldthrone, sky: 0x020404, fog: 0x040a08, hemi: [0x5a7a6a, 0x020404, 0.5], sun: [0x8aa898, 0.35], pad: 44 };
 THEMES.panic_sirius = { ...THEMES.stillreef, sky: 0x01040a, fog: 0x020a10, hemi: [0x4a7a88, 0x02060a, 0.5], sun: [0x6a9aa8, 0.35], pad: 44 };
 THEMES.panic_pleiades = { ...THEMES.mirrorspires, sky: 0x01020a, fog: 0x04061a, hemi: [0x5a6aa0, 0x04060e, 0.5], sun: [0x7a8ac0, 0.35], pad: 44 };
@@ -1426,6 +1442,40 @@ export const MISSIONS = {
     brief: 'A panic stage. Deep in the rings, where no light from the Court reaches, the Shepherd keeps its flock of ice. It runs round and round on its own ring, and its ring creeps toward yours: step off it as the Shepherd comes round. Light the three Council lanterns, then reach the way up. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three Council lanterns, reach the way up · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  // ---- Inside the Star (Draco): Thuban, the old pole star the first Draco came from. Its beam climbs through
+  // the cold signal's storm; its memory is the day the signal first came, taking the souls of the Draco one by
+  // one; at its heart waits the cold itself
+  DS1: {
+    id: 'DS1', world: 'draco', inStar: 'draco', num: 1, tier: 15, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Draco’s light climbs to Thuban, the old pole star its first people came from. Run up the beam with no weapons: your light is your health. The cold signal’s storm blows across it, and shards of frost fall across the lanes.',
+    obj: { type: 'ascent', time: 90, storm: true, debris: true }, goal: 'Run up the beam through the signal’s storm, past the falling frost',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  DS2: {
+    id: 'DS2', world: 'draco', inStar: 'draco', num: 2, tier: 15, name: 'The Memory', theme: 'memory_draco', hpMul: 1, requires: 'DS1',
+    brief: 'The star remembers the day the cold signal first came to Draco: it took the souls of its people one by one, and chained the ones who fought it. Lead the lost souls into the light before the signal takes them; a Light Step breaks a chain, and a freed soul counts twice.',
+    obj: { type: 'memory', need: 15, time: 190, gate: [0, -8], keep: [[0, -8]], chains: true, tractor: true }, goal: 'Lead 15 lost souls into the light · a soul freed from its chains counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  DS3: {
+    id: 'DS3', world: 'draco', inStar: 'draco', num: 3, tier: 15, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'DS2',
+    brief: 'At the heart of the star waits the shadow the war left in Draco: the cold itself, the signal’s first voice. Refuse it and break it in the light, or take its power, and face the old warmth of Thuban.',
+    obj: { type: 'bargain', boss: 'sovereign', bossHp: 4.2, duel: false, levels: 13 }, goal: 'Refuse the cold and break it, or take its power and face the old warmth',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Draco's dying sun (opened once the Sovereign has fallen)
+  DSN: {
+    id: 'DSN', world: 'draco', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'ember', name: 'The Last Warmth', theme: 'plasma_draco', hpMul: 2.1, requires: 'D3',
+    brief: 'Draco’s red giant is dying, and the cold signal has gone quiet. What warmth is left of it falls in three pools that drift over the frost: in them your blows strike harder and you mend, and a foe in one burns.',
+    obj: { type: 'survive', time: 140, boss: 'warlord', bossName: 'THE LAST SCALE-LORD', bossHp: 0.5, bossScale: 1.05 }, goal: 'Survive 2:20 in the last warmth, then break the last Scale-Lord',
+    shard: '+3% critical hit chance in every battle', gift: { crit: 0.03 }, elites: ['scaleguard', 'brute'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { drakeling: 0.24, scaleguard: 0.06, scaleling: 0.44, swarmer: 0.26 } },
+      { t: 45, rate: 1.47, mix: { drakeling: 0.24, scaleguard: 0.1, scaleling: 0.32, swarmer: 0.18, corsair: 0.16 } },
+      { t: 95, rate: 1.85, mix: { drakeling: 0.22, scaleguard: 0.12, scaleling: 0.28, swarmer: 0.14, corsair: 0.14, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
   },
   // ---- Draco's hidden places
   DP: {
@@ -3014,7 +3064,7 @@ export const WORLDS = [
   },
   // Draco (World XI), opened by Sirius: the Dark Coalition's home, where the cold signal began
   { id: 'draco', name: 'Draco', tag: 'World XI · The Cold Throne', color: 0x2e6b33, land: 0x7fa890, pos: [-21, 6.6, 6], r: 3.4,
-    opensAfter: 'T3', missions: ['D1', 'D2', 'D3'], sites: { D1: [0, 0.6], D2: [0.8, -0.2], D3: [0, -0.5] },
+    opensAfter: 'T3', missions: ['D1', 'D2', 'D3'], trials: ['DSN'], sites: { D1: [0, 0.6], D2: [0.8, -0.2], D3: [0, -0.5] },
     lore: 'Homeworld of the swarm, frost on its scales under a dying red sun.',
     teaser: 'The Frost Gate · the Spire of Scales · the Cold Throne' },
   { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [15, 8.2, -21], seed: -71.2, r: 2.4, lore: 'Cradle of the first travellers.' },
@@ -3574,6 +3624,13 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 49, day: '2026-12-07', items: [
+    { icon: '✦', go: 'hero:ysra', text: '<b>New hero: Ysra, the Warm-Blooded.</b> Free Draco and a hatchling who refused the cold signal comes out of the Hatcheries. Embers fall where she runs and burn the foes on them. Her ultimate, The Old Warmth: three waves of warm flame break out of her, mending her and burning her foes.' },
+  ] },
+  { n: 48, day: '2026-12-07', items: [
+    { icon: '✦', go: 'world:draco', text: '<b>The Star of Draco.</b> Win the three stages of Draco and its star opens: Thuban, the old pole star its people came from. Run up its beam through the cold signal’s storm, lead the souls the signal took into the light, and face the cold itself at its heart.' },
+    { icon: '☀', go: 'world:draco', text: '<b>The Last Warmth.</b> Draco’s dying sun opens a trial of its own: three pools of its last warmth drift over the frost. In them your blows strike harder and you mend, and foes in them burn.' },
+  ] },
   { n: 47, day: '2026-12-07', items: [
     { icon: '◉', go: 'world:draco', text: '<b>Draco hides four places.</b> Free the hatchlings who refused the cold signal from the Hatcheries, break the champion of the War-Forges, and escape the Signal Well, where the blind Hollow Wyrm hunts whenever the signal pulses: when it hums, get into the light. In Shed Skins, the Coil of Thuban: the first Draco’s ring puzzle.' },
   ] },
@@ -3831,6 +3888,13 @@ export const STAR = {
     shadow: { name: 'THE PERFECT COPY', sub: 'The shadow the war left in the Pleiades', offer: 'I am the copy of you the false light made, and I never fail. Take me, and you will never fail again.' },
     light: { name: 'THE SISTERS’ LIGHT', sub: 'The light of the Seven Sisters, true again, come to stop you' },
   },
+  draco: {
+    missions: ['DS1', 'DS2', 'DS3'], col: 0x7affd8,
+    memory: 'the day the cold signal came',
+    chains: ['CHAINED SOULS', 'The signal chains the ones who fought it · Light Step through a chain: a freed soul counts twice'],
+    shadow: { name: 'THE COLD', sub: 'The shadow the war left in Draco', offer: 'I am the cold the signal brought. Take me, and nothing will ever hurt you again, because you will feel nothing.' },
+    light: { name: 'THE OLD WARMTH', sub: 'The warmth of Thuban, the first Draco’s star, come to stop you' },
+  },
   sirius: {
     missions: ['ST1', 'ST2', 'ST3'], col: 0x7fd6ff,
     memory: 'the day the tide stopped',
@@ -3857,6 +3921,8 @@ export const STAR_GIFTS = {
   // (the Pleiades': the light's reach and a quicker step; or a sharper strike, for health)
   pleiades: { light: { magnet: 0.1, step: 0.06 }, shadow: { crit: 0.05, dmg: 0.04, hp: -0.05 } },
   // (Sirius's: the tide's flow, speed and a quicker step; or more speed and reach, for health)
+  // (Draco's: the old warmth, power and health; or more power and a sharper edge, for health)
+  draco: { light: { dmg: 0.03, hp: 0.04 }, shadow: { dmg: 0.06, crit: 0.02, hp: -0.06 } },
   sirius: { light: { speed: 0.03, step: 0.06 }, shadow: { speed: 0.06, magnet: 0.15, hp: -0.05 } },
 };
 const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance', xp: 'experience' };

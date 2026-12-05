@@ -38,6 +38,7 @@ function sideDecor(world, col) {
   if (world === 'nibiru') return nibiruSide();
   if (world === 'pleiades') return pleiadesSide();
   if (world === 'sirius') return siriusSide();
+  if (world === 'draco') return dracoSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -561,6 +562,7 @@ function ringDecor(world, col) {
   if (world === 'saturn') return saturnRing();
   if (world === 'pleiades') return pleiadesRing();
   if (world === 'sirius') return siriusRing();
+  if (world === 'draco') return dracoRing();
   if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
@@ -2595,4 +2597,63 @@ class Bargain {
   dispose() {
     drop(this.m.scene, this.g);
   }
+}
+
+// Draco: pillars of great scales along the beam, frost on their crowns, and braziers of the old warm flame
+// the first Draco kept before the cold signal; round the arena a ring of scale obelisks, each burning warm
+// at its tip, and the red sun over the far side, a little less dim
+const DR_WARM = 0xffa860, DR_FROST = 0xd8f0ff;
+function dracoSide() {
+  const out = [];
+  const scale = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(0x0a1a0c) });
+  const frost = new THREE.MeshStandardMaterial({ color: DR_FROST, roughness: 0.2, emissive: new THREE.Color(0x203840) });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.4, metalness: 0.6 });
+  const warm = new THREE.MeshBasicMaterial({ color: glow(DR_WARM, 1.8) });
+  for (let i = 0; i < 16; i++) {
+    for (const sd of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (sd > 0 ? 1 : 0)) % 2 === 0) {
+        // a pillar of great scales, frost on its crown
+        const h = rand(4, 8);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, h, 6), scale);
+        p.position.y = h / 2;
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), frost);
+        cap.scale.set(1.2, 0.4, 1.2);
+        cap.position.y = h + 0.1;
+        g.add(p, cap);
+      } else {
+        // a brazier of the old warm flame
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 1.4, 8), iron);
+        b.position.y = 0.7;
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.4, 7), warm);
+        f.position.y = 2.0;
+        g.add(b, f);
+      }
+      g.position.set(sd * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function dracoRing() {
+  const g = new THREE.Group(), n = 8;
+  const scale = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(0x0a1a0c) });
+  const warm = new THREE.MeshBasicMaterial({ color: glow(DR_WARM, 1.9) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(8, 11);
+    const p = new THREE.Group();
+    const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.2, h, 6), scale);
+    ob.position.y = h / 2;
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), warm);
+    tip.scale.set(1, 1.6, 1);
+    tip.position.y = h + 0.7;
+    p.add(ob, tip);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  // the red sun over the far side
+  const S = addSprite(new THREE.Color(0xff7a4a), 0.7, 40);
+  S.position.set(0, 36, -112);
+  g.add(S);
+  return g;
 }

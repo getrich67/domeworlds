@@ -685,7 +685,7 @@ export class UI {
     this.set('hLvl', 'pend', m.pendingLevels > 0, (el, v) => el.classList.toggle('pending', v));
     this.set('hXp', 'w', Math.round((m.xp / m.need) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
     this.set('hHp', 'w', Math.round((m.hp / m.stats.maxHp) * 200) / 200, (el, v) => (el.style.transform = `scaleX(${v})`));
-    this.set('hHpT', 't', Math.ceil(m.hp) + '/' + m.stats.maxHp, (el, v) => (el.textContent = v));
+    this.set('hHpT', 't', Math.ceil(m.hp) + '/' + Math.round(m.stats.maxHp), (el, v) => (el.textContent = v));
     this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = fmtNum(v)));
     this.set('hObj', 't', m.objectiveText(), (el, v) => (el.textContent = v));
     // the stage's own progress, under the objective (the hero's level is the bar at the top)
