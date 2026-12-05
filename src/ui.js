@@ -168,7 +168,6 @@ export class UI {
       </div></div>
       <div class="layer hidden" id="ow">
         <div class="ow-top">
-          <button class="icon-btn homebtn" id="owHome" title="Home: The Lightworkers" aria-label="Home: The Lightworkers"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.4V20h4.4v-5.6h3.6V20h4.4V9.4"/></svg></button>
           <div class="ow-right">
             <div class="cry"><b>◆</b><span id="owCry">0</span></div>
             <button class="cry ruby" id="owRubyBtn" title="Rubies · the Store" aria-label="Rubies and the Store"><b>♦</b><span id="owRuby">0</span></button>
@@ -218,6 +217,7 @@ export class UI {
           <button class="btn link" id="pAcct">☁ Account &amp; save</button>
           <button class="btn link" id="pCtl">✥ Controls</button>
           <button class="btn link" id="pGuide"><i class="deco">◆</i> How power works</button>
+          <button class="btn link web" id="pHome" title="Home: The Lightworkers, more games and guides">⌂ The Lightworkers ↗</button>
         </div>
       </div></div>
       <div class="layer modal hidden" id="ark"><div class="panel">
@@ -352,7 +352,8 @@ export class UI {
       this.hide('goalsP');
       this.openGuide();
     };
-    $('owHome').onclick = () => {
+    // home to The Lightworkers (more games, guides, the dashboard): in Settings, no longer on the map
+    $('pHome').onclick = () => {
       app.saveNow();
       location.href = 'https://thelightworkers.co.uk/';
     };
@@ -1669,7 +1670,7 @@ export class UI {
     this.app.overworld.gyro(da * r, -db * r * 0.8);
   }
 
-  // the house is always there (it leads to the platform's home page), so nothing to toggle
+  // (the way home to the platform lives in Settings now, so the map has nothing to toggle)
   homeBtn() {}
 
   farCam(on) {
