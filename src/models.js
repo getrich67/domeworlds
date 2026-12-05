@@ -2622,7 +2622,7 @@ function keepLook(id, cos, H) {
   Object.assign(p, costumeExtra(cos, p.body, col ?? (cos && cos.color ? new THREE.Color(cos.color).getHex() : 0x6fe7ff)));
   H.group.traverse((o) => {
     if (o.geometry) KEEP.add(o.geometry);
-    for (const m of [].concat(o.material || [])) KEEP.add(m);
+    for (const m of [].concat(o.material || [])) { KEEP.add(m); selfLit(m); }
   });
   // where its ankles sit when it stands (its own way of standing: Sera glides a little above the floor)
   if (p.bones && p.bones.footL && p.bones.footR) {
@@ -2630,9 +2630,28 @@ function keepLook(id, cos, H) {
     H.ankle0 = ankleY(H);
     H.phase = 0;
   }
+  // its pose as built: every copy starts from it. (The kept look takes each copy's pose while it moves, so without
+  // this a copy began in the last pose of another: a hero grown in an ultimate, fallen, or turned)
+  H.rest = [];
+  H.group.traverse((o) => H.rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.visible]));
   _looks.set(lookKey(id, cos), H);
   return H;
 }
+// A soft light of its own on a remade hero's surfaces, in their own colours. Made for Sealwatch's brighter maps and its
+// rim light, they read dark and matte in Domeworlds' battles, where the classic heroes glow (Aurel came out grey in his
+// clip); a hero must stand out from its world. The shaded side keeps SELF_LIT of its colour
+const SELF_LIT = 0.42;
+function selfLit(m) {
+  if (!m.isMeshStandardMaterial || !m.vertexColors || m.userData.selfLit) return;
+  m.userData.selfLit = true;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	totalEmissiveRadiance += vColor.rgb * ${SELF_LIT.toFixed(2)};`);
+  };
+  m.customProgramCacheKey = () => 'selfLit' + SELF_LIT;
+  m.needsUpdate = true;
+}
+
 // the lower ankle's height over the hero's feet (its group's own floor)
 const _ank = new THREE.Vector3();
 function ankleY(H) {
@@ -2648,6 +2667,8 @@ function lookOnce(id, cos) {
 // bones, so a copy lends the kept one its pose, lets it move, and takes the result back, every frame (any number of
 // copies of one look can move this way, one after another)
 function copyLook(S) {
+  if (S.rest) for (const [o, p, q, sc, v] of S.rest) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); o.visible = v; }
+  S.phase = 0; S.fall = 0; S.cheer = 0;
   const { out, map } = cloneMapped(S.group);
   const to = (v) => (v && v.isObject3D ? map.get(v) || v : Array.isArray(v) ? v.map(to) : v instanceof Map ? new Map([...v].map(([a, b]) => [to(a), to(b)])) : v && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, to(x)])) : v);
   const parts = {};
