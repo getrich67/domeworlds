@@ -715,6 +715,24 @@
       "kind": "trial"
     },
     {
+      "id": "WY",
+      "name": "The Watch at the Gate",
+      "world": "orion",
+      "kind": "stage"
+    },
+    {
+      "id": "WP",
+      "name": "The Watch on the Shore",
+      "world": "pleiades",
+      "kind": "stage"
+    },
+    {
+      "id": "WS",
+      "name": "The Watch on the White Star",
+      "world": "sirius",
+      "kind": "stage"
+    },
+    {
       "id": "PSN",
       "name": "The Three Sisters",
       "world": "pleiades",
@@ -895,6 +913,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-05T13:21:37.593Z",
-  "version": "4d2c4c9dcd"
+  "updated": "2026-12-05T14:26:50.481Z",
+  "version": "209b9e02b9"
 }
