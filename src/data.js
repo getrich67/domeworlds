@@ -318,6 +318,34 @@ export const COSTUMES = {
     hero: 'tethys', name: 'Polar Aurora', color: '#5ff0c8', price: 220, power: '+12% weapon area', pow: { area: 0.12 },
     pal: { suit: 0xe6fff8, suit2: 0x3fc9a8, gold: 0xbff6ff, armor: 0x8a6cff, hair: 0xd8fff4, boot: 0x23786a, glow: 0x5ff0c8, gglow: 0xc8a0ff, emis: 0x0a3a30, memis: 0x12302a }, extra: 'aurora',
   },
+  // Ysra's: crimson scales and gold; midnight scales with cold-signal embers (worn by the one who refused
+  // it); and, won by mastering her, the white-gold of Thuban's light
+  ysra_ember: {
+    hero: 'ysra', name: 'Emberheart', color: '#ff6a40', price: 220, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0xc8382a, suit2: 0x8a1e1a, gold: 0xffd27a, armor: 0xffb030, hair: 0xffe0a0, boot: 0x3a1010, glow: 0xff7040, gglow: 0xffd27a, emis: 0x3a0a06, memis: 0x2a0a08 },
+  },
+  ysra_night: {
+    hero: 'ysra', name: 'Nightscale', color: '#8a7aff', price: 200, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0x4a3a8a, suit2: 0x2a2060, gold: 0xc8c0ff, armor: 0x9ae8ff, hair: 0xe8e8ff, boot: 0x1a1430, glow: 0x8affd8, gglow: 0xd8f0ff, emis: 0x14103a, memis: 0x100c2a },
+  },
+  ysra_sun: {
+    hero: 'ysra', name: 'Thuban’s Child', color: '#ffd27a', price: 0, goal: 'ysraM5', power: '+15% weapon area', pow: { area: 0.15 },
+    pal: { suit: 0xffffff, suit2: 0xffe08a, gold: 0xffd27a, armor: 0xe03020, hair: 0xffc84a, boot: 0x6a4a1a, glow: 0xffd27a, gglow: 0xffffff, emis: 0x6a5a30, memis: 0x5a4a28 },
+  },
+  // Nereus's: the deep sea's navy and its glow; coral red and gold; and, won by mastering him, the storm's
+  // slate and violet
+  nereus_abyss: {
+    hero: 'nereus', name: 'Abyssal Elder', color: '#4fd8d0', price: 220, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0x1a2a5a, suit2: 0x0e1838, armor: 0x4fd8d0, gold: 0x8ff6e8, hair: 0xd8f0ff, boot: 0x0a1020, glow: 0x4fd8d0, gglow: 0xbffff6, emis: 0x061a28, memis: 0x0a1424 },
+  },
+  nereus_coral: {
+    hero: 'nereus', name: 'Coral King', color: '#ff8a6a', price: 200, power: '+10% health', pow: { hp: 0.1 },
+    pal: { suit: 0xff8a6a, suit2: 0xb83a2a, armor: 0xffd27a, gold: 0xfff0d0, hair: 0xfff8f0, boot: 0x5a1a14, glow: 0xffb08a, gglow: 0xfff0d0, emis: 0x3a100a, memis: 0x2a0e0a },
+  },
+  nereus_storm: {
+    hero: 'nereus', name: 'Stormcaller', color: '#b08aff', price: 0, goal: 'nereusM5', power: '+10% pickup reach', pow: { magnet: 0.1 },
+    pal: { suit: 0x8a90a8, suit2: 0x3a3e58, armor: 0xb08aff, gold: 0xe0e6ff, hair: 0xffffff, boot: 0x22243a, glow: 0xb08aff, gglow: 0xe0d8ff, emis: 0x1a1430, memis: 0x14142a },
+  },
   merope_unveiled: {
     hero: 'merope', name: 'The Unveiled Star', color: '#9fc8ff', price: 240, power: '+8% damage', pow: { dmg: 0.08 }, noVeil: true,
     pal: { suit: 0xfafcff, suit2: 0x7fb0ff, armor: 0xdce8ff, hair: 0xf4f8ff, boot: 0x3a5aa8, glow: 0x9fc8ff, gglow: 0xffffff, emis: 0x182a4a, memis: 0x1a2234 }, extra: 'wings',
@@ -431,6 +459,12 @@ export const GOALS = [
   G('heroKael', 'Sun Oath', 'Win 10 stages', 'wins', 10, { hero: 'kael' }),
   G('heroAurel', 'Every Star Walked', 'Win the Bargain inside seven of the stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
+  G('ysraM5', 'The Old Warmth Returns', 'Reach Mastery 5 with Ysra', 'mastery', 5, { costume: 'ysra_sun', rubies: 15 }, { h: 'ysra' }),
+  G('nereusM5', 'Voice of the Tide', 'Reach Mastery 5 with Nereus', 'mastery', 5, { costume: 'nereus_storm', rubies: 15 }, { h: 'nereus' }),
+  G('dracoSecrets', 'The Scales’ Secrets', 'Free the Hatcheries, break the Forge-Champion, escape the Signal Well and solve the Coil of Thuban', 'cleared', 4, { rubies: 30 }, { ms: ['DR', 'DL', 'DP'], sv: ['draco:coil'] }),
+  G('dracoStar', 'Thuban Remembered', 'Win all three stages inside the Star of Draco', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['DS1', 'DS2', 'DS3'] }),
+  G('lastWarmth', 'Warmed by a Dying Sun', 'Win The Last Warmth, the trial under Draco’s dying sun', 'mission', 1, { rubies: 20 }, { m: 'DSN' }),
+  G('warmWardrobe', 'Warm and Tidal Wardrobe', 'Own Emberheart, Nightscale, Abyssal Elder and Coral King', 'costumeSet', 4, { rubies: 25 }, { set: ['ysra_ember', 'ysra_night', 'nereus_abyss', 'nereus_coral'] }),
   G('meropeM5', 'The Hidden Light', 'Reach Mastery 5 with Merope', 'mastery', 5, { rubies: 15 }, { h: 'merope' }),
   G('wardrobe', 'Starlit Wardrobe', 'Own the costumes of the newer heroes: Blood Moon, Polar Aurora and The Unveiled Star', 'costumeSet', 3, { rubies: 25 }, { set: ['selen_bloodmoon', 'tethys_aurora', 'merope_unveiled'] }),
   // challenges
@@ -3624,6 +3658,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 50, day: '2026-12-07', items: [
+    { icon: '✦', go: 'hero:ysra', text: '<b>Six new costumes.</b> Ysra: Emberheart (crimson and gold), Nightscale (midnight scales, cold-signal embers) and Thuban’s Child (white-gold, won by reaching Mastery 5 with her). Nereus: Abyssal Elder (the deep sea’s glow), Coral King, and Stormcaller (won by Mastery 5).' },
+    { icon: '★', go: 'quests', text: '<b>Six new goals.</b> Master Ysra and Nereus, uncover all of Draco’s secrets, win every stage inside the Star of Draco, warm yourself in The Last Warmth, and collect the warm and tidal wardrobe.' },
+  ] },
   { n: 49, day: '2026-12-07', items: [
     { icon: '✦', go: 'hero:ysra', text: '<b>New hero: Ysra, the Warm-Blooded.</b> Free Draco and a hatchling who refused the cold signal comes out of the Hatcheries. Embers fall where she runs and burn the foes on them. Her ultimate, The Old Warmth: three waves of warm flame break out of her, mending her and burning her foes.' },
   ] },
