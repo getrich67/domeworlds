@@ -14,6 +14,7 @@ import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, t
 import { decorGlassshore, decorMirrorspires, decorFalsecourt, glassGround, mirrorGround, courtGround } from './pleiades.js';
 import { decorStillreef, decorDrowneddocks, decorSiriusb, reefGround, tidedockGround, siriusbGround } from './sirius.js';
 import { decorFrostgate, decorScalespire, decorColdthrone, dracoFrostGround, dracoSpireGround, dracoThroneGround } from './draco.js';
+import { lyraSkin } from './skinlyra.js';
 import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
@@ -2583,7 +2584,33 @@ export function makeIlen(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, harp, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
+// Lyra with a skeleton (a trial, 2026-12-05): Sealwatch's Lyra, brought over by tools/port-sw.mjs. Knees, elbows,
+// her cape and her tail of hair bend on bones; the rig's parts are the same, so animateHero moves her as before. A
+// costume recolours her as she is built and adds its cinematic piece (her own wings of light step aside for its wings).
+// makeLyra stays: the Pleiades' False Light is made from it, and it is the way back if the trial is dropped.
+export function makeLyraSkin(cos = null) {
+  const H = lyraSkin(cos), p = H.parts;
+  if (cos && cos.extra === 'wings') for (const w of p.wings) w.visible = false;
+  Object.assign(p, costumeExtra(cos, p.body, (cos && cos.pal && cos.pal.glow) ?? 0x6fe7ff));
+  return H;
+}
+
+// a copy of a hero (a dash's after-images, Merope's reflection): Object3D.clone keeps a skinned mesh tied to the
+// first hero's bones (the copy would be drawn where the hero is), so each copy's skin is tied to its own copied bones
+export function cloneHero(group) {
+  const out = group.clone(true), map = new Map();
+  const walk = (a, b) => { map.set(a, b); for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]); };
+  walk(group, out);
+  out.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const src = [...map].find(([, c]) => c === o)[0];
+    const sk = new THREE.Skeleton(src.skeleton.bones.map((b) => map.get(b)), src.skeleton.boneInverses);
+    o.bind(sk, src.bindMatrix);
+  });
+  return out;
+}
+
+export const HERO_MODELS = { lyra: makeLyraSkin, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

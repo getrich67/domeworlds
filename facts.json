@@ -757,6 +757,66 @@
       "kind": "trial"
     },
     {
+      "id": "H1",
+      "name": "Vega Shore",
+      "world": "lyra",
+      "kind": "stage"
+    },
+    {
+      "id": "H2",
+      "name": "The Broken Strings",
+      "world": "lyra",
+      "kind": "stage"
+    },
+    {
+      "id": "H3",
+      "name": "The Harp of Vega",
+      "world": "lyra",
+      "kind": "stage"
+    },
+    {
+      "id": "HS1",
+      "name": "The Ascent",
+      "world": "lyra",
+      "kind": "star"
+    },
+    {
+      "id": "HS2",
+      "name": "The Memory",
+      "world": "lyra",
+      "kind": "star"
+    },
+    {
+      "id": "HS3",
+      "name": "The Bargain",
+      "world": "lyra",
+      "kind": "star"
+    },
+    {
+      "id": "HSN",
+      "name": "The Singing Strings",
+      "world": "lyra",
+      "kind": "trial"
+    },
+    {
+      "id": "HP",
+      "name": "The Silent Choir",
+      "world": "lyra",
+      "kind": "secret"
+    },
+    {
+      "id": "HR",
+      "name": "The First Harbour",
+      "world": "lyra",
+      "kind": "secret"
+    },
+    {
+      "id": "HL",
+      "name": "The Silencer’s Hall",
+      "world": "lyra",
+      "kind": "secret"
+    },
+    {
       "id": "D1",
       "name": "The Frost Gate",
       "world": "draco",
@@ -919,6 +979,14 @@
       "legendary": false
     },
     {
+      "id": "ilen",
+      "name": "Ilen",
+      "title": "The Harper of Vega",
+      "lineage": "Last harper of the first travellers",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
       "id": "ysra",
       "name": "Ysra",
       "title": "The Warm-Blooded",
@@ -973,7 +1041,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Lyra, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -981,6 +1049,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-05T16:08:11.672Z",
-  "version": "8faac69080"
+  "updated": "2026-12-05T17:33:05.005Z",
+  "version": "8430faf5d0"
 }

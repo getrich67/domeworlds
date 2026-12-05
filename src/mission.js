@@ -1720,11 +1720,13 @@ export class Mission {
     return true;
   }
 
-  // three see-through copies of the hero, left behind along a dash and fading
-  dropGhost() {
+  // three see-through copies of the hero, left behind along a dash and fading. Made while the battle loads
+  // (warmUp), so their shaders are built with the rest: a hero drawn on bones needs its own (the skeleton
+  // Lyra's after-images were built on her first Light Step, in the middle of the fight)
+  makeGhosts() {
     if (!this.ghosts) {
       this.ghosts = [0, 1, 2, 3].map(() => {
-        const g = this.hero.group.clone(true);
+        const g = Models.cloneHero(this.hero.group);
         const mat = new THREE.MeshBasicMaterial({ color: this.heroCol.clone().multiplyScalar(1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
         g.traverse((o) => {
           if (o.isMesh) o.material = mat;
@@ -1736,6 +1738,10 @@ export class Mission {
       });
       this.ghostI = 0;
     }
+  }
+
+  dropGhost() {
+    this.makeGhosts();
     const G = this.ghosts[this.ghostI++ % this.ghosts.length];
     G.g.position.copy(this.hero.group.position);
     G.g.rotation.copy(this.hero.group.rotation);
@@ -2920,7 +2926,7 @@ export class Mission {
     const P = this.player;
     // (solid lilac seen through, not added light: added light vanished on a bright floor such as Earth’s sand)
     if (!this.reflMat) this.reflMat = new THREE.MeshBasicMaterial({ color: MEROPE, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
-    const g = this.hero.group.clone(true);
+    const g = Models.cloneHero(this.hero.group);
     g.traverse((o) => {
       if (o.isMesh) o.material = this.reflMat;
       else if (o.isPoints || o.isSprite || o.isLine) o.visible = false;
@@ -7413,6 +7419,7 @@ export class Mission {
   // they are built here, by drawing the scene once off screen (its shadows' shaders too).
   warmUp() {
     this.preBosses();
+    this.makeGhosts();
     const R = this.app.renderer, prev = R.getRenderTarget();
     const hidden = this.showAll();
     let wait = null;
