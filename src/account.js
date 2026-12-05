@@ -164,6 +164,11 @@ export class Account {
 
   refresh() {
     this.app.ui.refreshAccount?.();
+    // (the games' link follows the account: read once signed in, cleared when signed out)
+    if (this.app.games && this.state !== this.linkState) {
+      this.linkState = this.state;
+      this.app.games.pull();
+    }
   }
 
   // a new name for the account: on the boards (every place already there too) and on the website

@@ -43,6 +43,10 @@ const fresh = () => ({
   labWins: [],
   // the rank look worn ('' none, 'gold', 'crystal': data.js RANK_LOOKS)
   rankLook: '',
+  // the games' link (link.js): the Watch's marks taken ('Y', 'P', 'S': data.js WATCH), and whether the
+  // invitation to link has been answered
+  marks: [],
+  linkAsked: false,
   // the Arena's weekly cup: this week's first places and the cup they have won (paid), and the shelf of
   // past weeks' cups ({ week, tier 1 to 3, mod }; data.js ARENA_CUPS)
   cup: { week: '', wins: 0, tier: 0 },
@@ -242,7 +246,9 @@ export function sanitize(d) {
   // the Arena's rank, and the Lab's trials passed
   const ar = d.arena && typeof d.arena === 'object' && !Array.isArray(d.arena) ? d.arena : {};
   f.arena = { pts: int(ar.pts, 0, 1e6), top: int(ar.top, 0, 3), stars: int(ar.stars, 0, 1e5), races: int(ar.races, 0, 1e7), wins: int(ar.wins, 0, 1e7) };
-  f.rankLook = d.rankLook === 'gold' || d.rankLook === 'crystal' ? d.rankLook : '';
+  f.rankLook = d.rankLook === 'gold' || d.rankLook === 'crystal' || d.rankLook === 'watch' ? d.rankLook : '';
+  f.marks = Array.isArray(d.marks) ? [...new Set(d.marks.filter((c) => c === 'Y' || c === 'P' || c === 'S'))] : [];
+  f.linkAsked = !!d.linkAsked;
   const wk = (v) => (typeof v === 'string' && /^\d{4}-W\d{2}$/.test(v) ? v : '');
   const cu = d.cup && typeof d.cup === 'object' && !Array.isArray(d.cup) ? d.cup : {};
   f.cup = { week: wk(cu.week), wins: int(cu.wins, 0, 1e4), tier: int(cu.tier, 0, 3) };
@@ -353,6 +359,8 @@ export function merge(a, b) {
   out.arena = {};
   for (const k of ['pts', 'top', 'stars', 'races', 'wins']) out.arena[k] = Math.max(arA[k] || 0, arB[k] || 0);
   out.labWins = [...new Set([...(a.labWins || []), ...(b.labWins || [])])];
+  out.marks = [...new Set([...(a.marks || []), ...(b.marks || [])])];
+  out.linkAsked = !!(a.linkAsked || b.linkAsked);
   out.rankLook = a.rankLook || b.rankLook || '';
   // the weekly cup: the later week's; the same week, the further on (a cup is never paid twice)
   const ca = a.cup || {}, cb = b.cup || {};

@@ -211,6 +211,7 @@ export class UI {
           <button class="btn set" id="pSpeed"></button>
           <button class="btn set" id="pFps"></button>
           <button class="btn set" id="pArms"></button>
+          <button class="btn set" id="pLink"></button>
           <small class="pmore">MORE</small>
           <button class="btn link" id="pNews">✦ What's new</button>
           <button class="btn link web" id="pFb">✉ Feedback ↗</button>
@@ -411,6 +412,19 @@ export class UI {
       app.save.view = order[(order.indexOf(app.save.view || 'normal') + 1) % order.length];
       if (app.mission) app.mission.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view];
       app.saveNow();
+      this.refreshPause();
+    };
+    $('pLink').onclick = async () => {
+      const L = app.games;
+      if (!L || !L.signed()) {
+        this.toast('Sign in first: the link between your games lives on your account', 3);
+        return;
+      }
+      app.save.linkAsked = true;
+      app.saveNow();
+      const ok = await L.set(!L.on);
+      if (!ok) this.toast('Could not reach your account: try again in a moment', 3);
+      else if (!L.on) this.toast('Your games are unlinked: each plays on its own. Nothing earned is taken away', 3.5);
       this.refreshPause();
     };
     $('pFps').onclick = () => {
@@ -1409,6 +1423,11 @@ export class UI {
     set('pSpeed', 'Game pace', { 1: 'Normal', 1.25: 'Quick ×1.25', 1.5: 'Swift ×1.5' }[S.pace || 1] || 'Normal', 'How fast the battle runs: the hero, the foes, the clock, everything (live rooms always run at Normal)');
     set('pFps', 'Show FPS', S.showFps ? 'On' : 'Off', 'Show the frame rate in a corner', !S.showFps);
     { const F = FIRE_STYLES[fireStyleOf(S.armsStyle)]; set('pArms', 'Fire style', F.name, F.tip); }
+    {
+      // the games' link with Sealwatch: the player's choice, for a signed-in account
+      const L = this.app.games, signed = L && L.signed();
+      set('pLink', 'Link with Sealwatch', !signed ? 'Sign in first' : L.on ? 'Linked' : 'Off', signed ? 'Linked, the heroes the story frees join you in both games, and the Watch’s chapters in Sealwatch leave their marks here. Off, each game plays on its own.' : 'Sign in to link Domeworlds with Sealwatch', !(signed && L.on));
+    }
   }
   refreshSound() {
     $('owSound').textContent = this.app.sfx.muted ? '🔇' : '🔊';
@@ -1963,6 +1982,7 @@ export class UI {
             <span class="mstars">${open ? stars(st) : '🔒'}</span></button>`;
         }).join('')}</div>` : ''}
         ${this.starHTML(w)}
+        ${this.watchHTML(w)}
         ${this.aboutHTML(w)}
         ${this.modesHTML(w)}
         ${this.gridHTML(w)}
@@ -2680,9 +2700,9 @@ export class UI {
     }).join('');
     // the looks the Arena's ranks unlock, for every hero (data.js RANK_LOOKS)
     const looks = Object.entries(RANK_LOOKS).map(([id, L]) => {
-      const open = rankLookOpen(S, id), worn = S.rankLook === id, need = ARENA_RANKS[L.rank].name;
+      const open = rankLookOpen(S, id), worn = S.rankLook === id, need = L.marks ? 'Watch' : ARENA_RANKS[L.rank].name;
       const btn = open ? `<button class="btn ${worn ? 'primary' : 'ghost'}" data-look="${id}">${worn ? 'Wearing ✓' : 'Wear'}</button>` : `<button class="btn ghost" disabled>🔒 ${need}</button>`;
-      return `<div class="srow costume" style="--c:${L.color}"><i class="sdot"></i><div><b>${L.name}</b><small>Every hero · ${L.text}${open ? '' : ' · reach ' + need + ' rank in the Arena'}</small></div>${btn}</div>`;
+      return `<div class="srow costume" style="--c:${L.color}"><i class="sdot"></i><div><b>${L.name}</b><small>Every hero · ${L.text}${open ? '' : L.marks ? ' · link your games and earn the Watch’s three marks in Sealwatch' : ' · reach ' + need + ' rank in the Arena'}</small></div>${btn}</div>`;
     }).join('');
     const ways = RUBY_WAYS.map(([v, how]) => `<li><b class="t-ruby">${v}</b><span>${how}</span></li>`).join('');
     $('storeBody').innerHTML = `
@@ -2690,7 +2710,7 @@ export class UI {
       ${msg ? `<p class="small ${msg.ok ? '' : 'bad'}">${msg.text}</p>` : ''}
       <div class="asec"><h4>Heroes</h4>${heroes || '<p class="muted small">More heroes are coming.</p>'}</div>
       <div class="asec"><h4>Costumes</h4>${costumes}</div>
-      <div class="asec"><h4>Arena rank looks</h4>${looks}</div>
+      <div class="asec"><h4>Looks for every hero</h4>${looks}</div>
       <div class="asec"><h4>How to earn rubies</h4><ul class="rubyways">${ways}</ul><p class="muted small">About 30 rubies for an hour of play: a legendary hero in a week or so of evenings. Nothing in Domeworlds is sold for money.</p></div>`;
     $('storeBody').querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => {
       const [kind, id] = b.dataset.buy.split(':');
@@ -3684,6 +3704,45 @@ export class UI {
     return `<details class="about" ${open ? 'open' : ''}><summary><span>About ${w.name}</span><small>${hint}</small></summary><p class="alore">${w.lore}</p>${inner}</details>`;
   }
 
+  // the games' link, on a world the Watch fights on (linked only): its mark, and the way to its chapter
+  watchHTML(w) {
+    const W = this.app.games && this.app.games.watchOf(w.id);
+    if (!W) return '';
+    return `<a class="watchrow" href="${W.url}" target="_top" title="Open ${W.chapter} in Sealwatch">
+      <span class="wmark ${W.marked ? 'on' : ''}">✦✦✦</span>
+      <span><b>The Watch is here · ${W.chapter}</b><small>${W.marked ? 'The Watch’s mark is on this world ✓' : 'Win its trial in Sealwatch for the Watch’s mark (+' + W.rubies + ' ♦)'}</small></span>
+      <em>Sealwatch ↗</em></a>`;
+  }
+  // the invitation to link the games, once (signed in, Sealwatch played, never answered)
+  linkInvite(tries = 0) {
+    const app = this.app, L = app.games;
+    if (!L || !L.wantsInvite() || this.linkShown || app.mode !== 'overworld' || app.mission) return;
+    // (not over another card: the day's gift, the news, a sheet; it waits for the map to be clear)
+    if (document.querySelector('.layer.modal:not(.hidden)')) {
+      if (tries < 40) setTimeout(() => this.linkInvite(tries + 1), 3000);
+      return;
+    }
+    this.linkShown = true;
+    const el = document.createElement('div');
+    el.className = 'linkcard';
+    el.innerHTML = `<b>Link Domeworlds and Sealwatch?</b>
+      <p>You play both. Linked, the heroes the story frees join you in both games, and each Sealwatch chapter you win leaves the Watch’s mark on its world here. Off, each game plays on its own. You can change it in Settings.</p>
+      <div><button class="btn primary" data-k="yes">Link them</button><button class="btn ghost" data-k="no">No thanks</button></div>`;
+    document.getElementById('ui').appendChild(el);
+    const close = () => el.remove();
+    el.querySelector('[data-k="yes"]').onclick = async () => {
+      app.save.linkAsked = true;
+      app.saveNow();
+      close();
+      if (!(await L.set(true))) this.toast('Could not reach your account: try Settings later', 3);
+    };
+    el.querySelector('[data-k="no"]').onclick = () => {
+      app.save.linkAsked = true;
+      app.saveNow();
+      close();
+      this.toast('Each game plays on its own. You can link them any time in Settings', 3);
+    };
+  }
   starHTML(w) {
     if (!(w.missions || []).length) return '';
     const ST = STAR[w.id], S = this.app.save;

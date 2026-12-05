@@ -11,6 +11,7 @@ import { UI } from './ui.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import * as Save from './save.js';
+import { Link } from './link.js';
 import { masteryOf, masteryLook, runXp, MASTERY } from './power.js';
 import { Cloud } from './cloud.js';
 import { Account, accountsAvailable } from './account.js';
@@ -197,6 +198,7 @@ class App {
     // account saves through the WordPress site, when the game is embedded there (off otherwise)
     // passkey accounts on the game's own site (the WordPress path only when the page asks for it)
     this.cloud = !params.has('wp') && accountsAvailable() ? new Account(this) : new Cloud(this);
+    this.games = new Link(this); // (the games' link with Sealwatch: off unless the player turns it on)
     this.rooms = new Rooms(this); // (live rooms with friends: rooms.js)
     // keeping the save safe: storage that lasts, installing, a reminder to back up
     this.keep = new Keep(this);
@@ -1406,6 +1408,7 @@ class App {
     this.ui.showOverworld();
     this.welcomeGift();
     this.dailyGift();
+    this.games?.visit(); // (the games' link: what this game shares, and what the Watch brings, when linked)
     this.sfx.startPad(65);
     // a world freed in the run just won: celebrated once the map has settled and its light has risen
     if (this.freedPending) {

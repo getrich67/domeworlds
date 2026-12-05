@@ -510,10 +510,11 @@ function costumeExtra(cos, body, glowCol) {
 // Gold: a laurel of gold leaves over the head with a gem at the front, a gold halo at the feet and motes
 // of gold rising round the hero. Crystal: a crown of crystal spikes, three shards circling the chest, a
 // cyan halo at the feet and sparks rising. The crown sits on the body (it bobs and leans with it),
-// fitted to the top of each hero's head.
+// fitted to the top of each hero's head. Watch (the games' link, all three of the Watch's marks): three
+// stars in a slanted row over the head, as Orion's belt, and a pale blue halo.
 export function addRankLook(H, kind) {
   const p = H.parts, body = p && p.body;
-  if (!body || (kind !== 'gold' && kind !== 'crystal')) return;
+  if (!body || (kind !== 'gold' && kind !== 'crystal' && kind !== 'watch')) return;
   // the top of the head: the highest solid part on the body's axis (not its glows, halo, floating
   // crystal, or a spear or staff held beside it: those are long and off the axis)
   H.group.updateMatrixWorld(true);
@@ -529,14 +530,31 @@ export function addRankLook(H, kind) {
   });
   top = clamp(top || 1.8, 1.4, 2.6);
   p.rankTop = top;
-  const gold = kind === 'gold', col = gold ? 0xffd36b : 0x7fe8ff;
+  const gold = kind === 'gold', watch = kind === 'watch', col = gold ? 0xffd36b : watch ? 0xa8d8ff : 0x7fe8ff;
   const light = (cl, o) => new THREE.MeshBasicMaterial({ color: glow(cl, 2.2), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   // (worn on the head: the laurel round its crown, the crystal spikes rising out of it)
-  const lift = gold ? -0.07 : -0.03;
+  const lift = gold ? -0.07 : watch ? 0.42 : -0.03;
   const crown = limb(body, 0, top + lift, 0);
   crown.rotation.x = -0.1; // (worn tilted back a little)
-  let shards = null;
-  if (gold) {
+  let shards = null, belt = null;
+  if (watch) {
+    // three stars in a slanted row, the middle one brightest: solid, so they show on a bright floor too
+    belt = [];
+    const starM = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, metalness: 0.1, roughness: 0.3, emissive: 0x6fb8ff, emissiveIntensity: 1.1 });
+    const rayM = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, metalness: 0.1, roughness: 0.4, emissive: 0x3f8fe0, emissiveIntensity: 0.9 });
+    for (let i = 0; i < 3; i++) {
+      const st = limb(crown, (i - 1) * 0.24, (1 - i) * 0.08, 0);
+      const k = i === 1 ? 1.5 : 1.25;
+      mesh(G.oct(0.055 * k), starM, 0, 0, 0, st);
+      // four rays: a small cross-shaped star
+      for (let r = 0; r < 4; r++) {
+        const ray = mesh(G.oct(1), rayM, 0, 0, 0, st);
+        ray.scale.set(0.012 * k, 0.1 * k, 0.012 * k);
+        ray.rotation.z = (r * Math.PI) / 4;
+      }
+      belt.push(st);
+    }
+  } else if (gold) {
     // two sprays of leaves from the back of the head round to the front, meeting at a gem
     const leafM = new THREE.MeshStandardMaterial({ color: 0xffc94d, metalness: 0.85, roughness: 0.28, emissive: 0x8a5a00, emissiveIntensity: 0.55 });
     const leafG = G.sphere(1, 8, 6), R = 0.185;
@@ -577,7 +595,11 @@ export function addRankLook(H, kind) {
   const motes = [];
   for (let i = 0; i < 7; i++) motes.push(mesh(G.oct(gold ? 0.03 : 0.035), light(col, 0.9), 0, 0, 0, H.group));
   p.rank = (t, run, dead) => {
-    if (!gold) crown.rotation.y = t * 0.5; // (the crystal crown turns slowly; the laurel stays put, its gem in front)
+    if (!gold && !watch) crown.rotation.y = t * 0.5; // (the crystal crown turns slowly; the laurel stays put, its gem in front)
+    if (belt) belt.forEach((st, i) => {
+      st.position.y = (1 - i) * 0.08 + Math.sin(t * 2.2 + i * 1.7) * 0.025;
+      st.rotation.y = t * 1.6 + i;
+    });
     crown.position.y = top + lift;
     if (shards) {
       shards.rotation.y = t * 1.3;

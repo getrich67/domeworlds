@@ -177,7 +177,16 @@ export const RANK_LOOKS = {
   gold: { name: 'Gold Laurel', rank: 2, color: '#ffd36b', text: 'A laurel of gold over your hero, a gold halo at the feet' },
   crystal: { name: 'Crystal Mantle', rank: 3, color: '#7fe8ff', text: 'A crystal crown, three shards circling your hero, a cyan halo' },
 };
-export const rankLookOpen = (S, id) => !!RANK_LOOKS[id] && ((S.arena && S.arena.top) || 0) >= RANK_LOOKS[id].rank;
+// (the Watch Insignia comes from the games' link: all three of the Watch's marks, link.js)
+RANK_LOOKS.watch = { name: 'Watch Insignia', marks: 3, color: '#a8d8ff', text: 'Orion’s three stars over your hero, a pale blue halo at the feet' };
+export const rankLookOpen = (S, id) => !!RANK_LOOKS[id] && (RANK_LOOKS[id].marks ? (S.marks || []).length >= RANK_LOOKS[id].marks : ((S.arena && S.arena.top) || 0) >= RANK_LOOKS[id].rank);
+// The games' link (link.js): Sealwatch's chapters, the world each holds the gate of, and the Watch's mark
+// a chapter won leaves there (its rubies); url: where the chapter opens in Sealwatch
+export const WATCH = {
+  Y: { name: 'Orion', world: 'orion', chapter: 'Orion Gate Yard', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=Y' },
+  P: { name: 'the Pleiades', world: 'pleiades', chapter: 'The False Light', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=P' },
+  S: { name: 'Sirius', world: 'sirius', chapter: 'The Silent Tide', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=S' },
+};
 // where rank points put a player: the rank (its index), the next, how far to it (0 to 1), Crystal stars
 export function arenaRank(pts) {
   pts = Math.max(0, Math.floor(pts || 0));
