@@ -805,7 +805,7 @@ export const ENEMIES = {
   // are the throne's armoured warriors; the signal spires send the cold signal out (fixed)
   // Lyra: the Coalition's last, come to silence the harp. The Hush are its wraiths, drifting low and quick;
   // the cutters are its soldiers with blades of silence; the silence stakes damp the strings (fixed)
-  hush: { name: 'Hush', hp: 19, speed: 4.1, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
+  hush: { name: 'Hush', hp: 19, speed: 3.8, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
   cutter: { name: 'Cutter', hp: 70, speed: 2.0, dmg: 13, xp: 6, r: 0.65, scale: 1.1, cry: 0.22 },
   stake: { name: 'Silence Stake', hp: 800, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   drakeling: { name: 'Drakeling', hp: 18, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
@@ -849,7 +849,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
-  stringcutter: { name: 'THE STRING-CUTTER', hp: 3400, flying: false, y: 0, r: 2.0, sub: 'The last of the Dark Coalition, come to silence the harp' },
+  stringcutter: { name: 'THE STRING-CUTTER', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The last of the Dark Coalition, come to silence the harp' },
   sovereign: { name: 'THE DRACO SOVEREIGN', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The cold signal’s oldest voice, risen from the Cold Throne' },
   stardrain: { name: 'THE STAR-DRAIN', hp: 3000, flying: true, y: 1.1, r: 2.4, sub: 'The Syndicate’s engine, drinking Sirius B dry', calls: 'leech' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
@@ -2936,15 +2936,15 @@ export const MISSIONS = {
     goal: 'Survive 2:30 on Vega Shore, then break the Silencer',
     elites: ['cutter', 'guard'],
     waves: [
-      { t: 0, rate: 1, mix: { hush: 0.36, scaleling: 0.44, swarmer: 0.2 } },
-      { t: 20, rate: 1.35, mix: { hush: 0.3, cutter: 0.08, scaleling: 0.3, spitter: 0.12, swarmer: 0.2 } },
+      { t: 0, rate: 1, mix: { hush: 0.26, scaleling: 0.46, swarmer: 0.28 } },
+      { t: 20, rate: 1.3, mix: { hush: 0.24, cutter: 0.06, scaleling: 0.36, spitter: 0.08, swarmer: 0.26 } },
       { t: 50, rate: 1.67, mix: { hush: 0.28, cutter: 0.1, scaleling: 0.24, spitter: 0.12, exploder: 0.12, corsair: 0.14 } },
       { t: 85, rate: 1.95, mix: { hush: 0.26, cutter: 0.12, scaleling: 0.2, spitter: 0.1, corsair: 0.12, brute: 0.06, guard: 0.14 } },
       { t: 120, rate: 2.14, mix: { hush: 0.26, cutter: 0.12, scaleling: 0.18, spitter: 0.1, corsair: 0.14, brute: 0.06, guard: 0.14 } },
     ],
     portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
     events: [
-      { t: 26, type: 'ring', enemy: 'hush', count: 18 }, { t: 40, type: 'runner' }, { t: 52, type: 'meteors' },
+      { t: 26, type: 'ring', enemy: 'hush', count: 14 }, { t: 40, type: 'runner' }, { t: 52, type: 'meteors' },
       { t: 68, type: 'pack', enemy: 'cutter', count: 4 }, { t: 90, type: 'gemrain' }, { t: 104, type: 'ring', enemy: 'scaleling', count: 14 }, { t: 118, type: 'meteors' },
     ],
   },
