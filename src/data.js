@@ -310,8 +310,8 @@ export const COSTUMES = {
     pal: { suit: 0xe8f0f8, suit2: 0xb8c8d8, gold: 0xffffff, armor: 0x9fc8e8, hair: 0xf0f4ff, boot: 0x5a6a80, scarf: 0x2a8ad8, glow: 0x8fe0ff, gglow: 0xffffff, emis: 0x1a2a3a, memis: 0x2a3644 }, extra: 'embers',
   },
   vael_dusk: {
-    hero: 'vael', name: 'Dusk Watcher', color: '#ff9a8a', price: 160, power: '+12% max health', pow: { hp: 0.12 },
-    pal: { suit: 0xffd8c8, suit2: 0xc85a6a, armor: 0xffe0d0, gold: 0xffc0a0, boot: 0x3a2440, hood: 0x6a3a6a, glow: 0xff9a8a, gglow: 0xffe0c8, emis: 0x3a1a20, memis: 0x3a2030 }, extra: 'crown',
+    hero: 'vael', name: 'Dusk Watcher', color: '#ffa070', price: 160, power: '+12% max health', pow: { hp: 0.12 },
+    pal: { suit: 0xfff0e6, suit2: 0x2a4a9a, armor: 0xffe6d6, gold: 0xffb38a, boot: 0x1a2040, hood: 0xffe2cc, glow: 0xffa070, gglow: 0xffe0c8, emis: 0x2a1a10, memis: 0x1a2030 }, extra: 'crown',
   },
 };
 
