@@ -229,7 +229,9 @@ const PLACES = {
     stageRegions: { V1: 'Cloud Cities', V2: 'Sentinel Towers', V3: 'Golden Plains' } },
   pleiades: { sea: 0.35, regions: [['Alcyone', 0, 0], ['Maia', 0.5, -0.3], ['Electra', -0.5, -0.3], ['Taygete', 0.45, 0.45], ['Merope', -0.45, 0.45], ['Celaeno', 0, -0.6], ['Sterope', 0, 0.65]],
     stageRegions: { P1: 'Alcyone', P2: 'Maia', P3: 'Electra' } },
-  sirius: { sea: 0.5, regions: [['Sirius A Peak', -0.2, -0.1], ['Sirius B Hollow', 0.4, 0.3], ['The Warden Gate', -0.5, 0.5]] },
+  // (seven places, as the Pleiades: the three stages, and room for the hidden ones still to come)
+  sirius: { sea: 0.5, regions: [['The Still Reef', 0, 0], ['The Drowned Docks', 0.5, -0.3], ['Sirius B Hollow', -0.5, -0.3], ['Sirius A Peak', 0, -0.62], ['The Warden Gate', -0.45, 0.45], ['The Singing Caves', 0.45, 0.45], ['The Tide Pens', 0, 0.65]],
+    stageRegions: { T1: 'The Still Reef', T2: 'The Drowned Docks', T3: 'Sirius B Hollow' } },
   orion: { sea: 0.5, regions: [['Alnitak', -0.4, 0.1], ['Alnilam', 0, 0], ['Mintaka', 0.4, -0.1], ['Syndicate Docks', 0.3, 0.55]],
     stageRegions: { O1: 'Syndicate Docks', O2: 'Alnitak', O3: 'Alnilam' } },
   draco: { sea: 0.6, regions: [['Throne of Scales', 0, -0.1], ['The Hatcheries', -0.45, 0.35], ['War-Forges', 0.5, 0.3], ['Shed Skins', -0.3, -0.55]] },

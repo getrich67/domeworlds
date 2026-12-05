@@ -39,6 +39,9 @@ const THEMES = {
   // the Pleiades: a prism of seven points, the Sisters' own light, over the Seven Sisters as they hang
   // in the sky, in pale periwinkle
   pleiades: { core: 'prism', sigil: 9, aura: 0x9fc4ff, edge: 0xf0f6ff, base: 0x26306a, metal: 0.55, stone: 0x7a86b8, stone2: 0x5a6498 },
+  // Sirius: the twin stars turning round each other over a ring of the tide, the sigil the two stars
+  // over the tide's three lines, in sea-blue
+  sirius: { core: 'twin', sigil: 10, aura: 0x7fd6ff, edge: 0xeaf8ff, base: 0x183a52, metal: 0.55, stone: 0x6a90a8, stone2: 0x4a6a80 },
   saturn: { core: 'ringed', sigil: 7, aura: 0xffb84d, edge: 0xfff2d0, base: 0x6a4a22, metal: 0.7, stone: 0xb89a6a, stone2: 0x8a7048 },
 };
 export function relicTheme(id, col) {
@@ -191,6 +194,19 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 9.5) {
+      // Sirius: the bright star and the little one turning round each other, over the tide's three lines
+      float ta = uTime * 0.2;
+      vec2 sa = vec2(cos(ta), sin(ta));
+      vec2 A = sa * 0.1 + vec2(0.0, 0.2), B = -sa * 0.3 + vec2(0.0, 0.2);
+      L += ring(length(p - A), 0.11, w) + ring(length(p - A), 0.17, w * 0.6) * 0.6;
+      L += ring(length(p - B), 0.05, w);
+      for (int i = 0; i < 3; i++) {
+        float yw = -0.18 - float(i) * 0.14 + 0.04 * sin(p.x * 14.0 + float(i) * 1.7);
+        float lw = 1.0 - smoothstep(w * 0.6, w * 0.6 + fwidth(p.y) * 1.5, abs(p.y - yw));
+        L += lw * step(abs(p.x), 0.55 - float(i) * 0.08);
+      }
+      L += ring(r, 0.72, w) + ring(r, 0.66, w * 0.5) * 0.6;
     } else if (uKind > 8.5) {
       // the Seven Sisters as they hang in the sky: six bright stars in a little dipper and a seventh,
       // each a small star of four rays in a ring, held in a circle
@@ -448,6 +464,20 @@ export function makeRelic(theme, x, z, floorAt) {
     cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
     core.add(cr);
     spin.push([cr, 0.3]);
+  } else if (T.core === 'twin') {
+    // the twin stars: the bright giant and the little white dwarf turning round each other, a ring of
+    // the tide under them
+    const tw = new THREE.Group();
+    const big = new THREE.Mesh(withEdges(new THREE.IcosahedronGeometry(1.1, 1)), relicMat);
+    big.position.x = -0.5;
+    const small = new THREE.Mesh(withEdges(new THREE.IcosahedronGeometry(0.45, 0)), relicMat);
+    small.position.x = 1.7;
+    tw.add(big, small);
+    const tide = new THREE.Mesh(withEdges(new THREE.TorusGeometry(2.2, 0.12, 4, 40), false), relicMat);
+    tide.rotation.x = Math.PI / 2;
+    tide.position.y = -1.1;
+    core.add(tw, tide);
+    spin.push([tw, 0.5]);
   } else if (T.core === 'prism') {
     // a prism of seven points: a tall crystal, six shorter round it, like the Sisters round Alcyone
     const pr = new THREE.Group();

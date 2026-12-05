@@ -12,6 +12,7 @@ import { decorDocks, docksGround } from './orion.js';
 import { decorHexstorm, decorTitan, decorRingcourt, hexGround, titanGround, ringGround } from './saturn.js';
 import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, throneGround } from './nibiru.js';
 import { decorGlassshore, decorMirrorspires, decorFalsecourt, glassGround, mirrorGround, courtGround } from './pleiades.js';
+import { decorStillreef, decorDrowneddocks, decorSiriusb, reefGround, tidedockGround, siriusbGround } from './sirius.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -154,6 +155,12 @@ function groundRow(decor, y, data) {
         v = mirrorGround(n, m, x, y, S);
       } else if (decor === 'falsecourt') {
         v = courtGround(n, m, x, y, S);
+      } else if (decor === 'stillreef') {
+        v = reefGround(n, m, x, y, S);
+      } else if (decor === 'drowneddocks') {
+        v = tidedockGround(n, m, x, y, S);
+      } else if (decor === 'siriusb') {
+        v = siriusbGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {
@@ -2762,6 +2769,9 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'glassshore') animated.push(decorGlassshore(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'mirrorspires') animated.push(decorMirrorspires(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'falsecourt') animated.push(decorFalsecourt(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'stillreef') animated.push(decorStillreef(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'drowneddocks') animated.push(decorDrowneddocks(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'siriusb') animated.push(decorSiriusb(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'cydonia' || th.decor === 'olympus' || th.decor === 'canyon') {
     const f = decorMars(th.decor, scene, R, obstacles, avoid, { freeSpot, placeProp });
     if (f) animated.push(f);

@@ -352,6 +352,7 @@ export const GOALS = [
   G('orion', 'The Gates Shut', "Win The Magister's Court on Orion", 'mission', 1, { rubies: 40 }, { m: 'O3' }),
   G('saturn', 'The Vote Won', 'Win the Council’s vote in the Ring-Court', 'mission', 1, { rubies: 45 }, { m: 'S3' }),
   G('nibiru', 'The Wanderer Falls', 'Break the Wanderer King on his throne', 'mission', 1, { rubies: 50 }, { m: 'N3' }),
+  G('sirius', 'The Tide Returns', 'Break the Star-Drain on Sirius B', 'mission', 1, { rubies: 55 }, { m: 'T3' }),
   G('pleiades', 'The Light Is Real', 'Break the Counterfeit Lyra in the False Court', 'mission', 1, { rubies: 50 }, { m: 'P3' }),
   G('panic1', 'Fearless', 'Escape the Dark Side through its rift', 'mission', 1, { rubies: 15 }, { m: 'LP' }),
   G('panicE', 'Silent Steps', 'Climb out of the Tomb Under the Sand', 'mission', 1, { rubies: 10 }, { m: 'EP' }),
@@ -700,6 +701,11 @@ export const ENEMIES = {
   glint: { name: 'False Glint', hp: 13, speed: 4.2, dmg: 6, xp: 2, r: 0.42, scale: 1, cry: 0.07, fly: true },
   mimic: { name: 'Counterfeit Guide', hp: 34, speed: 2.7, dmg: 9, xp: 4, r: 0.55, scale: 1.05, cry: 0.14 },
   facet: { name: 'Mirror Spire', hp: 640, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
+  // Sirius: the Syndicate's drain. Leeches are its drones, drinking the light out of the sea, in swarms;
+  // divers are its dredge-workers in heavy suits; the drain pylons pump the light up to its fleet (fixed)
+  leech: { name: 'Tide Leech', hp: 15, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
+  diver: { name: 'Syndicate Diver', hp: 58, speed: 2.1, dmg: 12, xp: 6, r: 0.62, scale: 1.1, cry: 0.2 },
+  pylon: { name: 'Drain Pylon', hp: 680, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   // Inside the Star: the shadows that hunt the lost souls of a world's memory, and the anchors its
   // shadow drives into the floor of the star (the star's own rule sets their health)
   wraith: { name: 'Memory Wraith', hp: 1, speed: 3.0, dmg: 6, xp: 0, r: 0.45, scale: 1, cry: 0 },
@@ -735,6 +741,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
+  stardrain: { name: 'THE STAR-DRAIN', hp: 3000, flying: true, y: 1.1, r: 2.4, sub: 'The Syndicate’s engine, drinking Sirius B dry', calls: 'leech' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
   solheart: { name: 'THE SHROUD OF SOL', hp: 4700, flying: true, y: 4.4, r: 3.0, sub: 'Every war’s shadow, wrapped round the dome’s own heart' },
 };
@@ -902,6 +909,25 @@ export const THEMES = {
     ground: [0x3a3654, 0x6a6488], accent: 0xffffff,
     hemi: [0xdcd8ff, 0x141028, 0.88], sun: [0xf0ecff, 1.05], decor: 'falsecourt', pad: 45,
     meteor: ['FALSE STARS', 'The false light drops its stars: dodge the circles'],
+  },
+  // Sirius: Sera's sea under twin suns, drained by the Syndicate (sirius.js)
+  stillreef: {
+    sky: 0x081a24, fog: 0x16384a, fogNear: 30, fogFar: 100,
+    ground: [0x2a2620, 0x5a4e3a], accent: 0x4fd8d0,
+    hemi: [0xd8f0ff, 0x10202a, 0.85], sun: [0xe8f6ff, 1.05], decor: 'stillreef', pad: 45,
+    meteor: ['FALLING SPRAY', 'The drain throws the sea up, and it falls hard: dodge the circles'],
+  },
+  drowneddocks: {
+    sky: 0x0a1220, fog: 0x1a2a3a, fogNear: 30, fogFar: 100,
+    ground: [0x1e2630, 0x45525e], accent: 0xa8d8ff,
+    hemi: [0xc8e0ff, 0x0e1622, 0.85], sun: [0xdcecff, 1.05], decor: 'drowneddocks', pad: 45,
+    meteor: ['FALLING CARGO', 'The fleet drops its loads on the docks: dodge the circles'],
+  },
+  siriusb: {
+    sky: 0x0c0c1c, fog: 0x26243e, fogNear: 32, fogFar: 110,
+    ground: [0x22203a, 0x48446a], accent: 0xf4f8ff,
+    hemi: [0xe8eeff, 0x141228, 0.9], sun: [0xffffff, 1.1], decor: 'siriusb', pad: 45,
+    meteor: ['STARFIRE', 'The little star spits its light back: dodge the circles'],
   },
 };
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
@@ -2444,6 +2470,75 @@ export const MISSIONS = {
       { t: 75, type: 'gemrain' },
     ],
   },
+  // ---- Sirius: Sera's home, a sea under twin suns (World X). The Silent Tide: the Orion Syndicate's last
+  // fleet fled here and is draining Sirius B, the little white star, to rebuild its gates; the tides
+  // have stopped, and the Tide Singers have lost their song
+  T1: {
+    id: 'T1', world: 'sirius', num: 1, tier: 18, name: 'The Still Reef', theme: 'stillreef', hpMul: 2.3, requires: 'P3',
+    brief: 'Sera’s sea lies still. Under the twin suns the tide went out and never came back: the Syndicate is draining Sirius B, and the reef stands dry. Hold the reef against its drones, then break the dredger that drank it.',
+    obj: { type: 'survive', time: 150, boss: 'engine', bossName: 'THE DREDGER', bossHp: 0.65, bossScale: 0.95,
+      bossSub: 'The Syndicate machine that drank the reef dry. Break it' },
+    goal: 'Survive 2:30 on the Still Reef, then break the Dredger',
+    elites: ['diver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.0, mix: { leech: 0.35, scaleling: 0.45, swarmer: 0.2 } },
+      { t: 20, rate: 1.35, mix: { leech: 0.3, diver: 0.08, scaleling: 0.3, corsair: 0.12, spitter: 0.1, swarmer: 0.1 } },
+      { t: 50, rate: 1.67, mix: { leech: 0.28, diver: 0.1, scaleling: 0.24, corsair: 0.12, spitter: 0.12, exploder: 0.14 } },
+      { t: 85, rate: 1.95, mix: { leech: 0.26, diver: 0.12, scaleling: 0.22, corsair: 0.12, hunter: 0.08, brute: 0.06, guard: 0.14 } },
+      { t: 120, rate: 2.14, mix: { leech: 0.26, diver: 0.12, scaleling: 0.2, corsair: 0.12, hunter: 0.1, brute: 0.06, guard: 0.14 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 26, type: 'ring', enemy: 'leech', count: 18 },
+      { t: 40, type: 'runner' },
+      { t: 52, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'diver', count: 4 },
+      { t: 90, type: 'gemrain' },
+      { t: 104, type: 'ring', enemy: 'scaleling', count: 14 },
+      { t: 118, type: 'meteors' },
+    ],
+  },
+  T2: {
+    id: 'T2', world: 'sirius', num: 2, tier: 19, name: 'The Drowned Docks', theme: 'drowneddocks', hpMul: 2.35, requires: 'T1',
+    brief: 'The Syndicate built its docks on the drained seabed, three pylons pumping the stolen light up to its fleet. Break them, and the dockmaster who stopped the tide comes down to meet you.',
+    obj: { type: 'vents', kind: 'pylon', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'broker', bossName: 'THE TIDEBREAKER', bossHp: 0.42, bossScale: 0.95,
+      bossSub: 'The Syndicate’s dockmaster, who stopped the tide' },
+    goal: 'Break the three drain pylons, then bring down the Tidebreaker',
+    start: [0, 26], elites: ['diver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { leech: 0.38, diver: 0.06, scaleling: 0.36, swarmer: 0.2 } },
+      { t: 25, rate: 1.5, mix: { leech: 0.32, diver: 0.08, scaleling: 0.24, corsair: 0.14, spitter: 0.12, swarmer: 0.1 } },
+      { t: 60, rate: 1.9, mix: { leech: 0.3, diver: 0.1, scaleling: 0.2, corsair: 0.14, spitter: 0.1, exploder: 0.08, guard: 0.08 } },
+      { t: 100, rate: 2.25, mix: { leech: 0.28, diver: 0.12, scaleling: 0.18, corsair: 0.14, hunter: 0.08, exploder: 0.08, guard: 0.12 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' },
+      { t: 40, type: 'runner' },
+      { t: 60, type: 'pack', enemy: 'diver', count: 5 },
+      { t: 95, type: 'gemrain' },
+      { t: 110, type: 'ring', enemy: 'leech', count: 20 },
+      { t: 130, type: 'meteors' },
+    ],
+  },
+  T3: {
+    id: 'T3', world: 'sirius', num: 3, tier: 20, name: 'The Star-Drain', theme: 'siriusb', hpMul: 2.4, requires: 'T1',
+    brief: 'On Sirius B itself the Star-Drain is tearing the little star’s light out. Hold the crust against the fleet, then break the drain, and the tide comes home.',
+    obj: { type: 'boss', at: 55, boss: 'stardrain', arrive: 'THE STAR-DRAIN WAKES IN', label: 'The Star-Drain' }, goal: 'Hold the crust, then break the Star-Drain',
+    mini: { at: 24, kind: 'warlord' }, elites: ['diver', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { leech: 0.36, diver: 0.08, scaleling: 0.4, swarmer: 0.16 } },
+      { t: 24, rate: 2.0, mix: { leech: 0.3, diver: 0.12, scaleling: 0.26, corsair: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 55, rate: 1.2, mix: { leech: 0.4, diver: 0.1, scaleling: 0.5 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'leech', count: 20 },
+      { t: 36, type: 'pack', enemy: 'diver', count: 4 },
+      { t: 44, type: 'runner' },
+      { t: 75, type: 'gemrain' },
+    ],
+  },
   // ---- Inside the Star (Saturn): the Council's own star, the light its rings keep for every world. Its
   // beam climbs through the Hexagon's storms while ice from the rings falls across it; its memory is
   // the day the Coalition first broke the peace of the rings and chained the envoys; at its heart waits
@@ -2594,7 +2689,11 @@ export const WORLDS = [
     opensAfter: 'SOL', missions: ['P1', 'P2', 'P3'], trials: ['PSN'], sites: { P1: [0, 0.1], P2: [0.9, -0.6], P3: [-0.9, -0.6] },
     lore: 'Seven sister isles. Lyra\'s home. The false light copied them.',
     teaser: 'The Glass Shore · the Mirror Spires · the Counterfeit Lyra' },
-  { id: 'sirius', name: 'Sirius', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8, lore: 'The bright twin star.' },
+  // Sirius (World X), opened by the Pleiades: the Syndicate is draining its little star
+  { id: 'sirius', name: 'Sirius', tag: 'World X · The Silent Tide', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8,
+    opensAfter: 'P3', missions: ['T1', 'T2', 'T3'], sites: { T1: [0, 0.1], T2: [0.9, -0.6], T3: [-0.9, -0.6] },
+    lore: 'Sera\'s home sea under twin suns. The tide has stopped.',
+    teaser: 'The Still Reef · the Drowned Docks · the Star-Drain' },
   {
     id: 'orion', name: 'Orion', tag: 'World VI · The Syndicate\'s Home', color: 0x5b6fd0, land: 0x9aa9f0, pos: [-23, 6.2, -12], seed: 49.8, r: 2.9,
     opensAfter: 'B3', missions: ['O1', 'O2', 'O3'], trials: ['OSN'], sites: { O1: [0.66, 1.21], O2: [-0.88, 0.22], O3: [0.1, -0.1] },
@@ -3100,13 +3199,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'pleiades';
+const NEWEST = 'sirius';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -3158,6 +3257,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 42, day: '2026-12-06', items: [
+    { icon: '✦', go: 'world:sirius', text: '<b>World X: Sirius.</b> Free the Pleiades and Sera’s home opens: a sea under twin suns, and the tide has stopped. The Orion Syndicate’s last fleet is draining Sirius B, the little white star. Hold the Still Reef, break the drain pylons of the Drowned Docks, and face the Star-Drain on Sirius B itself.' },
+  ] },
   { n: 41, day: '2026-12-06', items: [
     { icon: '♛', text: '<b>Six more costumes.</b> Sera’s Coral Song (+10% move speed), Kael’s Dawn Warden (+15% max health), Vesper’s Morning Star (+8% damage), Tarn’s Ghost Admiral (+12% weapon area), Rigel’s Frost Hunter (+12% ultimate charge) and Vael’s Dusk Watcher (+12% max health). Every epic hero now has a look to earn in the Store.' },
     { icon: '★', text: '<b>Fourteen new goals.</b> Free Saturn and Nibiru, walk the Stars of Nibiru and the Pleiades, win every hidden rescue and lair and solve every sanctum on all nine worlds, uncover the Sisters’ Secrets, master Merope, and own the newer heroes’ costumes: up to 386 rubies. Goals you have already met pay at the end of your next run.' },

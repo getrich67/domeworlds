@@ -10,6 +10,7 @@ import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
 import * as Pleiades from './pleiades.js';
+import * as Sirius from './sirius.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
 import * as MarsSky from './marssky.js';
@@ -49,6 +50,7 @@ const foeMakers = (world) => ({
   reaver: () => Saturn.reaverGeo(), cradle: () => Saturn.cradleGeo(),
   thrall: () => Nibiru.thrallGeo(), keystone: () => Nibiru.keystoneGeo(),
   glint: () => Pleiades.glintGeo(), mimic: () => Pleiades.mimicGeo(), facet: () => Pleiades.facetGeo(),
+  leech: () => Sirius.leechGeo(), diver: () => Sirius.diverGeo(), pylon: () => Sirius.pylonGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
   cwisp: () => MarsSky.cwispGeo(), grunner: () => MarsSky.grunnerGeo(), dusker: () => MarsSky.duskerGeo(),
   vmoth: () => VenusSky.vmothGeo(), cinder: () => MaldekSky.cinderGeo(),
@@ -103,6 +105,7 @@ const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
   keystone: { calls: ['reaver', 'thrall', 'reaver'], col: 0xff3a2a, spark: 0xffb070, burst: 0xff5a2a, ring: 0xff7a3a, y: 5.7, verb: 'BREAK THE KEYSTONES', did: 'Broke', thing: 'keystones', one: 'A KEYSTONE FALLS', next: 'The rift holds on its next keystone', all: 'The rift is closing. Its Herald comes back for you…' },
+  pylon: { calls: ['diver', 'leech', 'leech'], col: 0xbfe4ff, spark: 0xf4f8ff, burst: 0xdff0ff, ring: 0xbfe4ff, y: 6.0, verb: 'BREAK THE PYLONS', did: 'Broke', thing: 'drain pylons', one: 'A PYLON FALLS', next: 'The light runs to the next pylon', all: 'The pylons are down. The Tidebreaker comes for you…' },
   facet: { calls: ['mimic', 'glint', 'glint'], col: 0x9fc4ff, spark: 0xffffff, burst: 0xbfd8ff, ring: 0xdfe8ff, y: 6.25, verb: 'BREAK THE MIRRORS', did: 'Broke', thing: 'mirror spires', one: 'A MIRROR SHATTERS', next: 'The false light turns to its next mirror', all: 'The mirrors are broken. Its oldest host walks out to you…' },
   cradle: { calls: ['reaver', 'scaleling', 'scaleling'], col: 0xff9a3a, spark: 0xffd0a0, burst: 0xff9a3a, ring: 0xffb070, y: 4.4, verb: 'BREAK THE CRADLES', did: 'Broke', thing: 'fuel cradles', one: 'A CRADLE BURNS', next: 'The fleet guards its next cradle', all: 'The fleet is stranded. Its admiral comes for you…' },
   anchor: { calls: ['hound', 'hound', 'hunter'], col: 0x5c8cff, spark: 0xdfe8ff, burst: 0x8fb0ff, ring: 0xdfe8ff, y: 4.4, verb: 'BREAK THE ANCHORS', did: 'Broke', thing: 'gate anchors', one: 'A GATE SHUTS', next: 'The next gate opens: break its anchor', all: 'The gates are shut. The Magister sends word…' },
@@ -4069,7 +4072,7 @@ export class Mission {
     return BFX.bakeBoss(this.buildBossModel0(kind));
   }
   buildBossModel0(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {
