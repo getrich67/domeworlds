@@ -237,7 +237,9 @@ const PLACES = {
   // (seven places: the three stages, and room for the hidden ones still to come)
   draco: { sea: 0.6, regions: [['The Frost Gate', 0, 0.55], ['The Spire of Scales', 0.5, -0.2], ['The Cold Throne', 0, -0.45], ['The Hatcheries', -0.5, 0.25], ['The War-Forges', 0.55, 0.4], ['Shed Skins', -0.5, -0.4], ['The Signal Well', -0.05, 0.05]],
     stageRegions: { D1: 'The Frost Gate', D2: 'The Spire of Scales', D3: 'The Cold Throne' } },
-  lyra: { sea: 0.45, regions: [['Vega Shore', 0.3, 0.2], ['The First Harbour', -0.35, -0.2], ['Elder Arches', 0.1, -0.5]] },
+  // (seven places: the three stages, and the hidden ones)
+  lyra: { sea: 0.45, regions: [['Vega Shore', 0.3, 0.5], ['The Elder Arches', 0.6, -0.4], ['The Harp of Vega', -0.2, -0.5], ['The First Harbour', -0.5, 0.35], ['The Silencer’s Hall', 0.55, 0.45], ['The Silent Choir', -0.05, 0.08], ['The Hall of Strings', -0.5, -0.4]],
+    stageRegions: { H1: 'Vega Shore', H2: 'The Elder Arches', H3: 'The Harp of Vega' } },
   nibiru: { sea: 0.65, regions: [["The Wanderer's Throne", 0, 0], ['Red Wastes', -0.5, 0.3], ['Rift Gate', 0.55, -0.4]],
     stageRegions: { N1: 'Red Wastes', N2: 'Rift Gate', N3: "The Wanderer's Throne" } },
   inner: { sea: 0.45, regions: [['The Vortex Road', 0, 0], ['Glowing Caves', -0.4, 0.3], ['Root Halls', 0.4, -0.3]] },

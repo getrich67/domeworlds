@@ -43,6 +43,9 @@ const THEMES = {
   // over the tide's three lines, in sea-blue
   // Draco: a serpent of scales coiled round the pole star, a crown of frozen horns over it; the sigil the
   // serpent spiralling in to its eye, in the cold signal's ice-green
+  // Lyra: the harp itself, two arms and a crossbar with its strings, Vega over it; the sigil the lyre's
+  // outline and its strings, in the harp's gold
+  lyra: { core: 'lyre', sigil: 12, aura: 0xffd8a0, edge: 0xfff4e0, base: 0x3a2a5a, metal: 0.6, stone: 0xb8b0d8, stone2: 0x8a80b0 },
   draco: { core: 'coil', sigil: 11, aura: 0x7affd8, edge: 0xe8fff6, base: 0x1e3a22, metal: 0.6, stone: 0x6a8a70, stone2: 0x4a6a50 },
   sirius: { core: 'twin', sigil: 10, aura: 0x7fd6ff, edge: 0xeaf8ff, base: 0x183a52, metal: 0.55, stone: 0x6a90a8, stone2: 0x4a6a80 },
   saturn: { core: 'ringed', sigil: 7, aura: 0xffb84d, edge: 0xfff2d0, base: 0x6a4a22, metal: 0.7, stone: 0xb89a6a, stone2: 0x8a7048 },
@@ -197,6 +200,18 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 11.5) {
+      // Lyra: the lyre's two arms curving up from its base, the crossbar, five strings, Vega over it
+      float ax = abs(p.x);
+      L += (1.0 - smoothstep(w, w + fwidth(p.x) * 1.5, abs(ax - (0.28 + 0.12 * sin((p.y + 0.4) * 3.0))))) * step(-0.42, p.y) * step(p.y, 0.32);
+      L += (1.0 - smoothstep(w, w + fwidth(p.y) * 1.5, abs(p.y - 0.32))) * step(ax, 0.42);
+      L += (1.0 - smoothstep(w, w + fwidth(p.y) * 1.5, abs(p.y + 0.42))) * step(ax, 0.3);
+      for (int i = 0; i < 5; i++) {
+        float sx = -0.2 + float(i) * 0.1;
+        L += (1.0 - smoothstep(w * 0.6, w * 0.6 + fwidth(p.x) * 1.5, abs(p.x - sx))) * step(-0.42, p.y) * step(p.y, 0.32) * 0.8;
+      }
+      L += ring(length(p - vec2(0.0, 0.52)), 0.06, w);
+      L += ring(r, 0.72, w) + ring(r, 0.66, w * 0.5) * 0.6;
     } else if (uKind > 10.5) {
       // Draco: the serpent spiralling in round the pole star to its eye, a crown of five horns over it
       float ang = atan(p.y, p.x), tt = (ang + 3.14159) / 6.28318;
@@ -480,6 +495,28 @@ export function makeRelic(theme, x, z, floorAt) {
     cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
     core.add(cr);
     spin.push([cr, 0.3]);
+  } else if (T.core === 'lyre') {
+    // Lyra: the Harp of Vega, two curving arms, a crossbar and its strings, Vega over it
+    const ly = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const arm = new THREE.Mesh(withEdges(new THREE.TorusGeometry(1.2, 0.14, 6, 24, Math.PI * 0.7)), relicMat);
+      arm.rotation.z = s > 0 ? -0.2 : Math.PI + 0.2;
+      arm.position.x = s * 0.4;
+      ly.add(arm);
+    }
+    const bar = new THREE.Mesh(withEdges(new THREE.BoxGeometry(2.6, 0.18, 0.18)), relicMat);
+    bar.position.y = 1.05;
+    ly.add(bar);
+    for (let i = 0; i < 5; i++) {
+      const st = new THREE.Mesh(withEdges(new THREE.BoxGeometry(0.05, 1.7, 0.05), false), relicMat);
+      st.position.set(-0.6 + i * 0.3, 0.2, 0);
+      ly.add(st);
+    }
+    const star = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.35, 0)), relicMat);
+    star.position.y = 1.7;
+    ly.add(star);
+    core.add(ly);
+    spin.push([ly, 0.3]);
   } else if (T.core === 'coil') {
     // Draco: a serpent of scales knotted round the pole star, a crown of frozen horns over it
     const co = new THREE.Group();

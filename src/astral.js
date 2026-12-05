@@ -39,6 +39,7 @@ function sideDecor(world, col) {
   if (world === 'pleiades') return pleiadesSide();
   if (world === 'sirius') return siriusSide();
   if (world === 'draco') return dracoSide();
+  if (world === 'lyra') return lyraSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -563,6 +564,7 @@ function ringDecor(world, col) {
   if (world === 'pleiades') return pleiadesRing();
   if (world === 'sirius') return siriusRing();
   if (world === 'draco') return dracoRing();
+  if (world === 'lyra') return lyraRing();
   if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
@@ -2655,5 +2657,51 @@ function dracoRing() {
   const S = addSprite(new THREE.Color(0xff7a4a), 0.7, 40);
   S.position.set(0, 36, -112);
   g.add(S);
+  return g;
+}
+
+// Lyra: pillars of the first travellers along the beam, gold strings of the harp slanting from some of them;
+// round the arena a ring of tall harp-arms with a string of light in each, and Vega over the far side
+const LY_SONG = 0xffd8a0;
+function lyraSide() {
+  const out = [];
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd8d0e8, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(0x141020) });
+  const song = new THREE.MeshBasicMaterial({ color: glow(LY_SONG, 1.7) });
+  for (let i = 0; i < 16; i++) {
+    for (const sd of [-1, 1]) {
+      const g = new THREE.Group(), h = rand(5, 9);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, h, 10), stone);
+      p.position.y = h / 2;
+      g.add(p);
+      if ((i + (sd > 0 ? 1 : 0)) % 2 === 0) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, h * 1.1, 0.08), song);
+        st.position.set(sd * -1.2, h * 0.55, 0);
+        st.rotation.z = sd * 0.25;
+        g.add(st);
+      }
+      g.position.set(sd * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function lyraRing() {
+  const g = new THREE.Group(), n = 8;
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd8d0e8, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(0x141020) });
+  const song = new THREE.MeshBasicMaterial({ color: glow(LY_SONG, 1.8) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(9, 12);
+    const p = new THREE.Group();
+    const arm = new THREE.Mesh(new THREE.TorusGeometry(h * 0.5, 0.35, 6, 20, Math.PI), stone);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.12, h * 0.95, 0.12), song);
+    st.position.y = h * 0.47;
+    p.add(arm, st);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    p.rotation.y = -a;
+    g.add(p);
+  }
+  const V = addSprite(new THREE.Color(0xdce8ff), 0.8, 32);
+  V.position.set(10, 40, -110);
+  g.add(V);
   return g;
 }

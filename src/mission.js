@@ -12,6 +12,7 @@ import * as Nibiru from './nibiru.js';
 import * as Pleiades from './pleiades.js';
 import * as Sirius from './sirius.js';
 import * as Draco from './draco.js';
+import * as Lyra from './lyra.js';
 import * as Watch from './watch.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
@@ -52,6 +53,7 @@ const foeMakers = (world) => ({
   reaver: () => Saturn.reaverGeo(), cradle: () => Saturn.cradleGeo(),
   thrall: () => Nibiru.thrallGeo(), keystone: () => Nibiru.keystoneGeo(),
   glint: () => Pleiades.glintGeo(), mimic: () => Pleiades.mimicGeo(), facet: () => Pleiades.facetGeo(),
+  hush: () => Lyra.hushGeo(), cutter: () => Lyra.cutterGeo(), stake: () => Lyra.stakeGeo(),
   drakeling: () => Draco.drakelingGeo(), scaleguard: () => Draco.scaleguardGeo(), spire: () => Draco.spireGeo(),
   leech: () => Sirius.leechGeo(), diver: () => Sirius.diverGeo(), pylon: () => Sirius.pylonGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
@@ -108,6 +110,7 @@ const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
   keystone: { calls: ['reaver', 'thrall', 'reaver'], col: 0xff3a2a, spark: 0xffb070, burst: 0xff5a2a, ring: 0xff7a3a, y: 5.7, verb: 'BREAK THE KEYSTONES', did: 'Broke', thing: 'keystones', one: 'A KEYSTONE FALLS', next: 'The rift holds on its next keystone', all: 'The rift is closing. Its Herald comes back for you…' },
+  stake: { calls: ['hush', 'hush', 'scaleling'], col: 0xb08aff, spark: 0xffd8a0, burst: 0xe8dcff, ring: 0xb08aff, y: 5.9, verb: 'BREAK THE STAKES', did: 'Broke', thing: 'silence stakes', one: 'A STAKE FALLS', next: 'The silence runs to the next stake', all: 'The stakes are broken. The Stake-Warden comes for you…' },
   spire: { calls: ['drakeling', 'drakeling', 'scaleling'], col: 0x7affd8, spark: 0xd8f0ff, burst: 0xc8fff0, ring: 0x7affd8, y: 6.1, verb: 'BREAK THE SPIRES', did: 'Broke', thing: 'signal spires', one: 'A SPIRE FALLS', next: 'The signal runs to the next spire', all: 'The spires are silent. The Spire-Keeper comes for you…' },
   pylon: { calls: ['diver', 'leech', 'leech'], col: 0xbfe4ff, spark: 0xf4f8ff, burst: 0xdff0ff, ring: 0xbfe4ff, y: 6.0, verb: 'BREAK THE PYLONS', did: 'Broke', thing: 'drain pylons', one: 'A PYLON FALLS', next: 'The light runs to the next pylon', all: 'The pylons are down. The Tidebreaker comes for you…' },
   facet: { calls: ['mimic', 'glint', 'glint'], col: 0x9fc4ff, spark: 0xffffff, burst: 0xbfd8ff, ring: 0xdfe8ff, y: 6.25, verb: 'BREAK THE MIRRORS', did: 'Broke', thing: 'mirror spires', one: 'A MIRROR SHATTERS', next: 'The false light turns to its next mirror', all: 'The mirrors are broken. Its oldest host walks out to you…' },
@@ -123,6 +126,10 @@ const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the sta
 // closing blow; The Tide Comes Home: how long the flood lasts, how much it mends a second, its waves
 // Ysra's Ember Trail: an ember falls every so far she runs, how long it burns, its reach, how often it burns
 // what is on it, and how hard; The Old Warmth: how long, how much it mends a second, its reach and waves
+// Ilen's Resonance: how many foes fall before her chord rings, its reach, its blow and how long foes wade
+// after it; The Harp Sings Again: how long, how many strings fall, their reach and blow
+const CHORD_NOTES = 8, CHORD_R = 9, CHORD_DMG = 30, CHORD_SLOW = 1.5;
+const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN_SONG = 0xffd8a0;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -709,7 +716,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this) || Lyra.makeLyraTwist(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -1173,6 +1180,7 @@ export class Mission {
     if (this.sisters) this.updateSisters(dt);
     if (this.floodT > 0) this.updateFlood(dt);
     if (this.warmT > 0) this.updateWarm(dt);
+    if (this.harpT > 0) this.updateHarp(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -2370,6 +2378,7 @@ export class Mission {
     else if (this.heroDef.ult === 'sisters') this.sevenSisters();
     else if (this.heroDef.ult === 'homecoming') this.tideHome();
     else if (this.heroDef.ult === 'oldwarmth') this.oldWarmth();
+    else if (this.heroDef.ult === 'harpsong') this.harpSong();
     else this.solarFlash(false);
     return true;
   }
@@ -2706,6 +2715,82 @@ export class Mission {
       } else if (S.i % 2 === 0) this.app.sfx.play('zap');
     });
     if (this.sisters.every((S) => S.done)) this.sisters = null;
+  }
+
+  // Ilen's Resonance: every foe that falls is a note; when enough have rung, her chord rings out round her,
+  // striking every foe near it and leaving them wading for a moment
+  chordNote() {
+    this.chordN = (this.chordN || 0) + 1;
+    if (this.chordN < CHORD_NOTES) return;
+    this.chordN = 0;
+    const P = this.player, B = this.boss, src = this.src;
+    this.src = 'trait';
+    for (const e of this.query(P.x, P.z, CHORD_R).slice()) {
+      if (e.dead || e.fixed) continue;
+      this.hit(e, CHORD_DMG * this.stats.dmg, 0, 0);
+      e.frozen = Math.max(e.frozen || 0, CHORD_SLOW); // (wading a moment: frozen is how long, slow how much)
+      e.slow = Math.max(e.slow || 0, 0.4);
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (CHORD_R + B.r) ** 2) this.hitBoss(14 * this.stats.dmg);
+    this.src = src;
+    this.rings.spawn(P.x, P.z, CHORD_R, ILEN_SONG, 0.5);
+    this.rings.spawn(P.x, P.z, CHORD_R * 0.6, 0xdce8ff, 0.4);
+    this.app.sfx.play('zap');
+  }
+
+  // Ilen's ultimate, The Harp Sings Again: seven strings of the harp fall one after another across the field
+  // round her, each a line of song striking every foe along it. (Solid gold bars, made once and reused)
+  harpSong() {
+    this.harpT = HARP_T;
+    this.harpN = 0;
+    if (!this.harpFx) {
+      this.harpMat = [];
+      this.harpFx = Array.from({ length: HARP_N }, () => {
+        const mat = new THREE.MeshBasicMaterial({ color: ILEN_SONG, transparent: true, opacity: 0, depthWrite: false });
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(HARP_LEN * 2, 0.1, 0.35), mat);
+        bar.position.y = 0.2;
+        bar.visible = false;
+        this.scene.add(bar);
+        return { bar, mat, t: 0 };
+      });
+    }
+    this.app.flash(0.15);
+    this.app.ui.banner('THE HARP SINGS AGAIN', 'Seven strings of the harp fall across the field · every foe along one is struck', 1.4);
+    this.app.sfx.play('flash');
+  }
+  updateHarp(dt) {
+    const P = this.player, B = this.boss;
+    this.harpT = Math.max(0, this.harpT - dt);
+    const el = HARP_T - this.harpT;
+    for (const F of this.harpFx) {
+      if (F.t <= 0) continue;
+      F.t = Math.max(0, F.t - dt);
+      F.mat.opacity = 0.9 * (F.t / 0.5);
+      if (!F.t) F.bar.visible = false;
+    }
+    if (this.harpN < HARP_N && el >= 0.2 + this.harpN * 0.42) {
+      const F = this.harpFx[this.harpN++];
+      // a string through a point near her, at any angle
+      const a = rand(0, Math.PI), ox = P.x + rand(-5, 5), oz = P.z + rand(-5, 5), nx = -Math.sin(a), nz = Math.cos(a);
+      F.bar.position.set(ox, 0.2, oz);
+      F.bar.rotation.y = -a;
+      F.bar.visible = true;
+      F.t = 0.5;
+      this.src = 'ult';
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - ox, dz = e.z - oz;
+        if (Math.abs(dx * nx + dz * nz) < HARP_W && Math.abs(dx * Math.cos(a) + dz * Math.sin(a)) < HARP_LEN) this.hit(e, HARP_DMG * this.stats.dmg, nx * 4, nz * 4);
+      }
+      if (B && B.active && !B.dead) {
+        const dx = B.x - ox, dz = B.z - oz;
+        if (Math.abs(dx * nx + dz * nz) < HARP_W + B.r) this.hitBoss(40 * this.stats.dmg);
+      }
+      this.src = null;
+      this.particles.burst(ox, 0.5, oz, ILEN_SONG, 18, 8, 0.12, 0.5, 2);
+      this.shake = Math.max(this.shake, 0.2);
+      this.app.sfx.play('boom');
+    }
   }
 
   // Ysra's ultimate, The Old Warmth: the first Draco's warmth breaks out of her in three waves of warm
@@ -4113,6 +4198,7 @@ export class Mission {
     e.dead = true;
     if (this.special && this.special.onKill) this.special.onKill(e);
     if (this.twist && this.twist.onKill) this.twist.onKill(e);
+    if (this.trait === 'resonance' && this.phase === 'play') this.chordNote();
     this.note('e', e.type);
     if (FIXED[e.type] && this.phase === 'play') this.ventSealed(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
@@ -4291,7 +4377,7 @@ export class Mission {
     return BFX.bakeBoss(this.buildBossModel0(kind));
   }
   buildBossModel0(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'sovereign' ? Draco.makeSovereign() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'sovereign' ? Draco.makeSovereign() : kind === 'stringcutter' ? Lyra.makeStringCutter() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {

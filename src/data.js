@@ -108,6 +108,16 @@ export const HEROES = {
   },
   // the hero of World X: free Sirius and the Tide Singers' eldest comes home with the tide
   // the hero of World XI: free Draco and a hatchling who refused the cold signal comes out of the Hatcheries
+  // the hero of World XII: free Lyra and the last harper who remembers every string comes out of the First Harbour
+  ilen: {
+    id: 'ilen', name: 'Ilen', title: 'The Harper of Vega', lineage: 'Last harper of the first travellers', color: '#ffd8a0',
+    desc: 'The last of the harpers who tuned the Harp of Vega, and the only one who still remembers every string. The Coalition caged her in the First Harbour so no one could mend the harp. Every foe that falls near her is a note, and when enough have rung, her chord rings out.',
+    hp: 108, speed: 7.25, start: { arc: 1, halo: 1 },
+    tier: 'epic', trait: { id: 'resonance', name: 'Resonance', text: 'Every 8 foes that fall, her chord rings out and slows' },
+    ult: 'harpsong', ultName: 'THE HARP<br>SINGS AGAIN', ultLabel: 'The Harp Sings Again',
+    unlock: { mission: 'H3', text: 'Free Lyra' },
+    price: 480,
+  },
   ysra: {
     id: 'ysra', name: 'Ysra', title: 'The Warm-Blooded', lineage: 'Who refused the cold signal', color: '#ffb060',
     desc: 'When the cold signal came for her she would not take it, and the Sovereign’s guard shut her in the Hatcheries to wait until she did. She never did. She carries the old warmth the first Draco had before the cold: embers fall where she runs, and they burn.',
@@ -431,6 +441,11 @@ export const GOALS = [
   G('panicS', 'Off the Ring', 'Escape the Silent Rings', 'mission', 1, { rubies: 25 }, { m: 'SP' }),
   G('panicN', 'Off the Trail', 'Escape the Starless Waste', 'mission', 1, { rubies: 30 }, { m: 'NP' }),
   G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
+  G('lyra', 'The Harp Sings Again', 'Break the String-Cutter under the Harp of Vega', 'mission', 1, { rubies: 65 }, { m: 'H3' }),
+  G('panicH', 'Out of the Silence', 'Escape the Silent Choir', 'mission', 1, { rubies: 30 }, { m: 'HP' }),
+  G('starH1', 'On the Harp’s Breath', 'Win The Ascent, inside the Star of Lyra', 'mission', 1, { rubies: 15 }, { m: 'HS1' }),
+  G('starH2', 'The Travellers Home', 'Win The Memory, inside the Star of Lyra', 'mission', 1, { rubies: 17 }, { m: 'HS2' }),
+  G('starH3', 'The Silence Refused', 'Win The Bargain inside the Star of Lyra, on either road', 'mission', 1, { rubies: 23 }, { m: 'HS3' }),
   G('starD1', 'Through the Storm', 'Win The Ascent, inside the Star of Draco', 'mission', 1, { rubies: 15 }, { m: 'DS1' }),
   G('starD2', 'The Chains Broken', 'Win The Memory, inside the Star of Draco', 'mission', 1, { rubies: 17 }, { m: 'DS2' }),
   G('starD3', 'The Cold Refused', 'Win The Bargain inside the Star of Draco, on either road', 'mission', 1, { rubies: 23 }, { m: 'DS3' }),
@@ -788,6 +803,11 @@ export const ENEMIES = {
   // divers are its dredge-workers in heavy suits; the drain pylons pump the light up to its fleet (fixed)
   // Draco: the Sovereign's own. Drakelings are its young hunters, low and quick, in packs; scaleguards
   // are the throne's armoured warriors; the signal spires send the cold signal out (fixed)
+  // Lyra: the Coalition's last, come to silence the harp. The Hush are its wraiths, drifting low and quick;
+  // the cutters are its soldiers with blades of silence; the silence stakes damp the strings (fixed)
+  hush: { name: 'Hush', hp: 19, speed: 4.1, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
+  cutter: { name: 'Cutter', hp: 70, speed: 2.0, dmg: 13, xp: 6, r: 0.65, scale: 1.1, cry: 0.22 },
+  stake: { name: 'Silence Stake', hp: 800, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   drakeling: { name: 'Drakeling', hp: 18, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
   scaleguard: { name: 'Scaleguard', hp: 66, speed: 2.0, dmg: 13, xp: 6, r: 0.65, scale: 1.1, cry: 0.22 },
   spire: { name: 'Signal Spire', hp: 760, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
@@ -829,6 +849,7 @@ export const BOSSES = {
   magister: { name: 'THE MAGISTER', hp: 2600, flying: false, y: 0, r: 1.6, sub: 'The Broker\'s master. Every world has its price, and it sets it' },
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
+  stringcutter: { name: 'THE STRING-CUTTER', hp: 3400, flying: false, y: 0, r: 2.0, sub: 'The last of the Dark Coalition, come to silence the harp' },
   sovereign: { name: 'THE DRACO SOVEREIGN', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The cold signal’s oldest voice, risen from the Cold Throne' },
   stardrain: { name: 'THE STAR-DRAIN', hp: 3000, flying: true, y: 1.1, r: 2.4, sub: 'The Syndicate’s engine, drinking Sirius B dry', calls: 'leech' },
   herald: { name: 'THE WANDERER HERALD', hp: 2750, flying: true, y: 3.4, r: 2.6, sub: 'Nibiru\'s envoy to the Council. It has come to break the peace of the rings' },
@@ -999,6 +1020,25 @@ export const THEMES = {
     hemi: [0xdcd8ff, 0x141028, 0.88], sun: [0xf0ecff, 1.05], decor: 'falsecourt', pad: 45,
     meteor: ['FALSE STARS', 'The false light drops its stars: dodge the circles'],
   },
+  // Lyra: the first travellers' white shore under bright blue Vega, the harp's strings cut (lyra.js)
+  vegashore: {
+    sky: 0x0c0a1e, fog: 0x2a2848, fogNear: 30, fogFar: 100,
+    ground: [0x8a84a8, 0xe8e4f4], accent: 0xffd8a0,
+    hemi: [0xe8eeff, 0x1a1830, 0.9], sun: [0xdce8ff, 1.1], decor: 'vegashore', pad: 45,
+    meteor: ['FALLING SILENCE', 'The Coalition drops its silence on the shore: dodge the circles'],
+  },
+  elderarches: {
+    sky: 0x0e0a20, fog: 0x2e2a4a, fogNear: 30, fogFar: 100,
+    ground: [0x7a7498, 0xd8d2e8], accent: 0xffd8a0,
+    hemi: [0xe0e8ff, 0x18162c, 0.9], sun: [0xdce8ff, 1.1], decor: 'elderarches', pad: 45,
+    meteor: ['FALLING STONE', 'The arches shed their stones as the strings snap: dodge the circles'],
+  },
+  harpofvega: {
+    sky: 0x0a081c, fog: 0x262246, fogNear: 32, fogFar: 110,
+    ground: [0x6e6890, 0xccc6e0], accent: 0xdce8ff,
+    hemi: [0xe8eeff, 0x141228, 0.95], sun: [0xeaf2ff, 1.15], decor: 'harpofvega', pad: 45,
+    meteor: ['CUT STRINGS', 'The cut strings lash down as they fall: dodge the circles'],
+  },
   // Draco: the Dark Coalition's home, scales under a dying red sun, frost on everything (draco.js)
   frostgate: {
     sky: 0x1a0c10, fog: 0x4a4250, fogNear: 30, fogFar: 100,
@@ -1079,6 +1119,10 @@ THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi:
 THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
 THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
 // (the dying red giant: a dull ember sun, so the warm pools read over its frost)
+// (Vega: a bright blue-white sun, so the strings' gold reads over it)
+THEMES.plasma_lyra = { ...THEMES.plasma, sky: 0x080a1e, fog: 0x1a1e40, ground: [0x1e2048, 0x464a8a], accent: 0xffd8a0, hemi: [0xe8eeff, 0x0c0e28, 1.0], sun: [0xdce8ff, 1.2], plasma: { lane: [0.2, 0.22, 0.45], hot: [0.92, 0.94, 1.0], loop: [0.8, 0.82, 1.0] } };
+THEMES.memory_lyra = { ...THEMES.vegashore, sky: 0x0c0a12, fog: 0x26242e, hemi: [0xe4e4ec, 0x22202a, 2.2], sun: [0xf0eef4, 2.1], memory: true, memoryOf: 'vegashore', pad: 45 };
+THEMES.panic_lyra = { ...THEMES.harpofvega, sky: 0x020206, fog: 0x06060e, hemi: [0x6a6a8a, 0x020206, 0.5], sun: [0x8a8aa8, 0.35], pad: 44 };
 THEMES.plasma_draco = { ...THEMES.plasma, sky: 0x1a0808, fog: 0x3a1e1e, ground: [0x3a2a2a, 0x7a5a52], accent: 0xffa860, hemi: [0xffe0d0, 0x1a0c0c, 1.0], sun: [0xffb090, 1.15], plasma: { lane: [0.4, 0.16, 0.12], hot: [1.0, 0.7, 0.5], loop: [1.0, 0.55, 0.4] } };
 THEMES.memory_draco = { ...THEMES.frostgate, sky: 0x0e0a0c, fog: 0x2a2428, hemi: [0xe0e4e8, 0x22202a, 2.2], sun: [0xf0e8e4, 2.1], memory: true, memoryOf: 'frostgate', pad: 45 };
 THEMES.panic_draco = { ...THEMES.coldthrone, sky: 0x020404, fog: 0x040a08, hemi: [0x5a7a6a, 0x020404, 0.5], sun: [0x8aa898, 0.35], pad: 44 };
@@ -1170,6 +1214,16 @@ export const HIDDEN = {
     { id: 'loom', kind: 'sanctum', name: 'The Loom of Light', at: [0.08, 0.72], isle: true, color: '#9fc4ff', rings: 6, steps: 11, couple: 3, reward: 280,
       lore: 'On Sterope the Sisters wove their light into a loom of crystal rings. The false light never learned to copy it. Turn its rings true and it weaves for you.',
       gift: 'Your Light Step is ready 10% sooner', pow: { step: 0.1 } },
+  ],
+  // (Lyra's four on its isles the stages left: the First Harbour, the Silencer's Hall, the Silent Choir, the
+  // Hall of Strings)
+  lyra: [
+    { id: 'HP', kind: 'panic', name: 'The Silent Choir', at: [-0.05, 0.08], isle: true },
+    { id: 'HR', kind: 'rescue', name: 'The First Harbour', at: [-0.5, 0.35], isle: true },
+    { id: 'HL', kind: 'lair', name: 'The Silencer’s Hall', at: [0.55, 0.45], isle: true },
+    { id: 'chord', kind: 'sanctum', name: 'The Lost Chord', at: [-0.5, -0.4], isle: true, color: '#ffd8a0', rings: 6, steps: 12, couple: 3, reward: 310,
+      lore: 'In the Hall of Strings the first travellers kept a chord of six stone rings, one for every route home. The Coalition never found it. Turn its rings true and the harp’s first chord rings in you.',
+      gift: '+15 health in every battle', pow: { hpAdd: 15 } },
   ],
   // (Draco's four on its isles the stages left: the Hatcheries, the War-Forges, the Signal Well, Shed Skins)
   draco: [
@@ -2872,6 +2926,140 @@ export const MISSIONS = {
     ],
     portals: [], events: [{ t: 60, type: 'meteors' }],
   },
+  // ---- Lyra: the cradle of the first travellers (World XII). The Silent Harp: the Harp of Vega sang the
+  // routes between the stars; the last of the Dark Coalition has cut its strings, and no one can find the way
+  H1: {
+    id: 'H1', world: 'lyra', num: 1, tier: 24, name: 'Vega Shore', theme: 'vegashore', hpMul: 2.58, requires: 'D3',
+    brief: 'With Draco silent, the way opens to Lyra, the first travellers’ harbour. Its harp is silent too: the last of the Dark Coalition has cut its strings, and the routes home are lost. Hold the shore against the Hush, then break the Silencer who leads them.',
+    obj: { type: 'survive', time: 150, boss: 'magister', bossName: 'THE SILENCER', bossHp: 0.7, bossScale: 1.0,
+      bossSub: 'The Coalition captain who silenced the harbour' },
+    goal: 'Survive 2:30 on Vega Shore, then break the Silencer',
+    elites: ['cutter', 'guard'],
+    waves: [
+      { t: 0, rate: 1, mix: { hush: 0.36, scaleling: 0.44, swarmer: 0.2 } },
+      { t: 20, rate: 1.35, mix: { hush: 0.3, cutter: 0.08, scaleling: 0.3, spitter: 0.12, swarmer: 0.2 } },
+      { t: 50, rate: 1.67, mix: { hush: 0.28, cutter: 0.1, scaleling: 0.24, spitter: 0.12, exploder: 0.12, corsair: 0.14 } },
+      { t: 85, rate: 1.95, mix: { hush: 0.26, cutter: 0.12, scaleling: 0.2, spitter: 0.1, corsair: 0.12, brute: 0.06, guard: 0.14 } },
+      { t: 120, rate: 2.14, mix: { hush: 0.26, cutter: 0.12, scaleling: 0.18, spitter: 0.1, corsair: 0.14, brute: 0.06, guard: 0.14 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 26, type: 'ring', enemy: 'hush', count: 18 }, { t: 40, type: 'runner' }, { t: 52, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'cutter', count: 4 }, { t: 90, type: 'gemrain' }, { t: 104, type: 'ring', enemy: 'scaleling', count: 14 }, { t: 118, type: 'meteors' },
+    ],
+  },
+  H2: {
+    id: 'H2', world: 'lyra', num: 2, tier: 25, name: 'The Broken Strings', theme: 'elderarches', hpMul: 2.55, requires: 'H1',
+    brief: 'Under the Elder Arches, where the harp’s strings were anchored, the Coalition has driven three silence stakes into their roots. Break them, and the Stake-Warden comes down to meet you.',
+    obj: { type: 'vents', kind: 'stake', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'warlord', bossName: 'THE STAKE-WARDEN', bossHp: 0.45, bossScale: 1.1,
+      bossSub: 'The Coalition’s warden, who keeps the strings silent' },
+    goal: 'Break the three silence stakes, then bring down the Stake-Warden',
+    start: [0, 26], elites: ['cutter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { hush: 0.34, cutter: 0.04, scaleling: 0.36, swarmer: 0.26 } },
+      { t: 25, rate: 1.5, mix: { hush: 0.28, cutter: 0.06, scaleling: 0.28, spitter: 0.14, corsair: 0.1, swarmer: 0.14 } },
+      { t: 60, rate: 1.9, mix: { hush: 0.26, cutter: 0.08, scaleling: 0.26, spitter: 0.1, corsair: 0.12, exploder: 0.08, guard: 0.1 } },
+      { t: 100, rate: 2.25, mix: { hush: 0.24, cutter: 0.1, scaleling: 0.22, corsair: 0.14, exploder: 0.08, brute: 0.08, guard: 0.14 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' }, { t: 40, type: 'runner' }, { t: 60, type: 'pack', enemy: 'cutter', count: 5 },
+      { t: 95, type: 'gemrain' }, { t: 110, type: 'ring', enemy: 'hush', count: 18 }, { t: 130, type: 'meteors' },
+    ],
+  },
+  H3: {
+    id: 'H3', world: 'lyra', num: 3, tier: 26, name: 'The Harp of Vega', theme: 'harpofvega', hpMul: 2.6, requires: 'H1',
+    brief: 'Under the great harp itself the String-Cutter waits, the last of the Dark Coalition, its shears still humming with the song. Hold the harp’s floor against its guard, then break the String-Cutter, and the harp can sing again.',
+    obj: { type: 'boss', at: 55, boss: 'stringcutter', arrive: 'THE STRING-CUTTER COMES IN', label: 'The String-Cutter' }, goal: 'Hold the harp’s floor, then break the String-Cutter',
+    mini: { at: 24, kind: 'warlord' }, elites: ['cutter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { hush: 0.38, cutter: 0.08, scaleling: 0.38, swarmer: 0.16 } },
+      { t: 24, rate: 2, mix: { hush: 0.3, cutter: 0.12, scaleling: 0.26, corsair: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 55, rate: 1.2, mix: { hush: 0.42, cutter: 0.1, scaleling: 0.48 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'hush', count: 20 }, { t: 36, type: 'pack', enemy: 'cutter', count: 4 },
+      { t: 44, type: 'runner' }, { t: 75, type: 'gemrain' },
+    ],
+  },
+  // ---- Inside the Star (Lyra): Vega, the star the first travellers set out from. Its beam climbs through the
+  // falling strings; its memory is the day the strings were cut; at its heart waits the silence itself
+  HS1: {
+    id: 'HS1', world: 'lyra', inStar: 'lyra', num: 1, tier: 15, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Lyra’s light climbs to Vega, the star the first travellers set out from. Run up the beam with no weapons: your light is your health. The harp’s updrafts lift you, and the cut strings fall across the lanes.',
+    obj: { type: 'ascent', time: 90, updraft: true, debris: true }, goal: 'Run up the beam on the harp’s updrafts, past the falling strings',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  HS2: {
+    id: 'HS2', world: 'lyra', inStar: 'lyra', num: 2, tier: 15, name: 'The Memory', theme: 'memory_lyra', hpMul: 1, requires: 'HS1',
+    brief: 'The star remembers the day the strings were cut: every traveller on the routes lost the way home at once, and the silence took them one by one. Lead the lost souls into the light before the silence takes them; a Light Step breaks a chain, and a freed soul counts twice.',
+    obj: { type: 'memory', need: 15, time: 190, gate: [0, -8], keep: [[0, -8]], chains: true, tractor: true }, goal: 'Lead 15 lost travellers into the light · a soul freed from its chains counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  HS3: {
+    id: 'HS3', world: 'lyra', inStar: 'lyra', num: 3, tier: 15, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'HS2',
+    brief: 'At the heart of the star waits the shadow the war left in Lyra: the silence itself, the end of every song. Refuse it and break it in the light, or take its power, and face the harp’s whole song.',
+    obj: { type: 'bargain', boss: 'stringcutter', bossHp: 4.4, duel: false, levels: 13 }, goal: 'Refuse the silence and break it, or take its power and face the harp’s song',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Lyra's Vega (opened once the String-Cutter has fallen)
+  HSN: {
+    id: 'HSN', world: 'lyra', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'strings', name: 'The Singing Strings', theme: 'plasma_lyra', hpMul: 2.1, requires: 'H3',
+    brief: 'Under bright Vega three of the harp’s strings sing again, turning slowly round the floor like the hands of a clock. A foe a string passes over is struck; standing by a string, your blows strike harder.',
+    obj: { type: 'survive', time: 140, boss: 'magister', bossName: 'THE LAST SILENCER', bossHp: 0.5, bossScale: 1.0 }, goal: 'Survive 2:20 by the singing strings, then break the last Silencer',
+    shard: '+10% pickup reach in every battle', gift: { magnet: 0.1 }, elites: ['cutter', 'brute'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { hush: 0.26, cutter: 0.06, scaleling: 0.42, swarmer: 0.26 } },
+      { t: 45, rate: 1.47, mix: { hush: 0.24, cutter: 0.1, scaleling: 0.32, swarmer: 0.18, corsair: 0.16 } },
+      { t: 95, rate: 1.85, mix: { hush: 0.22, cutter: 0.12, scaleling: 0.28, swarmer: 0.14, corsair: 0.14, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
+  // ---- Lyra's hidden places
+  HP: {
+    id: 'HP', world: 'lyra', num: 6, tier: 18, hidden: 'panic', name: 'The Silent Choir', theme: 'panic_lyra', hpMul: 1,
+    brief: 'A panic stage. In the hall where the first travellers’ choir sang, the Hush itself waits in the dark. It cannot see; it hunts by the silence. When the silence falls, it comes.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three bells of song, reach the way out · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  HR: {
+    id: 'HR', world: 'lyra', num: 4, tier: 17, hidden: 'rescue', name: 'The First Harbour', theme: 'vegashore', hpMul: 2.05,
+    brief: 'The harpers who tuned the strings are held in the First Harbour, in cages of silence, so no one is left who could mend the harp. Eight of them wait for you. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 harpers · ★★★ save all eight',
+    pods: 8, podLife: 20, podGuard: { enemy: 'hush', count: 3 }, elites: ['cutter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { hush: 0.28, cutter: 0.04, scaleling: 0.46, swarmer: 0.22 } },
+      { t: 22, rate: 2, mix: { hush: 0.26, cutter: 0.06, scaleling: 0.32, corsair: 0.14, spitter: 0.1, swarmer: 0.12 } },
+      { t: 48, rate: 2.4, mix: { hush: 0.24, cutter: 0.08, scaleling: 0.26, corsair: 0.14, spitter: 0.1, exploder: 0.18 } },
+      { t: 70, rate: 2.7, mix: { hush: 0.24, cutter: 0.1, scaleling: 0.22, corsair: 0.14, spitter: 0.1, exploder: 0.1, guard: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'hush', count: 18 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'cutter', count: 4 }, { t: 68, type: 'pod' },
+    ],
+  },
+  HL: {
+    id: 'HL', world: 'lyra', num: 5, tier: 21, hidden: 'lair', name: 'The Silencer’s Hall', theme: 'elderarches', hpMul: 2.25,
+    brief: 'The Coalition keeps its silence in a hall under the arches, and its keeper guards the shears that cut the first string. Break through the hall, and break the Hall-Keeper, and the silence has no keeper left.',
+    obj: { type: 'boss', at: 50, boss: 'magister', arrive: 'THE HALL-KEEPER COMES OUT', label: 'The Hall-Keeper', bossName: 'THE HALL-KEEPER', bossHp: 0.55, bossScale: 1.0,
+      bossSub: 'The keeper of the Coalition’s silence, and of the shears that cut the first string' },
+    goal: 'Break through the Silencer’s Hall, then break the Hall-Keeper',
+    mini: { at: 22, kind: 'warlord' }, elites: ['cutter', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { hush: 0.32, cutter: 0.06, scaleling: 0.44, swarmer: 0.18 } },
+      { t: 20, rate: 2.1, mix: { hush: 0.28, cutter: 0.1, scaleling: 0.28, corsair: 0.12, exploder: 0.08, guard: 0.14 } },
+      { t: 50, rate: 1.2, mix: { hush: 0.38, cutter: 0.08, scaleling: 0.54 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'hush', count: 20 }, { t: 34, type: 'pack', enemy: 'cutter', count: 4 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
+    ],
+  },
   // ---- Draco: the Dark Coalition's home (World XI). The Cold Throne: the cold signal that first found its
   // hosts here still goes out from the Sovereign's throne, under a dying red sun that gives no warmth
   D1: {
@@ -3101,7 +3289,11 @@ export const WORLDS = [
     opensAfter: 'T3', missions: ['D1', 'D2', 'D3'], trials: ['DSN'], sites: { D1: [0, 0.6], D2: [0.8, -0.2], D3: [0, -0.5] },
     lore: 'Homeworld of the swarm, frost on its scales under a dying red sun.',
     teaser: 'The Frost Gate · the Spire of Scales · the Cold Throne' },
-  { id: 'lyra', name: 'Lyra', color: 0xa58bff, land: 0xd9cbff, pos: [15, 8.2, -21], seed: -71.2, r: 2.4, lore: 'Cradle of the first travellers.' },
+  // Lyra (World XII), opened by Draco: the first travellers' harbour, its harp silenced
+  { id: 'lyra', name: 'Lyra', tag: 'World XII · The Silent Harp', color: 0xa58bff, land: 0xd9cbff, pos: [15, 8.2, -21], seed: -71.2, r: 2.4,
+    opensAfter: 'D3', missions: ['H1', 'H2', 'H3'], trials: ['HSN'], sites: { H1: [0.3, 0.5], H2: [0.6, -0.4], H3: [-0.2, -0.5] },
+    lore: 'Cradle of the first travellers. Its harp has been silenced.',
+    teaser: 'Vega Shore · the Broken Strings · the Harp of Vega' },
   {
     id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
     pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
@@ -3599,13 +3791,13 @@ export const RULERS = {
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3', draco: 'D3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3', draco: 'D3', lyra: 'H3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'draco';
+const NEWEST = 'lyra';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own
@@ -3658,6 +3850,14 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 52, day: '2026-12-08', items: [
+    { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every eight foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
+  ] },
+  { n: 51, day: '2026-12-08', items: [
+    { icon: '✦', go: 'world:lyra', text: '<b>World XII: Lyra, the Silent Harp.</b> Free Draco and the way opens to the first travellers’ harbour. The Harp of Vega sang the routes between the stars, and the last of the Dark Coalition has cut its strings. Hold Vega Shore, break the silence stakes under the Elder Arches, and face the String-Cutter under the harp itself.' },
+    { icon: '◉', go: 'world:lyra', text: '<b>Lyra hides four places.</b> Free the harpers from the First Harbour, break the Hall-Keeper of the Silencer’s Hall, escape the Silent Choir, where the Hush hunts by the silence, and turn the Lost Chord true.' },
+    { icon: '☀', go: 'world:lyra', text: '<b>The Star of Lyra and The Singing Strings.</b> Win Lyra’s three stages and its star opens, Vega itself. Under Vega a trial of its own: three of the harp’s strings turn round the floor, striking the foes they pass.' },
+  ] },
   { n: 50, day: '2026-12-07', items: [
     { icon: '✦', go: 'hero:ysra', text: '<b>Six new costumes.</b> Ysra: Emberheart (crimson and gold), Nightscale (midnight scales, cold-signal embers) and Thuban’s Child (white-gold, won by reaching Mastery 5 with her). Nereus: Abyssal Elder (the deep sea’s glow), Coral King, and Stormcaller (won by Mastery 5).' },
     { icon: '★', go: 'quests', text: '<b>Six new goals.</b> Master Ysra and Nereus, uncover all of Draco’s secrets, win every stage inside the Star of Draco, warm yourself in The Last Warmth, and collect the warm and tidal wardrobe.' },
@@ -3926,6 +4126,13 @@ export const STAR = {
     shadow: { name: 'THE PERFECT COPY', sub: 'The shadow the war left in the Pleiades', offer: 'I am the copy of you the false light made, and I never fail. Take me, and you will never fail again.' },
     light: { name: 'THE SISTERS’ LIGHT', sub: 'The light of the Seven Sisters, true again, come to stop you' },
   },
+  lyra: {
+    missions: ['HS1', 'HS2', 'HS3'], col: 0xffd8a0,
+    memory: 'the day the strings were cut',
+    chains: ['SILENCED SOULS', 'The silence chains the travellers it took · Light Step through a chain: a freed soul counts twice'],
+    shadow: { name: 'THE SILENCE', sub: 'The shadow the war left in Lyra', offer: 'I am the silence after the last song. Take me, and nothing will ever call you anywhere again.' },
+    light: { name: 'THE HARP’S SONG', sub: 'The whole song of the Harp of Vega, sung again, come to stop you' },
+  },
   draco: {
     missions: ['DS1', 'DS2', 'DS3'], col: 0x7affd8,
     memory: 'the day the cold signal came',
@@ -3959,6 +4166,8 @@ export const STAR_GIFTS = {
   // (the Pleiades': the light's reach and a quicker step; or a sharper strike, for health)
   pleiades: { light: { magnet: 0.1, step: 0.06 }, shadow: { crit: 0.05, dmg: 0.04, hp: -0.05 } },
   // (Sirius's: the tide's flow, speed and a quicker step; or more speed and reach, for health)
+  // (Lyra's: the harp's song, reach and a quicker step; or more speed and reach, for power)
+  lyra: { light: { magnet: 0.12, step: 0.06 }, shadow: { speed: 0.05, magnet: 0.2, dmg: -0.04 } },
   // (Draco's: the old warmth, power and health; or more power and a sharper edge, for health)
   draco: { light: { dmg: 0.03, hp: 0.04 }, shadow: { dmg: 0.06, crit: 0.02, hp: -0.06 } },
   sirius: { light: { speed: 0.03, step: 0.06 }, shadow: { speed: 0.06, magnet: 0.15, hp: -0.05 } },

@@ -14,6 +14,7 @@ import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, t
 import { decorGlassshore, decorMirrorspires, decorFalsecourt, glassGround, mirrorGround, courtGround } from './pleiades.js';
 import { decorStillreef, decorDrowneddocks, decorSiriusb, reefGround, tidedockGround, siriusbGround } from './sirius.js';
 import { decorFrostgate, decorScalespire, decorColdthrone, dracoFrostGround, dracoSpireGround, dracoThroneGround } from './draco.js';
+import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -162,6 +163,12 @@ function groundRow(decor, y, data) {
         v = tidedockGround(n, m, x, y, S);
       } else if (decor === 'siriusb') {
         v = siriusbGround(n, m, x, y, S);
+      } else if (decor === 'vegashore') {
+        v = lyraShoreGround(n, m, x, y, S);
+      } else if (decor === 'elderarches') {
+        v = lyraArchGround(n, m, x, y, S);
+      } else if (decor === 'harpofvega') {
+        v = lyraHarpGround(n, m, x, y, S);
       } else if (decor === 'frostgate') {
         v = dracoFrostGround(n, m, x, y, S);
       } else if (decor === 'scalespire') {
@@ -2483,7 +2490,100 @@ export function makeYsra(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, tail, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, aurel: makeAurel };
+// Ilen, the Harper of Vega: the last harper who still remembers every string. Robes of pale lilac to the
+// ground with a gold hem, long silver hair, a circlet with Vega's blue star, and a small golden harp on her
+// left arm; three notes of song circle her
+export function makeIlen(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xffd8a0;
+  const C = { robe: P.suit ?? 0xfff2dc, robe2: P.suit2 ?? 0x5a3aa0, gold: P.gold ?? 0xe8b860, sash: P.armor ?? 0xe8b860, hair: P.hair ?? 0xeef0f8, skin: 0xe8d0c0, boot: P.boot ?? 0x3a2a5a };
+  const M = legendMats(glowCol, P.gglow ?? 0xdce8ff);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.5, emissive: P.emis ?? 0x2a2010 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x1e1a2a);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+  // the robe's body: lilac at the breast, deeper violet at the waist, a sash of violet across it
+  S.matte.push(paint(place(G.cap(0.14, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.82]), C.robe2));
+  S.matte.push(paint(place(G.cap(0.16, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.76]), C.robe2, C.robe, 1.0, 1.4));
+  S.metal.push(paint(place(G.box(0.06, 0.5, 0.02), [0, 1.22, 0.12], [0, 0, 0.55]), C.sash));
+  S.metal.push(paint(place(G.torus(0.16, 0.02, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.82]), C.gold));
+  // neck, head, eyes; long silver hair; the circlet with Vega's star
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.13, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.9, 1.05, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.047, 1.7, 0.135], [0, 0, 0], [1.4, 0.75, 0.6]), 0x9fc4ff));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.145, 18, 12, 0, TAU, 0, Math.PI * 0.55), [0, 1.71, -0.02], [-0.25, 0, 0], [1.02, 1.05, 1.05]), C.hair));
+  S.matte.push(paint(place(G.box(0.26, 0.7, 0.06), [0, 1.32, -0.13], [0.1, 0, 0]), C.hair));
+  S.metal.push(paint(place(G.torus(0.135, 0.012, 6, 24), [0, 1.76, 0], [Math.PI / 2 - 0.15, 0, 0]), C.gold));
+  S.light.push(paint(place(G.oct(0.035), [0, 1.8, 0.13]), 0xdce8ff));
+  kit(body, M, S);
+  // the robe falls to the ground, wide at the hem: lilac at the waist, violet at the hem, a gold seam round it
+  const robe = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, g = new THREE.PlaneGeometry(0.17, 0.78, 1, 5);
+      g.translate(0, -0.39, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.78;
+        p.setX(j, p.getX(j) * (1 + k * 0.55));
+        p.setZ(j, 0.15 + 0.19 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.robe2, C.robe, -0.72, -0.12));
+      K.light.push(paint(place(G.box(0.18, 0.014, 0.014), [Math.sin(a) * 0.35, -0.75, Math.cos(a) * 0.35], [0, a, 0]), 0xffe0a0));
+    }
+    kit(robe, M, K);
+  }
+  const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.055, 0.36), [0, -0.24, 0]), C.robe2), paint(place(G.cyl(0.058, 0.05, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.09, 0.07, 0.19), [0, -0.86, 0.04]), C.boot)] });
+  // arms in wide lilac sleeves with gold cuffs; the small harp on her left arm
+  const armL = limb(body, -0.24, 1.4, 0), armR = limb(body, 0.24, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.055, 0.24), [0, -0.18, 0]), C.robe), paint(place(G.cyl(0.08, 0.055, 0.2, 12), [0, -0.42, 0]), C.robe), paint(place(G.sphere(0.042, 10, 8), [0, -0.58, 0]), C.skin)],
+      metal: [paint(place(G.torus(0.062, 0.015, 4, 16), [0, -0.51, 0], [Math.PI / 2, 0, 0]), C.gold)],
+    });
+  }
+  const harp = limb(armL, 0, -0.5, 0.12);
+  {
+    const K = { metal: [], light: [] };
+    for (const s of [-1, 1]) K.metal.push(paint(place(new THREE.TorusGeometry(0.13, 0.016, 6, 16, Math.PI * 0.7), [s * 0.04, 0.1, 0], [0, 0, s > 0 ? -0.2 : Math.PI + 0.2]), C.gold));
+    K.metal.push(paint(place(G.box(0.26, 0.022, 0.022), [0, 0.22, 0]), C.gold));
+    for (let i = 0; i < 4; i++) K.light.push(paint(place(G.box(0.006, 0.18, 0.006), [-0.06 + i * 0.04, 0.12, 0]), 0xfff0d0));
+    kit(harp, M, K);
+  }
+  // three notes of song circling her
+  const notes = [];
+  const noteMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.2) });
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(place(G.sphere(0.04, 10, 8), [0, 0, 0], [0, 0, 0], [1, 1.4, 1]), noteMat);
+    body.add(d);
+    notes.push(d);
+  }
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  // (animateHero turns a hero's halo round z: hers is an empty mount)
+  const halo = limb(body, 0, 1.7, 0);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    robe.rotation.x = run * 0.2 + Math.sin(t * 2.2) * 0.02;
+    harp.rotation.z = Math.sin(t * 1.7) * 0.08;
+    notes.forEach((d, i) => {
+      const a = t * 1.4 + (i / 3) * TAU;
+      d.position.set(Math.cos(a) * 0.5, 1.3 + Math.sin(t * 2.6 + i) * 0.14, Math.sin(a) * 0.5);
+    });
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, harp, anim, ...costumeExtra(cos, body, glowCol) } };
+}
+
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the
@@ -3002,6 +3102,9 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'stillreef') animated.push(decorStillreef(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'drowneddocks') animated.push(decorDrowneddocks(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'siriusb') animated.push(decorSiriusb(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'vegashore') animated.push(decorVegashore(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'elderarches') animated.push(decorElderarches(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'harpofvega') animated.push(decorHarpofvega(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'frostgate') animated.push(decorFrostgate(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'scalespire') animated.push(decorScalespire(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'coldthrone') animated.push(decorColdthrone(scene, R, obstacles, avoid, { freeSpot, placeProp }));

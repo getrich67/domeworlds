@@ -38,6 +38,7 @@ import * as Nibiru from './nibiru.js';
 import * as Pleiades from './pleiades.js';
 import * as Sirius from './sirius.js';
 import * as Draco from './draco.js';
+import * as Lyra from './lyra.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -108,6 +109,13 @@ const WORLD = {
     sigil: 0x9fc4ff, lit: 0xe6f0ff, one: 'STARLAMP', many: 'starlamps', exit: 'way out', out: 'THE WAY OUT OPENS',
     how: 'Your Reflection stands across the mirror from you and moves as you move. The mirror slowly turns round the hall: where its line reaches you, so does your copy. Keep off the line.', dodge: 'keep off the mirror’s line',
   },
+  lyra: {
+    title: 'THE SILENT CHOIR', rule: 'The Hush hunts when the silence falls · when it falls, get into the light · ring the three bells of song',
+    hunter: 'The Hush', geo: () => Lyra.choirGeo(), scale: 2.2, tint: 0x3a2a5a, eye: 0xb08aff, eyeRGB: '176,138,255',
+    creeper: 'A hush wraith', creeperGeo: () => Lyra.hushGeo(), creeperRGB: '232,220,255', dark: 'rgba(3, 2, 8, 0.965)', light: 6.5,
+    sigil: 0xffd8a0, lit: 0xfff0d0, one: 'BELL OF SONG', oneL: 'bell of song', many: 'bells of song', exit: 'way out', out: 'THE WAY OUT OPENS',
+    how: 'The Hush cannot see: it hunts by the silence. While the choir’s last echo lingers it drifts slowly after you; the echo fades, then the silence falls for a few seconds and it comes. Get into the light of a ringing bell before the silence, or Light Step through it.', dodge: 'get into the light of a bell of song when the silence falls',
+  },
   draco: {
     title: 'THE SIGNAL WELL', rule: 'The Hollow Wyrm hunts when the cold signal pulses · when it pulses, get into the light · light the three warm stones',
     hunter: 'The Hollow Wyrm', geo: () => Draco.wyrmGeo(), scale: 2.4, tint: 0x3a5a4a, eye: 0x7affd8, eyeRGB: '122,255,216',
@@ -145,7 +153,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius, draco: PanicDraco }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius, draco: PanicDraco, lyra: PanicLyra }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -1959,6 +1967,88 @@ class PanicDraco extends Panic {
   }
 
   // the bot: far from it, and farther while the signal pulses
+  botThreat() {
+    const Hn = this.hunter;
+    return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: this.tide === 'in' ? 10 : this.tide === 'warn' ? 7 : 4 } : null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Silent Choir (Lyra): in the hall where the first travellers' choir sang, the Hush waits in the dark. It
+// cannot see; it hunts by the silence. While the choir's last echo lingers it drifts slowly after you; the
+// echo fades as a warning, then the silence falls for a few seconds and it comes. A ringing bell of song
+// keeps it off (as every light does), and a Light Step through it stuns it. (The Signal Well's pattern.)
+const HUSH_ECHO = 7.5, HUSH_WARN = 2.2, HUSH_FALL = 4.5, HUSH_FIRST = 4, HUSH_SLOW = 0.55, HUSH_FAST = 2.7;
+class PanicLyra extends Panic {
+  build() {
+    super.build();
+    this.tideT = -HUSH_FIRST;
+    this.tide = 'out';
+  }
+
+  // the choir's cycle: the echo, its fading, the silence (a little longer with every bell rung)
+  updateTide(dt) {
+    const m = this.m, inT = HUSH_FALL + this.lit * 0.5, cyc = HUSH_ECHO + HUSH_WARN + inT;
+    this.tideT += dt;
+    const k = this.tideT < 0 ? -1 : this.tideT % cyc, was = this.tide;
+    this.tide = k < 0 || k < HUSH_ECHO ? 'out' : k < HUSH_ECHO + HUSH_WARN ? 'warn' : 'in';
+    if (this.tide === 'warn' && was === 'out') {
+      m.app.sfx.play('alarm');
+      m.app.ui.banner('THE ECHO FADES', 'The silence is about to fall: get into the light of a bell, or keep far from the Hush', 1.6);
+    }
+    if (this.tide === 'out' && was === 'in') m.app.ui.banner('THE CHOIR ECHOES', 'The Hush slows again: move now', 1.2);
+  }
+
+  updateHunter(dt, d, lit, play) {
+    const m = this.m, P = m.player, Hn = this.hunter;
+    if (play) this.updateTide(dt);
+    Hn.g.visible = !Hn.gone;
+    if (Hn.gone > 0) {
+      Hn.gone = Math.max(0, Hn.gone - dt);
+      return;
+    }
+    const surging = this.tide === 'in';
+    this.eyeMat.color.copy(glow(this.cfg.eye, Hn.stun > 0 ? 0.6 : surging ? 4 : this.tide === 'warn' ? 3.2 : 2.2));
+    Hn.wait = Math.max(0, (Hn.wait || 0) - dt);
+    if (!play || Hn.stun > 0 || Hn.wait > 0) {
+      Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+      return;
+    }
+    const tideK = surging ? HUSH_FAST : this.tide === 'warn' ? 0.8 : HUSH_SLOW;
+    const spd = this.baseSpeed() * tideK * (lit ? 0.6 : HUNT_DARK) * (this.lightingNow ? 1.25 : 1);
+    this.stepToward(P.x, P.z, spd, dt, true);
+    Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+    if (m.dashT > 0 && d < 2.6) return this.stunHunter();
+    if (d < 1.5) this.caught();
+  }
+
+  // after it catches you: the echo comes back at once, and it slips back into the dark
+  onCaught() {
+    this.tideT = -3;
+    this.tide = 'out';
+  }
+
+  danger() {
+    if (this.tide === 'warn') return '! The silence is about to fall: get into the light!';
+    if (this.tide === 'in' && this.hunter.stun <= 0 && !this.hunter.gone) return '! The Hush comes in the silence: keep away, or into the light!';
+    return null;
+  }
+
+  eyeFlare() {
+    const Hn = this.hunter;
+    return this.tide === 'in' ? 1 : Hn.stun > 0 ? 0.25 : this.tide === 'warn' ? 0.9 : 0.6;
+  }
+
+  // the silence itself: a violet dark washing over the floor
+  overlay(D) {
+    if (this.warm > 0 || this.tide === 'out') return;
+    const c = D.c, W = c.canvas.width, H = c.canvas.height;
+    const a = this.tide === 'in' ? 0.2 + Math.sin(this.m.clock * 5) * 0.04 : 0.08 + Math.sin(this.m.clock * 9) * 0.04;
+    c.fillStyle = 'rgba(120,90,200,' + a.toFixed(3) + ')';
+    c.fillRect(0, 0, W, H);
+  }
+
+  // the bot: far from it, and farther while the silence lasts
   botThreat() {
     const Hn = this.hunter;
     return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: this.tide === 'in' ? 10 : this.tide === 'warn' ? 7 : 4 } : null;
