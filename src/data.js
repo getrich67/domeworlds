@@ -370,7 +370,7 @@ export const GOALS = [
   G('lair6', 'Slayer of Elders', 'Defeat the elder in the hidden lair of all six worlds', 'lairs', 6, { rubies: 35 }),
   G('rescue9', 'Every World Answered', 'Win the hidden rescue on all nine worlds', 'rescues', 9, { rubies: 45 }),
   G('lair9', 'Elder Bane', 'Defeat the elder in the hidden lair of all nine worlds', 'lairs', 9, { rubies: 45 }),
-  G('solved9', 'Keeper of Every Sanctum', 'Solve the sanctum on all nine worlds', 'solved', 9, { rubies: 30 }),
+  G('solved9', 'Keeper of Every Sanctum', 'Solve the sanctum on all nine worlds', 'cleared', 9, { rubies: 30 }, { u: 'sanctum', sv: ['earth:seed', 'mars:pyramid', 'moon:mirror', 'venus:shrine', 'maldek:heart', 'orion:chart', 'saturn:harmony', 'nibiru:orrery', 'pleiades:loom'] }),
   // (a world's own hidden places, all of them: 'cleared' counts its stages won and sanctums solved)
   G('sisters', 'The Sisters’ Secrets', 'Free the Mirror Cells, break the First Counterfeit, escape the Hall of Mirrors and solve the Loom of Light', 'cleared', 4, { rubies: 30 }, { ms: ['PR', 'PL', 'PP'], sv: ['pleiades:loom'] }),
   G('stars36', 'Nebula', 'Earn 36 stars', 'stars', 36, { rubies: 20 }),

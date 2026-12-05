@@ -73,7 +73,7 @@ export function nudges(S, count = 2) {
     else if (g.k === 'time') text = `${Math.ceil((n - v) / 60)} more minutes of play`;
     else if (g.k === 'mastery') text = `Reach Mastery ${n} with ${HEROES[g.h].name} (now ${v})`;
     else if (g.k === 'costumeSet') text = `${n - v} more of the newer heroes’ costumes`;
-    else if (g.k === 'cleared') text = `${n - v} more of its hidden places`;
+    else if (g.k === 'cleared') text = `${n - v} more ${many(g.u || 'hidden place', n - v)}`;
     else if (UNIT[g.k]) text = `${n - v} more ${many(UNIT[g.k], n - v)}`;
     else continue;
     out.push({ p: p + (unlock ? 0.25 : 0), text: `${text} for <b>${g.name}</b>`, reward: rewardText(r, WEAPONS) });
