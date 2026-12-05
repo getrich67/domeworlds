@@ -206,7 +206,9 @@ class App {
     const skip = params.has('map');
     this.link = LINK; // (opened once the map is ready: afterMap)
     if (!this.save.seenIntro && !this.save.runs) this.save.newsSeen = NEWS[0].n;
-    if (!this.save.seenIntro && !skip) this.startMission('E1', { surge: true });
+    // (a new player from a planet link plays the same first battle, on that planet's own ground)
+    const linkTheme = this.linkTheme();
+    if (!this.save.seenIntro && !skip) this.startMission('E1', linkTheme ? { surge: true, def: { ...MISSIONS.E1, theme: linkTheme } } : { surge: true });
     else this.goOverworld(true);
     // ?source: a preview of the last stage, the return to the Source
     if (params.has('source')) setTimeout(() => this.overworld && this.overworld.enterSource(true), 700);
@@ -1452,6 +1454,16 @@ class App {
   }
 
   // back on the map: what was waiting (the gift for time away, goals already done, keeping the save)
+  // the ground a link's planet fights on: the linked stage's own, or the world's first stage's (none
+  // for a world with no stages yet: the first battle stays on Earth)
+  linkTheme() {
+    const L = this.link;
+    if (!L) return null;
+    const M = L.stage && MISSIONS[L.stage];
+    if (M && THEMES[M.theme] && (!L.world || M.world === L.world)) return M.theme;
+    const w = WORLDS.find((x) => x.id === L.world), first = w && (w.missions || [])[0];
+    return first && MISSIONS[first] && THEMES[MISSIONS[first].theme] ? MISSIONS[first].theme : null;
+  }
   // ?world=<id>: that world's card on the map (a sealed world's too). &stage=<id>, a stage of that
   // world that is open: inside the world, with the stage's card open (never the battle itself).
   // Unknown ids are ignored. (A stage alone finds its world.)
