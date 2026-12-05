@@ -691,6 +691,30 @@
       "kind": "star"
     },
     {
+      "id": "ST1",
+      "name": "The Ascent",
+      "world": "sirius",
+      "kind": "star"
+    },
+    {
+      "id": "ST2",
+      "name": "The Memory",
+      "world": "sirius",
+      "kind": "star"
+    },
+    {
+      "id": "ST3",
+      "name": "The Bargain",
+      "world": "sirius",
+      "kind": "star"
+    },
+    {
+      "id": "TSN",
+      "name": "The Turning Tide",
+      "world": "sirius",
+      "kind": "trial"
+    },
+    {
       "id": "PSN",
       "name": "The Three Sisters",
       "world": "pleiades",
@@ -817,6 +841,14 @@
       "legendary": false
     },
     {
+      "id": "nereus",
+      "name": "Nereus",
+      "title": "The Tide Elder",
+      "lineage": "Eldest of the Sirian Tide Singers",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
       "id": "aurel",
       "name": "Sunel",
       "title": "The Source-Born",
@@ -855,7 +887,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Venus, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, the Maldek Belt, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -863,6 +895,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-05T11:38:55.240Z",
-  "version": "dca24a0a91"
+  "updated": "2026-12-05T13:21:37.593Z",
+  "version": "e5d21feccb"
 }
