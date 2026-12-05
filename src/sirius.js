@@ -372,3 +372,106 @@ export function siriusbGround(n, m, x, y) {
   const crack = Math.abs(Math.sin(x * 0.018 + n * 7) * Math.cos(y * 0.014 - m * 3)) < 0.04 ? 0.22 : 0;
   return 0.84 + (m - 0.5) * 0.12 + crack;
 }
+
+// ---------------------------------------------------------------------------
+// The Turning Tide's trial (data.js: TSN): under the twin suns the tide moves again. It rises over the
+// floor from the edge to a little island in the middle, and falls back. In its water every foe wades,
+// slowed, and the hero strikes harder (the sea lends its strength); when it is at its height it breaks:
+// a wave runs out from the middle, striking every foe in the water and throwing it back.
+export function makeSiriusTwist(m) {
+  return m.def.twist === 'tide' ? new TurningTide(m) : null;
+}
+const TIDE_EDGE = 40, TIDE_LOW = 33, TIDE_HIGH = 9, TIDE_CYCLE = 24, TIDE_POWER = 0.25, TIDE_SLOW = 0.4, WAVE_DMG = 32;
+class TurningTide {
+  constructor(m) {
+    this.m = m;
+    this.broke = false;
+    this.r = TIDE_LOW;
+    // (solid, not added light: added light vanished on a sun's bright floor)
+    this.mat = new THREE.MeshBasicMaterial({ color: 0x14a07e, transparent: true, opacity: 0.5, depthWrite: false });
+    this.rimMat = new THREE.MeshBasicMaterial({ color: 0xc8fff6, transparent: true, opacity: 0.9, depthWrite: false });
+    this.g = new THREE.Group();
+    this.water = new THREE.Mesh(new THREE.RingGeometry(1, TIDE_EDGE, 64, 1).rotateX(-Math.PI / 2), this.mat);
+    this.water.position.y = 0.05;
+    this.rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 64).rotateX(-Math.PI / 2), this.rimMat);
+    this.rim.position.y = 0.06;
+    this.g.add(this.water, this.rim);
+    m.scene.add(this.g);
+    this.setR(TIDE_LOW);
+    m.app.ui.banner('THE TURNING TIDE', 'The tide moves again · in its water foes wade and your blows strike harder · at its height it breaks', 3.4, true);
+  }
+
+  // the water's inner edge at r (the ring is rebuilt by scaling: its inner edge at 1, its outer at the arena's edge)
+  setR(r) {
+    this.r = r;
+    // (a ring from r to the edge: the geometry runs from 1 to TIDE_EDGE, so move its inner edge by
+    // rebuilding the positions of the inner loop)
+    const pos = this.water.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), d = Math.hypot(x, z);
+      if (d < TIDE_EDGE - 0.5) {
+        const k = r / (d || 1);
+        pos.setX(i, x * k);
+        pos.setZ(i, z * k);
+      }
+    }
+    pos.needsUpdate = true;
+    this.rim.scale.set(r, 1, r);
+  }
+
+  wet(x, z) {
+    return x * x + z * z > this.r * this.r;
+  }
+
+  // the hero in the water strikes harder (mission.js asks: a twist's dmgMul)
+  dmgMul() {
+    return this.heroWet ? 1 + TIDE_POWER : 1;
+  }
+
+  update(dt) {
+    const m = this.m, P = m.player, play = m.phase === 'play' && !P.dead;
+    // the tide: low, rising, high (it breaks), falling
+    const k = 0.5 - 0.5 * Math.cos((m.t / TIDE_CYCLE) * TAU);
+    this.setR(TIDE_LOW + (TIDE_HIGH - TIDE_LOW) * k);
+    this.mat.opacity = 0.46 + Math.sin(m.clock * 1.6) * 0.05;
+    this.heroWet = play && this.wet(P.x, P.z);
+    if (this.heroWet !== this.wasWet && m.t > 3) m.app.ui.multikill(this.heroWet ? 'IN THE TIDE' : 'OUT OF THE TIDE', null, 0.8);
+    this.wasWet = this.heroWet;
+    // foes in the water wade
+    if (play) for (const e of m.enemies) if (!e.dead && !e.fixed && this.wet(e.x, e.z)) {
+      e.frozen = Math.max(e.frozen || 0, 0.2);
+      e.slow = Math.max(e.slow || 0, TIDE_SLOW);
+    }
+    // at its height the tide breaks: a wave from the middle out
+    if (play && k > 0.97 && !this.broke) {
+      this.broke = true;
+      m.app.ui.multikill('THE TIDE BREAKS', null, 1.4);
+      m.app.flash(0.3);
+      m.rings.spawn(0, 0, TIDE_EDGE - 4, 0xc8fff6, 1.0);
+      m.rings.spawn(0, 0, TIDE_HIGH + 2, 0x4fd8d0, 0.6);
+      m.app.sfx.play('crit');
+      for (const e of m.enemies) {
+        if (e.dead || !this.wet(e.x, e.z)) continue;
+        const d = Math.hypot(e.x, e.z) || 1;
+        m.hit(e, WAVE_DMG, (e.x / d) * 7, (e.z / d) * 7);
+      }
+    } else if (k < 0.7) this.broke = false;
+  }
+
+  // the balance bot: into the water while it covers most of the floor
+  botSteer(mv) {
+    const P = this.m.player, d = Math.hypot(P.x, P.z);
+    if (this.heroWet || this.r > 22 || d < 1) return false;
+    mv.x = P.x / d;
+    mv.z = P.z / d;
+    return true;
+  }
+
+  dispose() {
+    this.m.scene.remove(this.g);
+    this.water.geometry.dispose();
+    this.rim.geometry.dispose();
+    this.mat.dispose();
+    this.rimMat.dispose();
+  }
+}

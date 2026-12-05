@@ -37,6 +37,7 @@ function sideDecor(world, col) {
   if (world === 'saturn') return saturnSide();
   if (world === 'nibiru') return nibiruSide();
   if (world === 'pleiades') return pleiadesSide();
+  if (world === 'sirius') return siriusSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -435,6 +436,69 @@ function nibiruRing() {
 }
 // the Pleiades: pale crystal prisms along the beam and slabs of mirror, true again, between them; round
 // the arena seven crystal spires, one for each Sister, and the Seven Sisters themselves high over it
+// Sirius: coral standing out of the light along the beam, and the Tide Singers' stones with a band of the
+// moving sea round each; round the arena the Tide Chorus, a ring of standing stones each crowned with a
+// ring, and the twin suns over the far side, the little one bright again
+const SI_TIDE = 0x4fd8d0, SI_CORAL = [0xff5a96, 0xff8240, 0xa868ff];
+function siriusSide() {
+  const out = [];
+  const stone = new THREE.MeshStandardMaterial({ color: 0x5a7a88, roughness: 0.6, metalness: 0.1, emissive: new THREE.Color(SI_TIDE).multiplyScalar(0.06) });
+  const sea = new THREE.MeshBasicMaterial({ color: glow(SI_TIDE, 1.7) });
+  const corals = SI_CORAL.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: new THREE.Color(c).multiplyScalar(0.18) }));
+  for (let i = 0; i < 16; i++) {
+    for (const sd of [-1, 1]) {
+      const g = new THREE.Group();
+      if ((i + (sd > 0 ? 1 : 0)) % 2 === 0) {
+        // a head of coral: stems branching up and out, a light at the tip of each
+        const m = corals[(i + (sd > 0 ? 1 : 0)) % 3];
+        for (let k = 0; k < 5; k++) {
+          const h = rand(2.5, 5), a = (k / 5) * TAU, tilt = rand(0.15, 0.45);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, h, 6), m);
+          st.position.set(Math.cos(a) * Math.sin(tilt) * h * 0.5, h / 2, Math.sin(a) * Math.sin(tilt) * h * 0.5);
+          st.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), sea);
+          tip.position.set(Math.cos(a) * Math.sin(tilt) * h, Math.cos(tilt) * h + 0.1, Math.sin(a) * Math.sin(tilt) * h);
+          g.add(st, tip);
+        }
+      } else {
+        // a Tide Singer's stone, a band of the moving sea round it
+        const h = rand(5, 9);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, h, 7), stone);
+        p.position.y = h / 2;
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.08, 6, 24), sea);
+        band.rotation.x = Math.PI / 2;
+        band.position.y = h * 0.55;
+        g.add(p, band);
+      }
+      g.position.set(sd * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function siriusRing() {
+  const g = new THREE.Group(), n = 8;
+  const stone = new THREE.MeshStandardMaterial({ color: 0x5a7a88, roughness: 0.6, metalness: 0.1, emissive: new THREE.Color(SI_TIDE).multiplyScalar(0.06) });
+  const sea = new THREE.MeshBasicMaterial({ color: glow(SI_TIDE, 1.8) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(7, 10);
+    const p = new THREE.Group();
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, h, 7), stone);
+    sp.position.y = h / 2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.12, 6, 28), sea);
+    ring.position.y = h + 0.6;
+    p.add(sp, ring);
+    p.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(p);
+  }
+  // the twin suns over the far side: the bright giant, and the little white star, bright again
+  const A = addSprite(new THREE.Color(0xdcefff), 0.75, 34);
+  A.position.set(-22, 34, -110);
+  const B = addSprite(new THREE.Color(0xf4f8ff), 0.8, 14);
+  B.position.set(14, 42, -105);
+  g.add(A, B);
+  return g;
+}
 const PL_SISTER = 0x9fc4ff;
 function pleiadesSide() {
   const out = [];
@@ -496,6 +560,7 @@ function pleiadesRing() {
 function ringDecor(world, col) {
   if (world === 'saturn') return saturnRing();
   if (world === 'pleiades') return pleiadesRing();
+  if (world === 'sirius') return siriusRing();
   if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();

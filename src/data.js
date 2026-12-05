@@ -451,6 +451,9 @@ export const GOALS = [
   G('starP1', 'Up the Torn Beam', 'Win The Ascent, inside the Star of the Pleiades', 'mission', 1, { rubies: 14 }, { m: 'SP1' }),
   G('starP2', 'The Mirrors Emptied', 'Win The Memory, inside the Star of the Pleiades', 'mission', 1, { rubies: 16 }, { m: 'SP2' }),
   G('starP3', 'The Copy Broken', 'Win The Bargain inside the Star of the Pleiades, on either road', 'mission', 1, { rubies: 22 }, { m: 'SP3' }),
+  G('starT1', 'Up the Spray', 'Win The Ascent, inside the Star of Sirius', 'mission', 1, { rubies: 15 }, { m: 'ST1' }),
+  G('starT2', 'The Pens Opened', 'Win The Memory, inside the Star of Sirius', 'mission', 1, { rubies: 17 }, { m: 'ST2' }),
+  G('starT3', 'The Stillness Broken', 'Win The Bargain inside the Star of Sirius, on either road', 'mission', 1, { rubies: 23 }, { m: 'ST3' }),
   // the end of the road: the Heart of Sol, and every ending it has
   G('heartSol', 'The End of the Road', 'Break the Shroud of Sol and see where your roads lead', 'mission', 1, { rubies: 40 }, { m: 'SOL' }),
   G('allEndings', 'Every Road Walked', 'See all three endings at the Heart of Sol: walk the stars’ Bargains again on other roads', 'endings', 3, { rubies: 60 }),
@@ -944,11 +947,14 @@ THEMES.plasma_orion = { ...THEMES.plasma, sky: 0x040818, fog: 0x0c1834, ground: 
 THEMES.memory_maldek = { ...THEMES.shardbelt, sky: 0x06040a, fog: 0x16121c, hemi: [0xc0b8cc, 0x18141e, 1.05], sun: [0xe0d8e8, 1.2], memory: true, memoryOf: 'shardbelt', pad: 44 };
 // (Venus' sun: a great hazy gold behind its clouds, bright and close)
 // (the Pleiades' three blue suns, Alcyone, Maia and Electra: a floor of pale periwinkle fire)
+// (Sirius A, the bright giant: a blue-white sun, so the sea-green tide reads over it)
+THEMES.plasma_sirius = { ...THEMES.plasma, sky: 0x060a1c, fog: 0x161e3e, ground: [0x141a3c, 0x343e7a], accent: 0xf4f8ff, hemi: [0xe0e8ff, 0x0c1230, 1.0], sun: [0xf4f8ff, 1.2], plasma: { lane: [0.18, 0.2, 0.4], hot: [0.92, 0.95, 1.0], loop: [0.76, 0.8, 1.0] } };
 THEMES.plasma_pleiades = { ...THEMES.plasma, sky: 0x040818, fog: 0x0e1a3a, ground: [0x0e1a3c, 0x26407e], accent: 0xdfe8ff, hemi: [0xd8e4ff, 0x0a1430, 1.0], sun: [0xeef4ff, 1.2], plasma: { lane: [0.12, 0.14, 0.36], hot: [0.86, 0.9, 1.0], loop: [0.7, 0.78, 1.0] } };
 THEMES.plasma_venus = { ...THEMES.plasma, sky: 0x2a1806, fog: 0x5a3a12, ground: [0x4a3010, 0x9a7030], accent: 0xffe0a0, hemi: [0xffe8c0, 0x4a2a0c, 1.05], sun: [0xfff0d0, 1.3], plasma: { lane: [0.42, 0.24, 0.04], hot: [1.0, 0.86, 0.48], loop: [1.0, 0.78, 0.36] } };
 // (Nibiru has no sun, so its memory is lit more than the others, as the Moon's is: its silver can be read)
 THEMES.memory_nibiru = { ...THEMES.redwastes, sky: 0x0c0a10, fog: 0x26222a, hemi: [0xd8ccd0, 0x2a2428, 2.3], sun: [0xece2e6, 2.2], memory: true, memoryOf: 'redwastes', pad: 45 };
 // (the Pleiades' memory: the Glass Shore drained to silver, lit well: its floor is dark glass)
+THEMES.memory_sirius = { ...THEMES.stillreef, sky: 0x0a0e12, fog: 0x242a2e, hemi: [0xd4dce4, 0x22262c, 2.2], sun: [0xeaf0f4, 2.1], memory: true, memoryOf: 'stillreef', pad: 45 };
 THEMES.memory_pleiades = { ...THEMES.glassshore, sky: 0x0a0c16, fog: 0x24282e, hemi: [0xd4d8e4, 0x22242c, 2.2], sun: [0xeaecf4, 2.1], memory: true, memoryOf: 'glassshore', pad: 45 };
 THEMES.memory_venus = { ...THEMES.cloudcity, sky: 0x0a0806, fog: 0x1c1814, hemi: [0xc8beb4, 0x1c1814, 1.0], sun: [0xe0d8d0, 1.1], memory: true, memoryOf: 'cloudcity', pad: 45 };
 THEMES.plasma_mars = { ...THEMES.plasma, sky: 0x120604, fog: 0x2a1208, ground: [0x2a1208, 0x4a2410], accent: 0xffcf8a, hemi: [0xffd8b0, 0x301206, 0.9], sun: [0xffe6c8, 1.05] };
@@ -2637,6 +2643,40 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'falselyra', bossHp: 4.3, duel: false, levels: 13 }, goal: 'Refuse the perfect copy and break it, or take its power and face the light',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (Sirius): the twin suns' star, the light the Tide Singers sang to. Its beam climbs
+  // through the spray, the tide's updrafts lifting you, broken crust falling; its memory is the day the
+  // tide stopped, the drain pulling the souls away; at its heart waits the stillness the drain left
+  ST1: {
+    id: 'ST1', world: 'sirius', inStar: 'sirius', num: 1, tier: 15, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Sirius’s light climbs to its star through the spray of the sea. Run up the beam with no weapons: your light is your health. The tide’s updrafts lift you, and crust torn off the little star by the drain falls across the lanes.',
+    obj: { type: 'ascent', time: 90, updraft: true, debris: true }, goal: 'Run up the beam on the tide’s updrafts, past the falling crust',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  ST2: {
+    id: 'ST2', world: 'sirius', inStar: 'sirius', num: 2, tier: 15, name: 'The Memory', theme: 'memory_sirius', hpMul: 1, requires: 'ST1',
+    brief: 'The star remembers the day the tide stopped: the drain pulled the Tide Singers’ souls out to sea, and the Syndicate penned the rest. Lead the lost souls into the light before the drain takes them; a Light Step breaks a pen, and a freed soul counts twice.',
+    obj: { type: 'memory', need: 14, time: 190, gate: [0, -8], keep: [[0, -8]], chains: true, tractor: true }, goal: 'Lead 14 lost souls into the light · a soul freed from a pen counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  ST3: {
+    id: 'ST3', world: 'sirius', inStar: 'sirius', num: 3, tier: 15, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'ST2',
+    brief: 'At the heart of the star waits the shadow the war left in Sirius: the stillness the drain left in the sea. Refuse it and break it in the light, or take its power, and face the tide itself.',
+    obj: { type: 'bargain', boss: 'stardrain', bossHp: 4.0, duel: false, levels: 13 }, goal: 'Refuse the stillness and break it, or take its power and face the tide',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Sirius's twin suns (opened once the Star-Drain has fallen)
+  TSN: {
+    id: 'TSN', world: 'sirius', num: 1, tier: 16, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'tide', name: 'The Turning Tide', theme: 'plasma_sirius', hpMul: 2.05, requires: 'T3',
+    brief: 'Under the twin suns the tide moves again. It rises over the floor from the edge to a little island in the middle, and falls back. In its water every foe wades and your blows strike harder; at its height it breaks, and the wave strikes every foe it carries.',
+    obj: { type: 'survive', time: 140, boss: 'engine', bossName: 'THE LAST DREDGER', bossHp: 0.45, bossScale: 0.95 }, goal: 'Survive 2:20 on the turning tide, then break the last dredger',
+    shard: '+12 health in every battle', gift: { hpAdd: 12 }, elites: ['diver', 'brute'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { leech: 0.3, diver: 0.06, scaleling: 0.4, swarmer: 0.24 } },
+      { t: 45, rate: 1.47, mix: { leech: 0.28, diver: 0.1, scaleling: 0.3, swarmer: 0.16, corsair: 0.16 } },
+      { t: 95, rate: 1.85, mix: { leech: 0.26, diver: 0.12, scaleling: 0.26, swarmer: 0.12, corsair: 0.14, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
   // ---- the Pleiades' three suns (opened once the Counterfeit Lyra has fallen; any of the three opens it)
   PSN: {
     id: 'PSN', world: 'pleiades', num: 1, tier: 15, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'sisters', name: 'The Three Sisters', theme: 'plasma_pleiades', hpMul: 2.0, requires: 'P3',
@@ -2746,7 +2786,7 @@ export const WORLDS = [
     teaser: 'The Glass Shore · the Mirror Spires · the Counterfeit Lyra' },
   // Sirius (World X), opened by the Pleiades: the Syndicate is draining its little star
   { id: 'sirius', name: 'Sirius', tag: 'World X · The Silent Tide', color: 0x7fd6ff, land: 0xd6f4ff, pos: [9, 7.0, -15], r: 2.8,
-    opensAfter: 'P3', missions: ['T1', 'T2', 'T3'], sites: { T1: [0, 0.1], T2: [0.9, -0.6], T3: [-0.9, -0.6] },
+    opensAfter: 'P3', missions: ['T1', 'T2', 'T3'], trials: ['TSN'], sites: { T1: [0, 0.1], T2: [0.9, -0.6], T3: [-0.9, -0.6] },
     lore: 'Sera\'s home sea under twin suns. The tide has stopped.',
     teaser: 'The Still Reef · the Drowned Docks · the Star-Drain' },
   {
@@ -3312,6 +3352,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 44, day: '2026-12-06', items: [
+    { icon: '✦', go: 'world:sirius', text: '<b>The Star of Sirius.</b> Win the three stages of Sirius and its star opens: run up its beam on the tide’s updrafts, lead the Tide Singers’ souls into the light before the drain takes them, and face the Still Sea. Refuse it for speed and a quicker Light Step, or take it for more speed and reach, at a cost.' },
+    { icon: '☀', go: 'world:sirius', text: '<b>The Turning Tide.</b> Sirius’s twin suns open a trial of their own: the tide rises over the floor and falls back. In its water foes wade and your blows strike harder; at its height it breaks, and the wave strikes every foe in it.' },
+  ] },
   { n: 43, day: '2026-12-06', items: [
     { icon: '◉', go: 'world:sirius', text: '<b>Sirius hides four places.</b> Free the Tide Singers from the Syndicate’s Tide Pens, break the Gate-Warden who keeps the fleet’s way in open, and escape the Singing Caves, where the Undertow rides a tide that comes and goes in the dark: when the tide comes in, get into the light. On Sirius A Peak, the Tide Chorus: the Singers’ ring puzzle.' },
   ] },
@@ -3556,6 +3600,13 @@ export const STAR = {
     shadow: { name: 'THE PERFECT COPY', sub: 'The shadow the war left in the Pleiades', offer: 'I am the copy of you the false light made, and I never fail. Take me, and you will never fail again.' },
     light: { name: 'THE SISTERS’ LIGHT', sub: 'The light of the Seven Sisters, true again, come to stop you' },
   },
+  sirius: {
+    missions: ['ST1', 'ST2', 'ST3'], col: 0x7fd6ff,
+    memory: 'the day the tide stopped',
+    chains: ['PENNED SOULS', 'The Syndicate holds some of them in its pens · Light Step through a pen: a freed soul counts twice'],
+    shadow: { name: 'THE STILL SEA', sub: 'The shadow the war left in Sirius', offer: 'I am the stillness the drain left in this sea. Take me, and nothing will ever move you again.' },
+    light: { name: 'THE TIDE’S LIGHT', sub: 'The light of the Sirian sea, moving again, come to stop you' },
+  },
 };
 // the gift of a star, by the road chosen. Each star gives its own kind (Earth power, Mars health…), so
 // the stars never all pile onto one stat: the light's gift is smaller and pure, the shadow's bigger
@@ -3574,6 +3625,8 @@ export const STAR_GIFTS = {
   nibiru: { light: { dmg: 0.03, hp: 0.03, speed: 0.03 }, shadow: { dmg: 0.06, speed: 0.05, hp: -0.06 } },
   // (the Pleiades': the light's reach and a quicker step; or a sharper strike, for health)
   pleiades: { light: { magnet: 0.1, step: 0.06 }, shadow: { crit: 0.05, dmg: 0.04, hp: -0.05 } },
+  // (Sirius's: the tide's flow, speed and a quicker step; or more speed and reach, for health)
+  sirius: { light: { speed: 0.03, step: 0.06 }, shadow: { speed: 0.06, magnet: 0.15, hp: -0.05 } },
 };
 const GIFT_WORDS = { dmg: 'power', hp: 'health', speed: 'speed', magnet: 'magnet range', step: 'faster Light Step', crit: 'critical hit chance', xp: 'experience' };
 export function starGift(world, road) {
