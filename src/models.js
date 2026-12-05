@@ -13,7 +13,7 @@ import { decorHexstorm, decorTitan, decorRingcourt, hexGround, titanGround, ring
 import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, throneGround } from './nibiru.js';
 import { decorGlassshore, decorMirrorspires, decorFalsecourt, glassGround, mirrorGround, courtGround } from './pleiades.js';
 import { decorStillreef, decorDrowneddocks, decorSiriusb, reefGround, tidedockGround, siriusbGround } from './sirius.js';
-import { decorFrostgate, decorScalespire, decorColdthrone, frostGround, spireGround, throneGround } from './draco.js';
+import { decorFrostgate, decorScalespire, decorColdthrone, dracoFrostGround, dracoSpireGround, dracoThroneGround } from './draco.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -163,11 +163,11 @@ function groundRow(decor, y, data) {
       } else if (decor === 'siriusb') {
         v = siriusbGround(n, m, x, y, S);
       } else if (decor === 'frostgate') {
-        v = frostGround(n, m, x, y, S);
+        v = dracoFrostGround(n, m, x, y, S);
       } else if (decor === 'scalespire') {
-        v = spireGround(n, m, x, y, S);
+        v = dracoSpireGround(n, m, x, y, S);
       } else if (decor === 'coldthrone') {
-        v = throneGround(n, m, x, y, S);
+        v = dracoThroneGround(n, m, x, y, S);
       } else if (decor === 'sun' || decor === 'moon') {
         v = lumGround(decor, n, m, x, y, S);
       } else if (decor === 'plasma' || decor === 'blacksun') {

@@ -109,7 +109,7 @@ export function spireGeo() {
 export function makeSovereign() {
   const group = new THREE.Group(), inner = new THREE.Group();
   group.add(inner);
-  const skin = new THREE.MeshStandardMaterial({ color: DR.scale, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(0x0a1a0c), emissiveIntensity: 0.4 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0x5a9a52, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(0x0a1a0c), emissiveIntensity: 0.4 });
   const belly = new THREE.MeshStandardMaterial({ color: DR.belly, roughness: 0.6, emissive: new THREE.Color(0x1a2010), emissiveIntensity: 0.4 });
   const robe = new THREE.MeshStandardMaterial({ color: DR.robe, roughness: 0.7, side: THREE.DoubleSide, emissive: new THREE.Color(0x0e0a16), emissiveIntensity: 0.4 });
   const gold = new THREE.MeshStandardMaterial({ color: DR.gold, metalness: 0.75, roughness: 0.3, emissive: new THREE.Color(0x2a1e08), emissiveIntensity: 0.4 });
@@ -188,15 +188,15 @@ export function makeSovereign() {
 // the dying red giant over Draco: huge, dim and low, giving more light than warmth
 function redGiant(scene, pos, size = 1) {
   const g = new THREE.Group(), map = softDot();
-  const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: new THREE.Color(EMBER), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  glowS.scale.setScalar(150 * size);
+  const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: new THREE.Color(EMBER), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  glowS.scale.setScalar(60 * size);
   glowS.position.copy(pos);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(26 * size, 40), new THREE.MeshBasicMaterial({ color: glow(0xff7a4a, 1.15), fog: false }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(13 * size, 40), new THREE.MeshBasicMaterial({ color: glow(0xff7a4a, 1.15), fog: false }));
   disc.position.copy(pos);
   disc.lookAt(0, pos.y * 0.4, 0);
   g.add(glowS, disc);
   scene.add(g);
-  return (dt, t) => (glowS.material.opacity = 0.5 + Math.sin(t * 0.6) * 0.06);
+  return (dt, t) => (glowS.material.opacity = 0.28 + Math.sin(t * 0.6) * 0.04);
 }
 // frost falling slowly through the cold light
 function snow(scene, col, n, size, fall = 0.6) {
@@ -315,19 +315,19 @@ export function decorColdthrone(scene, R, obs, avoid, h) {
 
 // the grounds' fine detail (512 tiles, every pattern repeating within 512)
 // the Frost Gate: great scales overlapping in rows, frost gathered along their edges
-export function frostGround(n, m, x, y) {
+export function dracoFrostGround(n, m, x, y) {
   const row = Math.floor(y / 32), u = (x + (row % 2) * 16) % 32, v = y % 32;
   const edge = Math.hypot(u - 16, v - 4) > 15 && Math.hypot(u - 16, v - 4) < 17.5 ? 0.12 : 0;
   return 0.86 + edge + (m - 0.5) * 0.1 + (n - 0.5) * 0.05;
 }
 // the Spire of Scales: flagstones of the city, the signal's lines running through them
-export function spireGround(n, m, x, y) {
+export function dracoSpireGround(n, m, x, y) {
   const seam = x % 64 < 2 || y % 64 < 2 ? -0.1 : 0;
   const line = Math.abs(((x + y) % 128) - 64) < 1.5 ? 0.1 : 0;
   return 0.9 + (m - 0.5) * 0.1 + seam + line;
 }
 // the Cold Throne: a dark mosaic of scales, frost cracks running between them
-export function throneGround(n, m, x, y) {
+export function dracoThroneGround(n, m, x, y) {
   const crack = Math.abs(Math.sin(x * 0.02 + n * 6) * Math.cos(y * 0.016 - m * 4)) < 0.035 ? 0.18 : 0;
   const tile = (Math.floor(x / 24) + Math.floor(y / 24)) % 2 ? 0.04 : 0;
   return 0.84 + tile + (m - 0.5) * 0.1 + crack;

@@ -740,7 +740,7 @@ export const ENEMIES = {
   // divers are its dredge-workers in heavy suits; the drain pylons pump the light up to its fleet (fixed)
   // Draco: the Sovereign's own. Drakelings are its young hunters, low and quick, in packs; scaleguards
   // are the throne's armoured warriors; the signal spires send the cold signal out (fixed)
-  drakeling: { name: 'Drakeling', hp: 18, speed: 4.3, dmg: 7, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
+  drakeling: { name: 'Drakeling', hp: 18, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08 },
   scaleguard: { name: 'Scaleguard', hp: 66, speed: 2.0, dmg: 13, xp: 6, r: 0.65, scale: 1.1, cry: 0.22 },
   spire: { name: 'Signal Spire', hp: 760, speed: 0, dmg: 0, xp: 25, r: 1.5, scale: 1, cry: 1 },
   leech: { name: 'Tide Leech', hp: 15, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
@@ -953,20 +953,20 @@ export const THEMES = {
   },
   // Draco: the Dark Coalition's home, scales under a dying red sun, frost on everything (draco.js)
   frostgate: {
-    sky: 0x1a0c10, fog: 0x3a2a34, fogNear: 30, fogFar: 100,
-    ground: [0x2a3a30, 0x6a8a78], accent: 0x7affd8,
+    sky: 0x1a0c10, fog: 0x4a4250, fogNear: 30, fogFar: 100,
+    ground: [0x7a908a, 0xdcefe8], accent: 0x7affd8,
     hemi: [0xe8f0ff, 0x1a1418, 0.85], sun: [0xffb8a0, 1.0], decor: 'frostgate', pad: 45,
     meteor: ['FALLING ICE', 'Frost breaks off the towers and falls: dodge the circles'],
   },
   scalespire: {
     sky: 0x180a12, fog: 0x34243a, fogNear: 30, fogFar: 100,
-    ground: [0x26302e, 0x5a6e66], accent: 0x7affd8,
+    ground: [0x6a7a74, 0xc4d8d0], accent: 0x7affd8,
     hemi: [0xdcecff, 0x161018, 0.85], sun: [0xffa890, 1.0], decor: 'scalespire', pad: 45,
     meteor: ['SIGNAL STRIKE', 'The spires throw the cold signal down: dodge the circles'],
   },
   coldthrone: {
     sky: 0x140810, fog: 0x2e1e30, fogNear: 32, fogFar: 110,
-    ground: [0x1e2626, 0x4e605a], accent: 0xd8f0ff,
+    ground: [0x6e7c78, 0xc0d4ce], accent: 0xd8f0ff,
     hemi: [0xe0eeff, 0x120c14, 0.9], sun: [0xff9a80, 1.05], decor: 'coldthrone', pad: 45,
     meteor: ['COLD FIRE', 'The Sovereign calls the cold down from the sky: dodge the circles'],
   },
@@ -2736,7 +2736,7 @@ export const MISSIONS = {
   // ---- Draco: the Dark Coalition's home (World XI). The Cold Throne: the cold signal that first found its
   // hosts here still goes out from the Sovereign's throne, under a dying red sun that gives no warmth
   D1: {
-    id: 'D1', world: 'draco', num: 1, tier: 21, name: 'The Frost Gate', theme: 'frostgate', hpMul: 2.45, requires: 'T3',
+    id: 'D1', world: 'draco', num: 1, tier: 21, name: 'The Frost Gate', theme: 'frostgate', hpMul: 2.38, requires: 'T3',
     brief: 'With Sirius free, the way opens to Draco itself, where the cold signal began. Under its dying red sun frost lies on every scale. Hold the Frost Gate against the Sovereign’s young, then break the warlord who keeps it.',
     obj: { type: 'survive', time: 150, boss: 'warlord', bossName: 'THE FROST WARLORD', bossHp: 0.7, bossScale: 1.0,
       bossSub: 'The keeper of the Frost Gate. Break it, and the way to the throne is open' },
@@ -2745,9 +2745,9 @@ export const MISSIONS = {
     waves: [
       { t: 0, rate: 1.0, mix: { drakeling: 0.4, scaleling: 0.4, swarmer: 0.2 } },
       { t: 20, rate: 1.35, mix: { drakeling: 0.32, scaleguard: 0.08, scaleling: 0.3, spitter: 0.12, swarmer: 0.18 } },
-      { t: 50, rate: 1.67, mix: { drakeling: 0.3, scaleguard: 0.1, scaleling: 0.24, spitter: 0.12, exploder: 0.12, hunter: 0.12 } },
-      { t: 85, rate: 1.95, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.2, spitter: 0.1, hunter: 0.1, brute: 0.06, guard: 0.14 } },
-      { t: 120, rate: 2.14, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.18, spitter: 0.1, hunter: 0.12, brute: 0.06, guard: 0.14 } },
+      { t: 50, rate: 1.67, mix: { drakeling: 0.3, scaleguard: 0.1, scaleling: 0.24, spitter: 0.12, exploder: 0.12, corsair: 0.12 } },
+      { t: 85, rate: 1.95, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.2, spitter: 0.1, corsair: 0.1, brute: 0.06, guard: 0.14 } },
+      { t: 120, rate: 2.14, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.18, spitter: 0.1, corsair: 0.12, brute: 0.06, guard: 0.14 } },
     ],
     portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
     events: [
@@ -2769,9 +2769,9 @@ export const MISSIONS = {
     start: [0, 26], elites: ['scaleguard', 'guard'],
     waves: [
       { t: 0, rate: 1.1, mix: { drakeling: 0.42, scaleguard: 0.06, scaleling: 0.32, swarmer: 0.2 } },
-      { t: 25, rate: 1.5, mix: { drakeling: 0.34, scaleguard: 0.08, scaleling: 0.22, spitter: 0.14, hunter: 0.12, swarmer: 0.1 } },
-      { t: 60, rate: 1.9, mix: { drakeling: 0.3, scaleguard: 0.1, scaleling: 0.2, spitter: 0.1, hunter: 0.12, exploder: 0.08, guard: 0.1 } },
-      { t: 100, rate: 2.25, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.18, hunter: 0.14, exploder: 0.08, brute: 0.06, guard: 0.14 } },
+      { t: 25, rate: 1.5, mix: { drakeling: 0.34, scaleguard: 0.08, scaleling: 0.22, spitter: 0.14, corsair: 0.12, swarmer: 0.1 } },
+      { t: 60, rate: 1.9, mix: { drakeling: 0.3, scaleguard: 0.1, scaleling: 0.2, spitter: 0.1, corsair: 0.12, exploder: 0.08, guard: 0.1 } },
+      { t: 100, rate: 2.25, mix: { drakeling: 0.28, scaleguard: 0.12, scaleling: 0.18, corsair: 0.14, exploder: 0.08, brute: 0.06, guard: 0.14 } },
     ],
     portals: [[[-26, 12], [25, 2]]],
     events: [
@@ -2790,7 +2790,7 @@ export const MISSIONS = {
     mini: { at: 24, kind: 'warlord' }, elites: ['scaleguard', 'guard'],
     waves: [
       { t: 0, rate: 1.4, mix: { drakeling: 0.4, scaleguard: 0.08, scaleling: 0.36, swarmer: 0.16 } },
-      { t: 24, rate: 2.0, mix: { drakeling: 0.32, scaleguard: 0.12, scaleling: 0.24, hunter: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 24, rate: 2.0, mix: { drakeling: 0.32, scaleguard: 0.12, scaleling: 0.24, corsair: 0.1, exploder: 0.08, guard: 0.14 } },
       { t: 55, rate: 1.2, mix: { drakeling: 0.44, scaleguard: 0.1, scaleling: 0.46 } },
     ],
     portals: [[[-24, -10], [22, 14]]],
