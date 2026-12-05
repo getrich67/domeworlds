@@ -393,6 +393,7 @@ export const GOALS = [
   G('panicS', 'Off the Ring', 'Escape the Silent Rings', 'mission', 1, { rubies: 25 }, { m: 'SP' }),
   G('panicN', 'Off the Trail', 'Escape the Starless Waste', 'mission', 1, { rubies: 30 }, { m: 'NP' }),
   G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
+  G('panicD', 'Out of the Well', 'Escape the Signal Well', 'mission', 1, { rubies: 30 }, { m: 'DP' }),
   G('panicT', 'Against the Tide', 'Escape the Singing Caves', 'mission', 1, { rubies: 30 }, { m: 'TP' }),
   // every world's hidden rescue and lair: a reason to hunt the maps for them (goals.js counts them)
   G('rescue1', 'Not Left Behind', 'Win a hidden rescue', 'rescues', 1, { rubies: 8 }),
@@ -1030,6 +1031,7 @@ THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: 
 THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
 THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5a6a98, 0x04060a, 0.5], sun: [0x7a8ab0, 0.35], pad: 44 };
 THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
+THEMES.panic_draco = { ...THEMES.coldthrone, sky: 0x020404, fog: 0x040a08, hemi: [0x5a7a6a, 0x020404, 0.5], sun: [0x8aa898, 0.35], pad: 44 };
 THEMES.panic_sirius = { ...THEMES.stillreef, sky: 0x01040a, fog: 0x020a10, hemi: [0x4a7a88, 0x02060a, 0.5], sun: [0x6a9aa8, 0.35], pad: 44 };
 THEMES.panic_pleiades = { ...THEMES.mirrorspires, sky: 0x01020a, fog: 0x04061a, hemi: [0x5a6aa0, 0x04060e, 0.5], sun: [0x7a8ac0, 0.35], pad: 44 };
 THEMES.panic_nibiru = { ...THEMES.redwastes, sky: 0x040101, fog: 0x0c0403, hemi: [0x805048, 0x0a0403, 0.5], sun: [0xa06050, 0.35], pad: 44 };
@@ -1118,6 +1120,15 @@ export const HIDDEN = {
     { id: 'loom', kind: 'sanctum', name: 'The Loom of Light', at: [0.08, 0.72], isle: true, color: '#9fc4ff', rings: 6, steps: 11, couple: 3, reward: 280,
       lore: 'On Sterope the Sisters wove their light into a loom of crystal rings. The false light never learned to copy it. Turn its rings true and it weaves for you.',
       gift: 'Your Light Step is ready 10% sooner', pow: { step: 0.1 } },
+  ],
+  // (Draco's four on its isles the stages left: the Hatcheries, the War-Forges, the Signal Well, Shed Skins)
+  draco: [
+    { id: 'DP', kind: 'panic', name: 'The Signal Well', at: [-0.05, 0.05], isle: true },
+    { id: 'DR', kind: 'rescue', name: 'The Hatcheries', at: [-0.5, 0.25], isle: true },
+    { id: 'DL', kind: 'lair', name: 'The War-Forges', at: [0.55, 0.4], isle: true },
+    { id: 'coil', kind: 'sanctum', name: 'The Coil of Thuban', at: [-0.5, -0.4], isle: true, color: '#7affd8', rings: 6, steps: 12, couple: 3, reward: 300,
+      lore: 'Where the old skins are shed, the first Draco kept a coil of stone rings turned to Thuban, the pole star they came from. The Sovereign forgot it when the cold signal took him. Turn its rings true and the old warmth comes back to your blows.',
+      gift: '+5% power in every battle', pow: { dmg: 0.05 } },
   ],
   // (Sirius's four on its isles the stages left: the Tide Pens, the Warden Gate, the Singing Caves,
   // Sirius A Peak)
@@ -1415,6 +1426,50 @@ export const MISSIONS = {
     brief: 'A panic stage. Deep in the rings, where no light from the Court reaches, the Shepherd keeps its flock of ice. It runs round and round on its own ring, and its ring creeps toward yours: step off it as the Shepherd comes round. Light the three Council lanterns, then reach the way up. Flee whenever you want.',
     obj: { type: 'panic', sigils: 3 }, goal: 'Light three Council lanterns, reach the way up · no weapons · Flee any time',
     start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  // ---- Draco's hidden places
+  DP: {
+    id: 'DP', world: 'draco', num: 6, tier: 17, hidden: 'panic', name: 'The Signal Well', theme: 'panic_draco', hpMul: 1,
+    brief: 'A panic stage. The cold signal goes down into the dark under the throne, and something blind lives there: the Hollow Wyrm, which hunts by it. When the signal pulses, it lunges.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three warm stones, reach the way out · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  DR: {
+    id: 'DR', world: 'draco', num: 4, tier: 16, hidden: 'rescue', name: 'The Hatcheries', theme: 'frostgate', hpMul: 2.0,
+    brief: 'Not every Draco hatchling takes the cold signal. The ones that refuse it are shut in the Hatcheries’ cells until they do, or until the guard comes for them. Eight of them wait for you. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 hatchlings · ★★★ save all eight',
+    pods: 8, podLife: 20, podGuard: { enemy: 'drakeling', count: 3 }, elites: ['scaleguard', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { drakeling: 0.26, scaleguard: 0.04, scaleling: 0.46, swarmer: 0.24 } },
+      { t: 22, rate: 2.0, mix: { drakeling: 0.24, scaleguard: 0.06, scaleling: 0.32, corsair: 0.14, spitter: 0.1, swarmer: 0.14 } },
+      { t: 48, rate: 2.4, mix: { drakeling: 0.22, scaleguard: 0.08, scaleling: 0.26, corsair: 0.14, spitter: 0.1, exploder: 0.2 } },
+      { t: 70, rate: 2.7, mix: { drakeling: 0.22, scaleguard: 0.1, scaleling: 0.22, corsair: 0.14, spitter: 0.1, exploder: 0.12, guard: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'scaleling', count: 18 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'scaleguard', count: 4 }, { t: 68, type: 'pod' },
+    ],
+  },
+  DL: {
+    id: 'DL', world: 'draco', num: 5, tier: 20, hidden: 'lair', name: 'The War-Forges', theme: 'scalespire', hpMul: 2.2,
+    brief: 'In the War-Forges the Draco forge the arms their swarms carry to every world, and their champion keeps them burning with the cold flame. Break through the forges, and break the Forge-Champion, and no more blades go out.',
+    obj: { type: 'boss', at: 50, boss: 'warlord', arrive: 'THE FORGE-CHAMPION COMES OUT', label: 'The Forge-Champion', bossName: 'THE FORGE-CHAMPION', bossHp: 0.55, bossScale: 1.15,
+      bossSub: 'The champion of the War-Forges, keeper of the cold flame' },
+    goal: 'Break through the War-Forges, then break the Forge-Champion',
+    mini: { at: 22, kind: 'warlord' }, elites: ['scaleguard', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { drakeling: 0.3, scaleguard: 0.06, scaleling: 0.44, swarmer: 0.2 } },
+      { t: 20, rate: 2.1, mix: { drakeling: 0.26, scaleguard: 0.1, scaleling: 0.28, corsair: 0.12, exploder: 0.08, guard: 0.16 } },
+      { t: 50, rate: 1.2, mix: { drakeling: 0.34, scaleguard: 0.08, scaleling: 0.58 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'scaleling', count: 20 }, { t: 34, type: 'pack', enemy: 'scaleguard', count: 4 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
+    ],
   },
   TP: {
     id: 'TP', world: 'sirius', num: 6, tier: 16, hidden: 'panic', name: 'The Singing Caves', theme: 'panic_sirius', hpMul: 1,
@@ -3519,6 +3574,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 47, day: '2026-12-07', items: [
+    { icon: '◉', go: 'world:draco', text: '<b>Draco hides four places.</b> Free the hatchlings who refused the cold signal from the Hatcheries, break the champion of the War-Forges, and escape the Signal Well, where the blind Hollow Wyrm hunts whenever the signal pulses: when it hums, get into the light. In Shed Skins, the Coil of Thuban: the first Draco’s ring puzzle.' },
+  ] },
   { n: 46, day: '2026-12-06', items: [
     { icon: '✦', go: 'world:draco', text: '<b>World XI: Draco, the Cold Throne.</b> Free Sirius and the way opens to the Dark Coalition’s own home, where the cold signal began. Under a dying red sun frost lies on every scale. Hold the Frost Gate, break the signal spires of the Spire of Scales, and face the Draco Sovereign on the Cold Throne.' },
   ] },

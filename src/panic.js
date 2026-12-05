@@ -37,6 +37,7 @@ import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
 import * as Pleiades from './pleiades.js';
 import * as Sirius from './sirius.js';
+import * as Draco from './draco.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -107,6 +108,13 @@ const WORLD = {
     sigil: 0x9fc4ff, lit: 0xe6f0ff, one: 'STARLAMP', many: 'starlamps', exit: 'way out', out: 'THE WAY OUT OPENS',
     how: 'Your Reflection stands across the mirror from you and moves as you move. The mirror slowly turns round the hall: where its line reaches you, so does your copy. Keep off the line.', dodge: 'keep off the mirror’s line',
   },
+  draco: {
+    title: 'THE SIGNAL WELL', rule: 'The Hollow Wyrm hunts when the cold signal pulses · when it pulses, get into the light · light the three warm stones',
+    hunter: 'The Hollow Wyrm', geo: () => Draco.wyrmGeo(), scale: 2.4, tint: 0x3a5a4a, eye: 0x7affd8, eyeRGB: '122,255,216',
+    creeper: 'A drakeling', creeperGeo: () => Draco.drakelingGeo(), creeperRGB: '216,240,255', dark: 'rgba(2, 6, 6, 0.965)', light: 6.5,
+    sigil: 0xff9a5a, lit: 0xffd8b0, one: 'WARM STONE', oneL: 'warm stone', many: 'warm stones', exit: 'way out', out: 'THE WAY OUT OPENS',
+    how: 'The Hollow Wyrm is blind: it hunts by the cold signal. While the signal is quiet it creeps after you; a hum, then the signal pulses for a few seconds and it lunges. Get into a lit warm stone before the pulse, or Light Step through it.', dodge: 'get into the light of a warm stone when the signal pulses',
+  },
   sirius: {
     title: 'THE SINGING CAVES', rule: 'The Undertow rides the tide · when the tide comes in, get into the light · light the three song stones',
     hunter: 'The Undertow', geo: () => Sirius.diverGeo(), scale: 2.2, tint: 0x2a5a68, eye: 0x4fd8d0, eyeRGB: '79,216,208',
@@ -137,7 +145,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius, draco: PanicDraco }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -1869,6 +1877,88 @@ class PanicSirius extends Panic {
   }
 
   // the bot: far from it, and farther while the tide is in
+  botThreat() {
+    const Hn = this.hunter;
+    return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: this.tide === 'in' ? 10 : this.tide === 'warn' ? 7 : 4 } : null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Signal Well (Draco): the cold signal goes down into the dark under the throne, and something blind
+// lives there, the Hollow Wyrm, which hunts by it. While the signal is quiet it creeps after you; a hum
+// as a warning, then the signal pulses for a few seconds and it lunges. A lit warm stone keeps it off (as
+// every light does), and a Light Step through it stuns it. (The Singing Caves' pattern: tide = pulse.)
+const PULSE_QUIET = 7, PULSE_WARN = 2.2, PULSE_ON = 4.5, PULSE_FIRST = 4, PULSE_SLOW = 0.55, PULSE_FAST = 2.8;
+class PanicDraco extends Panic {
+  build() {
+    super.build();
+    this.tideT = -PULSE_FIRST;
+    this.tide = 'out';
+  }
+
+  // the signal's cycle: quiet, a hum, a pulse (a little longer with every stone lit)
+  updateTide(dt) {
+    const m = this.m, inT = PULSE_ON + this.lit * 0.5, cyc = PULSE_QUIET + PULSE_WARN + inT;
+    this.tideT += dt;
+    const k = this.tideT < 0 ? -1 : this.tideT % cyc, was = this.tide;
+    this.tide = k < 0 || k < PULSE_QUIET ? 'out' : k < PULSE_QUIET + PULSE_WARN ? 'warn' : 'in';
+    if (this.tide === 'warn' && was === 'out') {
+      m.app.sfx.play('alarm');
+      m.app.ui.banner('THE SIGNAL HUMS', 'It is about to pulse: get into a lit warm stone, or keep far from the Wyrm', 1.6);
+    }
+    if (this.tide === 'out' && was === 'in') m.app.ui.banner('THE SIGNAL FADES', 'The Wyrm slows again: move now', 1.2);
+  }
+
+  updateHunter(dt, d, lit, play) {
+    const m = this.m, P = m.player, Hn = this.hunter;
+    if (play) this.updateTide(dt);
+    Hn.g.visible = !Hn.gone;
+    if (Hn.gone > 0) {
+      Hn.gone = Math.max(0, Hn.gone - dt);
+      return;
+    }
+    const surging = this.tide === 'in';
+    this.eyeMat.color.copy(glow(this.cfg.eye, Hn.stun > 0 ? 0.6 : surging ? 4 : this.tide === 'warn' ? 3.2 : 2.2));
+    Hn.wait = Math.max(0, (Hn.wait || 0) - dt);
+    if (!play || Hn.stun > 0 || Hn.wait > 0) {
+      Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+      return;
+    }
+    const tideK = surging ? PULSE_FAST : this.tide === 'warn' ? 0.8 : PULSE_SLOW;
+    const spd = this.baseSpeed() * tideK * (lit ? 0.6 : HUNT_DARK) * (this.lightingNow ? 1.25 : 1);
+    this.stepToward(P.x, P.z, spd, dt, true);
+    Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+    if (m.dashT > 0 && d < 2.6) return this.stunHunter();
+    if (d < 1.5) this.caught();
+  }
+
+  // after it catches you: the signal falls quiet at once, and it slips back into the dark
+  onCaught() {
+    this.tideT = -3;
+    this.tide = 'out';
+  }
+
+  danger() {
+    if (this.tide === 'warn') return '! The signal is about to pulse: get into the light!';
+    if (this.tide === 'in' && this.hunter.stun <= 0 && !this.hunter.gone) return '! The Wyrm hunts on the pulse: keep away, or into the light!';
+    return null;
+  }
+
+  eyeFlare() {
+    const Hn = this.hunter;
+    return this.tide === 'in' ? 1 : Hn.stun > 0 ? 0.25 : this.tide === 'warn' ? 0.9 : 0.6;
+  }
+
+  // the pulse itself: a cold ice-green light washing over the floor
+  overlay(D) {
+    if (this.warm > 0 || this.tide === 'out') return;
+    const c = D.c, W = c.canvas.width, H = c.canvas.height;
+    const a = this.tide === 'in' ? 0.2 + Math.sin(this.m.clock * 5) * 0.04 : 0.08 + Math.sin(this.m.clock * 9) * 0.04;
+    c.fillStyle = 'rgba(90,220,180,' + a.toFixed(3) + ')';
+    c.fillRect(0, 0, W, H);
+  }
+
+  // the bot: far from it, and farther while the signal pulses
   botThreat() {
     const Hn = this.hunter;
     return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: this.tide === 'in' ? 10 : this.tide === 'warn' ? 7 : 4 } : null;

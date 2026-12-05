@@ -332,3 +332,20 @@ export function dracoThroneGround(n, m, x, y) {
   const tile = (Math.floor(x / 24) + Math.floor(y / 24)) % 2 ? 0.04 : 0;
   return 0.84 + tile + (m - 0.5) * 0.1 + crack;
 }
+
+// the Hollow Wyrm, the Signal Well's hunter (the panic stage): a blind serpent of pale scales, its head
+// raised, its body coiled behind it; it hunts by the cold signal, not by sight
+export function wyrmGeo() {
+  const body = mergeParts([
+    ...[0, 1, 2, 3, 4, 5].map((i) => part(G.sphere(0.34 - i * 0.03, 10, 8), i % 2 ? 0x6a8a78 : 0x8aa898, [Math.sin(i * 1.1) * 0.35, 0.3, -0.3 - i * 0.38])), // the coils
+    part(G.cap(0.28, 0.7, 3, 8), 0x8aa898, [0, 0.75, 0.15], [-0.5, 0, 0]), // the raised neck
+    part(G.cap(0.26, 0.34, 3, 8), 0x9ab8a8, [0, 1.18, 0.42], [Math.PI / 2 - 0.3, 0, 0]), // the head
+    part(G.cone(0.14, 0.4, 6), 0x5a7468, [0, 1.12, 0.78], [Math.PI / 2, 0, 0]), // the jaw
+    ...mirror((s) => [part(G.cone(0.05, 0.36, 5), FROST, [s * 0.14, 1.42, 0.3], [-0.6, 0, s * 0.3])]), // frozen horns
+  ]);
+  const glowGeo = mergeParts([
+    part(G.sphere(0.06, 8, 6), glow(SIGNAL, 2.6), [0, 1.36, 0.52]), // the signal burning where its eyes were
+    part(G.torus(0.2, 0.025, 4, 16), glow(SIGNAL, 1.8), [0, 0.75, 0.15], [Math.PI / 2 - 0.5, 0, 0]),
+  ]);
+  return { body, glow: glowGeo };
+}
