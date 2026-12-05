@@ -36,6 +36,7 @@ import * as Orion from './orion.js';
 import * as Saturn from './saturn.js';
 import * as Nibiru from './nibiru.js';
 import * as Pleiades from './pleiades.js';
+import * as Sirius from './sirius.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -106,6 +107,13 @@ const WORLD = {
     sigil: 0x9fc4ff, lit: 0xe6f0ff, one: 'STARLAMP', many: 'starlamps', exit: 'way out', out: 'THE WAY OUT OPENS',
     how: 'Your Reflection stands across the mirror from you and moves as you move. The mirror slowly turns round the hall: where its line reaches you, so does your copy. Keep off the line.', dodge: 'keep off the mirror’s line',
   },
+  sirius: {
+    title: 'THE SINGING CAVES', rule: 'The Undertow rides the tide · when the tide comes in, get into the light · light the three song stones',
+    hunter: 'The Undertow', geo: () => Sirius.diverGeo(), scale: 2.2, tint: 0x2a5a68, eye: 0x4fd8d0, eyeRGB: '79,216,208',
+    creeper: 'A tide leech', creeperGeo: () => Sirius.leechGeo(), creeperRGB: '191,228,255', dark: 'rgba(1, 4, 8, 0.965)', light: 6.5,
+    sigil: 0x4fd8d0, lit: 0xc8fff6, one: 'SONG STONE', oneL: 'song stone', many: 'song stones', exit: 'way up', out: 'THE WAY UP OPENS',
+    how: 'The Undertow rides the tide. While the tide is out it drags itself slowly after you; when the tide comes in, it surges. Get into a lit song stone before the water comes, or Light Step through it.', dodge: 'get into the light when the tide comes in',
+  },
 };
 
 // a world's light, said in a sentence (oneL where a name keeps its capital)
@@ -129,7 +137,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -1781,5 +1789,88 @@ class PanicPleiades extends Panic {
   botThreat() {
     const Hn = this.hunter;
     return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: Hn.warn ? 8 : 5 } : null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Singing Caves (Sirius): the tide comes and goes in the dark on its own now, and the Undertow rides
+// it, a drowned Syndicate diver that never stopped working. While the tide is out it drags itself slowly
+// after you; a warning, the sea's roar, then the tide comes in for a few seconds and it surges. A lit
+// song stone keeps it off (as every light does), and a Light Step through it stuns it. The first tide
+// waits a while, and the tide comes in a little longer with every stone lit.
+const TIDE_OUT = 6.5, TIDE_WARN = 2.2, TIDE_IN = 5.5, TIDE_FIRST = 4, TIDE_SLOW = 0.6, TIDE_FAST = 2.9;
+class PanicSirius extends Panic {
+  build() {
+    super.build();
+    this.tideT = -TIDE_FIRST;
+    this.tide = 'out';
+  }
+
+  // the tide's cycle: out, a warning, in (a little longer with every stone lit)
+  updateTide(dt) {
+    const m = this.m, inT = TIDE_IN + this.lit * 0.5, cyc = TIDE_OUT + TIDE_WARN + inT;
+    this.tideT += dt;
+    const k = this.tideT < 0 ? -1 : this.tideT % cyc, was = this.tide;
+    this.tide = k < 0 || k < TIDE_OUT ? 'out' : k < TIDE_OUT + TIDE_WARN ? 'warn' : 'in';
+    if (this.tide === 'warn' && was === 'out') {
+      m.app.sfx.play('alarm');
+      m.app.ui.banner('THE TIDE IS COMING IN', 'Get into a lit song stone, or keep far from the Undertow', 1.6);
+    }
+    if (this.tide === 'out' && was === 'in') m.app.ui.banner('THE TIDE GOES OUT', 'It slows again: move now', 1.2);
+  }
+
+  updateHunter(dt, d, lit, play) {
+    const m = this.m, P = m.player, Hn = this.hunter;
+    if (play) this.updateTide(dt);
+    Hn.g.visible = !Hn.gone;
+    if (Hn.gone > 0) {
+      Hn.gone = Math.max(0, Hn.gone - dt);
+      return;
+    }
+    const surging = this.tide === 'in';
+    this.eyeMat.color.copy(glow(this.cfg.eye, Hn.stun > 0 ? 0.6 : surging ? 4 : this.tide === 'warn' ? 3.2 : 2.2));
+    Hn.wait = Math.max(0, (Hn.wait || 0) - dt);
+    if (!play || Hn.stun > 0 || Hn.wait > 0) {
+      Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+      return;
+    }
+    const tideK = surging ? TIDE_FAST : this.tide === 'warn' ? 0.8 : TIDE_SLOW;
+    const spd = this.baseSpeed() * tideK * (lit ? 0.6 : HUNT_DARK) * (this.lightingNow ? 1.25 : 1);
+    this.stepToward(P.x, P.z, spd, dt, true);
+    Hn.yaw = Math.atan2(P.x - Hn.x, P.z - Hn.z);
+    if (m.dashT > 0 && d < 2.6) return this.stunHunter();
+    if (d < 1.5) this.caught();
+  }
+
+  // after it catches you: the tide goes out at once, and it slips back into the dark
+  onCaught() {
+    this.tideT = -3;
+    this.tide = 'out';
+  }
+
+  danger() {
+    if (this.tide === 'warn') return '! The tide is coming in: get into the light!';
+    if (this.tide === 'in' && this.hunter.stun <= 0 && !this.hunter.gone) return '! The Undertow rides the tide: keep away, or into the light!';
+    return null;
+  }
+
+  eyeFlare() {
+    const Hn = this.hunter;
+    return this.tide === 'in' ? 1 : Hn.stun > 0 ? 0.25 : this.tide === 'warn' ? 0.9 : 0.6;
+  }
+
+  // the tide itself: the dark water washing over the floor, a sea-green tint rising as it comes in
+  overlay(D) {
+    if (this.warm > 0 || this.tide === 'out') return;
+    const c = D.c, W = c.canvas.width, H = c.canvas.height;
+    const a = this.tide === 'in' ? 0.2 + Math.sin(this.m.clock * 5) * 0.04 : 0.08 + Math.sin(this.m.clock * 9) * 0.04;
+    c.fillStyle = 'rgba(30,140,150,' + a.toFixed(3) + ')';
+    c.fillRect(0, 0, W, H);
+  }
+
+  // the bot: far from it, and farther while the tide is in
+  botThreat() {
+    const Hn = this.hunter;
+    return !Hn.gone && Hn.stun <= 0 && Hn.wait <= 0 ? { x: Hn.x, z: Hn.z, r: this.tide === 'in' ? 10 : this.tide === 'warn' ? 7 : 4 } : null;
   }
 }
