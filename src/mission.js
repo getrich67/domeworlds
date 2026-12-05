@@ -1721,12 +1721,12 @@ export class Mission {
   }
 
   // three see-through copies of the hero, left behind along a dash and fading. Made while the battle loads
-  // (warmUp), so their shaders are built with the rest: a hero drawn on bones needs its own (the skeleton
-  // Lyra's after-images were built on her first Light Step, in the middle of the fight)
+  // (warmUp), so their shaders are built with the rest (the skeleton Lyra's were built on her first Light Step,
+  // in the middle of the fight). Plain copies, not on bones (Models.cloneHero still): see there
   makeGhosts() {
     if (!this.ghosts) {
       this.ghosts = [0, 1, 2, 3].map(() => {
-        const g = Models.cloneHero(this.hero.group);
+        const g = Models.cloneHero(this.hero.group, true);
         const mat = new THREE.MeshBasicMaterial({ color: this.heroCol.clone().multiplyScalar(1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
         g.traverse((o) => {
           if (o.isMesh) o.material = mat;
@@ -2926,7 +2926,7 @@ export class Mission {
     const P = this.player;
     // (solid lilac seen through, not added light: added light vanished on a bright floor such as Earth’s sand)
     if (!this.reflMat) this.reflMat = new THREE.MeshBasicMaterial({ color: MEROPE, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
-    const g = Models.cloneHero(this.hero.group);
+    const g = Models.cloneHero(this.hero.group, true);
     g.traverse((o) => {
       if (o.isMesh) o.material = this.reflMat;
       else if (o.isPoints || o.isSprite || o.isLine) o.visible = false;

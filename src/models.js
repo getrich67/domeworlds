@@ -2637,9 +2637,23 @@ function cloneMapped(group) {
   });
   return { out, map };
 }
-// (a dash's after-images, Merope's reflection)
-export function cloneHero(group) {
-  return cloneMapped(group).out;
+// (a dash's after-images, Merope's reflection). still: a copy that never moves its limbs (an after-image): its skin
+// becomes plain meshes of the same shape, as the hero stands. Measured on an iPhone: four after-images on bones made
+// each battle's load 0.7 s slower (their first drawing), plain ones cost nothing
+export function cloneHero(group, still = false) {
+  const out = cloneMapped(group).out;
+  if (still) {
+    const skins = [];
+    out.traverse((o) => o.isSkinnedMesh && skins.push(o));
+    for (const o of skins) {
+      const m = new THREE.Mesh(o.geometry, o.material);
+      m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+      m.visible = o.visible; m.renderOrder = o.renderOrder;
+      const p = o.parent, i = p.children.indexOf(o);
+      p.children[i] = m; m.parent = p; o.parent = null;
+    }
+  }
+  return out;
 }
 
 export const HERO_MODELS = { lyra: makeLyraSkin, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
