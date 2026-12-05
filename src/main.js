@@ -209,6 +209,8 @@ class App {
     // (a new player from a planet link plays the same first battle, on that planet's own ground)
     const linkTheme = this.linkTheme();
     if (!this.save.seenIntro && !skip) this.startMission('E1', linkTheme ? { surge: true, def: { ...MISSIONS.E1, theme: linkTheme } } : { surge: true });
+    // (a returning player's planet link: that planet's level, straight away)
+    else if (!skip && this.link && this.linkPlay()) this.bootPending = true;
     else this.goOverworld(true);
     // ?source: a preview of the last stage, the return to the Source
     if (params.has('source')) setTimeout(() => this.overworld && this.overworld.enterSource(true), 700);
@@ -1020,6 +1022,7 @@ class App {
 
   finishMission(r) {
     if (this.mission && this.mission.opts.trialHero) return this.finishTrial(r);
+    if (this.mission && this.mission.opts.preview) return this.finishPreview(r);
     this.resultsShown = true;
     this.paused = true;
     const S = this.save;
@@ -1365,6 +1368,11 @@ class App {
   }
 
   goOverworld(boot = false) {
+    // (the first map after a battle a link started at load: the visit's first map, as at load)
+    if (this.bootPending) {
+      boot = true;
+      this.bootPending = false;
+    }
     const lastSpecial = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].special;
     const lastStar = this.mission && MISSIONS[this.mission.id] && MISSIONS[this.mission.id].inStar;
     const lastM = this.mission && MISSIONS[this.mission.id];
@@ -1463,6 +1471,45 @@ class App {
     if (M && THEMES[M.theme] && (!L.world || M.world === L.world)) return M.theme;
     const w = WORLDS.find((x) => x.id === L.world), first = w && (w.missions || [])[0];
     return first && MISSIONS[first] && THEMES[MISSIONS[first].theme] ? MISSIONS[first].theme : null;
+  }
+  // A returning player's planet link plays that planet. An open world: the linked stage, if it is one of
+  // its stages and open, or else its next stage not yet won (all won: its card only). A sealed world: a
+  // preview run on its own ground (the first battle's waves, crystals only), its card after, saying how
+  // to open it. A world with no stages yet: its card only.
+  linkPlay() {
+    const L = this.link, S = this.save;
+    openWorlds(S.stars);
+    const M = L.stage && MISSIONS[L.stage];
+    const w = WORLDS.find((x) => x.id === L.world) || (M && WORLDS.find((x) => x.id === M.world));
+    if (!w || !(w.missions || []).length) return false;
+    if (w.open) {
+      const own = (id) => (w.missions || []).includes(id) || (w.trials || []).includes(id);
+      const id = M && M.world === w.id && own(L.stage) && stageOpen(M, S.stars) ? L.stage : w.missions.find((m) => stageOpen(MISSIONS[m], S.stars) && !((S.stars[m] || 0) > 0));
+      if (!id) return false;
+      this.insideWorld = w.id; // (back inside that world when the battle ends)
+      this.startMission(id, {});
+      return true;
+    }
+    const th = this.linkTheme();
+    if (!th) return false;
+    this.startMission('E1', { preview: w.id, def: { ...MISSIONS.E1, theme: th, name: w.name + ': a first look' } });
+    return true;
+  }
+  // a preview run's end: its crystals, and how to open that world
+  finishPreview(r) {
+    this.resultsShown = true;
+    this.paused = true;
+    const S = this.save, w = WORLDS.find((x) => x.id === this.mission.opts.preview);
+    S.runs++;
+    S.crystals += r.crystals;
+    if (r.won) Tel.ev('win');
+    S.lastSeen = Date.now();
+    Save.save();
+    const M = w && w.opensAfter && MISSIONS[w.opensAfter];
+    const tip = M ? `${w.name} opens when you win ${M.name}. Your journey goes on from the map.` : 'Your journey goes on from the map.';
+    r.badges = ['PREVIEW · CRYSTALS ONLY'];
+    const actions = [{ label: 'World map', primary: true, fn: () => this.goOverworld() }];
+    this.showHaul(() => this.ui.showResults(r, actions, { title: 'A FIRST LOOK', cls: r.won ? 'win' : 'lose', sub: `${w ? w.name : ''} · its own ground`, noStars: true, tip }));
   }
   // ?world=<id>: that world's card on the map (a sealed world's too). &stage=<id>, a stage of that
   // world that is open: inside the world, with the stage's card open (never the battle itself).
