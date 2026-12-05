@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission, preFoes, ARENA_R } from './mission.js';
-import { setGroundAniso, preArena } from './models.js';
+import { setGroundAniso, preArena, prepareHero } from './models.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -217,6 +217,11 @@ class App {
     // ?source: a preview of the last stage, the return to the Source
     if (params.has('source')) setTimeout(() => this.overworld && this.overworld.enterSource(true), 700);
     this.cloud.init();
+    // the hero's look built now, behind the loading screen, if it is slow to build (models.js prepareHero)
+    try {
+      const S = this.save, id = S.hero, cid = S.costume && S.costume[id];
+      prepareHero(id, cid && S.costumes.includes(cid) && COSTUMES[cid] && COSTUMES[cid].hero === id ? COSTUMES[cid] : null);
+    } catch (e) { /* built at its first battle instead */ }
 
     const loading = document.getElementById('loading');
     loading.classList.add('gone');

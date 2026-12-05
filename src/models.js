@@ -1,6 +1,6 @@
 // Every model in the game is built here from primitives: no model or texture files.
 import * as THREE from 'three';
-import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot } from './util.js';
+import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot, KEEP } from './util.js';
 // the machines (bosses and ships) are built in ships.js, the teardown way
 export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
@@ -14,7 +14,7 @@ import { decorRedwastes, decorRiftgate, decorThrone, wastesGround, riftGround, t
 import { decorGlassshore, decorMirrorspires, decorFalsecourt, glassGround, mirrorGround, courtGround } from './pleiades.js';
 import { decorStillreef, decorDrowneddocks, decorSiriusb, reefGround, tidedockGround, siriusbGround } from './sirius.js';
 import { decorFrostgate, decorScalespire, decorColdthrone, dracoFrostGround, dracoSpireGround, dracoThroneGround } from './draco.js';
-import { lyraSkin } from './skinlyra.js';
+import { lyraSkin, lyraAnim } from './skinlyra.js';
 import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
@@ -2588,26 +2588,58 @@ export function makeIlen(cos = null) {
 // her cape and her tail of hair bend on bones; the rig's parts are the same, so animateHero moves her as before. A
 // costume recolours her as she is built and adds its cinematic piece (her own wings of light step aside for its wings).
 // makeLyra stays: the Pleiades' False Light is made from it, and it is the way back if the trial is dropped.
-export function makeLyraSkin(cos = null) {
-  const H = lyraSkin(cos), p = H.parts;
-  if (cos && cos.extra === 'wings') for (const w of p.wings) w.visible = false;
-  Object.assign(p, costumeExtra(cos, p.body, (cos && cos.pal && cos.pal.glow) ?? 0x6fe7ff));
+// She is slow to build (half a second on an iPhone, 3 ms for the old Lyra), so each look of her (no costume, each
+// costume) is built once and the game is handed copies of it (a copy: about a millisecond). What a copy shares with
+// the kept one, its shapes and surfaces, is never thrown away with a battle (util.js KEEP), so the shaders of her
+// skin stay built from one battle to the next: they are used by nothing else, and were built again for every battle.
+const _skins = new Map();
+function lyraSkinOnce(cos) {
+  const key = cos ? JSON.stringify([cos.pal || null, cos.extra || null]) : '';
+  let H = _skins.get(key);
+  if (!H) {
+    H = lyraSkin(cos);
+    const p = H.parts;
+    if (cos && cos.extra === 'wings') for (const w of p.wings) w.visible = false;
+    Object.assign(p, costumeExtra(cos, p.body, (cos && cos.pal && cos.pal.glow) ?? 0x6fe7ff));
+    H.group.traverse((o) => {
+      if (o.geometry) KEEP.add(o.geometry);
+      for (const m of [].concat(o.material || [])) KEEP.add(m);
+    });
+    _skins.set(key, H);
+  }
   return H;
 }
+export function makeLyraSkin(cos = null) {
+  const S = lyraSkinOnce(cos), { out, map } = cloneMapped(S.group);
+  const to = (v) => (v && v.isObject3D ? map.get(v) || v : Array.isArray(v) ? v.map(to) : v instanceof Map ? new Map([...v].map(([a, b]) => [to(a), to(b)])) : v && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, to(x)])) : v);
+  const parts = {};
+  for (const k in S.parts) if (k !== 'anim') parts[k] = to(S.parts[k]);
+  const H = { group: out, phase: 0, fall: 0, parts };
+  parts.ring.material = parts.ring.material.clone(); // (its own: a battle fades it at a fall and tints it)
+  parts.anim = lyraAnim(H, parts.bones);
+  return H;
+}
+// her look built ahead (the game's boot, behind its loading screen), so her first battle does not wait for it
+export function prepareHero(id, cos = null) {
+  if (HERO_MODELS[id] === makeLyraSkin) lyraSkinOnce(cos);
+}
 
-// a copy of a hero (a dash's after-images, Merope's reflection): Object3D.clone keeps a skinned mesh tied to the
+// a copy of a hero, each piece's copy found by its original (map). Object3D.clone keeps a skinned mesh tied to the
 // first hero's bones (the copy would be drawn where the hero is), so each copy's skin is tied to its own copied bones
-export function cloneHero(group) {
-  const out = group.clone(true), map = new Map();
-  const walk = (a, b) => { map.set(a, b); for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]); };
+function cloneMapped(group) {
+  const out = group.clone(true), map = new Map(), back = new Map();
+  const walk = (a, b) => { map.set(a, b); back.set(b, a); for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]); };
   walk(group, out);
   out.traverse((o) => {
     if (!o.isSkinnedMesh) return;
-    const src = [...map].find(([, c]) => c === o)[0];
-    const sk = new THREE.Skeleton(src.skeleton.bones.map((b) => map.get(b)), src.skeleton.boneInverses);
-    o.bind(sk, src.bindMatrix);
+    const src = back.get(o);
+    o.bind(new THREE.Skeleton(src.skeleton.bones.map((b) => map.get(b)), src.skeleton.boneInverses), src.bindMatrix);
   });
-  return out;
+  return { out, map };
+}
+// (a dash's after-images, Merope's reflection)
+export function cloneHero(group) {
+  return cloneMapped(group).out;
 }
 
 export const HERO_MODELS = { lyra: makeLyraSkin, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };

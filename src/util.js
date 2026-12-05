@@ -244,12 +244,16 @@ export function bakeStatic(root, keep = [], live = []) {
   return saved;
 }
 
+// shapes and surfaces kept from one battle to the next (a hero built once and handed out as copies: see models.js
+// makeLyraSkin); disposeTree leaves them, so their shaders stay built
+export const KEEP = new WeakSet();
 export function disposeTree(root) {
   root.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
+        if (KEEP.has(m)) continue;
         if (m.map) m.map.dispose();
         m.dispose();
       }

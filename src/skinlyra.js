@@ -291,7 +291,11 @@ export function lyraSkin(cos = null) {
   const HR2 = { group, phase: 0, fall: 0, parts: { body, legL: B.legL, legR: B.legR, armL: B.armL, armR: B.armR, crystal, halo, ring: fr, cape: B.cape0, wings, fore: new Map([[B.armL, B.foreL], [B.armR, B.foreR]]), bones: B } };
   // her own movement, on top of animateHero's: knees that bend as each leg swings through, feet that keep near flat, hips
   // and shoulders that turn against each other, breathing, a head that looks about, the cape and the tail trailing
-  HR2.parts.anim = (t, run, dt, dead) => {
+  HR2.parts.anim = lyraAnim(HR2, B);
+  return HR2;
+}
+export function lyraAnim(HR2, B) {
+  return (t, run, dt, dead) => {
     const ph = HR2.phase, c = Math.cos(ph), up = dead ? 0 : 1;
     const kL = up * (run * (0.1 + 1.05 * Math.max(0, c)) + 0.05), kR = up * (run * (0.1 + 1.05 * Math.max(0, -c)) + 0.05);
     B.shinL.rotation.x = KNEE * kL; B.shinR.rotation.x = KNEE * kR;
@@ -305,5 +309,4 @@ export function lyraSkin(cos = null) {
     B.tail1.rotation.set(TAILK * (0.04 + 0.18 * run) + Math.sin(t * 5) * 0.04 * (0.3 + run), 0, Math.sin(ph - 0.6) * 0.08 * run);
     B.tail2.rotation.set(TAILK * (0.03 + 0.15 * run) + Math.sin(t * 5 - 0.8) * 0.05 * (0.3 + run), 0, Math.sin(ph - 1.2) * 0.1 * run);
   };
-  return HR2;
 }

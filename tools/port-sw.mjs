@@ -6,6 +6,7 @@
 //   node tools/port-sw.mjs
 // Changes made on the way in:
 // - imports point at the copies (flat in src/, so tools/stamp.mjs versions them);
+// - her own movement is made by lyraAnim(H, bones), so each copy of her moves on its own bones;
 // - Lyra takes a Domeworlds costume: its palette (armor, gold, suit, hair, cape, glow, gglow) recolours her as she is
 //   built (her colours are painted into the mesh), the darker tones derived from each; no costume, her own colours.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -52,5 +53,9 @@ function palette(cos) {
 }`, F);
 s = rep(s, 'export function lyraSkin() {\n', 'export function lyraSkin(cos = null) {\n  K = palette(cos);\n', F);
 s = rep(s, 'c.copy(lit(0x2aa8e8, 0.75))', 'c.copy(lit(K.wing, 0.75))', F);
+// her own movement made by a function of its own (lyraAnim), so a copy of her (models.js makeLyraSkin hands out
+// copies of one built Lyra) moves on its own bones
+s = rep(s, '  HR2.parts.anim = (t, run, dt, dead) => {\n', '  HR2.parts.anim = lyraAnim(HR2, B);\n  return HR2;\n}\nexport function lyraAnim(HR2, B) {\n  return (t, run, dt, dead) => {\n', F);
+s = rep(s, '  };\n  return HR2;\n}\n', '  };\n}\n', F);
 writeFileSync(join(root, 'src', 'skinlyra.js'), head('lyraSkin.js') + s);
 console.log('ported: skinart.js, skinsculpt.js, skinlyra.js');
