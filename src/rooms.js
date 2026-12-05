@@ -611,10 +611,11 @@ export class Rooms {
     }
   }
 
-  // another player's hero, as it looks in their own game, lit with their room colour
+  // another player's hero, as it looks in their own game, lit with their room colour (on a phone, a hero drawn on
+  // bones comes in its light body: Models.makeRoomHero)
   makeGhost(m, id, hero, tagsEl) {
     const col = new THREE.Color(this.colOf(id));
-    const H = (Models.HERO_MODELS[hero] || Models.makeLyra)();
+    const H = Models.makeRoomHero(hero, this.app.isMobile);
     H.group.traverse((o) => {
       if (!o.isMesh || o.userData.outline || !o.material || !o.material.color) return;
       o.material = o.material.clone();

@@ -2637,6 +2637,14 @@ function cloneMapped(group) {
   });
   return { out, map };
 }
+// Another player's hero in a live room. On a phone, a hero drawn on bones comes in its light body (the classic one,
+// without bones): measured on an iPhone in a heavy battle, three more skeleton Lyras on screen cost it 3 to 5 frames a
+// second (53-56 fps against 58-59). A computer draws them in full. Your own hero is always the full one.
+const LIGHT_HEROES = { lyra: makeLyra };
+export function makeRoomHero(id, light = false) {
+  return ((light && LIGHT_HEROES[id]) || HERO_MODELS[id] || makeLyra)();
+}
+
 // (a dash's after-images, Merope's reflection). still: a copy that never moves its limbs (an after-image): its skin
 // becomes plain meshes of the same shape, as the hero stands. Measured on an iPhone: four after-images on bones made
 // each battle's load 0.7 s slower (their first drawing), plain ones cost nothing
