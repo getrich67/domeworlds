@@ -2624,8 +2624,22 @@ function keepLook(id, cos, H) {
     if (o.geometry) KEEP.add(o.geometry);
     for (const m of [].concat(o.material || [])) KEEP.add(m);
   });
+  // where its ankles sit when it stands (its own way of standing: Sera glides a little above the floor)
+  if (p.bones && p.bones.footL && p.bones.footR) {
+    animateHero(H, 0, 0, 0, false, false);
+    H.ankle0 = ankleY(H);
+    H.phase = 0;
+  }
   _looks.set(lookKey(id, cos), H);
   return H;
+}
+// the lower ankle's height over the hero's feet (its group's own floor)
+const _ank = new THREE.Vector3();
+function ankleY(H) {
+  const B = H.parts.bones;
+  H.group.updateMatrixWorld(true);
+  const y0 = H.group.position.y;
+  return (Math.min(B.footL.getWorldPosition(_ank).y, B.footR.getWorldPosition(_ank).y) - y0) / (H.group.scale.y || 1); // (in its own size: the Shadow is 1.55 times bigger)
 }
 function lookOnce(id, cos) {
   return _looks.get(lookKey(id, cos)) || keepLook(id, cos, SW_HEROES[id](cos));
@@ -2647,6 +2661,10 @@ function copyLook(S) {
       for (const [a, b] of pairs) { a.position.copy(b.position); a.quaternion.copy(b.quaternion); a.scale.copy(b.scale); a.visible = b.visible; }
       S.phase = H.phase; S.fall = H.fall; S.cheer = H.cheer;
       f(t, run, dt, dead);
+      // on the floor: a leg swung from the hip and a knee bent lift the foot, and nothing lowered the body, so a
+      // running hero floated (Lyra up to 20 cm). The body comes down until the lower foot is where it stands
+      // (not while falling, or in the hop of a victory)
+      if (S.ankle0 != null && !dead && !(H.cheer > 0)) S.parts.body.position.y -= ankleY(S) - S.ankle0;
       for (const [a, b] of pairs) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible; }
     };
   }
