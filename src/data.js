@@ -182,6 +182,8 @@ RANK_LOOKS.watch = { name: 'Watch Insignia', marks: 3, color: '#a8d8ff', text: '
 export const rankLookOpen = (S, id) => !!RANK_LOOKS[id] && (RANK_LOOKS[id].marks ? (S.marks || []).length >= RANK_LOOKS[id].marks : ((S.arena && S.arena.top) || 0) >= RANK_LOOKS[id].rank);
 // The games' link (link.js): Sealwatch's chapters, the world each holds the gate of, and the Watch's mark
 // a chapter won leaves there (its rubies); url: where the chapter opens in Sealwatch
+// (the heroes Sealwatch's story frees, the only ones taken from its block: bought ones stay in their game)
+export const WATCH_HEROES = ['oru', 'tethys', 'selen', 'rigel', 'merope', 'nereus'];
 export const WATCH = {
   Y: { name: 'Orion', world: 'orion', chapter: 'Orion Gate Yard', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=Y' },
   P: { name: 'the Pleiades', world: 'pleiades', chapter: 'The False Light', rubies: 25, url: 'https://thelightworkers.co.uk/sealwatch/?chapter=P' },

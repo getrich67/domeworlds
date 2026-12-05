@@ -432,7 +432,7 @@ export function backup() {
 // Save codes: progress packed into a short text the player can copy to another device.
 // Format: DW1.<base64url JSON>.<checksum>
 // ---------------------------------------------------------------------------
-const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins', 'rankLook', 'cup', 'cups'];
+const PROGRESS = ['seen', 'nick', 'dailyBest', 'dailyStreak', 'dailyLast', 'life', 'goals', 'weaponsOpen', 'goalsInit', 'rubies', 'costumes', 'costume', 'rubyClaims', 'vaultDay', 'rubyDay', 'trials', 'blue', 'astral', 'crystals', 'stars', 'diffs', 'heroes', 'hero', 'ark', 'runs', 'best', 'seenIntro', 'charted', 'landed', 'homecoming', 'wayOpen', 'prologue', 'rose', 'mastery', 'signals', 'explored', 'found', 'solved', 'asc', 'align', 'endings', 'shipLook', 'shipOwned', 'flight', 'login', 'tips', 'arena', 'labWins', 'rankLook', 'cup', 'cups', 'marks', 'linkAsked'];
 
 function checksum(s) {
   let h = 2166136261;

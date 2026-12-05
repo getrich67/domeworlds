@@ -164,8 +164,9 @@ export class Account {
 
   refresh() {
     this.app.ui.refreshAccount?.();
-    // (the games' link follows the account: read once signed in, cleared when signed out)
-    if (this.app.games && this.state !== this.linkState) {
+    // (the games' link follows the account: read once signed in, cleared when signed out; never while
+    // the player is still choosing between this device's progress and the account's)
+    if (this.app.games && !this.choice && this.state !== this.linkState) {
       this.linkState = this.state;
       this.app.games.pull();
     }

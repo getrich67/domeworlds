@@ -9,7 +9,7 @@
 //   open the Watch Insignia, a look for every hero;
 // - the three worlds the Watch fights on (Orion, the Pleiades, Sirius) get a way to Sealwatch.
 // Unlinked, nothing in the game changes, and nothing already earned is taken away.
-import { HEROES, LIBERATED_BY, WATCH } from './data.js';
+import { HEROES, LIBERATED_BY, WATCH, WATCH_HEROES } from './data.js';
 import * as Save from './save.js';
 
 export class Link {
@@ -58,6 +58,8 @@ export class Link {
     } catch (e) { /* offline: as it was */ }
     this.pulledAt = Date.now();
     await this.share();
+    // (what the Watch brings is taken on the map, not in the middle of a battle: visit() takes it there)
+    if (this.app.mode !== 'overworld' || this.app.mission) return;
     if (this.on) this.apply();
     // the invitation, once, on the map (signed in, Sealwatch played, never answered)
     else if (this.wantsInvite()) setTimeout(() => this.app.ui.linkInvite?.(), 2500);
@@ -68,7 +70,11 @@ export class Link {
   visit() {
     if (!this.signed()) return;
     if (Date.now() - (this.pulledAt || 0) > 60000) this.pull();
-    else this.share();
+    else {
+      this.share();
+      if (this.on) this.apply();
+      else if (this.wantsInvite()) setTimeout(() => this.app.ui.linkInvite?.(), 2500);
+    }
   }
 
   // this game's block, sent when it has changed
@@ -99,9 +105,14 @@ export class Link {
   // what the Watch brings, when linked: its heroes, and its marks
   apply(loud = false) {
     const S = this.app.save, ui = this.app.ui, said = [];
-    if (!this.on || !this.sw) return;
+    // (not while the player chooses between this device's progress and the account's: the save may change)
+    if (!this.on || this.app.cloud.choice) return;
+    if (!this.sw) {
+      if (loud) ui.toast('Your games are linked: what you win in Sealwatch will show here', 3.2);
+      return;
+    }
     for (const id of this.sw.heroes || []) {
-      if (!HEROES[id] || S.heroes.includes(id)) continue;
+      if (!HEROES[id] || !WATCH_HEROES.includes(id) || S.heroes.includes(id)) continue;
       S.heroes.push(id);
       said.push(`<b>${HEROES[id].name}</b> joins you from the Watch`);
     }
