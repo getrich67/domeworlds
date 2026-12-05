@@ -2253,7 +2253,125 @@ export function makeMerope(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, cape, coat: gown, lantern, anim, wake, ...costumeExtra(cos, body, glowCol) } };
 }
 
-export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, aurel: makeAurel };
+// Nereus, the Tide Elder: the eldest of the Sirian Tide Singers, who taught Sera her first song. Robes
+// of pearl deepening to the sea's teal at the hem, a coral sash, shell fans at his shoulders, long white
+// hair and a long white beard, and a staff of coral holding a pearl of sea-light; three drops of the sea
+// circle him. (Coral and pearl: on Sirius's dark sand and the docks' slate he stands out, and none of
+// the Syndicate's indigo is his.)
+export function makeNereus(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xff9a7a;
+  const C = { robe: P.suit ?? 0xf4efe6, robe2: P.suit2 ?? 0x1e6a6e, coral: P.armor ?? 0xff7a5a, shell: P.gold ?? 0xffd8c0, hair: P.hair ?? 0xf4f4f0, skin: 0xd8b8a0, boot: P.boot ?? 0x2a4a50 };
+  const M = legendMats(glowCol, P.gglow ?? 0x8ff6e8);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35, emissive: P.emis ?? 0x3a1a10 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x22201c);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+  // the robe's body: pearl at the breast, the sea's teal at the waist; a coral sash across it
+  S.matte.push(paint(place(G.cap(0.15, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.82]), C.robe2));
+  S.matte.push(paint(place(G.cap(0.17, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.76]), C.robe2, C.robe, 1.0, 1.4));
+  S.metal.push(paint(place(G.box(0.07, 0.52, 0.02), [0, 1.22, 0.13], [0, 0, -0.55]), C.coral)); // the sash
+  S.metal.push(paint(place(G.torus(0.165, 0.025, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.82]), C.coral)); // the belt
+  // shell fans at the shoulders: half discs, ribbed
+  for (const sx of [-1, 1]) {
+    S.metal.push(paint(place(new THREE.CircleGeometry(0.17, 10, 0, Math.PI), [sx * 0.24, 1.47, 0], [-Math.PI / 2 + 0.3, 0, sx * 0.4]), C.shell));
+    for (let r = 0; r < 4; r++) S.light.push(paint(place(G.box(0.012, 0.012, 0.14), [sx * (0.2 + r * 0.03), 1.49, 0.02 - r * 0.02], [0, sx * (0.3 + r * 0.25), 0]), 0xffffff));
+  }
+  // neck, head, eyes
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.13, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.92, 1.05, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.048, 1.7, 0.134], [0, 0, 0], [1.4, 0.75, 0.6]), 0xffffff));
+  // long white hair down his back, white brows, and a long white beard
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.15, 18, 12, 0, TAU, 0, Math.PI * 0.55), [0, 1.71, -0.02], [-0.25, 0, 0], [1.02, 1.05, 1.05]), C.hair));
+  S.matte.push(paint(place(G.box(0.24, 0.6, 0.06), [0, 1.38, -0.13], [0.12, 0, 0]), C.hair));
+  S.matte.push(paint(place(G.cone(0.1, 0.42, 8), [0, 1.42, 0.1], [Math.PI, 0, 0], [1.15, 1, 0.6]), C.hair)); // the beard
+  S.matte.push(paint(place(G.box(0.12, 0.022, 0.03), [0, 1.745, 0.12]), C.hair)); // the brows
+  kit(body, M, S);
+
+  // the robe falls to the ground, wide at the hem: pearl at the waist, the sea's teal at the hem, a seam of
+  // coral light round it
+  const robe = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, g = new THREE.PlaneGeometry(0.18, 0.78, 1, 5);
+      g.translate(0, -0.39, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.78;
+        p.setX(j, p.getX(j) * (1 + k * 0.6));
+        p.setZ(j, 0.16 + 0.2 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.robe2, C.robe, -0.72, -0.12));
+      K.light.push(paint(place(G.box(0.19, 0.014, 0.014), [Math.sin(a) * 0.37, -0.75, Math.cos(a) * 0.37], [0, a, 0]), 0xffffff));
+    }
+    kit(robe, M, K);
+  }
+  // legs under the robe
+  const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.robe2), paint(place(G.cyl(0.062, 0.052, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.095, 0.07, 0.2), [0, -0.86, 0.04]), C.boot)] });
+  // arms in wide pearl sleeves, coral cuffs
+  const armL = limb(body, -0.25, 1.4, 0), armR = limb(body, 0.25, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.06, 0.24), [0, -0.18, 0]), C.robe), paint(place(G.cyl(0.085, 0.06, 0.2, 12), [0, -0.42, 0]), C.robe), paint(place(G.sphere(0.045, 10, 8), [0, -0.58, 0]), C.skin)],
+      metal: [paint(place(G.torus(0.065, 0.016, 4, 16), [0, -0.51, 0], [Math.PI / 2, 0, 0]), C.coral)],
+    });
+  }
+  // the staff of coral in his right hand, branching at the top round a pearl of sea-light
+  const staff = limb(armR, 0, -0.58, 0.05);
+  {
+    const K = { metal: [paint(place(G.cyl(0.025, 0.03, 1.7, 8), [0, 0.2, 0]), C.coral)], light: [] };
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4;
+      K.metal.push(paint(place(G.cyl(0.014, 0.022, 0.32, 6), [Math.cos(a) * 0.08, 1.12, Math.sin(a) * 0.08], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5]), C.coral));
+      K.light.push(paint(place(G.sphere(0.022, 6, 5), [Math.cos(a) * 0.15, 1.26, Math.sin(a) * 0.15]), 0xffffff));
+    }
+    kit(staff, M, K);
+  }
+  const pearlMat = new THREE.MeshBasicMaterial({ color: glow(0xfff4ea, 2.4) });
+  const pearl = new THREE.Mesh(G.sphere(0.075, 14, 10), pearlMat);
+  pearl.position.y = 1.18;
+  staff.add(pearl);
+  const pearlGlowMat = new THREE.MeshBasicMaterial({ color: glow(P.gglow ?? 0x8ff6e8, 1.4), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+  const pearlGlow = new THREE.Mesh(G.sphere(0.16, 12, 8), pearlGlowMat);
+  pearlGlow.position.y = 1.18;
+  staff.add(pearlGlow);
+  staff.rotation.set(0.05, 0, -0.08);
+  // three drops of the sea circling him
+  const drops = [];
+  const dropMat = new THREE.MeshBasicMaterial({ color: glow(P.gglow ?? 0x8ff6e8, 2.2) });
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(place(G.sphere(0.05, 10, 8), [0, 0, 0], [0, 0, 0], [1, 1.3, 1]), dropMat);
+    body.add(d);
+    drops.push(d);
+  }
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  // (animateHero turns a hero's halo round z: his is an empty mount)
+  const halo = limb(body, 0, 1.7, 0);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    robe.rotation.x = run * 0.2 + Math.sin(t * 2.2) * 0.02;
+    // the staff stays upright in his hand as he walks
+    staff.rotation.x = -armR.rotation.x * 0.85 + 0.05;
+    pearlGlowMat.opacity = 0.26 + Math.sin(t * 3.1) * 0.08;
+    drops.forEach((d, i) => {
+      const a = t * 1.6 + (i / 3) * TAU;
+      d.position.set(Math.cos(a) * 0.55, 1.15 + Math.sin(t * 2.3 + i) * 0.12, Math.sin(a) * 0.55);
+    });
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, staff, anim, ...costumeExtra(cos, body, glowCol) } };
+}
+
+export const HERO_MODELS = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, aurel: makeAurel };
 
 // ---------------------------------------------------------------------------
 // The ascended forms a hero takes in the special stages, laid over any hero and costume: the

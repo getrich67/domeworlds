@@ -115,6 +115,10 @@ const EVENING_R = 14, EVENING_EVERY = 5; // Vesper's Evening Star: how far it lo
 // Merope's True Reflection: how often it forms, how long it stands, how far foes turn to it, its burst
 const REFLECT_EVERY = 9, REFLECT_T = 3, REFLECT_LURE = 11, REFLECT_R = 4.5, REFLECT_DMG = 50;
 const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the stars fall in; her colour
+// Nereus's Whirlpool: how often, how long it pulls, its reach and pull, how far he looks for a crowd, its
+// closing blow; The Tide Comes Home: how long the flood lasts, how much it mends a second, its waves
+const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
+const FLOOD_T = 6, FLOOD_HEAL = 0.02, FLOOD_R = 22, FLOOD_DMG = 45, FLOOD_WAVES = [1, 3, 5], NEREUS_SEA = 0x14a07e;
 const BOSS_CDS = ['ringCd', 'volleyCd', 'spawnCd', 'slamCd', 'chargeCd', 'beamCd', 'spiralCd', 'breathCd', 'laserCd'];
 // the hero's sigil: its stages, their names and colours (stage 1 takes the hero's own colour)
 const SIGIL = [
@@ -1159,6 +1163,7 @@ export class Mission {
     if (this.snares) this.updateSnares(dt);
     if (this.volley) this.updateVolley(dt);
     if (this.sisters) this.updateSisters(dt);
+    if (this.floodT > 0) this.updateFlood(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -2354,6 +2359,7 @@ export class Mission {
     else if (this.heroDef.ult === 'moonfall') this.moonfall();
     else if (this.heroDef.ult === 'eclipse') this.earthsShadow();
     else if (this.heroDef.ult === 'sisters') this.sevenSisters();
+    else if (this.heroDef.ult === 'homecoming') this.tideHome();
     else this.solarFlash(false);
     return true;
   }
@@ -2692,6 +2698,83 @@ export class Mission {
     if (this.sisters.every((S) => S.done)) this.sisters = null;
   }
 
+  // Nereus's ultimate, The Tide Comes Home: the sea floods back over the whole floor for a while. It mends
+  // him, every foe in it wades, and three waves break outward from him on the foes near him. (The water:
+  // solid sea-green seen through, made once, as the Turning Tide's is: added light vanished on a bright floor)
+  tideHome() {
+    this.floodT = FLOOD_T;
+    this.floodN = 0;
+    if (!this.floodFx) {
+      this.floodMat = new THREE.MeshBasicMaterial({ color: NEREUS_SEA, transparent: true, opacity: 0, depthWrite: false });
+      this.floodFx = new THREE.Mesh(new THREE.CircleGeometry(44, 64).rotateX(-Math.PI / 2), this.floodMat);
+      this.floodFx.position.y = 0.05;
+      this.scene.add(this.floodFx);
+    }
+    this.floodFx.visible = true;
+    this.app.flash(0.2);
+    this.app.ui.banner('THE TIDE COMES HOME', 'The sea floods back · it mends you, and its waves break on your foes', 1.4);
+    this.app.sfx.play('flash');
+  }
+  updateFlood(dt) {
+    const P = this.player, B = this.boss;
+    this.floodT = Math.max(0, this.floodT - dt);
+    const el = FLOOD_T - this.floodT;
+    this.floodMat.opacity = 0.42 * clamp(Math.min(el / 0.6, this.floodT / 0.8), 0, 1);
+    if (!P.dead) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * FLOOD_HEAL * dt);
+    for (const e of this.enemies) if (!e.dead && !e.fixed) {
+      e.frozen = Math.max(e.frozen || 0, 0.2);
+      e.slow = Math.max(e.slow || 0, 0.4);
+    }
+    // the waves break, one after another, outward from him
+    if (this.floodN < FLOOD_WAVES.length && el >= FLOOD_WAVES[this.floodN]) {
+      this.floodN++;
+      this.src = 'ult';
+      for (const e of this.query(P.x, P.z, FLOOD_R).slice()) {
+        if (e.dead) continue;
+        const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+        this.hit(e, FLOOD_DMG * this.stats.dmg, (dx / d) * 8, (dz / d) * 8);
+      }
+      if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (FLOOD_R + B.r) ** 2) this.hitBoss(45 * this.stats.dmg);
+      this.src = null;
+      this.rings.spawn(P.x, P.z, FLOOD_R, 0xc8fff6, 0.8);
+      this.rings.spawn(P.x, P.z, FLOOD_R * 0.6, NEREUS_SEA, 0.6);
+      this.particles.burst(P.x, 0.6, P.z, 0xc8fff6, 30, 10, 0.16, 0.7, 2);
+      this.shake = Math.max(this.shake, 0.35);
+      this.app.sfx.play('boom');
+    }
+    if (this.floodT <= 0) this.floodFx.visible = false;
+  }
+
+  // Nereus's Whirlpool: it opens in the thickest crowd near him and drags it in, round and round, then
+  // closes on it. (Its water: made once and kept)
+  openWhirl(x, z) {
+    if (!this.whirlFx) {
+      this.whirlMat = new THREE.MeshBasicMaterial({ color: NEREUS_SEA, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+      const g = new THREE.Group();
+      for (let i = 0; i < 3; i++) g.add(new THREE.Mesh(new THREE.RingGeometry(1.5 + i * 2, 2.2 + i * 2, 40, 1, i * 1.3, TAU * 0.7).rotateX(-Math.PI / 2), this.whirlMat));
+      this.whirlFx = g;
+      this.scene.add(g);
+    }
+    this.whirl = { x, z, t: WHIRL_T };
+    this.whirlFx.visible = true;
+    this.whirlFx.position.set(x, 0.07, z);
+    this.rings.spawn(x, z, WHIRL_R, 0xc8fff6, 0.4);
+    this.app.sfx.play('zap');
+  }
+  closeWhirl() {
+    const W = this.whirl, B = this.boss;
+    this.whirl = null;
+    if (this.whirlFx) this.whirlFx.visible = false;
+    if (!W) return;
+    this.src = 'trait';
+    for (const e of this.query(W.x, W.z, WHIRL_R * 0.6).slice()) if (!e.dead && !e.fixed) this.hit(e, WHIRL_DMG * this.stats.dmg, 0, 0);
+    if (B && B.active && !B.dead && dist2(B.x, B.z, W.x, W.z) < (WHIRL_R * 0.6 + B.r) ** 2) this.hitBoss(20 * this.stats.dmg);
+    this.src = null;
+    this.rings.spawn(W.x, W.z, WHIRL_R * 0.6, NEREUS_SEA, 0.45);
+    this.particles.burst(W.x, 0.8, W.z, 0xc8fff6, 26, 8, 0.15, 0.6, 3);
+    this.app.sfx.play('zap');
+  }
+
   // Merope's True Reflection: a likeness of her left where she stood (her model as it stood, every
   // part in one see-through lilac); the foes near it turn to it, and when it bursts it strikes them
   // and throws them back
@@ -2909,9 +2992,46 @@ export class Mission {
   updateTrait(dt) {
     if (!this.trait || this.phase !== 'play' || this.player.dead) {
       if (this.lure) this.dropReflection();
+      if (this.whirl) this.closeWhirl();
       return;
     }
     const P = this.player;
+    // Nereus's Whirlpool: every few seconds (when there is a crowd) it opens in the thickest one near him,
+    // drags it in for a while, round and round, then closes on it
+    if (this.trait === 'whirlpool') {
+      const W = this.whirl;
+      if (W) {
+        W.t -= dt;
+        for (const e of this.query(W.x, W.z, WHIRL_R)) {
+          if (e.dead || e.fixed || e.under) continue;
+          const dx = W.x - e.x, dz = W.z - e.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, WHIRL_PULL * dt);
+          e.x += (dx / d) * st - (dz / d) * st * 0.6;
+          e.z += (dz / d) * st + (dx / d) * st * 0.6;
+        }
+        this.whirlFx.rotation.y += dt * 3;
+        this.whirlMat.opacity = 0.35 + 0.15 * Math.sin(this.clock * 6);
+        if (W.t <= 0) this.closeWhirl();
+        return;
+      }
+      this.whirlT = (this.whirlT ?? 3) - dt;
+      if (this.whirlT > 0) return;
+      let best = null, bn = 0;
+      for (const e of this.query(P.x, P.z, WHIRL_REACH)) {
+        if (e.dead || e.fixed || e.under) continue;
+        const n = this.query(e.x, e.z, 4).length;
+        if (n > bn) {
+          bn = n;
+          best = e;
+        }
+      }
+      if (!best || bn < 3) {
+        this.whirlT = 0.5;
+        return;
+      }
+      this.whirlT = WHIRL_EVERY;
+      this.openWhirl(best.x, best.z);
+      return;
+    }
     // Merope's True Reflection: every few seconds (when foes are near) a likeness of her forms where
     // she stands; the foes near it turn to it, it flickers quicker and quicker, then bursts
     if (this.trait === 'reflection') {

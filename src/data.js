@@ -106,6 +106,19 @@ export const HEROES = {
     unlock: { mission: 'P3', text: 'Free the Pleiades' },
     price: 420,
   },
+  // the hero of World X: free Sirius and the Tide Singers' eldest comes home with the tide
+  nereus: {
+    id: 'nereus', name: 'Nereus', title: 'The Tide Elder', lineage: 'Eldest of the Sirian Tide Singers', color: '#ff8f70',
+    desc: 'The eldest of the Tide Singers, who taught Sera her first song. When the drain stilled the sea he fell silent with it; now the tide is home, and so is his voice. He throws a trident of coral and bolts of sea-light, and his whirlpools drag whole crowds in.',
+    // (the gravity well and the frost field pulled and slowed, but broke nothing: 1 of 8 runs won with
+    // the bot, 3 with the spear and the frost field. The spear, a trident of coral, and bolts of sea-light
+    // do the breaking; the whirlpool still pulls)
+    hp: 110, speed: 7.1, start: { spear: 1, bolt: 1 },
+    tier: 'epic', trait: { id: 'whirlpool', name: 'Whirlpool', text: 'Every 9 s a whirlpool drags a crowd in, then closes' },
+    ult: 'homecoming', ultName: 'THE TIDE<br>COMES HOME', ultLabel: 'The Tide Comes Home',
+    unlock: { mission: 'T3', text: 'Free Sirius' },
+    price: 440,
+  },
   // the mythic hero of the endgame: he comes only to one who has walked every star, and is truly
   // stronger (three weapons from the start, +15% power and health, healed by every level-up). Not for
   // sale
@@ -3352,6 +3365,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 45, day: '2026-12-06', items: [
+    { icon: '≈', go: 'hero:nereus', text: '<b>New hero: Nereus, the Tide Elder.</b> Free Sirius and the Tide Singers’ eldest, who taught Sera her first song, comes home with the tide. He throws a trident of coral and bolts of sea-light. Every 9 seconds a whirlpool opens in the thickest crowd near him and drags it in. His ultimate, The Tide Comes Home: the sea floods back, mending him, and three waves break on his foes.' },
+  ] },
   { n: 44, day: '2026-12-06', items: [
     { icon: '✦', go: 'world:sirius', text: '<b>The Star of Sirius.</b> Win the three stages of Sirius and its star opens: run up its beam on the tide’s updrafts, lead the Tide Singers’ souls into the light before the drain takes them, and face the Still Sea. Refuse it for speed and a quicker Light Step, or take it for more speed and reach, at a cost.' },
     { icon: '☀', go: 'world:sirius', text: '<b>The Turning Tide.</b> Sirius’s twin suns open a trial of their own: the tide rises over the floor and falls back. In its water foes wade and your blows strike harder; at its height it breaks, and the wave strikes every foe in it.' },
