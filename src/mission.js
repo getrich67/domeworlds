@@ -7424,10 +7424,28 @@ export class Mission {
     const hidden = this.showAll();
     let wait = null;
     R.setRenderTarget(this.app.composer.readBuffer);
+    // A computer's other shadow setting is built too. Its automatic quality steps down mid-battle when the game runs
+    // slow (High to Medium switches the shadows off), and every lit surface then needed a new shader: about 30 at
+    // once, a stall at the very moment it was already struggling (measured: 31-33 shaders). (A phone has no shadows.)
+    const both = !this.app.isMobile, on = this.shadowsOn;
     try {
-      if (R.getContext().getExtension('KHR_parallel_shader_compile')) wait = R.compileAsync(this.scene, this.camera);
-      else R.render(this.scene, this.camera);
+      if (R.getContext().getExtension('KHR_parallel_shader_compile')) {
+        wait = R.compileAsync(this.scene, this.camera);
+        if (both) {
+          this.applyShadows(!on);
+          wait = Promise.all([wait, R.compileAsync(this.scene, this.camera)]);
+          this.applyShadows(on);
+        }
+      } else {
+        R.render(this.scene, this.camera);
+        if (both) {
+          this.applyShadows(!on);
+          R.render(this.scene, this.camera);
+          this.applyShadows(on);
+        }
+      }
     } catch (e) { /* a driver that cannot: the shaders build on first use as before */ }
+    if (this.shadowsOn !== on) this.applyShadows(on);
     R.setRenderTarget(prev);
     for (const o of hidden) o.visible = false;
     return wait;
@@ -7440,6 +7458,12 @@ export class Mission {
     R.setRenderTarget(this.app.composer.readBuffer);
     try {
       R.render(this.scene, this.camera);
+      // (and on a computer, the shadows' own shaders even when they are off, for a switch to High: see warmUp)
+      if (!this.app.isMobile && !this.shadowsOn) {
+        this.applyShadows(true);
+        R.render(this.scene, this.camera);
+        this.applyShadows(false);
+      }
     } catch (e) { /* as above */ }
     R.setRenderTarget(prev);
     for (const o of hidden) o.visible = false;
