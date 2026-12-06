@@ -162,3 +162,4 @@ export function* aurelSteps(cos = null) {
   yield;
   return HR;
 }
+export { K as COLOURS }; // (its colour table: a costume recolours it while a look is built, render.js dressSteps; 2026-12-06)

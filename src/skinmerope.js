@@ -19,7 +19,7 @@ const _e = new THREE.Color();
 const K0 = { gown: 0xf6f0ff, gown2: 0xd8ccf0, violet: 0x8a4fd6, violet2: 0x5e2fa0, trim: 0xf2bde4, trim2: 0xb886b0, veil: 0x352c78, veil2: 0x5e4cb0, skin: 0xeee0dc, skin2: 0xd2c0c0, blush: 0xf0b6c4, hair: 0xe6dcff, hair2: 0xb0a0dc, tip: 0xfaf6ff, boot: 0x5e3a9e, boot2: 0x3a2068, glow: 0xc9a6ff, glow2: 0xffd8f2, crease: 0x4a3a58 };
 let K = K0;
 // a Domeworlds costume's colours: which of hers (or his) each palette key stands for (port-sw.mjs, from makeMerope)
-const ROLE = {'suit': 'gown', 'suit2': 'gown2', 'armor': 'trim', 'veil': 'veil', 'veil2': 'veil2', 'hair': 'hair', 'boot': 'boot', 'glow': 'glow'};
+const ROLE = {'suit': 'gown', 'suit2': 'violet', 'armor': 'trim', 'veil': 'veil', 'veil2': 'veil2', 'hair': 'hair', 'boot': 'boot', 'glow': 'glow'};
 
 export function merope(...a) { return runSteps(meropeSteps(...a)); } // (built at once; meropeSteps builds the same in small steps)
 export function* meropeSteps(cos = null) {
@@ -174,7 +174,7 @@ export function* meropeSteps(cos = null) {
   // a quiet step: the gown sways, its hem with her legs, the veil streams, the lantern hangs and rocks, the Sisters twinkle
   HR.parts.anim = (t, run, dt, dead) => {
     const ph = HR.phase, c = Math.cos(ph), up = dead ? 0 : 1;
-    if (!dead) { B.legL.rotation.x *= 0.6; B.legR.rotation.x *= 0.6; }
+    if (!dead) { B.legL.rotation.x *= 0.6; B.legR.rotation.x *= 0.6; } /* (the robe follows the legs more, 0.9 from near the waist, and the stride is shorter: at 0.5 and 0.75 a leg came through the robe at a full run; Domeworlds' fix, 2026-12-06) */
     // a knee bends while its leg swings forward through the air (its rotation.x falling: cos(phase) < 0 for the left leg), near straight while the foot is down
     const kL = up * (run * (0.1 + 0.85 * Math.max(0, -c)) + 0.05), kR = up * (run * (0.1 + 0.85 * Math.max(0, c)) + 0.05);
     B.shinL.rotation.x = kL; B.shinR.rotation.x = kR; B.footL.rotation.x = -kL * 0.5 - B.legL.rotation.x * 0.35; B.footR.rotation.x = -kR * 0.5 - B.legR.rotation.x * 0.35;
@@ -192,3 +192,4 @@ export function* meropeSteps(cos = null) {
   yield;
   return HR;
 }
+export { K as COLOURS }; // (its colour table: a costume recolours it while a look is built, render.js dressSteps; 2026-12-06)

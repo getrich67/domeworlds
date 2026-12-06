@@ -151,7 +151,7 @@ export function* neylaSteps(cos = null) {
   // a healer's steady step: the robe sways, its hem with her legs, her hair sways, the lantern swings, the motes circle
   HR.parts.anim = (t, run, dt, dead) => {
     const ph = HR.phase, c = Math.cos(ph), up = dead ? 0 : 1;
-    if (!dead) { B.legL.rotation.x *= 0.6; B.legR.rotation.x *= 0.6; }
+    if (!dead) { B.legL.rotation.x *= 0.6; B.legR.rotation.x *= 0.6; } /* (the robe follows the legs more, 0.9 from near the waist, and the stride is shorter: at 0.5 and 0.75 a leg came through the robe at a full run; Domeworlds' fix, 2026-12-06) */
     // a knee bends while its leg swings forward through the air (its rotation.x falling: cos(phase) < 0 for the left leg), near straight while the foot is down
     const kL = up * (run * (0.1 + 0.85 * Math.max(0, -c)) + 0.05), kR = up * (run * (0.1 + 0.85 * Math.max(0, c)) + 0.05);
     B.shinL.rotation.x = kL; B.shinR.rotation.x = kR; B.footL.rotation.x = -kL * 0.5 - B.legL.rotation.x * 0.35; B.footR.rotation.x = -kR * 0.5 - B.legR.rotation.x * 0.35;
@@ -167,3 +167,4 @@ export function* neylaSteps(cos = null) {
   yield;
   return HR;
 }
+export { K as COLOURS }; // (its colour table: a costume recolours it while a look is built, render.js dressSteps; 2026-12-06)

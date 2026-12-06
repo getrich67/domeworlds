@@ -42,8 +42,9 @@ for (const [from, to] of [['art.js', 'skinart.js'], ['sculpt.js', 'skinsculpt.js
 
 // roles set by hand where the classic model cannot say: Aurel's classic body took only a gold from a costume, and
 // Ilen's classic suit2 was her violet hem, which the remade Ilen calls violet (her robe2 is a cream tone of the robe);
-// Selen's classic armor was a silver the remade Selen has not: it colours her gold
-const EXTRA_ROLES = { aurel: { suit: 'light', suit2: 'light2', boot: 'boot' }, ilen: { suit2: 'violet' }, selen: { armor: 'gold' } };
+// Selen's classic armor was a silver the remade Selen has not: it colours her gold; Merope's suit2 is her violet hem,
+// as Sealwatch maps it (so her costumes look the same in both games; the user, 2026-12-06)
+const EXTRA_ROLES = { aurel: { suit: 'light', suit2: 'light2', boot: 'boot' }, ilen: { suit2: 'violet' }, selen: { armor: 'gold' }, merope: { suit2: 'violet' } };
 // which colour each palette key stands for, from the classic model (`role: P.key ?? default`)
 const models = nl(readFileSync(join(root, 'src', 'models.js'), 'utf8'));
 function rolesOf(classic, K0keys) {
