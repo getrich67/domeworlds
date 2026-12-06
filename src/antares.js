@@ -564,3 +564,67 @@ export class SolarFlares {
     this.skyMat.dispose();
   }
 }
+
+// ---------------------------------------------------------------------------
+// The Star's Breath (the sky trial under Antares): the dying star breathes. Every few seconds it breathes in and
+// pulls everything towards the middle of the floor (the hero a little less than the foes, so the swarm bunches up
+// for a blast), then breathes out and throws it all back. Rings show which way the breath goes.
+export function makeAntaresTwist(m) {
+  return m.def.twist === 'breath' ? new StarsBreath(m) : null;
+}
+const BREATH_EVERY = 9, BREATH_IN = 2.4, BREATH_OUT = 1.4, BREATH_PULL = 3.4, BREATH_PUSH = 4.4, BREATH_HERO = 0.55;
+class StarsBreath {
+  constructor(m) {
+    this.m = m;
+    this.t = 7;
+    this.mode = 0; // 0 still, 1 breathing in, 2 breathing out
+    this.k = 0;
+    this.ringT = 0;
+    m.app.ui.banner('THE STAR’S BREATH', 'The dying star breathes in and pulls everything to the middle, then breathes out and throws it all back', 3.4, true);
+  }
+  update(dt) {
+    const m = this.m;
+    if (m.phase !== 'play') return;
+    if (this.mode === 0) {
+      this.t -= dt;
+      if (this.t <= 0) {
+        this.mode = 1;
+        this.k = 0;
+        m.app.ui.banner('IT BREATHES IN', 'Everything is pulled to the middle', 1.0);
+        m.app.sfx.play('vortex');
+      }
+      return;
+    }
+    this.k += dt;
+    const inn = this.mode === 1, sp = (inn ? -BREATH_PULL : BREATH_PUSH) * dt;
+    for (const e of m.enemies) {
+      if (e.dead || e.fixed) continue;
+      const d = Math.hypot(e.x, e.z) || 1;
+      if (inn && d < 2) continue;
+      e.x += (e.x / d) * sp;
+      e.z += (e.z / d) * sp;
+    }
+    this.ringT -= dt;
+    if (this.ringT <= 0) {
+      this.ringT = 0.45;
+      m.rings.spawn(0, 0, inn ? 26 : 8, inn ? SUN : FLARE, 0.6);
+    }
+    if (inn && this.k >= BREATH_IN) {
+      this.mode = 2;
+      this.k = 0;
+      m.app.sfx.play('whoosh');
+      m.shake = Math.max(m.shake || 0, 0.25);
+    } else if (!inn && this.k >= BREATH_OUT) {
+      this.mode = 0;
+      this.t = BREATH_EVERY;
+    }
+  }
+  pullPlayer(P, dt) {
+    if (this.mode === 0) return;
+    const d = Math.hypot(P.x, P.z) || 1;
+    if (this.mode === 1 && d < 2) return;
+    const sp = (this.mode === 1 ? -BREATH_PULL : BREATH_PUSH) * BREATH_HERO * dt;
+    P.x += (P.x / d) * sp;
+    P.z += (P.z / d) * sp;
+  }
+}

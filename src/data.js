@@ -118,6 +118,16 @@ export const HEROES = {
     unlock: { mission: 'A3', text: 'Free Arcturus' },
     price: 500,
   },
+  // the hero of World XIV: free Antares and the last keeper of the ark furnaces comes out of the Ash Shelters
+  torin: {
+    id: 'torin', name: 'Torin', title: 'The Flame-Tender', lineage: 'Antarean ark-keeper', color: '#ffb04a',
+    desc: 'The last keeper of the ark furnaces of Antares. He kept the fires lit that would carry his people away from their dying star, and his own fire never went out. The longer he fights unhurt, the hotter it burns; when he lets it go, it is the star’s last flare.',
+    hp: 125, speed: 7.1, start: { halo: 2, meteor: 1 },
+    tier: 'epic', trait: { id: 'kindling', name: 'Kindling', text: 'His fire burns hotter the longer he goes unhurt' },
+    ult: 'lastflare', ultName: 'THE LAST<br>FLARE', ultLabel: 'The Last Flare',
+    unlock: { mission: 'G3', text: 'Free Antares' },
+    price: 520,
+  },
   // the hero of World XII: free Lyra and the last harper who remembers every string comes out of the First Harbour
   ilen: {
     id: 'ilen', name: 'Ilen', title: 'The Harper of Vega', lineage: 'Last harper of the first travellers', color: '#ffd8a0',
@@ -549,6 +559,9 @@ export const GOALS = [
   G('starA1', 'On the Warm Updrafts', 'Win The Ascent, inside the Star of Arcturus', 'mission', 1, { rubies: 15 }, { m: 'AS1' }),
   G('starA2', 'The Healers Home', 'Win The Memory, inside the Star of Arcturus', 'mission', 1, { rubies: 17 }, { m: 'AS2' }),
   G('starA3', 'The Fever Refused', 'Win The Bargain inside the Star of Arcturus, on either road', 'mission', 1, { rubies: 23 }, { m: 'AS3' }),
+  G('starG1', 'Through the Dying Fire', 'Win The Ascent, inside the Star of Antares', 'mission', 1, { rubies: 15 }, { m: 'GS1' }),
+  G('starG2', 'The Arks Remembered', 'Win The Memory, inside the Star of Antares', 'mission', 1, { rubies: 17 }, { m: 'GS2' }),
+  G('starG3', 'The Burning Refused', 'Win The Bargain inside the Star of Antares, on either road', 'mission', 1, { rubies: 23 }, { m: 'GS3' }),
   G('panicA', 'Out of the Fever', 'Escape the Quarantine Hall', 'mission', 1, { rubies: 30 }, { m: 'AP' }),
   G('panicG', 'Out of the Hold', 'Escape the Dark Hold', 'mission', 1, { rubies: 30 }, { m: 'GP' }),
   G('panicH', 'Out of the Silence', 'Escape the Silent Choir', 'mission', 1, { rubies: 30 }, { m: 'HP' }),
@@ -1291,6 +1304,9 @@ THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi:
 // (Arcturus: a huge orange sun, so the healing pools' teal reads over it)
 THEMES.plasma_arcturus = { ...THEMES.plasma, sky: 0x1a0a06, fog: 0x3a1e14, ground: [0x3a2418, 0x7a5236], accent: 0x8affd8, hemi: [0xffe8d8, 0x1a0c08, 1.0], sun: [0xffc090, 1.18], plasma: { lane: [0.45, 0.22, 0.1], hot: [1.0, 0.8, 0.55], loop: [1.0, 0.62, 0.35] } };
 THEMES.memory_arcturus = { ...THEMES.mendsteps, sky: 0x0e0a0a, fog: 0x2a2424, hemi: [0xe8e4e0, 0x24201e, 2.2], sun: [0xf4ece4, 2.1], memory: true, memoryOf: 'mendsteps', pad: 45 };
+// (Antares: a vast red giant, so the flares' orange and the breath's rings read over it)
+THEMES.plasma_antares = { ...THEMES.plasma, sky: 0x1a0604, fog: 0x3a120a, ground: [0x3a1e16, 0x7a4a36], accent: 0xffb04a, hemi: [0xffe0d0, 0x1a0806, 1.0], sun: [0xff9a78, 1.18], plasma: { lane: [0.5, 0.16, 0.08], hot: [1.0, 0.72, 0.45], loop: [1.0, 0.46, 0.26] } };
+THEMES.memory_antares = { ...THEMES.emberfields, sky: 0x0e0a0a, fog: 0x2a2424, hemi: [0xe8e4e0, 0x24201e, 2.2], sun: [0xf4ece4, 2.1], memory: true, memoryOf: 'emberfields', pad: 45 };
 THEMES.plasma_lyra = { ...THEMES.plasma, sky: 0x080a1e, fog: 0x1a1e40, ground: [0x1e2048, 0x464a8a], accent: 0xffd8a0, hemi: [0xe8eeff, 0x0c0e28, 1.0], sun: [0xdce8ff, 1.2], plasma: { lane: [0.2, 0.22, 0.45], hot: [0.92, 0.94, 1.0], loop: [0.8, 0.82, 1.0] } };
 THEMES.memory_lyra = { ...THEMES.vegashore, sky: 0x0c0a12, fog: 0x26242e, hemi: [0xe4e4ec, 0x22202a, 2.2], sun: [0xf0eef4, 2.1], memory: true, memoryOf: 'vegashore', pad: 45 };
 THEMES.panic_arcturus = { ...THEMES.healheart, sky: 0x060204, fog: 0x0e060a, hemi: [0x8a6a7a, 0x060204, 0.5], sun: [0xa88a98, 0.35], pad: 44 };
@@ -1475,6 +1491,11 @@ export const SKIES = {
     suns: [{ name: 'Arcturus', col: 0xffa860, size: 1.6 }],
     moons: [{ name: 'Healer’s moon', col: 0xd8fff2, size: 0.45, ring: 0.42, speed: 0.6 }],
     night: 0.26, note: 'A huge orange giant · one pale healer’s moon',
+  },
+  antares: {
+    suns: [{ name: 'Antares', col: 0xff4a2a, size: 2.2 }],
+    moons: [{ name: 'Antares B', col: 0xbfd8ff, size: 0.42, ring: 0.45, speed: 0.5 }],
+    night: 0.2, note: 'A vast dying red giant · its small blue-white companion',
   },
   lyra: {
     suns: [{ name: 'Vega', col: 0xd8e6ff, size: 1.0 }],
@@ -3408,6 +3429,39 @@ export const MISSIONS = {
       { t: 44, type: 'runner' }, { t: 75, type: 'gemrain' },
     ],
   },
+  // ---- Inside the Star (Antares): the dying red giant itself. Its beam climbs through its last flares; its memory is
+  // the day it began to die; at its heart waits the burning itself
+  GS1: {
+    id: 'GS1', world: 'antares', inStar: 'antares', num: 1, tier: 15, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Antares’s light climbs to the dying giant itself. Run up the beam with no weapons: your light is your health. The star’s hot winds lift you, and its last flares fall across the lanes.',
+    obj: { type: 'ascent', time: 90, updraft: true, debris: true }, goal: 'Run up the beam on the hot winds, past the falling flares',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  GS2: {
+    id: 'GS2', world: 'antares', inStar: 'antares', num: 2, tier: 15, name: 'The Memory', theme: 'memory_antares', hpMul: 1, requires: 'GS1',
+    brief: 'The star remembers the day it began to die: its light faltered, the first flares fell on the farms, and the brood came up out of the ground for the ones who could not run. Lead the burning souls into the light; a Light Step breaks a chain, and a freed soul counts twice.',
+    obj: { type: 'memory', need: 15, time: 190, gate: [0, -8], keep: [[0, -8]], chains: true, tractor: true }, goal: 'Lead 15 burning Antareans into the light · a soul freed from its chains counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  GS3: {
+    id: 'GS3', world: 'antares', inStar: 'antares', num: 3, tier: 15, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'GS2',
+    brief: 'At the heart of the star waits the shadow the war left in Antares: the burning itself, the fire that eats its own star. Refuse it and break it in the light, or take its power, and face the first fire of Antares.',
+    obj: { type: 'bargain', boss: 'flarewyrm', bossHp: 4.5, duel: false, levels: 13 }, goal: 'Refuse the burning and break it, or take its power and face the first fire',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Antares's sun (opened once the Flare Wyrm has fallen)
+  GSN: {
+    id: 'GSN', world: 'antares', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'breath', name: 'The Star’s Breath', theme: 'plasma_antares', hpMul: 2.14, requires: 'G3',
+    brief: 'Under the dying giant the star breathes, slow and ragged. When it breathes in it pulls everything to the middle of the floor, and when it breathes out it throws it all back. Use the pull: the swarm bunches up for you.',
+    obj: { type: 'survive', time: 140, boss: 'warlord', bossName: 'THE LAST OF THE BROOD', bossHp: 0.5, bossScale: 1.05 }, goal: 'Survive 2:20 in the star’s breath, then break the last of the brood',
+    shard: '+5% power in every battle', gift: { dmg: 0.05 }, elites: ['slag', 'brute'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { ember: 0.26, slag: 0.06, scaleling: 0.42, swarmer: 0.26 } },
+      { t: 45, rate: 1.47, mix: { ember: 0.24, slag: 0.1, scaleling: 0.32, swarmer: 0.18, corsair: 0.16 } },
+      { t: 95, rate: 1.85, mix: { ember: 0.22, slag: 0.12, scaleling: 0.28, swarmer: 0.14, corsair: 0.14, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
   // ---- Antares's hidden places
   GP: {
     id: 'GP', world: 'antares', num: 6, tier: 18, hidden: 'panic', name: 'The Dark Hold', theme: 'panic_antares', hpMul: 1,
@@ -3737,7 +3791,7 @@ export const WORLDS = [
     teaser: 'The Mending Steps · the Fevered Wards · the Heart of Healing' },
   // Antares (World XIV), opened by Arcturus: the red supergiant about to burst, its people leaving on their arks
   { id: 'antares', name: 'Antares', tag: 'World XIV · The Dying Giant', color: 0xff5a3a, land: 0xffc0a0, pos: [26, 8.8, -2], seed: 41.3, r: 2.8,
-    opensAfter: 'A3', missions: ['G1', 'G2', 'G3'], trials: [], sites: { G1: [0.3, 0.5], G2: [0.6, -0.35], G3: [-0.2, -0.5] },
+    opensAfter: 'A3', missions: ['G1', 'G2', 'G3'], trials: ['GSN'], sites: { G1: [0.3, 0.5], G2: [0.6, -0.35], G3: [-0.2, -0.5] },
     lore: 'The heart of the Scorpion, a red giant about to burst. Its people are leaving.',
     teaser: 'The Ember Fields · the Brood Furnace · the Heart of Antares' },
   {
@@ -4304,6 +4358,12 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 59, day: '2026-12-06', items: [
+    { icon: '✦', go: 'hero:torin', text: '<b>New hero: Torin, the Flame-Tender.</b> Free Antares and the last keeper of its ark furnaces comes out of the Ash Shelters. His fire burns hotter the longer he goes unhurt, up to white heat, and a hit cools it by half. His ultimate, The Last Flare: a flare of the dying star bursts out of him, hotter the hotter his fire.' },
+  ] },
+  { n: 58, day: '2026-12-06', items: [
+    { icon: '✦', go: 'world:antares', text: '<b>World XIV: Antares, the Dying Giant.</b> Free Arcturus and its healers hear the red giant calling: Antares is about to burst, and its people are loading their arks. Its flares sweep the land: when the sky burns, get into the blue shade behind a pillar, and the foes left in the open burn. Hold the Ember Fields, break the Wyrm’s eggs in the Brood Furnace, and break the Flare Wyrm at the heart of Antares. Its hidden places, its star and its sky trial wait too.' },
+  ] },
   { n: 57, day: '2026-12-06', items: [
     { icon: '☀', go: 'rooms:teams', text: '<b>Team races.</b> Play with friends now has Teams: Sun against Moon for three minutes, and the side with the higher total wins. Pick your side in the room, team up with a friend or face them, and fill any empty seats with bots. Everyone on the winning side earns the reward.' },
   ] },
@@ -4606,6 +4666,13 @@ export const STAR = {
     shadow: { name: 'THE FEVER', sub: 'The shadow the war left in Arcturus', offer: 'I am the fever that never breaks. Take me, and nothing will ever hurt you again: you will only hurt.' },
     light: { name: 'THE FIRST HEALING', sub: 'The first healing light of Arcturus, clean again, come to stop you' },
   },
+  antares: {
+    missions: ['GS1', 'GS2', 'GS3'], col: 0xffb04a,
+    memory: 'the day the star began to die',
+    chains: ['BURNING SOULS', 'The brood chains the Antareans it took · Light Step through a chain: a freed soul counts twice'],
+    shadow: { name: 'THE BURNING', sub: 'The shadow the war left in Antares', offer: 'I am the fire that eats its own star. Take me, and you will burn brighter than anything, until there is nothing left.' },
+    light: { name: 'THE FIRST FIRE', sub: 'The first fire of Antares, young again, come to stop you' },
+  },
   lyra: {
     missions: ['HS1', 'HS2', 'HS3'], col: 0xffd8a0,
     memory: 'the day the strings were cut',
@@ -4650,6 +4717,8 @@ export const STAR_GIFTS = {
   lyra: { light: { magnet: 0.12, step: 0.06 }, shadow: { speed: 0.05, magnet: 0.2, dmg: -0.04 } },
   // (Arcturus's: the first healing, health and reach; or the fever's bite, power and edge, for health)
   arcturus: { light: { hp: 0.05, magnet: 0.08 }, shadow: { dmg: 0.06, crit: 0.02, hp: -0.06 } },
+  // (Antares's: the first fire, health and power; or the burning, more power and edge, for health)
+  antares: { light: { hp: 0.04, dmg: 0.03 }, shadow: { dmg: 0.07, crit: 0.02, hp: -0.07 } },
   // (Draco's: the old warmth, power and health; or more power and a sharper edge, for health)
   draco: { light: { dmg: 0.03, hp: 0.04 }, shadow: { dmg: 0.06, crit: 0.02, hp: -0.06 } },
   sirius: { light: { speed: 0.03, step: 0.06 }, shadow: { speed: 0.06, magnet: 0.15, hp: -0.05 } },

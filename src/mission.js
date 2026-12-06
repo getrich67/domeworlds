@@ -141,6 +141,9 @@ const MEND_EVERY = 4, MEND_R = 4, MEND_SHARE = 0.1;
 // Neyla's Mending (health a kill gives back, at most so much a second) and The First Healing (how much of her health it
 // mends, its reach, its blow, its blow on a boss)
 const MEND_KILL = 0.5, MEND_PER_S = 4, FIRST_HEAL = 0.33, FIRST_R = 12, FIRST_DMG = 70, FIRST_BOSS = 55;
+// Torin's Kindling (heat each second unhurt, its most, as a damage bonus in percent; the share a hit leaves) and The
+// Last Flare (its reach, its blow, its blow on a boss)
+const KINDLE_RATE = 1.5, KINDLE_MAX = 30, KINDLE_KEEP = 0.5, LFLARE_R = 13, LFLARE_DMG = 80, LFLARE_BOSS = 62;
 const CHORD_NOTES = 6, CHORD_R = 9, CHORD_DMG = 38, CHORD_SLOW = 1.5;
 const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN_SONG = 0xffd8a0;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
@@ -729,7 +732,7 @@ export class Mission {
     // a special stage's own rule (special.js): the black sun's pull, the photon storm
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
-    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this) || Lyra.makeLyraTwist(this) || Arcturus.makeArcturusTwist(this);
+    this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this) || Lyra.makeLyraTwist(this) || Arcturus.makeArcturusTwist(this) || Antares.makeAntaresTwist(this);
     // Antares's flares sweep its story stages (antares.js SolarFlares): the shade behind anything solid is safe
     this.flares = this.def.flare ? new Antares.SolarFlares(this, ARENA_R, this.def.flare) : null;
     // now and then a star falls: it opens the Astral Vault (vault.js)
@@ -1833,6 +1836,7 @@ export class Mission {
     // an echo of Maldek's dead shields whoever stands by it
     if (this.echoes && this.echoes.some((E) => E.on)) d *= ECHO_SHIELD;
     this.hp -= d * this.stats.armor;
+    if (this.trait === 'kindling') this.kindle = (this.kindle || 0) * KINDLE_KEEP; // (a hit cools Torin's fire)
     P.invuln = 0.45;
     this.blink = 0.45;
     this.shake = Math.max(this.shake, 0.35);
@@ -2410,6 +2414,7 @@ export class Mission {
     else if (this.heroDef.ult === 'oldwarmth') this.oldWarmth();
     else if (this.heroDef.ult === 'harpsong') this.harpSong();
     else if (this.heroDef.ult === 'firstlight') this.firstHealing();
+    else if (this.heroDef.ult === 'lastflare') this.lastFlare();
     else this.solarFlash(false);
     return true;
   }
@@ -2782,6 +2787,28 @@ export class Mission {
     this.shake = Math.max(this.shake, 0.3);
     this.app.ui.banner('THE FIRST HEALING', 'The clean light mends you, cleanses the fever, and burns every foe near you', 1.4);
     this.app.sfx.play('heal');
+    this.app.sfx.play('flash');
+  }
+  // Torin's ultimate, The Last Flare: a flare of the dying star bursts out of him and strikes every foe in its reach,
+  // hotter the hotter his fire (hit and hitBoss count the heat); then his fire is stoked to white heat
+  lastFlare() {
+    const P = this.player, B = this.boss;
+    this.src = 'ult';
+    for (const e of this.query(P.x, P.z, LFLARE_R).slice()) {
+      if (e.dead) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+      this.hit(e, LFLARE_DMG * this.stats.dmg, (dx / d) * 9, (dz / d) * 9);
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (LFLARE_R + B.r) ** 2) this.hitBoss(LFLARE_BOSS * this.stats.dmg);
+    this.src = null;
+    this.kindle = KINDLE_MAX;
+    for (const [r, d] of [[LFLARE_R, 0.9], [LFLARE_R * 0.7, 0.7], [LFLARE_R * 0.4, 0.5]]) this.rings.spawn(P.x, P.z, r, Antares.FLARE, d);
+    this.particles.burst(P.x, 1.2, P.z, Antares.FLARE, 46, 11, 0.16, 0.8, 3);
+    this.particles.burst(P.x, 1.0, P.z, Antares.EMBER, 30, 8, 0.14, 0.7, 2.5);
+    this.app.flash(0.3);
+    this.shake = Math.max(this.shake, 0.4);
+    this.app.ui.banner('THE LAST FLARE', 'A flare of the dying star bursts out of you, hotter the hotter your fire', 1.4);
+    this.app.sfx.play('boom');
     this.app.sfx.play('flash');
   }
 
@@ -3260,6 +3287,12 @@ export class Mission {
       return;
     }
     const P = this.player;
+    // Torin's Kindling: his fire grows hotter each second he goes unhurt (a hit cools it by half: damagePlayer)
+    if (this.trait === 'kindling') {
+      const was = this.kindle || 0;
+      this.kindle = Math.min(KINDLE_MAX, was + KINDLE_RATE * dt);
+      if (was < KINDLE_MAX && this.kindle >= KINDLE_MAX) this.app.ui.multikill('WHITE HEAT', null, 0.9);
+    }
     // Ysra's Ember Trail: an ember falls every few steps she runs and burns for a while; every foe on one
     // burns too. (A pool of embers made once and reused, the oldest first)
     if (this.trait === 'embers') {
@@ -4283,7 +4316,7 @@ export class Mission {
     if (e.dead || e.under) return;
     const crit = Math.random() < this.critChance();
     const vuln = e.frozen > 0 ? 1 + (e.vuln || 0) : 1;
-    let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
+    let d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * vuln * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1) * (this.kindle ? 1 + this.kindle / 100 : 1);
     if (e.warded) d *= 0.5; // under a Syndicate warden's dome
     if (e.faded) d *= 0.5; // a Remnant shade in its fade
     if (this.markT > 0 && this.marked === e) d *= MARK_MUL; // Rigel's Hunter's Mark
@@ -5897,6 +5930,7 @@ export class Mission {
     // (in a star's last trial, the hero's blows are weak where the floor is not theirs)
     if (this.special && this.special.bossDmg) dmg = this.special.bossDmg(dmg);
     if (this.twist && this.twist.dmgMul) dmg *= this.twist.dmgMul();
+    if (this.kindle) dmg *= 1 + this.kindle / 100; // (Torin's fire)
     if (B.guard > 0) {
       B.flash = 0.03; // changing phase: nothing gets through
       return;

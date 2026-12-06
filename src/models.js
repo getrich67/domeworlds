@@ -2613,6 +2613,102 @@ export function makeNeyla(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, lantern, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
+// Torin, the Flame-Tender of Antares: the last keeper of the ark furnaces. A deep teal furnace coat to the knee with
+// copper trim and a leather apron over it (teal, not ember: on Antares's red ash an ember-coloured hero would vanish),
+// dark hair and a short beard under a copper band, heavy gloves, and an iron tender's staff with a brazier at its head,
+// the ember in it never out; three sparks circle him
+export function makeTorin(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0xffa040;
+  const C = { coat: P.suit ?? 0x1e5a72, coat2: P.suit2 ?? 0x123a4c, copper: P.gold ?? 0xd08a4a, apron: P.armor ?? 0x6a4228, hair: P.hair ?? 0x2a1c16, skin: 0xd8b49a, boot: P.boot ?? 0x2a2420, iron: 0x4a4a52 };
+  const M = legendMats(glowCol, P.gglow ?? 0xffd0a0);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55, emissive: P.emis ?? 0x2a1a0a });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x0e1a20);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+  // the coat's body, broad in the chest; the leather apron down its front; a copper belt and buckle
+  S.matte.push(paint(place(G.cap(0.15, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.82]), C.coat2));
+  S.matte.push(paint(place(G.cap(0.18, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1.05, 1, 0.78]), C.coat2, C.coat, 1.0, 1.4));
+  S.matte.push(paint(place(G.box(0.2, 0.42, 0.03), [0, 1.08, 0.135]), C.apron));
+  S.metal.push(paint(place(G.torus(0.17, 0.022, 6, 28), [0, 1.04, 0], [Math.PI / 2, 0, 0], [1, 1, 0.82]), C.copper));
+  S.metal.push(paint(place(G.box(0.06, 0.05, 0.02), [0, 1.04, 0.15]), C.copper));
+  for (const sx of [-1, 1]) S.metal.push(paint(place(G.box(0.02, 0.36, 0.02), [sx * 0.11, 1.28, 0.13], [0, 0, sx * 0.12]), C.copper)); // the coat's copper edges
+  // neck, head, eyes; short dark hair and a short beard; the copper band
+  S.matte.push(paint(place(G.cap(0.055, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.13, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.92, 1.04, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.047, 1.7, 0.135], [0, 0, 0], [1.4, 0.75, 0.6]), glowCol));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.142, 18, 12, 0, TAU, 0, Math.PI * 0.48), [0, 1.71, -0.01], [-0.25, 0, 0], [1.02, 1.04, 1.06]), C.hair));
+  S.matte.push(paint(place(G.box(0.15, 0.07, 0.07), [0, 1.59, 0.1]), C.hair));
+  S.metal.push(paint(place(G.torus(0.134, 0.013, 6, 24), [0, 1.75, 0], [Math.PI / 2 - 0.12, 0, 0]), C.copper));
+  S.light.push(paint(place(G.oct(0.03), [0, 1.78, 0.13]), 0xff4a2a));
+  kit(body, M, S);
+  // the coat's skirt to the knee: teal, its copper hem
+  const coat = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], metal: [] };
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU, g = new THREE.PlaneGeometry(0.19, 0.46, 1, 4);
+      g.translate(0, -0.23, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.46;
+        p.setX(j, p.getX(j) * (1 + k * 0.35));
+        p.setZ(j, 0.16 + 0.1 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.coat2, C.coat, -0.45, -0.1));
+      K.metal.push(paint(place(G.box(0.2, 0.016, 0.016), [Math.sin(a) * 0.255, -0.45, Math.cos(a) * 0.255], [0, a, 0]), C.copper));
+    }
+    kit(coat, M, K);
+  }
+  const legL = limb(body, -0.085, 0.92, 0), legR = limb(body, 0.085, 0.92, 0);
+  for (const Lg of [legL, legR]) kit(Lg, M, { matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.coat2), paint(place(G.cyl(0.064, 0.056, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.1, 0.08, 0.2), [0, -0.86, 0.04]), C.boot)] });
+  // arms in teal sleeves, copper at the cuff, heavy leather gloves; the staff in his right hand
+  const armL = limb(body, -0.26, 1.4, 0), armR = limb(body, 0.26, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.06, 0.24), [0, -0.18, 0]), C.coat), paint(place(G.cyl(0.066, 0.058, 0.2, 12), [0, -0.42, 0]), C.coat), paint(place(G.sphere(0.05, 10, 8), [0, -0.58, 0]), C.apron)],
+      metal: [paint(place(G.torus(0.064, 0.015, 4, 16), [0, -0.52, 0], [Math.PI / 2, 0, 0]), C.copper)],
+    });
+  }
+  const staff = limb(armR, 0, -0.6, 0.06);
+  {
+    const K = { metal: [], light: [] };
+    K.metal.push(paint(place(G.cyl(0.018, 0.022, 1.7, 8), [0, 0.35, 0]), C.iron));
+    // the brazier at its head: two copper rings and four bars round the ember
+    K.metal.push(paint(place(G.torus(0.07, 0.01, 4, 16), [0, 1.14, 0], [Math.PI / 2, 0, 0]), C.copper), paint(place(G.torus(0.05, 0.01, 4, 16), [0, 1.3, 0], [Math.PI / 2, 0, 0]), C.copper));
+    for (let i = 0; i < 4; i++) K.metal.push(paint(place(G.box(0.01, 0.18, 0.01), [Math.cos((i / 4) * TAU) * 0.062, 1.22, Math.sin((i / 4) * TAU) * 0.062]), C.iron));
+    K.light.push(paint(place(G.oct(0.05), [0, 1.22, 0]), glowCol));
+    kit(staff, M, K);
+  }
+  // three sparks of his fire circling him
+  const motes = [];
+  const moteMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.2) });
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(place(G.oct(0.03)), moteMat);
+    body.add(d);
+    motes.push(d);
+  }
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const halo = limb(body, 0, 1.7, 0);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    coat.rotation.x = run * 0.16 + Math.sin(t * 2.2) * 0.015;
+    staff.rotation.z = Math.sin(t * 1.7) * 0.06;
+    motes.forEach((d, i) => {
+      const a = t * 1.6 + (i / 3) * TAU;
+      d.position.set(Math.cos(a) * 0.46, 1.1 + Math.sin(t * 3 + i) * 0.22, Math.sin(a) * 0.46);
+      d.rotation.y = t * 3;
+    });
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat, lantern: staff, anim, ...costumeExtra(cos, body, glowCol) } };
+}
+
 // Ilen, the Harper of Vega: the last harper who still remembers every string. Robes of pale lilac to the
 // ground with a gold hem, long silver hair, a circlet with Vega's blue star, and a small golden harp on her
 // left arm; three notes of song circle her
@@ -2719,7 +2815,7 @@ export function makeIlen(cos = null) {
 // costume the player picks is built in small steps, a few ms a frame (heroPrepSteps), so no battle waits for it.
 const SW_HEROES = { lyra: sw_lyra, sera: sw_sera, kael: sw_kael, vesper: sw_vesper, tarn: sw_tarn, rigel: sw_rigel, vael: sw_vael, selen: sw_selen, tethys: sw_tethys, aurel: sw_aurel, merope: sw_merope, nereus: sw_nereus, oru: sw_oru, ysra: sw_ysra, ilen: sw_ilen, neyla: sw_neyla };
 const SW_STEPS = { lyra: sw_lyraSteps, sera: sw_seraSteps, kael: sw_kaelSteps, vesper: sw_vesperSteps, tarn: sw_tarnSteps, rigel: sw_rigelSteps, vael: sw_vaelSteps, selen: sw_selenSteps, tethys: sw_tethysSteps, aurel: sw_aurelSteps, merope: sw_meropeSteps, nereus: sw_nereusSteps, oru: sw_oruSteps, ysra: sw_ysraSteps, ilen: sw_ilenSteps, neyla: sw_neylaSteps };
-const CLASSIC = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel, neyla: makeNeyla };
+const CLASSIC = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel, neyla: makeNeyla, torin: makeTorin };
 const _looks = new Map();
 const lookKey = (id, cos) => id + '|' + (cos ? JSON.stringify([cos.pal || null, cos.extra || null]) : '');
 // a built look finished: the costume's piece, and its shapes and surfaces kept from battle to battle

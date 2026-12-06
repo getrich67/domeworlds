@@ -41,6 +41,7 @@ function sideDecor(world, col) {
   if (world === 'draco') return dracoSide();
   if (world === 'lyra') return lyraSide();
   if (world === 'arcturus') return arcturusSide();
+  if (world === 'antares') return antaresSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -567,6 +568,7 @@ function ringDecor(world, col) {
   if (world === 'draco') return dracoRing();
   if (world === 'lyra') return lyraRing();
   if (world === 'arcturus') return arcturusRing();
+  if (world === 'antares') return antaresRing();
   if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
@@ -2725,6 +2727,48 @@ function arcturusRing() {
   }
   const S = addSprite(new THREE.Color(0xffa860), 0.85, 46);
   S.position.set(-12, 38, -110);
+  g.add(S);
+  return g;
+}
+
+// Antares: basalt obelisks along the beam, each with an ember burning on its tip; round the arena a ring of them, and
+// the dying red giant, vast, low over the far side
+const AN_EMBER = 0xff6a1a;
+function antaresSide() {
+  const out = [];
+  const stone = new THREE.MeshStandardMaterial({ color: 0x4a403c, roughness: 0.8, metalness: 0.1, flatShading: true, emissive: new THREE.Color(0x140806) });
+  const ember = new THREE.MeshBasicMaterial({ color: glow(AN_EMBER, 1.8) });
+  for (let i = 0; i < 16; i++) {
+    for (const sd of [-1, 1]) {
+      const g = new THREE.Group(), h = rand(5, 9), w = rand(1.2, 1.8);
+      const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), stone);
+      p.position.y = h / 2;
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(w * 0.45, 0), ember);
+      tip.position.y = h + w * 0.3;
+      g.add(p, tip);
+      g.position.set(sd * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function antaresRing() {
+  const g = new THREE.Group(), n = 9;
+  const stone = new THREE.MeshStandardMaterial({ color: 0x4a403c, roughness: 0.8, metalness: 0.1, flatShading: true, emissive: new THREE.Color(0x140806) });
+  const ember = new THREE.MeshBasicMaterial({ color: glow(AN_EMBER, 1.7) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(10, 14), w = rand(2.4, 3.2);
+    const t = new THREE.Group();
+    const ob = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), stone);
+    ob.position.y = h / 2;
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(w * 0.5, 0), ember);
+    tip.position.y = h + w * 0.35;
+    t.add(ob, tip);
+    t.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(t);
+  }
+  const S = addSprite(new THREE.Color(0xff4a2a), 0.9, 70);
+  S.position.set(-10, 34, -120);
   g.add(S);
   return g;
 }
