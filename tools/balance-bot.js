@@ -179,6 +179,23 @@ function steer(m, mv) {
       }
     }
   }
+  // Antares's flares: while the sky burns, into the shade just behind the nearest solid thing, as a player does
+  const FL = m.flares;
+  if (FL && (FL.state === 1 || FL.state === 2) && !FL.inShade(P.x, P.z)) {
+    let best = null, bd = 1e9;
+    for (const c of FL.casters) {
+      const sx = c.x + FL.d.x * (c.r + 1.6), sz = c.z + FL.d.y * (c.r + 1.6), d2 = (sx - P.x) ** 2 + (sz - P.z) ** 2;
+      if (d2 < bd) {
+        bd = d2;
+        best = [sx, sz];
+      }
+    }
+    if (best) {
+      const d = Math.sqrt(bd) || 0.1;
+      fx = fx * 0.3 + ((best[0] - P.x) / d) * 6;
+      fz = fz * 0.3 + ((best[1] - P.z) / d) * 6;
+    }
+  }
   // the wall
   const r = Math.hypot(P.x, P.z);
   if (r > R - 9) {

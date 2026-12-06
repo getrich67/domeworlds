@@ -2620,7 +2620,7 @@ export function makeNeyla(cos = null) {
 export function makeTorin(cos = null) {
   const P = (cos && cos.pal) || {};
   const glowCol = P.glow ?? 0xffa040;
-  const C = { coat: P.suit ?? 0x1e5a72, coat2: P.suit2 ?? 0x123a4c, copper: P.gold ?? 0xd08a4a, apron: P.armor ?? 0x6a4228, hair: P.hair ?? 0x2a1c16, skin: 0xd8b49a, boot: P.boot ?? 0x2a2420, iron: 0x4a4a52 };
+  const C = { coat: P.suit ?? 0x1e5a72, coat2: P.suit2 ?? 0x123a4c, copper: P.gold ?? 0xd08a4a, apron: P.armor ?? 0x6a4228, hair: P.hair ?? 0x2a1c16, skin: 0xd8b49a, boot: P.boot ?? 0x2a2420, iron: 0x4a4a52, trousers: 0x34343c };
   const M = legendMats(glowCol, P.gglow ?? 0xffd0a0);
   M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55, emissive: P.emis ?? 0x2a1a0a });
   M.matte.emissive = new THREE.Color(P.memis ?? 0x0e1a20);
@@ -2643,28 +2643,30 @@ export function makeTorin(cos = null) {
   S.metal.push(paint(place(G.torus(0.134, 0.013, 6, 24), [0, 1.75, 0], [Math.PI / 2 - 0.12, 0, 0]), C.copper));
   S.light.push(paint(place(G.oct(0.03), [0, 1.78, 0.13]), 0xff4a2a));
   kit(body, M, S);
-  // the coat's skirt to the knee: teal, its copper hem
+  // the coat's tails: open at the front over his trousers, falling behind and at the sides to the knee, a copper hem
   const coat = limb(body, 0, 1.0, 0);
   {
     const K = { matte: [], metal: [] };
     for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU, g = new THREE.PlaneGeometry(0.19, 0.46, 1, 4);
-      g.translate(0, -0.23, 0);
+      const a = (i / 10) * TAU;
+      if (Math.cos(a) > 0.2) continue; // (no front panels: tails, not a skirt)
+      const g = new THREE.PlaneGeometry(0.19, 0.44, 1, 4);
+      g.translate(0, -0.22, 0);
       const p = g.attributes.position;
       for (let j = 0; j < p.count; j++) {
-        const k = -p.getY(j) / 0.46;
+        const k = -p.getY(j) / 0.44;
         p.setX(j, p.getX(j) * (1 + k * 0.35));
         p.setZ(j, 0.16 + 0.1 * k * k);
       }
       g.computeVertexNormals();
       g.rotateY(a);
       K.matte.push(paint(g, C.coat2, C.coat, -0.45, -0.1));
-      K.metal.push(paint(place(G.box(0.2, 0.016, 0.016), [Math.sin(a) * 0.255, -0.45, Math.cos(a) * 0.255], [0, a, 0]), C.copper));
+      K.metal.push(paint(place(G.box(0.2, 0.016, 0.016), [Math.sin(a) * 0.255, -0.43, Math.cos(a) * 0.255], [0, a, 0]), C.copper));
     }
     kit(coat, M, K);
   }
   const legL = limb(body, -0.085, 0.92, 0), legR = limb(body, 0.085, 0.92, 0);
-  for (const Lg of [legL, legR]) kit(Lg, M, { matte: [paint(place(G.cap(0.06, 0.36), [0, -0.24, 0]), C.coat2), paint(place(G.cyl(0.064, 0.056, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.1, 0.08, 0.2), [0, -0.86, 0.04]), C.boot)] });
+  for (const Lg of [legL, legR]) kit(Lg, M, { matte: [paint(place(G.cap(0.064, 0.36), [0, -0.24, 0]), C.trousers), paint(place(G.cyl(0.064, 0.056, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.1, 0.08, 0.2), [0, -0.86, 0.04]), C.boot)] });
   // arms in teal sleeves, copper at the cuff, heavy leather gloves; the staff in his right hand
   const armL = limb(body, -0.26, 1.4, 0), armR = limb(body, 0.26, 1.4, 0);
   for (const A of [armL, armR]) {
