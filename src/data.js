@@ -330,6 +330,71 @@ export const COSTUMES = {
   },
   // Ysra's: crimson scales and gold; midnight scales with cold-signal embers (worn by the one who refused
   // it); and, won by mastering her, the white-gold of Thuban's light
+  // two more looks for each hero who had one (2026-12-06), made for their remade looks and seen in 3D on the hero card
+  sera_abyss: {
+    hero: 'sera', name: 'Deep Current', color: '#5ab8ff', price: 220, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { armor: 0x9fd0e8, teal: 0x2a5ad8, deep: 0x10204a, suit: 0x060c1e, gold: 0xc8e0ff, hair: 0x0a1a4a, tip: 0x5ad8ff, glow: 0x6ab8ff, gglow: 0xd8f0ff }, extra: 'aurora',
+  },
+  sera_moon: {
+    hero: 'sera', name: 'Moonlit Shore', color: '#e0c8ff', price: 260, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { armor: 0xf4f0ff, teal: 0xb8a8f0, deep: 0x6a5aa8, suit: 0x2a2050, gold: 0xfff4d8, hair: 0xe8e0ff, tip: 0xffd8f0, glow: 0xe0c8ff, gglow: 0xffffff }, extra: 'crown',
+  },
+  kael_obsidian: {
+    hero: 'kael', name: 'Obsidian Sun', color: '#ff7a3a', price: 240, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { obs: 0x2a2430, obsHi: 0x6a5a7a, gold: 0xff8a3a, iron: 0x14101a, cloth: 0x3a0a10, clothDk: 0x1a0408, ivory: 0xd8c8b0, glow: 0xff6a2a, gglow: 0xffb070 }, extra: 'embers',
+  },
+  kael_jade: {
+    hero: 'kael', name: 'Jade Warden', color: '#7affb0', price: 260, power: '+12% max health', pow: { hp: 0.12 },
+    pal: { obs: 0x2a6a4a, obsHi: 0x5aa878, gold: 0xe8d070, iron: 0x1a2a20, cloth: 0xd8c8a0, clothDk: 0x8a7a50, ivory: 0xf0f8e8, glow: 0x7affb0, gglow: 0xe0ffd0 }, extra: 'aurora',
+  },
+  vesper_dusk: {
+    hero: 'vesper', name: 'Venus at Dusk', color: '#ff7a5a', price: 220, power: '+12% weapon area', pow: { area: 0.12 },
+    pal: { armor: 0xffe0d0, gold: 0xff9a5a, rose: 0xff6a5a, suit: 0x5a1a2a, suit2: 0x8a2a3a, hair: 0xffb070, tip: 0xff6a4a, glow: 0xff7a5a, gglow: 0xffd0a0 }, extra: 'embers',
+  },
+  vesper_veil: {
+    hero: 'vesper', name: 'Cloud-Veiled', color: '#bfe0ff', price: 280, power: '+10% move speed', pow: { speed: 0.1 },
+    pal: { armor: 0xf4f8ff, gold: 0xc8d8f0, rose: 0xb8c8ff, suit: 0x3a4a6a, suit2: 0x5a6a8a, hair: 0xf0f4ff, tip: 0x9fd0ff, glow: 0xbfe0ff, gglow: 0xffffff }, extra: 'wings',
+  },
+  tarn_ember: {
+    hero: 'tarn', name: 'Ember of Maldek', color: '#ff8a4a', price: 220, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0x7a2a1a, suit2: 0x4a1a10, gold: 0xffb060, armor: 0xc87a50, hair: 0xffe0c0, boot: 0x2a1008, glow: 0xff7a3a, gglow: 0xffd0a0 }, extra: 'embers',
+  },
+  tarn_star: {
+    hero: 'tarn', name: 'Star Chart', color: '#9fd8ff', price: 260, power: '+15% pickup reach', pow: { magnet: 0.15 },
+    pal: { suit: 0x1a2a5a, suit2: 0x101a3a, gold: 0xe8f0ff, armor: 0x9fb8e8, hair: 0xf0f4ff, boot: 0x0a1028, glow: 0x9fd8ff, gglow: 0xffffff }, extra: 'crown',
+  },
+  vael_phobos: {
+    hero: 'vael', name: 'Phobos Red', color: '#ff8a5a', price: 220, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0xe8c0a8, suit2: 0x8a3a2a, armor: 0xf0d8c8, gold: 0xff9a5a, boot: 0x2a100a, hood: 0x6a1a10, glow: 0xff7a4a, gglow: 0xffd0a0 }, extra: 'embers',
+  },
+  vael_deimos: {
+    hero: 'vael', name: 'Deimos Ice', color: '#9ff0ff', price: 260, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0xf0faff, suit2: 0x5ad0e0, armor: 0xffffff, gold: 0xbff6ff, boot: 0x0a3a44, hood: 0x14606e, glow: 0x9ff0ff, gglow: 0xffffff }, extra: 'aurora',
+  },
+  selen_night: {
+    hero: 'selen', name: 'The Far Side', color: '#bfd0ff', price: 240, power: '+12% max health', pow: { hp: 0.12 },
+    pal: { suit: 0x2a2a48, suit2: 0x1a1a30, armor: 0xc8d0f0, gold: 0xe8ecff, hair: 0xe8ecff, boot: 0x14142a, glow: 0xbfd0ff, gglow: 0xffffff }, extra: 'aurora',
+  },
+  selen_harvest: {
+    hero: 'selen', name: 'Harvest Moon', color: '#ffb050', price: 260, power: '+12% weapon area', pow: { area: 0.12 },
+    pal: { suit: 0xffe8c8, suit2: 0xf0b878, armor: 0xff9a3a, gold: 0xffc87a, hair: 0xfff0d0, boot: 0x8a4a1a, glow: 0xffb050, gglow: 0xffe0a0 }, extra: 'embers',
+  },
+  tethys_rings: {
+    hero: 'tethys', name: 'Ring-Court Gold', color: '#ffd070', price: 240, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0xffd860, suit2: 0xd89a28, gold: 0xfff0b0, armor: 0x8a4a10, hair: 0xfff4d0, boot: 0x6a4010, glow: 0xffd070, gglow: 0xffffff }, extra: 'crown',
+  },
+  tethys_titan: {
+    hero: 'tethys', name: 'Titan Haze', color: '#ffa860', price: 260, power: '+15% pickup reach', pow: { magnet: 0.15 },
+    pal: { suit: 0xd8946a, suit2: 0x8a4424, gold: 0xf0b070, armor: 0x3a2014, hair: 0xf8dcc4, boot: 0x3a1c10, glow: 0xffa860, gglow: 0xffe0c0 }, extra: 'embers',
+  },
+  merope_seventh: {
+    hero: 'merope', name: 'Seventh Star', color: '#9fc8ff', price: 240, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0xe8f0ff, suit2: 0x9fb8f0, armor: 0xc8d8ff, veil: 0x1a2a6a, veil2: 0x3a5ab0, hair: 0xf0f4ff, boot: 0x2a3a7a, glow: 0x9fc8ff, gglow: 0xffffff }, extra: 'crown',
+  },
+  merope_rose: {
+    hero: 'merope', name: 'Rose of the Sisters', color: '#ff9ac8', price: 260, power: '+10% move speed', pow: { speed: 0.1 },
+    pal: { suit: 0xffe8f0, suit2: 0xf0a8c8, armor: 0xffd0e0, veil: 0x6a1a4a, veil2: 0xa83a7a, hair: 0xfff0f6, boot: 0x5a1a3a, glow: 0xff9ac8, gglow: 0xffe0f0 }, extra: 'aurora',
+  },
   // Ilen's: Vega's own blue, a dusk song (won by mastering her), the night of the first travellers
   ilen_vega: {
     hero: 'ilen', name: 'Vega’s Light', color: '#9fc4ff', price: 240, power: '+8% damage', pow: { dmg: 0.08 },
@@ -502,6 +567,7 @@ export const GOALS = [
   G('heroAurel', 'Every Star Walked', 'Win the Bargain inside seven of the stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
   G('ysraM5', 'The Old Warmth Returns', 'Reach Mastery 5 with Ysra', 'mastery', 5, { costume: 'ysra_sun', rubies: 15 }, { h: 'ysra' }),
+  G('heroWardrobe', 'A Look for Every Hero', 'Own Deep Current, Obsidian Sun, Venus at Dusk, Ember of Maldek, Phobos Red, The Far Side, Ring-Court Gold and Seventh Star', 'costumeSet', 8, { rubies: 40 }, { set: ['sera_abyss', 'kael_obsidian', 'vesper_dusk', 'tarn_ember', 'vael_phobos', 'selen_night', 'tethys_rings', 'merope_seventh'] }),
   G('ilenM5', 'The Harp Remembers', 'Reach Mastery 5 with Ilen', 'mastery', 5, { costume: 'ilen_dusk', rubies: 15 }, { h: 'ilen' }),
   G('aurelM5', 'The Source Within', 'Reach Mastery 5 with Aurel', 'mastery', 5, { costume: 'aurel_source', rubies: 15 }, { h: 'aurel' }),
   G('lyraSecrets', 'The Silence Undone', 'Free the First Harbour, break the Hall-Keeper, escape the Silent Choir and solve the Lost Chord', 'cleared', 4, { rubies: 30 }, { ms: ['HR', 'HL', 'HP'], sv: ['lyra:chord'] }),
@@ -3883,6 +3949,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 54, day: '2026-12-08', items: [
+    { icon: '✦', go: 'hero:sera', text: '<b>Sixteen new costumes.</b> Two more looks for Sera, Kael, Vesper, Tarn, Vael, Selen, Tethys and Merope: from Deep Current and Obsidian Sun to Harvest Moon and Rose of the Sisters. Open a hero’s card to see each one in 3D before you buy it.' },
+    { icon: '★', go: 'quests', text: '<b>A new goal.</b> A Look for Every Hero: own one of the new looks for each of the eight.' },
+  ] },
   { n: 53, day: '2026-12-08', items: [
     { icon: '✦', go: 'hero:ilen', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Aurel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
     { icon: '★', go: 'quests', text: '<b>Six new goals.</b> Master Ilen and Aurel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },

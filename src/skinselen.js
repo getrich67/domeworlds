@@ -19,7 +19,7 @@ const _e = new THREE.Color();
 const K0 = { gown: 0xfff6e2, gown2: 0xf0dcb4, gold: 0xffc23a, gold2: 0xb8801e, deep: 0xe2a434, trim: 0xffd36a, skin: 0xeee2da, skin2: 0xd0c0b6, blush: 0xf0b8b0, hair: 0xffe6a0, hair2: 0xd8b060, tip: 0xfffaec, boot: 0xb8801e, boot2: 0x7a5414, glow: 0xffe2a0, glow2: 0xfff2cc, crease: 0x5a4430 };
 let K = K0;
 // a Domeworlds costume's colours: which of hers (or his) each palette key stands for (port-sw.mjs, from makeSelen)
-const ROLE = {'suit': 'gown', 'suit2': 'gown2', 'gold': 'trim', 'hair': 'hair', 'boot': 'boot', 'glow': 'glow'};
+const ROLE = {'suit': 'gown', 'suit2': 'gown2', 'gold': 'trim', 'hair': 'hair', 'boot': 'boot', 'glow': 'glow', 'armor': 'gold'};
 
 export function selen(...a) { return runSteps(selenSteps(...a)); } // (built at once; selenSteps builds the same in small steps)
 export function* selenSteps(cos = null) {
