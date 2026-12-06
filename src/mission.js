@@ -133,7 +133,7 @@ const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the sta
 // after it; The Harp Sings Again: how long, how many strings fall, their reach and blow
 // Arcturus's fever (feverRise): how long a fallen foe takes to rise, how close the hero must pass to cleanse it, how
 // much that mends, how strong the risen come back, and how many can wait at once; a mender's staff (updateEnemies)
-const FEVER_RISE = 1.4, FEVER_CLEANSE = 1.8, FEVER_MEND = 3, FEVER_HP = 1.5, FEVER_SPEED = 1.15, FEVER_Q = 6;
+const FEVER_RISE = 1.8, FEVER_CLEANSE = 2.2, FEVER_MEND = 3, FEVER_HP = 1.25, FEVER_SPEED = 1.1, FEVER_Q = 6;
 const MEND_EVERY = 4, MEND_R = 4, MEND_SHARE = 0.1;
 // Neyla's Mending (health a kill gives back, at most so much a second) and The First Healing (how much of her health it
 // mends, its reach, its blow, its blow on a boss)

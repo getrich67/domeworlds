@@ -3262,7 +3262,7 @@ export const MISSIONS = {
     obj: { type: 'survive', time: 150, boss: 'warlord', bossName: 'THE FEVERED PRIOR', bossHp: 0.7, bossScale: 1.0,
       bossSub: 'The temple’s prior, the first the fever took' },
     goal: 'Survive 2:30 on the Mending Steps, then break the Fevered Prior',
-    fever: { chance: 0.08, max: 7 }, elites: ['guard', 'brute'],
+    fever: { chance: 0.08, max: 7 }, elites: ['guard', 'corsair'],
     waves: [
       { t: 0, rate: 0.77, mix: { feverling: 0.36, scaleling: 0.3, swarmer: 0.34 } },
       { t: 20, rate: 1.05, mix: { feverling: 0.3, mender: 0.03, scaleling: 0.28, spitter: 0.14, swarmer: 0.22 } },
