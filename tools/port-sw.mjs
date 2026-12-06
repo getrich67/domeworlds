@@ -32,7 +32,7 @@ export const HEROES = [
   ['lyraSkin', 'lyra', 'makeLyra'], ['sera', 'sera', 'makeSera'], ['kael', 'kael', 'makeKael'], ['vesper', 'vesper', 'makeVesper'],
   ['tarn', 'tarn', 'makeTarn'], ['rigel', 'rigel', 'makeRigel'], ['vael', 'vael', 'makeVael'], ['selen', 'selen', 'makeSelen'],
   ['tethys', 'tethys', 'makeTethys'], ['aurel', 'aurel', 'makeAurel'], ['merope', 'merope', 'makeMerope'], ['nereus', 'nereus', 'makeNereus'],
-  ['oru', 'oru', 'makeOru'], ['ysra', 'ysra', 'makeYsra'], ['ilen', 'ilen', 'makeIlen'],
+  ['oru', 'oru', 'makeOru'], ['ysra', 'ysra', 'makeYsra'], ['ilen', 'ilen', 'makeIlen'], ['neyla', 'neyla', 'makeNeyla'],
 ];
 
 // the helpers

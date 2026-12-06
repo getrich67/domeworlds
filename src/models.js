@@ -29,6 +29,7 @@ import { nereus as sw_nereus, nereusSteps as sw_nereusSteps } from './skinnereus
 import { oru as sw_oru, oruSteps as sw_oruSteps } from './skinoru.js';
 import { ysra as sw_ysra, ysraSteps as sw_ysraSteps } from './skinysra.js';
 import { ilen as sw_ilen, ilenSteps as sw_ilenSteps } from './skinilen.js';
+import { neyla as sw_neyla, neylaSteps as sw_neylaSteps } from './skinneyla.js';
 import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorMendsteps, decorFeverwards, decorHealheart, arcStepsGround, arcWardGround, arcHeartGround } from './arcturus.js';
 import { decorLuminary, lumGround } from './luminaries.js';
@@ -2512,6 +2513,99 @@ export function makeYsra(cos = null) {
   return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, tail, anim, ...costumeExtra(cos, body, glowCol) } };
 }
 
+// Neyla, the Last Healer of Arcturus: the one healer of the temples the fever never touched. A white robe deepening to
+// teal at the hem with a gold seam, a gold-ringed teal brooch, copper hair to the shoulders, a circlet with Arcturus's
+// orange star, a small glass lantern of the healing light in her left hand; three motes of the light circle her
+export function makeNeyla(cos = null) {
+  const P = (cos && cos.pal) || {};
+  const glowCol = P.glow ?? 0x8affd8;
+  const C = { robe: P.suit ?? 0xfff8f0, teal: P.suit2 ?? 0x1e9a8c, gold: P.gold ?? 0xe8b860, hair: P.hair ?? 0xb8542a, skin: 0xead2c0, boot: P.boot ?? 0x5a3a2a };
+  const M = legendMats(glowCol, P.gglow ?? 0xffc890);
+  M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.5, emissive: P.emis ?? 0x2a2010 });
+  M.matte.emissive = new THREE.Color(P.memis ?? 0x14201e);
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  const S = { metal: [], matte: [], light: [] };
+  // the robe's body: teal at the waist rising into white at the breast, a gold belt, the brooch
+  S.matte.push(paint(place(G.cap(0.14, 0.14, 4, 12), [0, 0.98, 0], [0, 0, 0], [1, 1, 0.82]), C.teal));
+  S.matte.push(paint(place(G.cap(0.16, 0.26, 6, 16), [0, 1.24, 0], [0, 0, 0], [1, 1, 0.76]), C.teal, C.robe, 1.0, 1.4));
+  S.metal.push(paint(place(G.torus(0.16, 0.02, 6, 28), [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 0.82]), C.gold));
+  S.metal.push(paint(place(G.torus(0.034, 0.009, 6, 16), [0, 1.3, 0.125]), C.gold));
+  S.light.push(paint(place(G.sphere(0.024, 8, 6), [0, 1.3, 0.128]), glowCol));
+  // neck, head, eyes; copper hair to the shoulders; the circlet with Arcturus's star
+  S.matte.push(paint(place(G.cap(0.05, 0.06), [0, 1.53, 0]), C.skin));
+  S.matte.push(paint(place(G.sphere(0.13, 18, 12), [0, 1.68, 0.01], [0, 0, 0], [0.9, 1.05, 1]), C.skin));
+  for (const sx of [-1, 1]) S.light.push(paint(place(G.sphere(0.018, 8, 6), [sx * 0.047, 1.7, 0.135], [0, 0, 0], [1.4, 0.75, 0.6]), glowCol));
+  S.matte.push(paint(place(new THREE.SphereGeometry(0.148, 18, 12, 0, TAU, 0, Math.PI * 0.6), [0, 1.7, -0.02], [-0.2, 0, 0], [1.05, 1.08, 1.08]), C.hair));
+  S.matte.push(paint(place(G.box(0.27, 0.3, 0.07), [0, 1.52, -0.12], [0.12, 0, 0]), C.hair));
+  S.metal.push(paint(place(G.torus(0.135, 0.012, 6, 24), [0, 1.76, 0], [Math.PI / 2 - 0.15, 0, 0]), C.gold));
+  S.light.push(paint(place(G.oct(0.035), [0, 1.8, 0.13]), 0xffa860));
+  kit(body, M, S);
+  // the robe falls nearly to the ground: white at the waist, teal at the hem, a seam of the healing light round it
+  const robe = limb(body, 0, 1.0, 0);
+  {
+    const K = { matte: [], light: [] };
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, g = new THREE.PlaneGeometry(0.17, 0.74, 1, 5);
+      g.translate(0, -0.37, 0);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const k = -p.getY(j) / 0.74;
+        p.setX(j, p.getX(j) * (1 + k * 0.5));
+        p.setZ(j, 0.15 + 0.17 * k * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(a);
+      K.matte.push(paint(g, C.teal, C.robe, -0.7, -0.1));
+      K.light.push(paint(place(G.box(0.18, 0.014, 0.014), [Math.sin(a) * 0.33, -0.71, Math.cos(a) * 0.33], [0, a, 0]), glowCol));
+    }
+    kit(robe, M, K);
+  }
+  const legL = limb(body, -0.08, 0.92, 0), legR = limb(body, 0.08, 0.92, 0);
+  for (const L of [legL, legR]) kit(L, M, { matte: [paint(place(G.cap(0.055, 0.36), [0, -0.24, 0]), C.teal), paint(place(G.cyl(0.058, 0.05, 0.38, 12), [0, -0.66, 0]), C.boot), paint(place(G.box(0.09, 0.07, 0.19), [0, -0.86, 0.04]), C.boot)] });
+  // arms in wide white sleeves with gold cuffs; the lantern in her left hand
+  const armL = limb(body, -0.24, 1.4, 0), armR = limb(body, 0.24, 1.4, 0);
+  for (const A of [armL, armR]) {
+    kit(A, M, {
+      matte: [paint(place(G.cap(0.055, 0.24), [0, -0.18, 0]), C.robe), paint(place(G.cyl(0.08, 0.055, 0.2, 12), [0, -0.42, 0]), C.robe), paint(place(G.sphere(0.042, 10, 8), [0, -0.58, 0]), C.skin)],
+      metal: [paint(place(G.torus(0.062, 0.015, 4, 16), [0, -0.51, 0], [Math.PI / 2, 0, 0]), C.gold)],
+    });
+  }
+  const lantern = limb(armL, 0, -0.62, 0.08);
+  {
+    const K = { metal: [], light: [] };
+    K.metal.push(paint(place(G.torus(0.06, 0.008, 4, 16), [0, 0.06, 0], [Math.PI / 2, 0, 0]), C.gold), paint(place(G.torus(0.06, 0.008, 4, 16), [0, -0.06, 0], [Math.PI / 2, 0, 0]), C.gold));
+    for (let i = 0; i < 4; i++) K.metal.push(paint(place(G.box(0.008, 0.12, 0.008), [Math.cos((i / 4) * TAU) * 0.058, 0, Math.sin((i / 4) * TAU) * 0.058]), C.gold));
+    K.light.push(paint(place(G.sphere(0.045, 10, 8), [0, 0, 0]), glowCol));
+    kit(lantern, M, K);
+  }
+  // three motes of the healing light circling her
+  const motes = [];
+  const moteMat = new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.2) });
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(place(G.sphere(0.035, 10, 8)), moteMat);
+    body.add(d);
+    motes.push(d);
+  }
+  const crystal = new THREE.Mesh(place(G.oct(0.11), [0, 0, 0], [0, 0, 0], [1, 1.6, 1]), new THREE.MeshBasicMaterial({ color: glow(glowCol, 2.6) }));
+  group.add(crystal);
+  const ring = footRing(glowCol);
+  group.add(ring);
+  const halo = limb(body, 0, 1.7, 0);
+  const anim = (t, run, dt, dead) => {
+    if (dead) return;
+    legL.rotation.x *= 0.8;
+    legR.rotation.x *= 0.8;
+    robe.rotation.x = run * 0.2 + Math.sin(t * 2.2) * 0.02;
+    lantern.rotation.z = Math.sin(t * 1.9) * 0.12;
+    motes.forEach((d, i) => {
+      const a = t * 1.2 + (i / 3) * TAU;
+      d.position.set(Math.cos(a) * 0.48, 1.25 + Math.sin(t * 2.2 + i) * 0.16, Math.sin(a) * 0.48);
+    });
+  };
+  return { group, phase: 0, fall: 0, parts: { body, legL, legR, armL, armR, crystal, halo, ring, coat: robe, lantern, anim, ...costumeExtra(cos, body, glowCol) } };
+}
+
 // Ilen, the Harper of Vega: the last harper who still remembers every string. Robes of pale lilac to the
 // ground with a gold hem, long silver hair, a circlet with Vega's blue star, and a small golden harp on her
 // left arm; three notes of song circle her
@@ -2616,9 +2710,9 @@ export function makeIlen(cos = null) {
 // share with the kept one, their shapes and surfaces, is never thrown away with a battle (util.js KEEP).
 // The saved hero's look is built at boot, behind the loading screen (prepareHero), and on the map any other hero or
 // costume the player picks is built in small steps, a few ms a frame (heroPrepSteps), so no battle waits for it.
-const SW_HEROES = { lyra: sw_lyra, sera: sw_sera, kael: sw_kael, vesper: sw_vesper, tarn: sw_tarn, rigel: sw_rigel, vael: sw_vael, selen: sw_selen, tethys: sw_tethys, aurel: sw_aurel, merope: sw_merope, nereus: sw_nereus, oru: sw_oru, ysra: sw_ysra, ilen: sw_ilen };
-const SW_STEPS = { lyra: sw_lyraSteps, sera: sw_seraSteps, kael: sw_kaelSteps, vesper: sw_vesperSteps, tarn: sw_tarnSteps, rigel: sw_rigelSteps, vael: sw_vaelSteps, selen: sw_selenSteps, tethys: sw_tethysSteps, aurel: sw_aurelSteps, merope: sw_meropeSteps, nereus: sw_nereusSteps, oru: sw_oruSteps, ysra: sw_ysraSteps, ilen: sw_ilenSteps };
-const CLASSIC = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel };
+const SW_HEROES = { lyra: sw_lyra, sera: sw_sera, kael: sw_kael, vesper: sw_vesper, tarn: sw_tarn, rigel: sw_rigel, vael: sw_vael, selen: sw_selen, tethys: sw_tethys, aurel: sw_aurel, merope: sw_merope, nereus: sw_nereus, oru: sw_oru, ysra: sw_ysra, ilen: sw_ilen, neyla: sw_neyla };
+const SW_STEPS = { lyra: sw_lyraSteps, sera: sw_seraSteps, kael: sw_kaelSteps, vesper: sw_vesperSteps, tarn: sw_tarnSteps, rigel: sw_rigelSteps, vael: sw_vaelSteps, selen: sw_selenSteps, tethys: sw_tethysSteps, aurel: sw_aurelSteps, merope: sw_meropeSteps, nereus: sw_nereusSteps, oru: sw_oruSteps, ysra: sw_ysraSteps, ilen: sw_ilenSteps, neyla: sw_neylaSteps };
+const CLASSIC = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel, neyla: makeNeyla };
 const _looks = new Map();
 const lookKey = (id, cos) => id + '|' + (cos ? JSON.stringify([cos.pal || null, cos.extra || null]) : '');
 // a built look finished: the costume's piece, and its shapes and surfaces kept from battle to battle

@@ -108,6 +108,16 @@ export const HEROES = {
   },
   // the hero of World X: free Sirius and the Tide Singers' eldest comes home with the tide
   // the hero of World XI: free Draco and a hatchling who refused the cold signal comes out of the Hatcheries
+  // the hero of World XIII: free Arcturus and the one healer the fever never touched comes out of the Infirmary Cells
+  neyla: {
+    id: 'neyla', name: 'Neyla', title: 'The Last Healer', lineage: 'Arcturian healer', color: '#8affd8',
+    desc: 'The one healer of Arcturus the fever never touched. When the False Light’s shard turned the temples’ healing into harm, she kept the first healing light alive in a glass lantern. Every foe that falls near her gives a little of its life back to her, and her light can cleanse the fever itself.',
+    hp: 112, speed: 7.3, start: { halo: 2, pulse: 1 },
+    tier: 'epic', trait: { id: 'mending', name: 'Mending', text: 'Every foe that falls mends her a little' },
+    ult: 'firstlight', ultName: 'THE FIRST<br>HEALING', ultLabel: 'The First Healing',
+    unlock: { mission: 'A3', text: 'Free Arcturus' },
+    price: 500,
+  },
   // the hero of World XII: free Lyra and the last harper who remembers every string comes out of the First Harbour
   ilen: {
     id: 'ilen', name: 'Ilen', title: 'The Harper of Vega', lineage: 'Last harper of the first travellers', color: '#ffd8a0',

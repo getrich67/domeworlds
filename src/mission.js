@@ -135,6 +135,9 @@ const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the sta
 // much that mends, how strong the risen come back, and how many can wait at once; a mender's staff (updateEnemies)
 const FEVER_RISE = 1.4, FEVER_CLEANSE = 1.8, FEVER_MEND = 3, FEVER_HP = 1.5, FEVER_SPEED = 1.15, FEVER_Q = 6;
 const MEND_EVERY = 3, MEND_R = 4.5, MEND_SHARE = 0.15;
+// Neyla's Mending (health a kill gives back, at most so much a second) and The First Healing (how much of her health it
+// mends, its reach, its blow, its blow on a boss)
+const MEND_KILL = 0.5, MEND_PER_S = 4, FIRST_HEAL = 0.33, FIRST_R = 12, FIRST_DMG = 70, FIRST_BOSS = 55;
 const CHORD_NOTES = 6, CHORD_R = 9, CHORD_DMG = 38, CHORD_SLOW = 1.5;
 const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN_SONG = 0xffd8a0;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
@@ -2393,6 +2396,7 @@ export class Mission {
     else if (this.heroDef.ult === 'homecoming') this.tideHome();
     else if (this.heroDef.ult === 'oldwarmth') this.oldWarmth();
     else if (this.heroDef.ult === 'harpsong') this.harpSong();
+    else if (this.heroDef.ult === 'firstlight') this.firstHealing();
     else this.solarFlash(false);
     return true;
   }
@@ -2729,6 +2733,43 @@ export class Mission {
       } else if (S.i % 2 === 0) this.app.sfx.play('zap');
     });
     if (this.sisters.every((S) => S.done)) this.sisters = null;
+  }
+
+  // Neyla's Mending: every foe that falls mends her a little (at most MEND_PER_S a second, so a swarm does not make her
+  // unkillable)
+  mendOnKill() {
+    const s = Math.floor(this.clock);
+    if (this.mendSec !== s) {
+      this.mendSec = s;
+      this.mendGiven = 0;
+    }
+    if (this.mendGiven >= MEND_PER_S || this.hp >= this.stats.maxHp) return;
+    const h = Math.min(MEND_KILL, MEND_PER_S - this.mendGiven);
+    this.mendGiven += h;
+    this.hp = Math.min(this.stats.maxHp, this.hp + h);
+  }
+  // Neyla's ultimate, The First Healing: a wave of the clean light spreads from her lantern. It mends her by a third,
+  // cleanses every fever waiting to rise, and strikes every foe in its reach (the fevered twice as hard)
+  firstHealing() {
+    const P = this.player, B = this.boss;
+    this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * FIRST_HEAL);
+    for (const q of this.feverQ || []) this.particles.burst(q.x, 0.6, q.z, Arcturus.MEND, 12, 5, 0.12, 0.5, 2);
+    if (this.feverQ) this.feverQ.length = 0;
+    this.src = 'ult';
+    for (const e of this.query(P.x, P.z, FIRST_R).slice()) {
+      if (e.dead) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+      this.hit(e, FIRST_DMG * this.stats.dmg * (e.fevered ? 2 : 1), (dx / d) * 8, (dz / d) * 8);
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (FIRST_R + B.r) ** 2) this.hitBoss(FIRST_BOSS * this.stats.dmg);
+    this.src = null;
+    for (const [r, d] of [[FIRST_R, 0.9], [FIRST_R * 0.7, 0.7], [FIRST_R * 0.4, 0.5]]) this.rings.spawn(P.x, P.z, r, Arcturus.MEND, d);
+    this.particles.burst(P.x, 1.2, P.z, Arcturus.MEND, 40, 9, 0.16, 0.8, 3);
+    this.app.flash(0.25);
+    this.shake = Math.max(this.shake, 0.3);
+    this.app.ui.banner('THE FIRST HEALING', 'The clean light mends you, cleanses the fever, and burns every foe near you', 1.4);
+    this.app.sfx.play('heal');
+    this.app.sfx.play('flash');
   }
 
   // Arcturus's fever: a fallen foe that will rise again. A magenta ring marks the spot for FEVER_RISE seconds: walk
@@ -4285,6 +4326,7 @@ export class Mission {
     if (this.special && this.special.onKill) this.special.onKill(e);
     if (this.twist && this.twist.onKill) this.twist.onKill(e);
     if (this.trait === 'resonance' && this.phase === 'play') this.chordNote();
+    if (this.trait === 'mending' && this.phase === 'play') this.mendOnKill();
     this.note('e', e.type);
     if (FIXED[e.type] && this.phase === 'play') this.ventSealed(e);
     if (this.def.fever && this.phase === 'play' && !e.fixed && !e.fevered && !e.elite && !e.runner && !e.guardOf && Math.random() < this.def.fever.chance) this.feverRise(e);
