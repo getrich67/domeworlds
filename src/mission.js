@@ -1109,6 +1109,8 @@ export class Mission {
     this.t = 0;
     this.spawnAcc = -2;
     setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back: ' + this.def.goal.toLowerCase(), 3.2), 700);
+    // then the controls, once that banner has gone (one message at a time)
+    if ((this.app.save.ctlSeen || 0) < 3) setTimeout(() => this.app.mission === this && this.phase === 'play' && this.app.ui.controlsCard(false), 700 + 3200 + 400);
   }
 
   // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero shoots 15%
@@ -1704,6 +1706,12 @@ export class Mission {
       return;
     }
     if (this.phase !== 'play' && this.phase !== 'intro') return;
+    // (one message at a time: while a banner or the controls card is up the hint steps aside and the wait pauses;
+    // a new player saw the banner, the controls card and this hint all at once in the first seconds)
+    if (this.app.ui.topBusy()) {
+      this.app.ui.stillHintAside();
+      return;
+    }
     this.stillT += dt;
     if (this.stillT > 4 && !this.stillHint) {
       this.stillHint = true;

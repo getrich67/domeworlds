@@ -830,6 +830,12 @@ export class UI {
     el.classList.add('on');
   }
 
+  // a banner or the controls card on screen (the move hint waits for both: one message at a time)
+  topBusy() {
+    const b = $('banner'), c = $('ctlCard');
+    return !!((b && b.classList.contains('on')) || (c && c.classList.contains('on')));
+  }
+
   // the move hint steps aside for a choice or the pause menu; back in play it comes again
   // (mission.js watchStill shows it once more if the player has still not moved)
   stillHintAside() {
