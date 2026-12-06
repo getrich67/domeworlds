@@ -2652,14 +2652,18 @@ function selfLit(m) {
   m.needsUpdate = true;
 }
 
-// the lower ankle's height over the hero's feet (its group's own floor)
-const _ank = new THREE.Vector3();
+// the lower ankle's height over the hero's feet (its group's own floor). A soft lower: where the two ankles are at the
+// same height it eases from one to the other, so the body does not snap when the foot it stands on changes
+const _ank = new THREE.Vector3(), SOFT = 0.04;
 function ankleY(H) {
   const B = H.parts.bones;
   H.group.updateMatrixWorld(true);
-  const y0 = H.group.position.y;
-  return (Math.min(B.footL.getWorldPosition(_ank).y, B.footR.getWorldPosition(_ank).y) - y0) / (H.group.scale.y || 1); // (in its own size: the Shadow is 1.55 times bigger)
+  const y0 = H.group.position.y, a = B.footL.getWorldPosition(_ank).y, b = B.footR.getWorldPosition(_ank).y;
+  const lo = Math.min(a, b) - SOFT * Math.log(1 + Math.exp(-Math.abs(a - b) / SOFT));
+  return (lo - y0) / (H.group.scale.y || 1); // (in its own size: the Shadow is 1.55 times bigger)
 }
+// how quickly the body follows the foot down (seconds): it eases, so a run does not jump
+const GROUND_T = 0.09;
 function lookOnce(id, cos) {
   return _looks.get(lookKey(id, cos)) || keepLook(id, cos, SW_HEROES[id](cos));
 }
@@ -2696,7 +2700,12 @@ function copyLook(S) {
       // on the floor: a leg swung from the hip and a knee bent lift the foot, and nothing lowered the body, so a
       // running hero floated (Lyra up to 20 cm). The body comes down until the lower foot is where it stands
       // (not while falling, or in the hop of a victory)
-      if (S.ankle0 != null && !dead && !(H.cheer > 0)) S.parts.body.position.y -= ankleY(S) - S.ankle0;
+      // (eased: snapping to the lower foot every frame made a running hero hop, 4.5 times jerkier than a classic one)
+      if (S.ankle0 != null && !dead && !(H.cheer > 0)) {
+        const want = ankleY(S) - S.ankle0;
+        H.ground = H.ground == null ? want : H.ground + (want - H.ground) * (1 - Math.exp(-(dt || 1 / 60) / GROUND_T));
+        S.parts.body.position.y -= H.ground;
+      } else H.ground = null;
       for (const [a, b] of pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }
     };
   }
