@@ -75,6 +75,12 @@
       "layer": 5
     },
     {
+      "id": "antares",
+      "name": "Antares",
+      "open": false,
+      "layer": 5
+    },
+    {
       "id": "inner",
       "name": "Inner Earth",
       "open": false,
@@ -865,6 +871,66 @@
       "kind": "stage"
     },
     {
+      "id": "G1",
+      "name": "The Ember Fields",
+      "world": "antares",
+      "kind": "stage"
+    },
+    {
+      "id": "G2",
+      "name": "The Brood Furnace",
+      "world": "antares",
+      "kind": "stage"
+    },
+    {
+      "id": "G3",
+      "name": "The Heart of Antares",
+      "world": "antares",
+      "kind": "stage"
+    },
+    {
+      "id": "GS1",
+      "name": "The Ascent",
+      "world": "antares",
+      "kind": "star"
+    },
+    {
+      "id": "GS2",
+      "name": "The Memory",
+      "world": "antares",
+      "kind": "star"
+    },
+    {
+      "id": "GS3",
+      "name": "The Bargain",
+      "world": "antares",
+      "kind": "star"
+    },
+    {
+      "id": "GSN",
+      "name": "The Star’s Breath",
+      "world": "antares",
+      "kind": "trial"
+    },
+    {
+      "id": "GP",
+      "name": "The Dark Hold",
+      "world": "antares",
+      "kind": "secret"
+    },
+    {
+      "id": "GR",
+      "name": "The Ash Shelters",
+      "world": "antares",
+      "kind": "secret"
+    },
+    {
+      "id": "GL",
+      "name": "The Slag Throne",
+      "world": "antares",
+      "kind": "secret"
+    },
+    {
       "id": "AP",
       "name": "The Quarantine Hall",
       "world": "arcturus",
@@ -1053,6 +1119,14 @@
       "legendary": false
     },
     {
+      "id": "torin",
+      "name": "Torin",
+      "title": "The Flame-Tender",
+      "lineage": "Antarean ark-keeper",
+      "tier": "epic",
+      "legendary": false
+    },
+    {
       "id": "ilen",
       "name": "Ilen",
       "title": "The Harper of Vega",
@@ -1115,7 +1189,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Lyra, Orion, Arcturus, Saturn and Nibiru each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Lyra, Orion, Arcturus, Saturn, Antares and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -1123,6 +1197,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-06T13:33:53.780Z",
-  "version": "864d5d31b2"
+  "updated": "2026-12-06T21:04:16.941Z",
+  "version": "7a36b47b2e"
 }
