@@ -112,7 +112,7 @@ export const HEROES = {
   neyla: {
     id: 'neyla', name: 'Neyla', title: 'The Last Healer', lineage: 'Arcturian healer', color: '#8affd8',
     desc: 'The one healer of Arcturus the fever never touched. When the False Light’s shard turned the temples’ healing into harm, she kept the first healing light alive in a glass lantern. Every foe that falls near her gives a little of its life back to her, and her light can cleanse the fever itself.',
-    hp: 112, speed: 7.3, start: { halo: 2, pulse: 1 },
+    hp: 115, speed: 7.3, start: { pulse: 2, spear: 1 },
     tier: 'epic', trait: { id: 'mending', name: 'Mending', text: 'Every foe that falls mends her a little' },
     ult: 'firstlight', ultName: 'THE FIRST<br>HEALING', ultLabel: 'The First Healing',
     unlock: { mission: 'A3', text: 'Free Arcturus' },
@@ -919,8 +919,8 @@ export const ENEMIES = {
   // are the throne's armoured warriors; the signal spires send the cold signal out (fixed)
   // Arcturus: the fever's own. Feverlings are the temples' healing drones, fevered, quick and low; menders are its
   // healers turned round, whose staffs mend the foes about them (mission.js); the fever crucibles boil it (fixed)
-  feverling: { name: 'Feverling', hp: 20, speed: 4.2, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
-  mender: { name: 'Fevered Mender', hp: 74, speed: 1.9, dmg: 13, xp: 6, r: 0.62, scale: 1.1, cry: 0.24 },
+  feverling: { name: 'Feverling', hp: 20, speed: 3.8, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
+  mender: { name: 'Fevered Mender', hp: 74, speed: 1.9, dmg: 11, xp: 6, r: 0.62, scale: 1.1, cry: 0.24 },
   crucible: { name: 'Fever Crucible', hp: 860, speed: 0, dmg: 0, xp: 25, r: 1.6, scale: 1, cry: 1 },
   // Lyra: the Coalition's last, come to silence the harp. The Hush are its wraiths, drifting low and quick;
   // the cutters are its soldiers with blades of silence; the silence stakes damp the strings (fixed)
@@ -3189,9 +3189,9 @@ export const MISSIONS = {
     obj: { type: 'survive', time: 140, boss: 'warlord', bossName: 'THE LAST FEVERED', bossHp: 0.5, bossScale: 1.0 }, goal: 'Survive 2:20 by the healing pools, then break the last of the fevered',
     shard: '+6 health in every battle', gift: { hpAdd: 6 }, elites: ['mender', 'brute'],
     waves: [
-      { t: 0, rate: 1.05, mix: { feverling: 0.26, mender: 0.06, glint: 0.42, swarmer: 0.26 } },
-      { t: 45, rate: 1.47, mix: { feverling: 0.24, mender: 0.1, glint: 0.32, swarmer: 0.18, mimic: 0.16 } },
-      { t: 95, rate: 1.85, mix: { feverling: 0.22, mender: 0.12, glint: 0.28, swarmer: 0.14, mimic: 0.14, brute: 0.1 } },
+      { t: 0, rate: 1.05, mix: { feverling: 0.26, mender: 0.06, scaleling: 0.42, swarmer: 0.26 } },
+      { t: 45, rate: 1.47, mix: { feverling: 0.24, mender: 0.1, scaleling: 0.32, swarmer: 0.18, corsair: 0.16 } },
+      { t: 95, rate: 1.85, mix: { feverling: 0.22, mender: 0.12, scaleling: 0.28, swarmer: 0.14, corsair: 0.14, brute: 0.1 } },
     ],
     portals: [], events: [{ t: 60, type: 'meteors' }],
   },
@@ -3257,37 +3257,37 @@ export const MISSIONS = {
   // rises again, fevered and stronger (fever: the share of fallen foes that rise, and how many fevered at once;
   // walking through a rising fever cleanses it and mends you a little: mission.js updateFever)
   A1: {
-    id: 'A1', world: 'arcturus', num: 1, tier: 27, name: 'The Mending Steps', theme: 'mendsteps', hpMul: 2.62, requires: 'H3',
+    id: 'A1', world: 'arcturus', num: 1, tier: 26, name: 'The Mending Steps', theme: 'mendsteps', hpMul: 2.66, requires: 'H3',
     brief: 'With the harp singing again, its song finds a cry from Arcturus, the healers’ star. A shard of the False Light hid in its temples, and now its healing harms: what falls rises again, fevered. Hold the temple steps, walk through the fever before it rises, then break the Fevered Prior.',
     obj: { type: 'survive', time: 150, boss: 'warlord', bossName: 'THE FEVERED PRIOR', bossHp: 0.7, bossScale: 1.0,
       bossSub: 'The temple’s prior, the first the fever took' },
     goal: 'Survive 2:30 on the Mending Steps, then break the Fevered Prior',
-    fever: { chance: 0.14, max: 8 }, elites: ['mender', 'guard'],
+    fever: { chance: 0.08, max: 7 }, elites: ['guard', 'brute'],
     waves: [
-      { t: 0, rate: 1, mix: { feverling: 0.36, glint: 0.3, swarmer: 0.34 } },
-      { t: 20, rate: 1.35, mix: { feverling: 0.3, mender: 0.06, glint: 0.28, spitter: 0.14, swarmer: 0.22 } },
-      { t: 50, rate: 1.67, mix: { feverling: 0.28, mender: 0.08, glint: 0.22, spitter: 0.12, exploder: 0.12, mimic: 0.18 } },
-      { t: 85, rate: 1.95, mix: { feverling: 0.26, mender: 0.1, glint: 0.2, spitter: 0.1, mimic: 0.14, brute: 0.06, guard: 0.14 } },
-      { t: 120, rate: 2.14, mix: { feverling: 0.26, mender: 0.1, glint: 0.18, spitter: 0.1, mimic: 0.16, brute: 0.06, guard: 0.14 } },
+      { t: 0, rate: 0.77, mix: { feverling: 0.36, scaleling: 0.3, swarmer: 0.34 } },
+      { t: 20, rate: 1.05, mix: { feverling: 0.3, mender: 0.03, scaleling: 0.28, spitter: 0.14, swarmer: 0.22 } },
+      { t: 50, rate: 1.29, mix: { feverling: 0.28, mender: 0.04, scaleling: 0.22, spitter: 0.12, exploder: 0.12, corsair: 0.18 } },
+      { t: 85, rate: 1.51, mix: { feverling: 0.26, mender: 0.05, scaleling: 0.2, spitter: 0.1, corsair: 0.14, brute: 0.06, guard: 0.14 } },
+      { t: 120, rate: 1.66, mix: { feverling: 0.26, mender: 0.05, scaleling: 0.18, spitter: 0.1, corsair: 0.16, brute: 0.06, guard: 0.14 } },
     ],
     portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
     events: [
       { t: 26, type: 'ring', enemy: 'feverling', count: 18 }, { t: 40, type: 'runner' }, { t: 52, type: 'meteors' },
-      { t: 68, type: 'pack', enemy: 'mender', count: 3 }, { t: 90, type: 'gemrain' }, { t: 104, type: 'ring', enemy: 'glint', count: 14 }, { t: 118, type: 'meteors' },
+      { t: 68, type: 'pack', enemy: 'mender', count: 2 }, { t: 90, type: 'gemrain' }, { t: 104, type: 'ring', enemy: 'scaleling', count: 14 }, { t: 118, type: 'meteors' },
     ],
   },
   A2: {
-    id: 'A2', world: 'arcturus', num: 2, tier: 28, name: 'The Fevered Wards', theme: 'feverwards', hpMul: 2.6, requires: 'A1',
+    id: 'A2', world: 'arcturus', num: 2, tier: 28, name: 'The Fevered Wards', theme: 'feverwards', hpMul: 2.56, requires: 'A1',
     brief: 'In the healing wards, where the sick were laid on beds of glass, the fever boils in three of the temple’s crucibles and spreads from there. Break them, and the Ward-Keeper comes out to meet you.',
     obj: { type: 'vents', kind: 'crucible', vents: [[0, 11], [-15, -7], [13, -18]], boss: 'warlord', bossName: 'THE WARD-KEEPER', bossHp: 0.45, bossScale: 1.1,
       bossSub: 'The keeper of the wards, who tends the fever now' },
     goal: 'Break the three fever crucibles, then bring down the Ward-Keeper',
-    start: [0, 26], fever: { chance: 0.16, max: 9 }, elites: ['mender', 'guard'],
+    start: [0, 26], fever: { chance: 0.14, max: 9 }, elites: ['mender', 'guard'],
     waves: [
-      { t: 0, rate: 1.1, mix: { feverling: 0.34, mender: 0.04, glint: 0.36, swarmer: 0.26 } },
-      { t: 25, rate: 1.5, mix: { feverling: 0.28, mender: 0.06, glint: 0.28, spitter: 0.14, mimic: 0.1, swarmer: 0.14 } },
-      { t: 60, rate: 1.9, mix: { feverling: 0.26, mender: 0.08, glint: 0.26, spitter: 0.1, mimic: 0.12, exploder: 0.08, guard: 0.1 } },
-      { t: 100, rate: 2.25, mix: { feverling: 0.24, mender: 0.1, glint: 0.22, mimic: 0.14, exploder: 0.08, brute: 0.08, guard: 0.14 } },
+      { t: 0, rate: 1.1, mix: { feverling: 0.34, mender: 0.04, scaleling: 0.36, swarmer: 0.26 } },
+      { t: 25, rate: 1.5, mix: { feverling: 0.28, mender: 0.06, scaleling: 0.28, spitter: 0.14, corsair: 0.1, swarmer: 0.14 } },
+      { t: 60, rate: 1.9, mix: { feverling: 0.26, mender: 0.08, scaleling: 0.26, spitter: 0.1, corsair: 0.12, exploder: 0.08, guard: 0.1 } },
+      { t: 100, rate: 2.25, mix: { feverling: 0.24, mender: 0.1, scaleling: 0.22, corsair: 0.14, exploder: 0.08, brute: 0.08, guard: 0.14 } },
     ],
     portals: [[[-26, 12], [25, 2]]],
     events: [
@@ -3296,14 +3296,14 @@ export const MISSIONS = {
     ],
   },
   A3: {
-    id: 'A3', world: 'arcturus', num: 3, tier: 29, name: 'The Heart of Healing', theme: 'healheart', hpMul: 2.67, requires: 'A1',
+    id: 'A3', world: 'arcturus', num: 3, tier: 29, name: 'The Heart of Healing', theme: 'healheart', hpMul: 2.62, requires: 'A1',
     brief: 'Under the great dome, where Arcturus kept the first healing light, the False Light’s last shard has grown into the Fever Engine, its glass heart beating with the fever. Hold the temple floor against its guard, then break the Engine, and Arcturus can heal again.',
     obj: { type: 'boss', at: 55, boss: 'feverengine', arrive: 'THE FEVER ENGINE WAKES', label: 'The Fever Engine' }, goal: 'Hold the temple floor, then break the Fever Engine',
-    mini: { at: 24, kind: 'warlord' }, fever: { chance: 0.16, max: 10 }, elites: ['mender', 'guard'],
+    mini: { at: 24, kind: 'warlord' }, fever: { chance: 0.14, max: 10 }, elites: ['mender', 'guard'],
     waves: [
-      { t: 0, rate: 1.4, mix: { feverling: 0.38, mender: 0.08, glint: 0.38, swarmer: 0.16 } },
-      { t: 24, rate: 2, mix: { feverling: 0.3, mender: 0.12, glint: 0.26, mimic: 0.1, exploder: 0.08, guard: 0.14 } },
-      { t: 55, rate: 1.2, mix: { feverling: 0.42, mender: 0.1, glint: 0.48 } },
+      { t: 0, rate: 1.4, mix: { feverling: 0.38, mender: 0.08, scaleling: 0.38, swarmer: 0.16 } },
+      { t: 24, rate: 2, mix: { feverling: 0.3, mender: 0.12, scaleling: 0.26, corsair: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 55, rate: 1.2, mix: { feverling: 0.42, mender: 0.1, scaleling: 0.48 } },
     ],
     portals: [[[-24, -10], [22, 14]]],
     events: [
@@ -3324,10 +3324,10 @@ export const MISSIONS = {
     obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 healers · ★★★ save all eight',
     pods: 8, podLife: 20, podGuard: { enemy: 'feverling', count: 3 }, fever: { chance: 0.12, max: 6 }, elites: ['mender', 'guard'],
     waves: [
-      { t: 0, rate: 1.4, mix: { feverling: 0.28, mender: 0.04, glint: 0.46, swarmer: 0.22 } },
-      { t: 22, rate: 2, mix: { feverling: 0.26, mender: 0.06, glint: 0.32, mimic: 0.14, spitter: 0.1, swarmer: 0.12 } },
-      { t: 48, rate: 2.4, mix: { feverling: 0.24, mender: 0.08, glint: 0.26, mimic: 0.14, spitter: 0.1, exploder: 0.18 } },
-      { t: 70, rate: 2.7, mix: { feverling: 0.24, mender: 0.1, glint: 0.22, mimic: 0.14, spitter: 0.1, exploder: 0.1, guard: 0.1 } },
+      { t: 0, rate: 1.4, mix: { feverling: 0.28, mender: 0.04, scaleling: 0.46, swarmer: 0.22 } },
+      { t: 22, rate: 2, mix: { feverling: 0.26, mender: 0.06, scaleling: 0.32, corsair: 0.14, spitter: 0.1, swarmer: 0.12 } },
+      { t: 48, rate: 2.4, mix: { feverling: 0.24, mender: 0.08, scaleling: 0.26, corsair: 0.14, spitter: 0.1, exploder: 0.18 } },
+      { t: 70, rate: 2.7, mix: { feverling: 0.24, mender: 0.1, scaleling: 0.22, corsair: 0.14, spitter: 0.1, exploder: 0.1, guard: 0.1 } },
     ],
     portals: [[[-24, 12], [24, -12]]],
     events: [
@@ -3345,9 +3345,9 @@ export const MISSIONS = {
     goal: 'Break through the Abbot’s Crypt, then break the Fevered Abbot',
     mini: { at: 22, kind: 'warlord' }, fever: { chance: 0.14, max: 8 }, elites: ['mender', 'guard'],
     waves: [
-      { t: 0, rate: 1.4, mix: { feverling: 0.32, mender: 0.06, glint: 0.44, swarmer: 0.18 } },
-      { t: 20, rate: 2.1, mix: { feverling: 0.28, mender: 0.1, glint: 0.28, mimic: 0.12, exploder: 0.08, guard: 0.14 } },
-      { t: 50, rate: 1.2, mix: { feverling: 0.38, mender: 0.08, glint: 0.54 } },
+      { t: 0, rate: 1.4, mix: { feverling: 0.32, mender: 0.06, scaleling: 0.44, swarmer: 0.18 } },
+      { t: 20, rate: 2.1, mix: { feverling: 0.28, mender: 0.1, scaleling: 0.28, corsair: 0.12, exploder: 0.08, guard: 0.14 } },
+      { t: 50, rate: 1.2, mix: { feverling: 0.38, mender: 0.08, scaleling: 0.54 } },
     ],
     portals: [[[-26, 12], [25, 2]]],
     events: [
