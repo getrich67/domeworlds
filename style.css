@@ -2219,3 +2219,7 @@ details.about > :last-child { margin-bottom: 10px; }
 .hplookinfo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 12px; color: #9fb3d4; margin-bottom: 8px; }
 .hplookinfo em { font-style: normal; color: #c9b27a; font-size: 11px; }
 .srow .sview { margin-right: 6px; }
+
+/* what a What's new line points at (ui.js newsGo): its goals and costumes first, marked */
+.goalrow.gnew { border-color: rgba(255, 215, 122, 0.6); box-shadow: 0 0 0 1px rgba(255, 215, 122, 0.35), 0 0 16px rgba(255, 215, 122, 0.18); }
+.asec.snew h4 { color: #ffd77a; }

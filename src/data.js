@@ -3950,12 +3950,12 @@ export const QUESTS = [
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
   { n: 54, day: '2026-12-08', items: [
-    { icon: '✦', go: 'hero:sera', text: '<b>Sixteen new costumes.</b> Two more looks for Sera, Kael, Vesper, Tarn, Vael, Selen, Tethys and Merope: from Deep Current and Obsidian Sun to Harvest Moon and Rose of the Sisters. Open a hero’s card to see each one in 3D before you buy it.' },
-    { icon: '★', go: 'quests', text: '<b>A new goal.</b> A Look for Every Hero: own one of the new looks for each of the eight.' },
+    { icon: '✦', go: 'costumes:sera_abyss,sera_moon,kael_obsidian,kael_jade,vesper_dusk,vesper_veil,tarn_ember,tarn_star,vael_phobos,vael_deimos,selen_night,selen_harvest,tethys_rings,tethys_titan,merope_seventh,merope_rose', text: '<b>Sixteen new costumes.</b> Two more looks for Sera, Kael, Vesper, Tarn, Vael, Selen, Tethys and Merope: from Deep Current and Obsidian Sun to Harvest Moon and Rose of the Sisters. Open a hero’s card to see each one in 3D before you buy it.' },
+    { icon: '★', go: 'goals:heroWardrobe', text: '<b>A new goal.</b> A Look for Every Hero: own one of the new looks for each of the eight.' },
   ] },
   { n: 53, day: '2026-12-08', items: [
-    { icon: '✦', go: 'hero:ilen', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Aurel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
-    { icon: '★', go: 'quests', text: '<b>Six new goals.</b> Master Ilen and Aurel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },
+    { icon: '✦', go: 'costumes:ilen_vega,ilen_night,ilen_dusk,aurel_dawn,aurel_eclipse,aurel_source', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Aurel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
+    { icon: '★', go: 'goals:ilenM5,aurelM5,lyraSecrets,lyraStar,singingStrings,harpWardrobe', text: '<b>Six new goals.</b> Master Ilen and Aurel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },
   ] },
   { n: 52, day: '2026-12-08', items: [
     { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every six foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
@@ -3966,8 +3966,8 @@ export const NEWS = [
     { icon: '☀', go: 'world:lyra', text: '<b>The Star of Lyra and The Singing Strings.</b> Win Lyra’s three stages and its star opens, Vega itself. Under Vega a trial of its own: three of the harp’s strings turn round the floor, striking the foes they pass.' },
   ] },
   { n: 50, day: '2026-12-07', items: [
-    { icon: '✦', go: 'hero:ysra', text: '<b>Six new costumes.</b> Ysra: Emberheart (crimson and gold), Nightscale (midnight scales, cold-signal embers) and Thuban’s Child (white-gold, won by reaching Mastery 5 with her). Nereus: Abyssal Elder (the deep sea’s glow), Coral King, and Stormcaller (won by Mastery 5).' },
-    { icon: '★', go: 'quests', text: '<b>Six new goals.</b> Master Ysra and Nereus, uncover all of Draco’s secrets, win every stage inside the Star of Draco, warm yourself in The Last Warmth, and collect the warm and tidal wardrobe.' },
+    { icon: '✦', go: 'costumes:ysra_ember,ysra_night,ysra_sun,nereus_abyss,nereus_coral,nereus_storm', text: '<b>Six new costumes.</b> Ysra: Emberheart (crimson and gold), Nightscale (midnight scales, cold-signal embers) and Thuban’s Child (white-gold, won by reaching Mastery 5 with her). Nereus: Abyssal Elder (the deep sea’s glow), Coral King, and Stormcaller (won by Mastery 5).' },
+    { icon: '★', go: 'goals:ysraM5,nereusM5,dracoSecrets,dracoStar,lastWarmth,warmWardrobe', text: '<b>Six new goals.</b> Master Ysra and Nereus, uncover all of Draco’s secrets, win every stage inside the Star of Draco, warm yourself in The Last Warmth, and collect the warm and tidal wardrobe.' },
   ] },
   { n: 49, day: '2026-12-07', items: [
     { icon: '✦', go: 'hero:ysra', text: '<b>New hero: Ysra, the Warm-Blooded.</b> Free Draco and a hatchling who refused the cold signal comes out of the Hatcheries. Embers fall where she runs and burn the foes on them. Her ultimate, The Old Warmth: three waves of warm flame break out of her, mending her and burning her foes.' },

@@ -2496,7 +2496,8 @@ export class UI {
   }
 
   // the Goals panel opens on today's quests while some are left to do
-  openGoals(tab) {
+  // focus: goals to show first, marked new (a What's new line's Show me)
+  openGoals(tab, focus = null) {
     const S = this.app.save;
     Quests.refresh(S);
     if (!tab) tab = S.quests.list.some((q) => !q.done) ? 'today' : 'goals';
@@ -2507,18 +2508,21 @@ export class UI {
       const v = Goals.value(g, S), n = g.n || 1, done = S.goals.includes(g.id);
       return { g, v: Math.min(v, n), n, done, k: done ? 2 : v / n };
     });
-    const open = rows.filter((r) => !r.done).sort((a, b) => b.k - a.k);
-    const done = rows.filter((r) => r.done);
-    const row = (r) => `<div class="goalrow ${r.done ? 'done' : ''}">
+    const fset = new Set(focus || []), first = rows.filter((r) => fset.has(r.g.id));
+    const open = rows.filter((r) => !r.done && !fset.has(r.g.id)).sort((a, b) => b.k - a.k);
+    const done = rows.filter((r) => r.done && !fset.has(r.g.id));
+    const row = (r) => `<div class="goalrow ${r.done ? 'done' : ''}${fset.has(r.g.id) ? ' gnew' : ''}">
         <div class="gtop"><b>${r.done ? '✓ ' : ''}${r.g.name}</b><span class="grew ${r.g.reward.weapon ? 'wpn' : r.g.reward.rubies ? 'rub' : ''}">${Goals.rewardText(r.g.reward, WEAPONS)}</span></div>
         <small>${r.g.desc}</small>
         ${r.done ? '' : `<div class="gbar"><i style="width:${Math.round((r.v / r.n) * 100)}%"></i></div><small class="gnum">${fmtNum(Math.floor(r.v))} / ${fmtNum(r.n)}</small>`}
       </div>`;
     $('goalsBody').innerHTML = `${this.goalTabs('goals')}<p class="muted">${done.length} of ${GOALS.length} done · goals pay crystals and rubies, and open new weapons</p>
+      ${first.length ? `<div class="label">New</div><div class="glist">${first.map(row).join('')}</div><div class="label">All goals</div>` : ''}
       <div class="glist">${open.map(row).join('')}</div>
       ${done.length ? `<div class="label">Done</div><div class="glist">${done.map(row).join('')}</div>` : ''}`;
     this.wireGoalTabs();
     this.show('goalsP');
+    $('goalsBody').scrollTop = 0;
   }
 
   goalTabs(on) {
@@ -2633,6 +2637,9 @@ export class UI {
     } else if (k === 'boards') this.openBoard(undefined, 'today');
     else if (k === 'acct') this.openAccount();
     else if (k === 'quests') this.openGoals('today');
+    // (the goals and costumes a line names, first and marked: these lines opened the day's quests, or one hero's card)
+    else if (k === 'goals') this.openGoals('goals', (v || '').split(','));
+    else if (k === 'costumes') this.openStore((v || '').split(',').filter((c) => COSTUMES[c]));
   }
 
   // A locked hero's preview: a clip of them in battle, what they bring, how far the player is from
@@ -2757,9 +2764,12 @@ export class UI {
   }
 
   // the Store: heroes and costumes for rubies, and how rubies are earned (only by playing)
-  openStore() {
+  // focus: costumes to show first, under New costumes (a What's new line's Show me)
+  openStore(focus = null) {
+    this.storeFocus = focus && focus.length ? focus : null;
     this.renderStore();
     this.show('store');
+    $('storeBody').scrollTop = 0;
   }
   renderStore(msg = null) {
     const app = this.app, S = app.save;
@@ -2768,7 +2778,8 @@ export class UI {
       return `<div class="srow ${tierOf(h)[0]}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${tierOf(h)[1] ? ` <em class="legtag">${tierOf(h)[1]}</em>` : ''}</b><small>${h.title} · ${h.lineage}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
         <button class="btn ghost small sview" data-view="${h.id}" aria-label="See ${esc(h.name)} in 3D">View</button><button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
     }).join('');
-    const costumes = Object.entries(COSTUMES).map(([id, c]) => {
+    const focus = new Set(this.storeFocus || []);
+    const cosRow = ([id, c]) => {
       const have = S.costumes.includes(id), can = c.price && S.rubies >= c.price, worn = S.costume[c.hero] === id;
       const heroHave = S.heroes.includes(c.hero);
       const btn = have ? `<button class="btn ${worn ? 'primary' : 'ghost'}" data-wear="${id}" ${heroHave ? '' : 'disabled'}>${worn ? 'Wearing ✓' : 'Wear'}</button>`
@@ -2776,7 +2787,9 @@ export class UI {
           : `<button class="btn ${can ? 'primary' : 'ghost'}" data-buy="costume:${id}">♦ ${c.price}</button>`;
       const how = !have && c.goal ? ' · won by the goal "' + (GOALS.find((g) => g.id === c.goal) || {}).name + '"' : '';
       return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div><button class="btn ghost small sview" data-view="${c.hero}:${id}" aria-label="See ${esc(c.name)} in 3D">View</button>${btn}</div>`;
-    }).join('');
+    };
+    const newCos = Object.entries(COSTUMES).filter(([id]) => focus.has(id)).map(cosRow).join('');
+    const costumes = Object.entries(COSTUMES).filter(([id]) => !focus.has(id)).map(cosRow).join('');
     // the looks the Arena's ranks unlock, for every hero (data.js RANK_LOOKS)
     const looks = Object.entries(RANK_LOOKS).map(([id, L]) => {
       const open = rankLookOpen(S, id), worn = S.rankLook === id, need = L.marks ? 'Watch' : ARENA_RANKS[L.rank].name;
@@ -2787,6 +2800,7 @@ export class UI {
     $('storeBody').innerHTML = `
       <p class="muted">You have <b class="t-ruby">♦ ${fmtNum(S.rubies)}</b> rubies${S.blue ? ` and <b class="t-blue">♦ ${S.blue}</b> blue ${S.blue === 1 ? 'ruby' : 'rubies'} (for the Ark's astral upgrades)` : ''}. Rubies are earned only by playing, never bought: every battle brings some.</p>
       ${msg ? `<p class="small ${msg.ok ? '' : 'bad'}">${msg.text}</p>` : ''}
+      ${newCos ? `<div class="asec snew"><h4>New costumes</h4><p class="muted small">Tap View to see each one in 3D.</p>${newCos}</div>` : ''}
       <div class="asec"><h4>Heroes</h4>${heroes || '<p class="muted small">More heroes are coming.</p>'}</div>
       <div class="asec"><h4>Costumes</h4>${costumes}</div>
       <div class="asec"><h4>Looks for every hero</h4>${looks}</div>
