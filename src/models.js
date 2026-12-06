@@ -2633,7 +2633,7 @@ function keepLook(id, cos, H) {
   // its pose as built: every copy starts from it. (The kept look takes each copy's pose while it moves, so without
   // this a copy began in the last pose of another: a hero grown in an ultimate, fallen, or turned)
   H.rest = [];
-  H.group.traverse((o) => H.rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.visible]));
+  H.group.traverse((o) => H.rest.push([o, o.position.clone(), o.rotation.clone(), o.scale.clone(), o.visible]));
   _looks.set(lookKey(id, cos), H);
   return H;
 }
@@ -2667,7 +2667,7 @@ function lookOnce(id, cos) {
 // bones, so a copy lends the kept one its pose, lets it move, and takes the result back, every frame (any number of
 // copies of one look can move this way, one after another)
 function copyLook(S) {
-  if (S.rest) for (const [o, p, q, sc, v] of S.rest) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); o.visible = v; }
+  if (S.rest) for (const [o, p, r, sc, v] of S.rest) { o.position.copy(p); o.rotation.copy(r); o.scale.copy(sc); o.visible = v; }
   S.phase = 0; S.fall = 0; S.cheer = 0;
   const { out, map } = cloneMapped(S.group);
   const to = (v) => (v && v.isObject3D ? map.get(v) || v : Array.isArray(v) ? v.map(to) : v instanceof Map ? new Map([...v].map(([a, b]) => [to(a), to(b)])) : v && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, to(x)])) : v);
@@ -2687,14 +2687,17 @@ function copyLook(S) {
   if (f) {
     const pairs = [...map];
     parts.anim = (t, run, dt, dead) => {
-      for (const [a, b] of pairs) { a.position.copy(b.position); a.quaternion.copy(b.quaternion); a.scale.copy(b.scale); a.visible = b.visible; }
+      // (angles, not quaternions: a quaternion turned back into angles can come back as another set, the same turn,
+      // and the battle sets only the facing (rotation.y) each frame: a hero facing left or up was flipped on the other
+      // two axes and shook between two turns every frame, seen on an iPhone)
+      for (const [a, b] of pairs) { a.position.copy(b.position); a.rotation.copy(b.rotation); a.scale.copy(b.scale); a.visible = b.visible; }
       S.phase = H.phase; S.fall = H.fall; S.cheer = H.cheer;
       f(t, run, dt, dead);
       // on the floor: a leg swung from the hip and a knee bent lift the foot, and nothing lowered the body, so a
       // running hero floated (Lyra up to 20 cm). The body comes down until the lower foot is where it stands
       // (not while falling, or in the hop of a victory)
       if (S.ankle0 != null && !dead && !(H.cheer > 0)) S.parts.body.position.y -= ankleY(S) - S.ankle0;
-      for (const [a, b] of pairs) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible; }
+      for (const [a, b] of pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }
     };
   }
   return H;
