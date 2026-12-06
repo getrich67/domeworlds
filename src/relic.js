@@ -45,6 +45,9 @@ const THEMES = {
   // serpent spiralling in to its eye, in the cold signal's ice-green
   // Lyra: the harp itself, two arms and a crossbar with its strings, Vega over it; the sigil the lyre's
   // outline and its strings, in the harp's gold
+  // Arcturus: a healer's chalice of glass on a gold stem, the healing light over it; the sigil the chalice with the
+  // light rising from it, in the temples' teal
+  arcturus: { core: 'chalice', sigil: 13, aura: 0x8affd8, edge: 0xeafff8, base: 0x4a2a1a, metal: 0.6, stone: 0xc8b090, stone2: 0x9a8468 },
   lyra: { core: 'lyre', sigil: 12, aura: 0xffd8a0, edge: 0xfff4e0, base: 0x3a2a5a, metal: 0.6, stone: 0xb8b0d8, stone2: 0x8a80b0 },
   draco: { core: 'coil', sigil: 11, aura: 0x7affd8, edge: 0xe8fff6, base: 0x1e3a22, metal: 0.6, stone: 0x6a8a70, stone2: 0x4a6a50 },
   sirius: { core: 'twin', sigil: 10, aura: 0x7fd6ff, edge: 0xeaf8ff, base: 0x183a52, metal: 0.55, stone: 0x6a90a8, stone2: 0x4a6a80 },
@@ -200,6 +203,17 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 12.5) {
+      // Arcturus: a chalice, its bowl, stem and foot, the healing light rising from it in three waves
+      L += ring(length((p - vec2(0.0, 0.12)) * vec2(1.0, 1.6)), 0.34, w) * step(p.y, 0.12);
+      L += (1.0 - smoothstep(w, w + fwidth(p.y) * 1.5, abs(p.y - 0.12))) * step(abs(p.x), 0.34);
+      L += (1.0 - smoothstep(w, w + fwidth(p.x) * 1.5, abs(p.x))) * step(-0.46, p.y) * step(p.y, -0.09);
+      L += (1.0 - smoothstep(w, w + fwidth(p.y) * 1.5, abs(p.y + 0.46))) * step(abs(p.x), 0.2);
+      for (int i = 0; i < 3; i++) {
+        float y0 = 0.22 + float(i) * 0.13;
+        L += (1.0 - smoothstep(w * 0.8, w * 0.8 + fwidth(p.y) * 1.5, abs(p.y - y0 - 0.03 * sin(p.x * 18.0)))) * step(abs(p.x), 0.22 - float(i) * 0.04) * 0.85;
+      }
+      L += ring(r, 0.72, w) + ring(r, 0.66, w * 0.5) * 0.6;
     } else if (uKind > 11.5) {
       // Lyra: the lyre's two arms curving up from its base, the crossbar, five strings, Vega over it
       float ax = abs(p.x);
@@ -495,6 +509,23 @@ export function makeRelic(theme, x, z, floorAt) {
     cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
     core.add(cr);
     spin.push([cr, 0.3]);
+  } else if (T.core === 'chalice') {
+    // Arcturus: a healer's chalice, its bowl of glass on a gold stem, the healing light a small sun over it
+    const ch = new THREE.Group();
+    const bowl = new THREE.Mesh(withEdges(new THREE.SphereGeometry(0.95, 16, 10, 0, TAU, Math.PI / 2, Math.PI / 2)), relicMat);
+    bowl.position.y = 0.9;
+    ch.add(bowl);
+    const stem = new THREE.Mesh(withEdges(new THREE.CylinderGeometry(0.12, 0.16, 1.1, 10)), relicMat);
+    stem.position.y = 0.2;
+    ch.add(stem);
+    const foot = new THREE.Mesh(withEdges(new THREE.CylinderGeometry(0.55, 0.65, 0.16, 16)), relicMat);
+    foot.position.y = -0.38;
+    ch.add(foot);
+    const light = new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.32, 0)), relicMat);
+    light.position.y = 1.55;
+    ch.add(light);
+    core.add(ch);
+    spin.push([ch, 0.3]);
   } else if (T.core === 'lyre') {
     // Lyra: the Harp of Vega, two curving arms, a crossbar and its strings, Vega over it
     const ly = new THREE.Group();

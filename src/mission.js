@@ -13,6 +13,7 @@ import * as Pleiades from './pleiades.js';
 import * as Sirius from './sirius.js';
 import * as Draco from './draco.js';
 import * as Lyra from './lyra.js';
+import * as Arcturus from './arcturus.js';
 import * as Watch from './watch.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
@@ -54,6 +55,7 @@ const foeMakers = (world) => ({
   thrall: () => Nibiru.thrallGeo(), keystone: () => Nibiru.keystoneGeo(),
   glint: () => Pleiades.glintGeo(), mimic: () => Pleiades.mimicGeo(), facet: () => Pleiades.facetGeo(),
   hush: () => Lyra.hushGeo(), cutter: () => Lyra.cutterGeo(), stake: () => Lyra.stakeGeo(),
+  feverling: () => Arcturus.feverlingGeo(), mender: () => Arcturus.menderGeo(), crucible: () => Arcturus.crucibleGeo(),
   drakeling: () => Draco.drakelingGeo(), scaleguard: () => Draco.scaleguardGeo(), spire: () => Draco.spireGeo(),
   leech: () => Sirius.leechGeo(), diver: () => Sirius.diverGeo(), pylon: () => Sirius.pylonGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
@@ -110,6 +112,7 @@ const FIXED = {
   vent: { calls: ['burrower', 'mantling'], col: 0xff7a1a, spark: 0xff9a3a, burst: 0xff9a3a, ring: 0xffb070, y: 2.4, verb: 'SEAL THE VENTS', did: 'Sealed', thing: 'vents', one: 'VENT SEALED', next: 'The next vent wakes higher up the slope', all: 'The mountain falls silent…' },
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
   keystone: { calls: ['reaver', 'thrall', 'reaver'], col: 0xff3a2a, spark: 0xffb070, burst: 0xff5a2a, ring: 0xff7a3a, y: 5.7, verb: 'BREAK THE KEYSTONES', did: 'Broke', thing: 'keystones', one: 'A KEYSTONE FALLS', next: 'The rift holds on its next keystone', all: 'The rift is closing. Its Herald comes back for you…' },
+  crucible: { calls: ['feverling', 'feverling', 'glint'], col: 0xff2ec4, spark: 0xffb0e8, burst: 0xffd0f0, ring: 0xff2ec4, y: 4.4, verb: 'BREAK THE CRUCIBLES', did: 'Broke', thing: 'fever crucibles', one: 'A CRUCIBLE BREAKS', next: 'The fever boils on in the next crucible', all: 'The crucibles are broken. The Ward-Keeper comes for you…' },
   stake: { calls: ['hush', 'hush', 'scaleling'], col: 0xb08aff, spark: 0xffd8a0, burst: 0xe8dcff, ring: 0xb08aff, y: 5.9, verb: 'BREAK THE STAKES', did: 'Broke', thing: 'silence stakes', one: 'A STAKE FALLS', next: 'The silence runs to the next stake', all: 'The stakes are broken. The Stake-Warden comes for you…' },
   spire: { calls: ['drakeling', 'drakeling', 'scaleling'], col: 0x7affd8, spark: 0xd8f0ff, burst: 0xc8fff0, ring: 0x7affd8, y: 6.1, verb: 'BREAK THE SPIRES', did: 'Broke', thing: 'signal spires', one: 'A SPIRE FALLS', next: 'The signal runs to the next spire', all: 'The spires are silent. The Spire-Keeper comes for you…' },
   pylon: { calls: ['diver', 'leech', 'leech'], col: 0xbfe4ff, spark: 0xf4f8ff, burst: 0xdff0ff, ring: 0xbfe4ff, y: 6.0, verb: 'BREAK THE PYLONS', did: 'Broke', thing: 'drain pylons', one: 'A PYLON FALLS', next: 'The light runs to the next pylon', all: 'The pylons are down. The Tidebreaker comes for you…' },
@@ -128,6 +131,10 @@ const SISTERS_R = 6.5, MEROPE = 0xc9a6ff; // her Seven Sisters: the ring the sta
 // what is on it, and how hard; The Old Warmth: how long, how much it mends a second, its reach and waves
 // Ilen's Resonance: how many foes fall before her chord rings, its reach, its blow and how long foes wade
 // after it; The Harp Sings Again: how long, how many strings fall, their reach and blow
+// Arcturus's fever (feverRise): how long a fallen foe takes to rise, how close the hero must pass to cleanse it, how
+// much that mends, how strong the risen come back, and how many can wait at once; a mender's staff (updateEnemies)
+const FEVER_RISE = 1.4, FEVER_CLEANSE = 1.8, FEVER_MEND = 3, FEVER_HP = 1.5, FEVER_SPEED = 1.15, FEVER_Q = 6;
+const MEND_EVERY = 3, MEND_R = 4.5, MEND_SHARE = 0.15;
 const CHORD_NOTES = 6, CHORD_R = 9, CHORD_DMG = 38, CHORD_SLOW = 1.5;
 const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN_SONG = 0xffd8a0;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
@@ -1181,6 +1188,7 @@ export class Mission {
     if (this.floodT > 0) this.updateFlood(dt);
     if (this.warmT > 0) this.updateWarm(dt);
     if (this.harpT > 0) this.updateHarp(dt);
+    if (this.feverQ && this.feverQ.length) this.updateFever(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -2723,6 +2731,54 @@ export class Mission {
     if (this.sisters.every((S) => S.done)) this.sisters = null;
   }
 
+  // Arcturus's fever: a fallen foe that will rise again. A magenta ring marks the spot for FEVER_RISE seconds: walk
+  // through it and the fever is cleansed, and mends you a little; else the foe rises, fevered: half again its health
+  // and quicker. Never more than the stage's fever.max risen at once, nor more than FEVER_Q waiting
+  feverRise(e) {
+    const Q = this.feverQ || (this.feverQ = []);
+    if (Q.length >= FEVER_Q) return;
+    Q.push({ type: e.type, x: e.x, z: e.z, t: FEVER_RISE });
+    this.rings.spawn(e.x, e.z, FEVER_CLEANSE, Arcturus.FEVER, FEVER_RISE);
+    const T = this.app.save.tipsDone || (this.app.save.tipsDone = {});
+    if (!T.fever) {
+      T.fever = 1;
+      this.app.ui.tip('The fever: a fallen foe can rise again · <b>walk through the magenta ring</b> before it rises to cleanse it and mend yourself', 6);
+    }
+  }
+  updateFever(dt) {
+    const P = this.player, Q = this.feverQ;
+    this.feverCount = (this.feverCount || 0) - dt;
+    if (this.feverCount <= 0) {
+      this.feverCount = 0.5;
+      let n = 0;
+      for (const o of this.enemies) if (o.fevered && !o.dead) n++;
+      this.feverAlive = n;
+    }
+    for (let i = Q.length - 1; i >= 0; i--) {
+      const q = Q[i];
+      q.t -= dt;
+      if (Math.random() < dt * 9) this.particles.burst(q.x + rand(-0.4, 0.4), 0.3, q.z + rand(-0.4, 0.4), Arcturus.FEVER, 1, 1.2, 0.09, 0.5, 2.5);
+      if (dist2(q.x, q.z, P.x, P.z) < FEVER_CLEANSE * FEVER_CLEANSE) {
+        // cleansed: the healing light comes back, and mends the one who walked through it
+        Q.splice(i, 1);
+        this.hp = Math.min(this.stats.maxHp, this.hp + FEVER_MEND);
+        this.particles.burst(q.x, 0.6, q.z, Arcturus.MEND, 10, 4, 0.1, 0.5, 2);
+        this.app.sfx.play('heal');
+        continue;
+      }
+      if (q.t > 0) continue;
+      Q.splice(i, 1);
+      if (this.phase !== 'play' || (this.feverAlive || 0) >= this.def.fever.max) continue;
+      const s = this.spawn(q.type, q.x, q.z);
+      if (!s) continue;
+      s.fevered = true;
+      s.hp = s.maxHp = s.maxHp * FEVER_HP;
+      s.speed *= FEVER_SPEED;
+      this.feverAlive = (this.feverAlive || 0) + 1;
+      this.particles.burst(q.x, 0.8, q.z, Arcturus.FEVER, 14, 5, 0.12, 0.5, 2.5);
+    }
+  }
+
   // Ilen's Resonance: every foe that falls is a note; when enough have rung, her chord rings out round her,
   // striking every foe near it and leaving them wading for a moment
   chordNote() {
@@ -3661,6 +3717,20 @@ export class Mission {
       e.cd -= dt;
       e.haloCd -= dt;
       e.flash -= dt;
+      // a fevered mender: its staff mends the foes round it every few seconds (break it first)
+      if (e.type === 'mender' && this.phase === 'play') {
+        e.healCd = (e.healCd ?? rand(1.5, 3)) - dt;
+        if (e.healCd <= 0) {
+          e.healCd = MEND_EVERY;
+          let n = 0;
+          for (const o of this.query(e.x, e.z, MEND_R)) {
+            if (o === e || o.dead || o.fixed || o.hp >= o.maxHp) continue;
+            o.hp = Math.min(o.maxHp, o.hp + o.maxHp * MEND_SHARE);
+            n++;
+          }
+          if (n) this.rings.spawn(e.x, e.z, MEND_R, Arcturus.MEND, 0.45);
+        }
+      }
       if (e.fixed) {
         // a magma vent: it never moves; awake, it breeds burrowers and spits embers
         // (a shadow's anchor in a star calls nothing: quiet)
@@ -4217,6 +4287,7 @@ export class Mission {
     if (this.trait === 'resonance' && this.phase === 'play') this.chordNote();
     this.note('e', e.type);
     if (FIXED[e.type] && this.phase === 'play') this.ventSealed(e);
+    if (this.def.fever && this.phase === 'play' && !e.fixed && !e.fevered && !e.elite && !e.runner && !e.guardOf && Math.random() < this.def.fever.chance) this.feverRise(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
@@ -4393,7 +4464,7 @@ export class Mission {
     return BFX.bakeBoss(this.buildBossModel0(kind));
   }
   buildBossModel0(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'sovereign' ? Draco.makeSovereign() : kind === 'stringcutter' ? Lyra.makeStringCutter() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'sovereign' ? Draco.makeSovereign() : kind === 'stringcutter' ? Lyra.makeStringCutter() : kind === 'feverengine' ? Arcturus.makeFeverEngine() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {
@@ -6940,6 +7011,9 @@ export class Mission {
         T.body.color(i, 1.05, 0.95, 1.75); // shielded by a warden's dome
       } else if (e.faded && !(e.flash > 0)) {
         T.body.color(i, 0.75, 0.9, 1.9); // a shade in its fade: thin and pale
+      } else if (e.fevered && !(e.flash > 0)) {
+        const f = 1.35 + Math.sin(this.clock * 6 + e.phase) * 0.25;
+        T.body.color(i, f * 1.45, f * 0.38, f * 0.85); // risen in the fever: hot magenta, pulsing
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];

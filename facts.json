@@ -69,6 +69,12 @@
       "layer": 5
     },
     {
+      "id": "arcturus",
+      "name": "Arcturus",
+      "open": false,
+      "layer": 5
+    },
+    {
       "id": "inner",
       "name": "Inner Earth",
       "open": false,
@@ -817,6 +823,24 @@
       "kind": "secret"
     },
     {
+      "id": "A1",
+      "name": "The Mending Steps",
+      "world": "arcturus",
+      "kind": "stage"
+    },
+    {
+      "id": "A2",
+      "name": "The Fevered Wards",
+      "world": "arcturus",
+      "kind": "stage"
+    },
+    {
+      "id": "A3",
+      "name": "The Heart of Healing",
+      "world": "arcturus",
+      "kind": "stage"
+    },
+    {
       "id": "D1",
       "name": "The Frost Gate",
       "world": "draco",
@@ -1049,6 +1073,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-05T17:33:05.005Z",
-  "version": "5b7627ed61"
+  "updated": "2026-12-06T13:08:05.507Z",
+  "version": "858d74bca3"
 }
