@@ -378,6 +378,28 @@ export function antHeartGround(n, m, x, y) {
 }
 
 // ---------------------------------------------------------------------------
+// the Dark Hold's hunter (the panic stage): the Brood-Stalker, a young wyrm low on four legs, its crust still soft and
+// the fire showing along its back, horns swept back, its mouth full of fire
+export function stalkerGeo() {
+  const { crust, basalt, basalt2 } = AN;
+  const body = mergeParts([
+    part(G.sphere(0.7, 12, 10), crust, [0, 1.0, 0], [0, 0, 0], [0.8, 0.7, 1.6]), // the long body
+    part(G.sphere(0.42, 10, 8), crust, [0, 1.25, 1.15], [0, 0, 0], [0.9, 0.75, 1.2]), // the head
+    part(G.cone(0.3, 0.8, 6), basalt2, [0, 1.15, 1.75], [Math.PI / 2, 0, 0]), // its snout
+    ...mirror((s) => [part(G.cone(0.08, 0.6, 5), basalt2, [s * 0.25, 1.6, 0.9], [-0.9, 0, -s * 0.3])]), // horns
+    ...mirror((s) => [0.6, -0.6].map((z) => limb([s * 0.4, 0.9, z], [s * 0.72, 0.05, z + 0.1], 0.1, basalt))), // legs
+    part(G.cone(0.25, 1.6, 6), crust, [0, 0.9, -1.6], [-Math.PI / 2 - 0.2, 0, 0]), // the tail
+    ...[0.4, 0, -0.4, -0.8].map((z) => part(G.cone(0.1, 0.35, 4), basalt2, [0, 1.5, z])), // spines
+  ]);
+  const glowGeo = mergeParts([
+    part(G.box(0.05, 0.05, 1.6), glow(EMBER, 2.0), [0, 1.45, -0.1]), // the fire along its back
+    part(G.sphere(0.16, 8, 6), glow(FLARE, 2.6), [0, 1.0, 2.0]), // the fire in its mouth
+    ...mirror((s) => [part(G.sphere(0.07, 6, 4), glow(0xfff0c0, 2.8), [s * 0.2, 1.4, 1.5])]), // its eyes
+  ]);
+  return { body, glow: glowGeo };
+}
+
+// ---------------------------------------------------------------------------
 // The flares (Antares's story stages, def.flare): every so often the dying star throws a flare across the field.
 // First the warning: the sky on its side burns and the shade behind every pillar shows on the ground in blue; then
 // a wall of fire sweeps across. Caught in the open, the hero burns (a share of full health); foes in the open burn

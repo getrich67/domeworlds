@@ -550,6 +550,7 @@ export const GOALS = [
   G('starA2', 'The Healers Home', 'Win The Memory, inside the Star of Arcturus', 'mission', 1, { rubies: 17 }, { m: 'AS2' }),
   G('starA3', 'The Fever Refused', 'Win The Bargain inside the Star of Arcturus, on either road', 'mission', 1, { rubies: 23 }, { m: 'AS3' }),
   G('panicA', 'Out of the Fever', 'Escape the Quarantine Hall', 'mission', 1, { rubies: 30 }, { m: 'AP' }),
+  G('panicG', 'Out of the Hold', 'Escape the Dark Hold', 'mission', 1, { rubies: 30 }, { m: 'GP' }),
   G('panicH', 'Out of the Silence', 'Escape the Silent Choir', 'mission', 1, { rubies: 30 }, { m: 'HP' }),
   G('starH1', 'On the Harp’s Breath', 'Win The Ascent, inside the Star of Lyra', 'mission', 1, { rubies: 15 }, { m: 'HS1' }),
   G('starH2', 'The Travellers Home', 'Win The Memory, inside the Star of Lyra', 'mission', 1, { rubies: 17 }, { m: 'HS2' }),
@@ -1293,6 +1294,7 @@ THEMES.memory_arcturus = { ...THEMES.mendsteps, sky: 0x0e0a0a, fog: 0x2a2424, he
 THEMES.plasma_lyra = { ...THEMES.plasma, sky: 0x080a1e, fog: 0x1a1e40, ground: [0x1e2048, 0x464a8a], accent: 0xffd8a0, hemi: [0xe8eeff, 0x0c0e28, 1.0], sun: [0xdce8ff, 1.2], plasma: { lane: [0.2, 0.22, 0.45], hot: [0.92, 0.94, 1.0], loop: [0.8, 0.82, 1.0] } };
 THEMES.memory_lyra = { ...THEMES.vegashore, sky: 0x0c0a12, fog: 0x26242e, hemi: [0xe4e4ec, 0x22202a, 2.2], sun: [0xf0eef4, 2.1], memory: true, memoryOf: 'vegashore', pad: 45 };
 THEMES.panic_arcturus = { ...THEMES.healheart, sky: 0x060204, fog: 0x0e060a, hemi: [0x8a6a7a, 0x060204, 0.5], sun: [0xa88a98, 0.35], pad: 44 };
+THEMES.panic_antares = { ...THEMES.emberfields, sky: 0x060302, fog: 0x0e0806, hemi: [0x8a7064, 0x060302, 0.5], sun: [0xa88878, 0.35], pad: 44 };
 THEMES.panic_lyra = { ...THEMES.harpofvega, sky: 0x020206, fog: 0x06060e, hemi: [0x6a6a8a, 0x020206, 0.5], sun: [0x8a8aa8, 0.35], pad: 44 };
 THEMES.plasma_draco = { ...THEMES.plasma, sky: 0x1a0808, fog: 0x3a1e1e, ground: [0x3a2a2a, 0x7a5a52], accent: 0xffa860, hemi: [0xffe0d0, 0x1a0c0c, 1.0], sun: [0xffb090, 1.15], plasma: { lane: [0.4, 0.16, 0.12], hot: [1.0, 0.7, 0.5], loop: [1.0, 0.55, 0.4] } };
 THEMES.memory_draco = { ...THEMES.frostgate, sky: 0x0e0a0c, fog: 0x2a2428, hemi: [0xe0e4e8, 0x22202a, 2.2], sun: [0xf0e8e4, 2.1], memory: true, memoryOf: 'frostgate', pad: 45 };
@@ -1397,6 +1399,15 @@ export const HIDDEN = {
     { id: 'remedy', kind: 'sanctum', name: 'The First Remedy', at: [-0.5, -0.4], isle: true, color: '#8affd8', rings: 6, steps: 12, couple: 3, reward: 320,
       lore: 'Under the oldest temple the first healers kept a remedy in six rings of glass, one for every hurt the dome had known. The fever never found it. Turn its rings true and the first remedy runs in you.',
       gift: '+10% health in every battle', pow: { hp: 0.1 } },
+  ],
+  // (Antares's four on its isles the stages left: the Ash Shelters, the Slag Throne, the Dark Hold, the Last Ember)
+  antares: [
+    { id: 'GP', kind: 'panic', name: 'The Dark Hold', at: [-0.05, 0.06], isle: true },
+    { id: 'GR', kind: 'rescue', name: 'The Ash Shelters', at: [-0.5, 0.35], isle: true },
+    { id: 'GL', kind: 'lair', name: 'The Slag Throne', at: [0.55, 0.45], isle: true },
+    { id: 'lastember', kind: 'sanctum', name: 'The Last Ember', at: [-0.5, -0.4], isle: true, color: '#ffb04a', rings: 6, steps: 12, couple: 3, reward: 320,
+      lore: 'Before the star began to die, its keepers caught one ember of its first fire in six rings of basalt and copper, and carried it out to the shelf where it could never go out. Turn its rings true and that first fire runs in you.',
+      gift: '+8% power in every battle', pow: { dmg: 0.08 } },
   ],
   lyra: [
     { id: 'HP', kind: 'panic', name: 'The Silent Choir', at: [-0.05, 0.08], isle: true },
@@ -3395,6 +3406,50 @@ export const MISSIONS = {
     events: [
       { t: 12, type: 'ring', enemy: 'ember', count: 20 }, { t: 36, type: 'pack', enemy: 'slag', count: 3 },
       { t: 44, type: 'runner' }, { t: 75, type: 'gemrain' },
+    ],
+  },
+  // ---- Antares's hidden places
+  GP: {
+    id: 'GP', world: 'antares', num: 6, tier: 18, hidden: 'panic', name: 'The Dark Hold', theme: 'panic_antares', hpMul: 1,
+    brief: 'A panic stage. An ark that never flew lies on its side in the ash, and in its dark hold the brood has left a hunter: the Brood-Stalker, a young wyrm. While its fire is banked it creeps after you. When its fire kindles, it comes.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three ark lamps, reach the hatch · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  GR: {
+    id: 'GR', world: 'antares', num: 4, tier: 18, hidden: 'rescue', name: 'The Ash Shelters', theme: 'emberfields', hpMul: 2.1,
+    brief: 'When the flares began, the Antareans of the outer farms hid in shelters of basalt, and the brood has walled them in. Eight of them wait while the flares sweep over and the brood creeps in. Free them and they run for the arks. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 Antareans · ★★★ save all eight',
+    pods: 8, podLife: 20, podGuard: { enemy: 'ember', count: 3 }, flare: { every: 24, dmg: 0.15, first: 16 }, elites: ['slag', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { ember: 0.3, slag: 0.04, scaleling: 0.44, swarmer: 0.22 } },
+      { t: 22, rate: 2, mix: { ember: 0.28, slag: 0.06, scaleling: 0.3, corsair: 0.14, spitter: 0.1, swarmer: 0.12 } },
+      { t: 48, rate: 2.4, mix: { ember: 0.26, slag: 0.08, scaleling: 0.24, corsair: 0.14, spitter: 0.1, exploder: 0.18 } },
+      { t: 70, rate: 2.7, mix: { ember: 0.26, slag: 0.1, scaleling: 0.2, corsair: 0.14, spitter: 0.1, exploder: 0.1, guard: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'ember', count: 18 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'slag', count: 3 }, { t: 68, type: 'pod' },
+    ],
+  },
+  GL: {
+    id: 'GL', world: 'antares', num: 5, tier: 22, hidden: 'lair', name: 'The Slag Throne', theme: 'broodfurnace', hpMul: 2.3,
+    brief: 'Deep in the furnace, on a throne of cooled slag, sits the eldest of the brood, the one that showed the Wyrm where to lay its eggs. Break through to the throne, mind the flares, and break the Slag King.',
+    obj: { type: 'boss', at: 50, boss: 'warlord', arrive: 'THE SLAG KING RISES', label: 'The Slag King', bossName: 'THE SLAG KING', bossHp: 0.55, bossScale: 1.15,
+      bossSub: 'The eldest of the brood, who showed the Wyrm where to lay its eggs' },
+    goal: 'Break through to the Slag Throne, then break the Slag King',
+    mini: { at: 22, kind: 'warlord' }, flare: { every: 22, dmg: 0.15, first: 14 }, elites: ['slag', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { ember: 0.34, slag: 0.06, scaleling: 0.42, swarmer: 0.18 } },
+      { t: 20, rate: 2.1, mix: { ember: 0.3, slag: 0.1, scaleling: 0.26, corsair: 0.12, exploder: 0.08, guard: 0.14 } },
+      { t: 50, rate: 1.2, mix: { ember: 0.4, slag: 0.08, scaleling: 0.52 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'ember', count: 20 }, { t: 34, type: 'pack', enemy: 'slag', count: 3 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
     ],
   },
   // ---- Arcturus's hidden places

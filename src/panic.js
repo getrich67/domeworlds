@@ -40,6 +40,7 @@ import * as Sirius from './sirius.js';
 import * as Draco from './draco.js';
 import * as Lyra from './lyra.js';
 import * as Arcturus from './arcturus.js';
+import * as Antares from './antares.js';
 
 const LIGHT_R_MIN = 4, SIGIL_R = 3.4, SIGIL_HOLD = 3.5, EXIT_R = 2.6;
 const HUNT_SPD = 2.5, HUNT_DARK = 1.3, HUNT_HIT = 28, HUNT_STUN = 3.2, LUNGE_WARN = 0.8, LUNGE_T = 0.6;
@@ -117,6 +118,13 @@ const WORLD = {
     sigil: 0x8affd8, lit: 0xd8fff2, one: 'HEALING LAMP', oneL: 'healing lamp', many: 'healing lamps', exit: 'way out', out: 'THE WAY OUT OPENS',
     how: 'The Fever walks in a healer’s shape and beats like a heart. While its heart is slow it drifts after you; the beat quickens as a warning, then the fever spikes for a few seconds and it comes. Get into the light of a healing lamp, or keep far away; a Light Step through it stuns it.',
   },
+  antares: {
+    title: 'THE DARK HOLD', rule: 'The Brood-Stalker hunts while its fire burns · when it kindles, get into the light · light the three ark lamps',
+    hunter: 'The Brood-Stalker', geo: () => Antares.stalkerGeo(), scale: 2.0, tint: 0x5a2a1a, eye: 0xff6a1a, eyeRGB: '255,106,26',
+    creeper: 'An ember wisp', creeperGeo: () => Antares.emberGeo(), creeperRGB: '255,206,160', dark: 'rgba(6, 3, 2, 0.965)', light: 6.5,
+    sigil: 0xffd0a0, lit: 0xfff0d8, one: 'ARK LAMP', oneL: 'ark lamp', many: 'ark lamps', exit: 'hatch', out: 'THE HATCH OPENS',
+    how: 'The Brood-Stalker is a young wyrm left in the hold. While its fire is banked it creeps after you; its fire kindles as a warning, then burns for a few seconds and it comes. Get into the light of an ark lamp, or keep far away; a Light Step through it stuns it.',
+  },
   lyra: {
     title: 'THE SILENT CHOIR', rule: 'The Hush hunts when the silence falls · when it falls, get into the light · ring the three bells of song',
     hunter: 'The Hush', geo: () => Lyra.choirGeo(), scale: 2.2, tint: 0x3a2a5a, eye: 0xb08aff, eyeRGB: '176,138,255',
@@ -161,7 +169,7 @@ export function cleanupPanic() {
 
 export function makePanic(m) {
   const w = m.def.world;
-  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius, draco: PanicDraco, lyra: PanicLyra, arcturus: PanicArcturus }[w] || Panic;
+  const C = { earth: PanicEarth, mars: PanicMars, venus: PanicVenus, maldek: PanicMaldek, orion: PanicOrion, saturn: PanicSaturn, nibiru: PanicNibiru, pleiades: PanicPleiades, sirius: PanicSirius, draco: PanicDraco, lyra: PanicLyra, arcturus: PanicArcturus, antares: PanicAntares }[w] || Panic;
   return new C(m, WORLD[w] || WORLD.moon);
 }
 
@@ -2090,6 +2098,37 @@ class PanicArcturus extends PanicLyra {
     const c = D.c, W = c.canvas.width, H = c.canvas.height, beat = Math.pow(Math.max(0, Math.sin(this.m.clock * (this.tide === 'in' ? 7 : 4))), 4);
     const a = this.tide === 'in' ? 0.14 + beat * 0.1 : 0.05 + beat * 0.06;
     c.fillStyle = 'rgba(220,40,170,' + a.toFixed(3) + ')';
+    c.fillRect(0, 0, W, H);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Dark Hold (Antares): a young wyrm, the Brood-Stalker, prowls the hold of an ark that never flew. While its fire
+// is banked it creeps after you; its fire kindles as a warning, then burns for a few seconds and it comes. A lit ark
+// lamp keeps it off, and a Light Step through it stuns it. (The Silent Choir's cycle.)
+class PanicAntares extends PanicLyra {
+  updateTide(dt) {
+    const m = this.m, inT = HUSH_FALL + this.lit * 0.5, cyc = HUSH_ECHO + HUSH_WARN + inT;
+    this.tideT += dt;
+    const k = this.tideT < 0 ? -1 : this.tideT % cyc, was = this.tide;
+    this.tide = k < 0 || k < HUSH_ECHO ? 'out' : k < HUSH_ECHO + HUSH_WARN ? 'warn' : 'in';
+    if (this.tide === 'warn' && was === 'out') {
+      m.app.sfx.play('alarm');
+      m.app.ui.banner('ITS FIRE KINDLES', 'The Brood-Stalker is about to hunt: get into the light of a lamp, or keep far from it', 1.6);
+    }
+    if (this.tide === 'out' && was === 'in') m.app.ui.banner('ITS FIRE BANKS', 'It slows again: move now', 1.2);
+  }
+  danger() {
+    if (this.tide === 'warn') return '! Its fire kindles: get into the light!';
+    if (this.tide === 'in' && this.hunter.stun <= 0 && !this.hunter.gone) return '! The Brood-Stalker hunts while its fire burns: keep away, or into the light!';
+    return null;
+  }
+  // its fire: an ember glow over the hold, flaring
+  overlay(D) {
+    if (this.warm > 0 || this.tide === 'out') return;
+    const c = D.c, W = c.canvas.width, H = c.canvas.height, f = Math.pow(Math.max(0, Math.sin(this.m.clock * (this.tide === 'in' ? 9 : 5))), 3);
+    const a = this.tide === 'in' ? 0.13 + f * 0.09 : 0.05 + f * 0.05;
+    c.fillStyle = 'rgba(255,110,30,' + a.toFixed(3) + ')';
     c.fillRect(0, 0, W, H);
   }
 }
