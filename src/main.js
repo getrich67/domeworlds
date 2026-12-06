@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission, preFoes, ARENA_R } from './mission.js';
-import { setGroundAniso, preArena, prepareHero, heroPrepSteps } from './models.js';
+import { setGroundAniso, preArena, prepareHero, heroPrepSteps, lookBuilt } from './models.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -722,19 +722,34 @@ class App {
 
   // On the map, the look of the hero (and costume) the player has picked is built a little at a time, a few ms a
   // frame, if it is not built yet (models.js heroPrepSteps), so the next battle does not wait half a second for it
+  // After it, the heroes of the players in a room (and the Arena's bots), queued by rooms.js (wantLooks): a phone shows
+  // a friend remade only once that hero is built (models.js makeRoomHero)
   heroPrep(dt) {
     if (this.mode !== 'overworld') return;
     if (!this.prepGen) {
       this.prepT = (this.prepT || 0) + dt;
       if (this.prepT < 0.8) return;
       this.prepT = 0;
-      try { this.prepGen = heroPrepSteps(this.save.hero, this.costumeOf(this.save.hero)); } catch (e) { this.prepGen = null; }
+      try {
+        this.prepGen = heroPrepSteps(this.save.hero, this.costumeOf(this.save.hero));
+        while (!this.prepGen && this.lookQueue && this.lookQueue.length) this.prepGen = heroPrepSteps(this.lookQueue.shift());
+      } catch (e) { this.prepGen = null; }
       if (!this.prepGen) return;
     }
     const t0 = performance.now();
     try {
-      while (performance.now() - t0 < 5) if (this.prepGen.next().done) { this.prepGen = null; break; }
+      while (performance.now() - t0 < 5) {
+        const r = this.prepGen.next();
+        if (r.done) { this.prepGen = null; this.prepT = 0.8; break; } // (the next in the queue on the next frame)
+        if (r.value === 'wait') break;
+      }
     } catch (e) { this.prepGen = null; }
+  }
+  // heroes to build on the map ahead of a race (friends' and bots'); at most six kept waiting
+  wantLooks(ids) {
+    const Q = this.lookQueue || (this.lookQueue = []);
+    for (const id of ids) if (id && !Q.includes(id) && !lookBuilt(id)) Q.push(id);
+    if (Q.length > 6) Q.splice(0, Q.length - 6);
   }
 
   startMission(id, opts = {}) {

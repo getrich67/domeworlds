@@ -203,6 +203,8 @@ export class Rooms {
         const was = this.room;
         this.room = m;
         this.clockOff = m.now - Date.now();
+        // (the other players' heroes, built on the map while the lobby is open, so a phone shows them remade)
+        if (this.app.isMobile && m.players) this.app.wantLooks(m.players.filter((p) => p.id !== this.myId).map((p) => p.hero));
         this.msg = '';
         // a race was called: the countdown, then everyone's battle starts together
         if ((m.phase === 'count' || m.phase === 'race') && !this.racing && m.players.some((p) => p.id === this.myId)) this.startRace();
@@ -659,7 +661,11 @@ export class Rooms {
     // (the bots run a little sharper at each Arena rank)
     const edge = arenaRank((this.app.save.arena || {}).pts).R.edge || 1;
     const me = { id: this.myId, name: this.myName(), hero: this.myHero(), col: 0, ready: true };
-    const bots = BOT_SKILL.map((sk, i) => ({ id: 'bot' + i, name: names[i] + ' · bot', hero: ids[Math.floor(Math.random() * ids.length)], col: i + 1, bot: true, ready: true }));
+    // (on a phone, bots take heroes already built when it has some, so they come remade; the others it will build on
+    // the map for the next race)
+    const built = this.app.isMobile ? ids.filter((h) => Models.lookBuilt(h) && h !== this.myHero()).sort(() => Math.random() - 0.5) : [];
+    const bots = BOT_SKILL.map((sk, i) => ({ id: 'bot' + i, name: names[i] + ' · bot', hero: built[i] || ids[Math.floor(Math.random() * ids.length)], col: i + 1, bot: true, ready: true }));
+    if (this.app.isMobile) this.app.wantLooks(bots.map((b) => b.hero));
     this.bots = bots.map((b, i) => {
       const a = (i / bots.length) * Math.PI * 2 + 0.6;
       return { id: b.id, hero: b.hero, skill: BOT_SKILL[i] * edge * (0.95 + Math.random() * 0.1), k: 0, boss: 0, x: Math.cos(a) * 5, z: Math.sin(a) * 5, ang: a + Math.PI / 2, burst: 0, slump: 0 };

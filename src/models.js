@@ -2664,8 +2664,32 @@ function ankleY(H) {
 }
 // how quickly the body follows the foot down (seconds): it eases, so a run does not jump
 const GROUND_T = 0.09;
+// One build of a hero at a time. A hero's builder keeps its colour table and its list of pieces in its own module while
+// it builds, so two builds of one hero that ran in turns (the map building the hero picked, while the hero card built
+// one of its costumes) mixed their colours and parts, and the wrong look was kept for the session. A build at once
+// (lookOnce) never waits: a step build it interrupts starts again. A step build waits while another of the same hero
+// is moving (one left unfinished, its caller gone, is taken over after a moment)
+const _owner = new Map(), _epoch = new Map();
+function claimBuild(id, tok) {
+  _owner.set(id, { tok, at: performance.now() });
+  const e = (_epoch.get(id) || 0) + 1;
+  _epoch.set(id, e);
+  return e;
+}
 function lookOnce(id, cos) {
-  return _looks.get(lookKey(id, cos)) || keepLook(id, cos, SW_HEROES[id](cos));
+  const H = _looks.get(lookKey(id, cos));
+  if (H) return H;
+  const tok = {};
+  claimBuild(id, tok);
+  try {
+    return keepLook(id, cos, SW_HEROES[id](cos));
+  } finally {
+    if (_owner.get(id)?.tok === tok) _owner.delete(id);
+  }
+}
+// is this look ready to hand out (a hero with no remade body always is)
+export function lookBuilt(id, cos = null) {
+  return !SW_HEROES[id] || _looks.has(lookKey(id, cos));
 }
 // a copy of a kept look. Its own movement (the hero's anim: knees, coat tails, hair) was written for the kept one's
 // bones, so a copy lends the kept one its pose, lets it move, and takes the result back, every frame (any number of
@@ -2720,11 +2744,32 @@ export function prepareHero(id, cos = null) {
 }
 // a look built a little at a time (main.js runs it on the map, a few ms a frame); nothing when it is built already.
 // A battle drops it unfinished (a hero's colour table is shared while it builds: see port-sw.mjs)
+// It yields 'wait' while another build of the same hero is under way: a caller then stops for this frame.
 export function heroPrepSteps(id, cos = null) {
-  if (!SW_STEPS[id] || _looks.has(lookKey(id, cos))) return null;
+  const key = lookKey(id, cos);
+  if (!SW_STEPS[id] || _looks.has(key)) return null;
   return (function* () {
-    const H = yield* SW_STEPS[id](cos);
-    if (!_looks.has(lookKey(id, cos))) keepLook(id, cos, H);
+    const tok = {};
+    for (;;) {
+      if (_looks.has(key)) return;
+      const o = _owner.get(id);
+      if (o && o.tok !== tok && performance.now() - o.at < 1500) { yield 'wait'; continue; }
+      const ep = claimBuild(id, tok), g = SW_STEPS[id](cos);
+      let r, lost = false;
+      for (;;) {
+        r = g.next();
+        if (r.done) break;
+        const own = _owner.get(id);
+        if (_epoch.get(id) !== ep || !own || own.tok !== tok) { lost = true; break; }
+        own.at = performance.now();
+        yield;
+        if (_epoch.get(id) !== ep) { lost = true; break; }
+      }
+      if (lost) continue; // (another build of this hero ran in between: start again, with clean colours)
+      if (_owner.get(id)?.tok === tok) _owner.delete(id);
+      if (!_looks.has(key)) keepLook(id, cos, r.value);
+      return;
+    }
   })();
 }
 
@@ -2741,11 +2786,16 @@ function cloneMapped(group) {
   });
   return { out, map };
 }
-// Another player's hero in a live room. On a phone it comes in its light body (the classic model, without bones):
-// three more remade heroes on screen cost an iPhone 3 to 5 frames a second in a heavy battle. A computer draws them in
-// full. Your own hero is always the full one.
+// Another player's hero in a live room (or an Arena bot). A computer draws it remade. On a phone it is remade too when
+// that hero's look is built already, and classic when not: a build on the phone takes 0.5 to 1.4 s, so building a
+// friend's hero as the race starts froze it. The map builds friends' heroes ahead, a few ms a frame (main.js lookQueue),
+// so the next race shows them remade. (Measured: a remade hero has fewer meshes than its classic one, 9 to 24 against
+// 18 to 37, and its moves cost 0.04 ms a frame; only its shape is finer, about 20 thousand triangles.)
+// ROOM_LOOK.classic: every friend classic (for comparing on a phone)
+export const ROOM_LOOK = { classic: false };
 export function makeRoomHero(id, light = false) {
-  return ((light && CLASSIC[id]) || HERO_MODELS[id] || makeLyra)();
+  if (light && CLASSIC[id] && (ROOM_LOOK.classic || !lookBuilt(id))) return CLASSIC[id]();
+  return (HERO_MODELS[id] || makeLyra)();
 }
 
 // (a dash's after-images, Merope's reflection). still: a copy that never moves its limbs (an after-image): its skin

@@ -81,7 +81,11 @@ export class HeroView {
     if (this.gen) {
       const t0 = performance.now();
       try {
-        while (performance.now() - t0 < 6) if (this.gen.next().done) { this.gen = null; break; }
+        while (performance.now() - t0 < 6) {
+          const r = this.gen.next();
+          if (r.done) { this.gen = null; break; }
+          if (r.value === 'wait') break; // (another build of this hero is under way: models.js heroPrepSteps)
+        }
       } catch (e) { this.gen = null; }
       if (!this.gen && this.want) this.place();
     }
