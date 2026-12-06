@@ -5,6 +5,7 @@ import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
+import { HeroView } from './heroview.js';
 import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo, ENDINGS, endingOf } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
@@ -68,7 +69,7 @@ const press = (el, fn) => {
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // the heroes' battle clips (media/heroes/<id>.mp4 and .jpg): raise this when they are recorded again
-const CLIP_V = 5;
+const CLIP_V = 6; // (6: all fifteen re-recorded in their remade looks, 2026-12-06)
 // a text field the player types into: its keys stay in it (the game's own keys, such as P to pause
 // or Q and E to turn the map, do not fire while typing) and Enter sends it. (A key handler must not
 // return false: that tells the browser to drop the key, and nothing could be typed.)
@@ -2636,8 +2637,10 @@ export class UI {
 
   // A locked hero's preview: a clip of them in battle, what they bring, how far the player is from
   // unlocking them, and a free trial run (one a day for each hero, on the stage picked on the card).
-  // then: redraws the card it was opened from, once the hero has been unlocked
-  openHeroPreview(id, then) {
+  // then: redraws the card it was opened from, once the hero has been unlocked. cos: the costume to show first.
+  // Since 2026-12-06 the hero stands in 3D on the card (heroview.js), in the look picked under it; the battle clip is
+  // the other tab
+  openHeroPreview(id, then, cos = null) {
     const app = this.app, S = app.save, H = HEROES[id];
     if (!H) return;
     const have = S.heroes.includes(id), tlab = tierOf(H)[1], leg = !!tlab, u = H.unlock || {};
@@ -2660,11 +2663,16 @@ export class UI {
       : !ready ? '<button class="btn ghost" disabled>Tried today · again tomorrow</button>'
       : stage ? `<button class="btn primary" id="hpTry">▶ Try ${esc(H.name)} · ${esc(MISSIONS[stage].name)}</button>`
       : `<button class="btn ghost" disabled>Pick a stage on a world to try ${esc(H.name)}</button>`;
+    // the looks: the first, then each costume
+    const looks = [['', { name: 'First look', color: H.color }], ...Object.entries(COSTUMES).filter(([, c]) => c.hero === id)];
     const buyBtn = have || !H.price ? '' : `<button class="btn ${can ? 'primary' : 'ghost'}" id="hpBuy" ${can ? '' : 'disabled'}>${can ? `Unlock now · ♦${H.price}` : `♦${H.price} to unlock · you have ♦${fmtNum(S.rubies)}`}</button>`;
     $('heroPBody').innerHTML = `
       <button class="icon-btn x" id="hpClose" aria-label="Close">✕</button>
       <div class="hphead ${tierOf(H)[0]}" style="--c:${H.color}">${tlab ? `<em class="legtag">${tlab}</em>` : ''}<h3>${esc(H.name)}</h3><small>${esc(H.title)} · ${esc(H.lineage)}</small></div>
-      <div class="hpclip" id="hpClip" style="--c:${H.color}"><video id="hpVideo" src="media/heroes/${id}.mp4?v=${CLIP_V}" poster="media/heroes/${id}.jpg?v=${CLIP_V}" muted autoplay loop playsinline preload="auto"></video></div>
+      <div class="hpview" id="hpView" style="--c:${H.color}"><canvas></canvas><span class="hpbusy hidden" id="hpBusy">Building the look…</span><small class="hphelp">Drag to turn · tap to run</small></div>
+      <div class="hpclip hidden" id="hpClip" style="--c:${H.color}"><video id="hpVideo" muted autoplay loop playsinline preload="none"></video></div>
+      <div class="hptabs"><button class="on" data-hv="3d">3D look</button><button data-hv="clip">In battle</button></div>
+      ${looks.length > 1 ? `<div class="hplooks" id="hpLooks">${looks.map(([k, L]) => `<button data-look="${k}" style="--c:${L.color}"><i></i>${esc(L.name)}</button>`).join('')}</div><div class="hplookinfo" id="hpLookInfo"></div>` : ''}
       <p class="hpdesc">${esc(H.desc)}</p>
       <div class="hpstats">${bar('Health', H.hp, maxHp, H.hp)}${bar('Speed', H.speed, maxSp, H.speed.toFixed(1))}</div>
       <div class="hprows">
@@ -2678,8 +2686,51 @@ export class UI {
       ${have ? '' : '<p class="muted small hpnote">A trial is one free run a day with each hero, on any open stage of any world. It counts for crystals only: no stars, rubies or board time.</p>'}`;
     const v = $('hpVideo');
     v.onerror = () => $('hpClip').classList.add('noclip');
+    // the hero in 3D, in the look picked; the clip only loads when its tab is opened
+    const hv = new HeroView($('hpView'), parseInt(H.color.slice(1), 16));
+    const busy = (on) => $('hpBusy') && $('hpBusy').classList.toggle('hidden', !on);
+    const pick = (k) => {
+      const c = k ? COSTUMES[k] : null;
+      hv.show(id, c, busy);
+      $('heroPBody').querySelectorAll('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === k));
+      const info = $('hpLookInfo');
+      if (!info) return;
+      if (!c) { info.innerHTML = `<span>The look ${esc(H.name)} first comes in</span>`; return; }
+      const own = S.costumes.includes(k), worn = S.costume[id] === k, g = c.goal ? GOALS.find((x) => x.id === c.goal) : null;
+      const act = own ? (have ? `<button class="btn small ${worn ? 'primary' : 'ghost'}" id="hpWear">${worn ? 'Wearing ✓' : 'Wear'}</button>` : '<em>Yours</em>')
+        : g ? `<em>Won by the goal “${esc(g.name)}”</em>`
+        : `<button class="btn small ${S.rubies >= c.price ? 'primary' : 'ghost'}" id="hpCosBuy" ${S.rubies >= c.price ? '' : 'disabled'}>♦ ${c.price}</button>`;
+      info.innerHTML = `<span><b style="color:${c.color}">${esc(c.name)}</b> · ${esc(c.power)}</span>${act}`;
+      if ($('hpWear')) $('hpWear').onclick = () => {
+        if (S.costume[id] === k) delete S.costume[id];
+        else S.costume[id] = k;
+        app.saveNow();
+        app.sfx.play('click');
+        pick(k);
+        if (then) then();
+      };
+      if ($('hpCosBuy')) $('hpCosBuy').onclick = () => {
+        const r = Store.buyWithRubies(app, 'costume', k);
+        if (!r.ok) return this.toast(r.why, 3);
+        app.sfx.play('rare');
+        this.rubyCount();
+        this.toast(`<b>${esc(c.name)}</b> is yours ✓`, 3);
+        pick(k);
+        if (then) then();
+      };
+    };
+    $('heroPBody').querySelectorAll('[data-look]').forEach((b) => (b.onclick = () => pick(b.dataset.look)));
+    $('heroPBody').querySelectorAll('[data-hv]').forEach((b) => (b.onclick = () => {
+      const clip = b.dataset.hv === 'clip';
+      $('heroPBody').querySelectorAll('[data-hv]').forEach((x) => x.classList.toggle('on', x === b));
+      $('hpView').classList.toggle('hidden', clip);
+      $('hpClip').classList.toggle('hidden', !clip);
+      if (clip && !v.getAttribute('src')) { v.poster = `media/heroes/${id}.jpg?v=${CLIP_V}`; v.src = `media/heroes/${id}.mp4?v=${CLIP_V}`; v.play().catch(() => {}); }
+    }));
+    pick(cos && COSTUMES[cos] && COSTUMES[cos].hero === id ? cos : S.costume[id] && S.costumes.includes(S.costume[id]) ? S.costume[id] : '');
     const close = () => {
-      // (the clip lets go of its memory)
+      // (the clip and the 3D view let go of their memory)
+      hv.dispose();
       v.pause();
       v.removeAttribute('src');
       v.load();
@@ -2715,7 +2766,7 @@ export class UI {
     const heroes = Object.values(HEROES).filter((h) => h.price).map((h) => {
       const have = S.heroes.includes(h.id), can = S.rubies >= h.price;
       return `<div class="srow ${tierOf(h)[0]}" style="--c:${h.color}"><i class="sdot"></i><div><b>${h.name}${tierOf(h)[1] ? ` <em class="legtag">${tierOf(h)[1]}</em>` : ''}</b><small>${h.title} · ${h.lineage}${h.trait ? ' · ✦ ' + h.trait.name + ': ' + h.trait.text.toLowerCase() : ''}${have ? '' : h.unlock ? ' · or ' + h.unlock.text.toLowerCase() : ''}</small></div>
-        <button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
+        <button class="btn ghost small sview" data-view="${h.id}" aria-label="See ${esc(h.name)} in 3D">View</button><button class="btn ${!have && can ? 'primary' : 'ghost'}" data-buy="hero:${h.id}" ${have ? 'disabled' : ''}>${have ? 'Yours ✓' : '♦ ' + h.price}</button></div>`;
     }).join('');
     const costumes = Object.entries(COSTUMES).map(([id, c]) => {
       const have = S.costumes.includes(id), can = c.price && S.rubies >= c.price, worn = S.costume[c.hero] === id;
@@ -2724,7 +2775,7 @@ export class UI {
         : c.goal ? `<button class="btn ghost" disabled>Goal</button>`
           : `<button class="btn ${can ? 'primary' : 'ghost'}" data-buy="costume:${id}">♦ ${c.price}</button>`;
       const how = !have && c.goal ? ' · won by the goal "' + (GOALS.find((g) => g.id === c.goal) || {}).name + '"' : '';
-      return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div>${btn}</div>`;
+      return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div><button class="btn ghost small sview" data-view="${c.hero}:${id}" aria-label="See ${esc(c.name)} in 3D">View</button>${btn}</div>`;
     }).join('');
     // the looks the Arena's ranks unlock, for every hero (data.js RANK_LOOKS)
     const looks = Object.entries(RANK_LOOKS).map(([id, L]) => {
@@ -2746,6 +2797,10 @@ export class UI {
       if (r.ok) app.sfx.play('rare');
       this.renderStore({ ok: r.ok, text: r.ok ? (kind === 'hero' ? HEROES[id].name + ' joins you ✓' : 'Costume unlocked ✓') : r.why });
       this.rubyCount();
+    }));
+    $('storeBody').querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => {
+      const [hero, cos] = b.dataset.view.split(':');
+      this.openHeroPreview(hero, () => this.renderStore(), cos || null);
     }));
     $('storeBody').querySelectorAll('[data-look]').forEach((b) => (b.onclick = () => {
       const id = b.dataset.look;
