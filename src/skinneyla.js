@@ -107,7 +107,7 @@ export function* neylaSteps(cos = null) {
   SK.bone('tail0', B.head, tq[0].x, tq[0].y - 1.51, tq[0].z); SK.bone('tail1', B.tail0, tq[1].x - tq[0].x, tq[1].y - tq[0].y, tq[1].z - tq[0].z); SK.bone('tail2', B.tail1, tq[2].x - tq[1].x, tq[2].y - tq[1].y, tq[2].z - tq[1].z);
   yield;
   const rules = { ...SK.rules,
-    gown: (x, y, z) => { const low = ss(-0.15, -0.62, y), side = ss(-0.12, 0.12, x), w = 0.5 * low; return [['gown', 1 - w], ['legL', w * (1 - side)], ['legR', w * side]]; },
+    gown: (x, y, z) => { const low = ss(-0.02, -0.34, y), side = ss(-0.12, 0.12, x), w = 0.9 * low; return [['gown', 1 - w], ['legL', w * (1 - side)], ['legR', w * side]]; },
     hair: (x, y, z) => { let best = 1e9, bs = 0; for (const [s, p] of TSAMP) { const d = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bs = s; } }
       const wt = Math.sqrt(best) < 0.12 ? ss(0.1, 0.25, bs) : 0; let tw = [0, 0, 1];
       if (bs <= TS[0]) tw = [1, 0, 0]; else if (bs <= TS[1]) { const f = (bs - TS[0]) / (TS[1] - TS[0]); tw = [1 - f, f, 0]; } else if (bs <= TS[2]) { const f = (bs - TS[1]) / (TS[2] - TS[1]); tw = [0, 1 - f, f]; }
@@ -151,7 +151,7 @@ export function* neylaSteps(cos = null) {
   // a healer's steady step: the robe sways, its hem with her legs, her hair sways, the lantern swings, the motes circle
   HR.parts.anim = (t, run, dt, dead) => {
     const ph = HR.phase, c = Math.cos(ph), up = dead ? 0 : 1;
-    if (!dead) { B.legL.rotation.x *= 0.75; B.legR.rotation.x *= 0.75; }
+    if (!dead) { B.legL.rotation.x *= 0.6; B.legR.rotation.x *= 0.6; }
     // a knee bends while its leg swings forward through the air (its rotation.x falling: cos(phase) < 0 for the left leg), near straight while the foot is down
     const kL = up * (run * (0.1 + 0.85 * Math.max(0, -c)) + 0.05), kR = up * (run * (0.1 + 0.85 * Math.max(0, c)) + 0.05);
     B.shinL.rotation.x = kL; B.shinR.rotation.x = kR; B.footL.rotation.x = -kL * 0.5 - B.legL.rotation.x * 0.35; B.footR.rotation.x = -kR * 0.5 - B.legR.rotation.x * 0.35;

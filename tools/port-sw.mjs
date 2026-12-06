@@ -70,6 +70,16 @@ for (const [name, id, classic] of HEROES) {
   s = rep(s, "import * as THREE from 'three';\n", "import * as THREE from 'three';\nimport { skinPalette } from './skinpal.js';\n", F);
   s = rep(s, `export function* ${name}Steps() {\n`, `export function* ${name}Steps(cos = null) {\n  K = skinPalette(K0, cos, ROLE);\n`, F);
   if (name === 'lyraSkin') s = rep(s, 'c.copy(lit(0x2aa8e8, 0.75))', 'c.copy(lit(K.glowDk, 0.75))', F);
+  // a long robe whose hem follows the legs (Ilen, Merope, Neyla, Selen, Tethys): in Domeworlds the legs came out through
+  // the front of the robe at a full running stride (the user saw it, 2026-12-06). Here the hem follows the legs nine
+  // tenths of the way (Sealwatch's half), from higher up, and the stride is a little shorter. Sealwatch's own files
+  // are left as they are
+  if (s.includes('gown: (x, y, z) => { const low = ss(-0.15, ')) {
+    // (the follow ramps in right below the hips: the upper thigh came through too)
+    for (const e of ['-0.62', '-0.64', '-0.66']) s = s.split(`gown: (x, y, z) => { const low = ss(-0.15, ${e}, y)`).join('gown: (x, y, z) => { const low = ss(-0.02, -0.34, y)');
+    s = s.split('side = ss(-0.12, 0.12, x), w = 0.5 * low;').join('side = ss(-0.12, 0.12, x), w = 0.9 * low;');
+    for (const k of ['0.75', '0.7']) s = s.split(`if (!dead) { B.legL.rotation.x *= ${k}; B.legR.rotation.x *= ${k}; }`).join('if (!dead) { B.legL.rotation.x *= 0.6; B.legR.rotation.x *= 0.6; }');
+  }
   writeFileSync(join(root, 'src', `skin${id}.js`), head(F) + s);
   out.push(`${id} (${Object.keys(ROLE).length} costume colours)`);
 }
