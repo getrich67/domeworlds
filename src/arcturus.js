@@ -301,3 +301,24 @@ export function arcHeartGround(n, m, x, y) {
   const ring = Math.abs(d % 64 - 32) < 1.5 ? -0.08 : 0;
   return 0.9 + (m - 0.5) * 0.08 + petal + ring;
 }
+
+// ---------------------------------------------------------------------------
+// the Quarantine Hall's hunter (the panic stage): the Fever itself, walking in a healer's shape, a tall robe soaked
+// magenta to the waist, a long staff, its heart burning through its chest
+export function feverHunterGeo() {
+  const body = mergeParts([
+    part(G.cone(0.7, 2.2, 12), AR.robe, [0, 1.1, 0]),
+    part(G.cone(0.72, 1.0, 12), AR.stain, [0, 0.5, 0]),
+    part(G.cap(0.38, 0.7, 3, 10), AR.robe, [0, 2.2, 0]),
+    part(G.sphere(0.3, 12, 10), AR.dark, [0, 2.95, 0]),
+    part(G.cone(0.38, 0.62, 12), AR.robe, [0, 3.15, -0.08], [-0.3, 0, 0]),
+    ...mirror((s) => [limb([s * 0.4, 2.5, 0], [s * 0.66, 1.8, 0.42], 0.11, AR.robe)]),
+    part(G.cyl(0.05, 0.05, 3.4, 6), AR.gold, [0.7, 1.7, 0.45]),
+  ]);
+  const glowGeo = mergeParts([
+    part(G.sphere(0.22, 10, 8), glow(FEVER, 2.6), [0, 2.3, 0.3]),
+    part(G.box(0.2, 0.04, 0.04), glow(FEVER, 2.4), [0, 2.97, 0.28]),
+    part(G.sphere(0.16, 10, 8), glow(FEVER, 2.4), [0.7, 3.45, 0.45]),
+  ]);
+  return { body, glow: glowGeo };
+}

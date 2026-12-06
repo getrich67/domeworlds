@@ -841,6 +841,24 @@
       "kind": "stage"
     },
     {
+      "id": "AP",
+      "name": "The Quarantine Hall",
+      "world": "arcturus",
+      "kind": "secret"
+    },
+    {
+      "id": "AR",
+      "name": "The Infirmary Cells",
+      "world": "arcturus",
+      "kind": "secret"
+    },
+    {
+      "id": "AL",
+      "name": "The Abbot’s Crypt",
+      "world": "arcturus",
+      "kind": "secret"
+    },
+    {
       "id": "D1",
       "name": "The Frost Gate",
       "world": "draco",
@@ -1073,6 +1091,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-06T13:08:05.507Z",
-  "version": "51c0fb88ba"
+  "updated": "2026-12-06T13:26:37.229Z",
+  "version": "8b2f9a08e2"
 }

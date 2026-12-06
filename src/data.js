@@ -535,6 +535,7 @@ export const GOALS = [
   G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
   G('lyra', 'The Harp Sings Again', 'Break the String-Cutter under the Harp of Vega', 'mission', 1, { rubies: 65 }, { m: 'H3' }),
   G('arcturus', 'The Fever Breaks', 'Break the Fever Engine under the great dome of Arcturus', 'mission', 1, { rubies: 70 }, { m: 'A3' }),
+  G('panicA', 'Out of the Fever', 'Escape the Quarantine Hall', 'mission', 1, { rubies: 30 }, { m: 'AP' }),
   G('panicH', 'Out of the Silence', 'Escape the Silent Choir', 'mission', 1, { rubies: 30 }, { m: 'HP' }),
   G('starH1', 'On the Harp’s Breath', 'Win The Ascent, inside the Star of Lyra', 'mission', 1, { rubies: 15 }, { m: 'HS1' }),
   G('starH2', 'The Travellers Home', 'Win The Memory, inside the Star of Lyra', 'mission', 1, { rubies: 17 }, { m: 'HS2' }),
@@ -1248,6 +1249,7 @@ THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi:
 // (Vega: a bright blue-white sun, so the strings' gold reads over it)
 THEMES.plasma_lyra = { ...THEMES.plasma, sky: 0x080a1e, fog: 0x1a1e40, ground: [0x1e2048, 0x464a8a], accent: 0xffd8a0, hemi: [0xe8eeff, 0x0c0e28, 1.0], sun: [0xdce8ff, 1.2], plasma: { lane: [0.2, 0.22, 0.45], hot: [0.92, 0.94, 1.0], loop: [0.8, 0.82, 1.0] } };
 THEMES.memory_lyra = { ...THEMES.vegashore, sky: 0x0c0a12, fog: 0x26242e, hemi: [0xe4e4ec, 0x22202a, 2.2], sun: [0xf0eef4, 2.1], memory: true, memoryOf: 'vegashore', pad: 45 };
+THEMES.panic_arcturus = { ...THEMES.healheart, sky: 0x060204, fog: 0x0e060a, hemi: [0x8a6a7a, 0x060204, 0.5], sun: [0xa88a98, 0.35], pad: 44 };
 THEMES.panic_lyra = { ...THEMES.harpofvega, sky: 0x020206, fog: 0x06060e, hemi: [0x6a6a8a, 0x020206, 0.5], sun: [0x8a8aa8, 0.35], pad: 44 };
 THEMES.plasma_draco = { ...THEMES.plasma, sky: 0x1a0808, fog: 0x3a1e1e, ground: [0x3a2a2a, 0x7a5a52], accent: 0xffa860, hemi: [0xffe0d0, 0x1a0c0c, 1.0], sun: [0xffb090, 1.15], plasma: { lane: [0.4, 0.16, 0.12], hot: [1.0, 0.7, 0.5], loop: [1.0, 0.55, 0.4] } };
 THEMES.memory_draco = { ...THEMES.frostgate, sky: 0x0e0a0c, fog: 0x2a2428, hemi: [0xe0e4e8, 0x22202a, 2.2], sun: [0xf0e8e4, 2.1], memory: true, memoryOf: 'frostgate', pad: 45 };
@@ -1343,6 +1345,16 @@ export const HIDDEN = {
   ],
   // (Lyra's four on its isles the stages left: the First Harbour, the Silencer's Hall, the Silent Choir, the
   // Hall of Strings)
+  // (Arcturus's four on its isles the stages left: the Infirmary Cells, the Abbot's Crypt, the Quarantine Hall, the
+  // First Remedy)
+  arcturus: [
+    { id: 'AP', kind: 'panic', name: 'The Quarantine Hall', at: [-0.05, 0.06], isle: true },
+    { id: 'AR', kind: 'rescue', name: 'The Infirmary Cells', at: [-0.5, 0.35], isle: true },
+    { id: 'AL', kind: 'lair', name: 'The Abbot’s Crypt', at: [0.55, 0.45], isle: true },
+    { id: 'remedy', kind: 'sanctum', name: 'The First Remedy', at: [-0.5, -0.4], isle: true, color: '#8affd8', rings: 6, steps: 12, couple: 3, reward: 320,
+      lore: 'Under the oldest temple the first healers kept a remedy in six rings of glass, one for every hurt the dome had known. The fever never found it. Turn its rings true and the first remedy runs in you.',
+      gift: '+10% health in every battle', pow: { hp: 0.1 } },
+  ],
   lyra: [
     { id: 'HP', kind: 'panic', name: 'The Silent Choir', at: [-0.05, 0.08], isle: true },
     { id: 'HR', kind: 'rescue', name: 'The First Harbour', at: [-0.5, 0.35], isle: true },
@@ -3243,6 +3255,50 @@ export const MISSIONS = {
     events: [
       { t: 12, type: 'ring', enemy: 'feverling', count: 20 }, { t: 36, type: 'pack', enemy: 'mender', count: 3 },
       { t: 44, type: 'runner' }, { t: 75, type: 'gemrain' },
+    ],
+  },
+  // ---- Arcturus's hidden places
+  AP: {
+    id: 'AP', world: 'arcturus', num: 6, tier: 18, hidden: 'panic', name: 'The Quarantine Hall', theme: 'panic_arcturus', hpMul: 1,
+    brief: 'A panic stage. The temple sealed its fevered in a hall of quarantine, and the Fever itself walks there now, in a healer’s shape. It beats like a heart. When its heart spikes, it comes.',
+    obj: { type: 'panic', sigils: 3 }, goal: 'Light three healing lamps, reach the way out · no weapons · Flee any time',
+    start: [0, 0], waves: [{ t: 0, rate: 0, mix: { creeper: 1 } }], portals: [], events: [],
+  },
+  AR: {
+    id: 'AR', world: 'arcturus', num: 4, tier: 17, hidden: 'rescue', name: 'The Infirmary Cells', theme: 'feverwards', hpMul: 2.05,
+    brief: 'The fever has locked the temple’s last healthy healers in the infirmary’s cells, so no one is left to heal the rest. Eight of them wait for you, and the fever creeps in after them. Some go two at a time: choose.',
+    obj: { type: 'rescue', need: 6 }, goal: 'Free at least 6 of the 8 healers · ★★★ save all eight',
+    pods: 8, podLife: 20, podGuard: { enemy: 'feverling', count: 3 }, fever: { chance: 0.12, max: 6 }, elites: ['mender', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { feverling: 0.28, mender: 0.04, glint: 0.46, swarmer: 0.22 } },
+      { t: 22, rate: 2, mix: { feverling: 0.26, mender: 0.06, glint: 0.32, mimic: 0.14, spitter: 0.1, swarmer: 0.12 } },
+      { t: 48, rate: 2.4, mix: { feverling: 0.24, mender: 0.08, glint: 0.26, mimic: 0.14, spitter: 0.1, exploder: 0.18 } },
+      { t: 70, rate: 2.7, mix: { feverling: 0.24, mender: 0.1, glint: 0.22, mimic: 0.14, spitter: 0.1, exploder: 0.1, guard: 0.1 } },
+    ],
+    portals: [[[-24, 12], [24, -12]]],
+    events: [
+      { t: 6, type: 'pod' }, { t: 17, type: 'pod' }, { t: 28, type: 'pod' }, { t: 30, type: 'pod' },
+      { t: 34, type: 'ring', enemy: 'feverling', count: 18 }, { t: 42, type: 'pod' }, { t: 46, type: 'runner' },
+      { t: 53, type: 'pod' }, { t: 55, type: 'pod' }, { t: 60, type: 'meteors' },
+      { t: 64, type: 'pack', enemy: 'mender', count: 3 }, { t: 68, type: 'pod' },
+    ],
+  },
+  AL: {
+    id: 'AL', world: 'arcturus', num: 5, tier: 21, hidden: 'lair', name: 'The Abbot’s Crypt', theme: 'mendsteps', hpMul: 2.25,
+    brief: 'The temple’s old abbot was the first the shard spoke to, and he has kept its fever in the crypt under the steps ever since. Break through the crypt, and break the Fevered Abbot, and the fever has no keeper left.',
+    obj: { type: 'boss', at: 50, boss: 'warlord', arrive: 'THE FEVERED ABBOT RISES', label: 'The Fevered Abbot', bossName: 'THE FEVERED ABBOT', bossHp: 0.55, bossScale: 1.0,
+      bossSub: 'The first the False Light’s shard spoke to, the keeper of its fever' },
+    goal: 'Break through the Abbot’s Crypt, then break the Fevered Abbot',
+    mini: { at: 22, kind: 'warlord' }, fever: { chance: 0.14, max: 8 }, elites: ['mender', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { feverling: 0.32, mender: 0.06, glint: 0.44, swarmer: 0.18 } },
+      { t: 20, rate: 2.1, mix: { feverling: 0.28, mender: 0.1, glint: 0.28, mimic: 0.12, exploder: 0.08, guard: 0.14 } },
+      { t: 50, rate: 1.2, mix: { feverling: 0.38, mender: 0.08, glint: 0.54 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'feverling', count: 20 }, { t: 34, type: 'pack', enemy: 'mender', count: 3 },
+      { t: 40, type: 'runner' }, { t: 58, type: 'meteors' }, { t: 70, type: 'gemrain' },
     ],
   },
   // ---- Draco: the Dark Coalition's home (World XI). The Cold Throne: the cold signal that first found its

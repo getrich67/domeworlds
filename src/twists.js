@@ -24,6 +24,7 @@ export const RESCUE = {
   orion: { one: 'prisoner', many: 'prisoners', pod: 'cell capsule', taker: 'the Hunters', shape: 'cell', glass: 0x9fb8ff, body: 0xff9a5a, beam: 0xbfd0ff },
   saturn: { one: 'envoy', many: 'envoys', pod: 'methane cage', taker: 'the Coalition', shape: 'cage', glass: 0xff9a3a, body: 0xdfe8ff, beam: 0xe8f0ff },
   pleiades: { one: 'Pleiadian', many: 'Pleiadians', pod: 'mirror cell', taker: 'the false light', shape: 'shard', glass: 0x9fc4ff, body: 0xffe0b0, beam: 0xdfe8ff },
+  arcturus: { one: 'healer', many: 'healers', pod: 'fever cell', taker: 'the fever', shape: 'cage', glass: 0xff2ec4, body: 0xf0e8dc, beam: 0x8affd8 },
   lyra: { one: 'harper', many: 'harpers', pod: 'cage of silence', taker: 'the Coalition', shape: 'cage', glass: 0xffd8a0, body: 0xe8e0f8, beam: 0xdce8ff },
   draco: { one: 'hatchling', many: 'hatchlings', pod: 'hatchery cell', taker: 'the Sovereign’s guard', shape: 'cage', glass: 0x7affd8, body: 0xb8d8c0, beam: 0xd8f0ff },
   sirius: { one: 'Tide Singer', many: 'Tide Singers', pod: 'tide pen', taker: 'the Syndicate', shape: 'cage', glass: 0x4fd8d0, body: 0xd4f2ec, beam: 0xbfe4ff },
@@ -183,7 +184,8 @@ export class Twists {
     if (G) {
       for (let i = 0; i < G.count; i++) {
         const q = (i / G.count) * TAU + rand(-0.3, 0.3), rr = rand(2.6, 4);
-        m.spawn(G.enemy, x + Math.cos(q) * rr, z + Math.sin(q) * rr);
+        const s = m.spawn(G.enemy, x + Math.cos(q) * rr, z + Math.sin(q) * rr);
+        if (s) s.guardOf = true; // (a pod's guard never rises again in Arcturus's fever)
       }
       m.particles.burst(x, 0.5, z, W.glass, 18, 6, 0.16, 0.5, 2);
     }

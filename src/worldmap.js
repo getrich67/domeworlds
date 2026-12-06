@@ -240,7 +240,7 @@ const PLACES = {
   // (seven places: the three stages, and the hidden ones)
   lyra: { sea: 0.45, regions: [['Vega Shore', 0.3, 0.5], ['The Elder Arches', 0.6, -0.4], ['The Harp of Vega', -0.2, -0.5], ['The First Harbour', -0.5, 0.35], ['The Silencer’s Hall', 0.55, 0.45], ['The Silent Choir', -0.05, 0.08], ['The Hall of Strings', -0.5, -0.4]],
     stageRegions: { H1: 'Vega Shore', H2: 'The Elder Arches', H3: 'The Harp of Vega' } },
-  arcturus: { sea: 0.44, regions: [['The Mending Steps', 0.3, 0.5], ['The Fevered Wards', 0.6, -0.35], ['The Heart of Healing', -0.2, -0.5]],
+  arcturus: { sea: 0.44, regions: [['The Mending Steps', 0.3, 0.5], ['The Fevered Wards', 0.6, -0.35], ['The Heart of Healing', -0.2, -0.5], ['The Infirmary Cells', -0.5, 0.35], ['The Abbot’s Crypt', 0.55, 0.45], ['The Quarantine Hall', -0.05, 0.06], ['The First Remedy', -0.5, -0.4]],
     stageRegions: { A1: 'The Mending Steps', A2: 'The Fevered Wards', A3: 'The Heart of Healing' } },
   nibiru: { sea: 0.65, regions: [["The Wanderer's Throne", 0, 0], ['Red Wastes', -0.5, 0.3], ['Rift Gate', 0.55, -0.4]],
     stageRegions: { N1: 'Red Wastes', N2: 'Rift Gate', N3: "The Wanderer's Throne" } },
