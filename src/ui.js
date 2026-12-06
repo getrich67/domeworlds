@@ -1491,7 +1491,7 @@ export class UI {
   // (the grid of eight took a whole screen of the card on a phone, every time)
   heroPickHTML() {
     const S = this.app.save, h = HEROES[S.hero] || Object.values(HEROES)[0], cos = COSTUMES[S.costume[h.id]];
-    if (this.heroGrid) return `<div class="label hlabel">Hero <button class="hchange" id="heroDone">Done ▴</button></div><div class="heroes">${this.heroCardsHTML()}</div>`;
+    if (this.heroGrid) return `<div class="label hlabel">Choose a hero <button class="hchange" id="heroDone">Done ✓</button></div><div class="heroes">${this.heroCardsHTML()}</div>`;
     const more = Object.keys(HEROES).length - 1, m = masteryOf(S, h.id);
     return `<div class="label">Hero</div>
       <div class="heropick ${tierOf(h)[0]}" style="--c:${(cos || h).color}"><i></i>
