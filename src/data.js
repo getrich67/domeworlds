@@ -584,7 +584,7 @@ export const GOALS = [
   G('ysraM5', 'The Old Warmth Returns', 'Reach Mastery 5 with Ysra', 'mastery', 5, { costume: 'ysra_sun', rubies: 15 }, { h: 'ysra' }),
   G('heroWardrobe', 'A Look for Every Hero', 'Own Deep Current, Obsidian Sun, Venus at Dusk, Ember of Maldek, Phobos Red, The Far Side, Ring-Court Gold and Seventh Star', 'costumeSet', 8, { rubies: 40 }, { set: ['sera_abyss', 'kael_obsidian', 'vesper_dusk', 'tarn_ember', 'vael_phobos', 'selen_night', 'tethys_rings', 'merope_seventh'] }),
   G('ilenM5', 'The Harp Remembers', 'Reach Mastery 5 with Ilen', 'mastery', 5, { costume: 'ilen_dusk', rubies: 15 }, { h: 'ilen' }),
-  G('aurelM5', 'The Source Within', 'Reach Mastery 5 with Aurel', 'mastery', 5, { costume: 'aurel_source', rubies: 15 }, { h: 'aurel' }),
+  G('aurelM5', 'The Source Within', 'Reach Mastery 5 with Sunel', 'mastery', 5, { costume: 'aurel_source', rubies: 15 }, { h: 'aurel' }),
   G('lyraSecrets', 'The Silence Undone', 'Free the First Harbour, break the Hall-Keeper, escape the Silent Choir and solve the Lost Chord', 'cleared', 4, { rubies: 30 }, { ms: ['HR', 'HL', 'HP'], sv: ['lyra:chord'] }),
   G('lyraStar', 'Vega Remembered', 'Win all three stages inside the Star of Lyra', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['HS1', 'HS2', 'HS3'] }),
   G('singingStrings', 'Between the Strings', 'Win The Singing Strings, the trial under Lyra’s sky', 'mission', 1, { rubies: 20 }, { m: 'HSN' }),
@@ -4167,8 +4167,8 @@ export const NEWS = [
     { icon: '★', go: 'goals:heroWardrobe', text: '<b>A new goal.</b> A Look for Every Hero: own one of the new looks for each of the eight.' },
   ] },
   { n: 53, day: '2026-12-06', items: [
-    { icon: '✦', go: 'costumes:ilen_vega,ilen_night,ilen_dusk,aurel_dawn,aurel_eclipse,aurel_source', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Aurel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
-    { icon: '★', go: 'goals:ilenM5,aurelM5,lyraSecrets,lyraStar,singingStrings,harpWardrobe', text: '<b>Six new goals.</b> Master Ilen and Aurel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },
+    { icon: '✦', go: 'costumes:ilen_vega,ilen_night,ilen_dusk,aurel_dawn,aurel_eclipse,aurel_source', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Sunel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
+    { icon: '★', go: 'goals:ilenM5,aurelM5,lyraSecrets,lyraStar,singingStrings,harpWardrobe', text: '<b>Six new goals.</b> Master Ilen and Sunel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },
   ] },
   { n: 52, day: '2026-12-06', items: [
     { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every six foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
