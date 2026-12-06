@@ -4154,6 +4154,14 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 56, day: '2026-12-06', items: [
+    { icon: '✦', go: 'hero:neyla', text: '<b>New hero: Neyla, the Last Healer.</b> Free Arcturus and the one healer the fever never touched comes out of the Infirmary Cells. Every foe that falls gives her back a little of its life. Her ultimate, The First Healing: a wave of clean light mends her, cleanses the fever and burns every foe near her.' },
+  ] },
+  { n: 55, day: '2026-12-06', items: [
+    { icon: '✦', go: 'world:arcturus', text: '<b>World XIII: Arcturus, the Fevered Light.</b> Free Lyra and its song finds a cry from the healers’ star. A shard of the False Light hides in its temples and turns healing into harm: fallen foes rise again, fevered, unless you walk through the magenta ring first. Hold the Mending Steps, break the fever crucibles in the Wards, and break the Fever Engine.' },
+    { icon: '◉', go: 'world:arcturus', text: '<b>Arcturus hides four places.</b> Free the healers from the Infirmary Cells, break the Fevered Abbot in his crypt, escape the Quarantine Hall, where the Fever walks in a healer’s shape, and turn the First Remedy true.' },
+    { icon: '☀', go: 'world:arcturus', text: '<b>The Star of Arcturus and The Healing Pools.</b> Win Arcturus’s three stages and its star opens, the orange giant itself. Under it a trial of its own: three pools of the first healing light drift round the floor, mending you and burning your foes.' },
+  ] },
   { n: 54, day: '2026-12-06', items: [
     { icon: '✦', go: 'costumes:sera_abyss,sera_moon,kael_obsidian,kael_jade,vesper_dusk,vesper_veil,tarn_ember,tarn_star,vael_phobos,vael_deimos,selen_night,selen_harvest,tethys_rings,tethys_titan,merope_seventh,merope_rose', text: '<b>Sixteen new costumes.</b> Two more looks for Sera, Kael, Vesper, Tarn, Vael, Selen, Tethys and Merope: from Deep Current and Obsidian Sun to Harvest Moon and Rose of the Sisters. Open a hero’s card to see each one in 3D before you buy it.' },
     { icon: '★', go: 'goals:heroWardrobe', text: '<b>A new goal.</b> A Look for Every Hero: own one of the new looks for each of the eight.' },
