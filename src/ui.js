@@ -960,6 +960,21 @@ export class UI {
     return `<div class="pips5">${s}</div>`;
   }
 
+  // A card that completes an evolution (the partner of a maxed weapon, or the level that maxes a weapon whose partner is
+  // owned): the name of what it unlocks. Most players never found evolutions: the cards only showed a small icon sum
+  evoKey(c, m) {
+    if (!m) return '';
+    if (c.kind === 'p') {
+      const w = Object.keys(WEAPONS).find((id) => WEAPONS[id].evo.with === c.id);
+      return w && (m.weapons[w] || 0) >= WEAPONS[w].max && !m.passives[c.id] ? WEAPONS[w].evo.name : '';
+    }
+    if (c.kind === 'w') {
+      const W = WEAPONS[c.id];
+      return c.level >= W.max && (m.passives[W.evo.with] || 0) > 0 ? W.evo.name : '';
+    }
+    return '';
+  }
+
   evoChip(c, m) {
     if (c.kind === 'w') {
       const W = WEAPONS[c.id], P = PASSIVES[W.evo.with];
@@ -999,16 +1014,18 @@ export class UI {
       desc = c.gain > 1 ? `Jumps to level ${c.level}! ` + W.desc[c.level - 1] : W.desc[c.level - 1];
       tag = (c.level - (c.gain || 1) === 0 ? 'NEW' : 'LV ' + c.level);
       const owns = m && (m.passives[W.evo.with] || 0) > 0;
-      hint = `<span class="hint ${owns ? 'ok' : ''}">${owns ? '✓' : '⟡'} Evolves at LV 5 with ${PASSIVES[W.evo.with].name}</span>`;
+      // (on a phone the line shows only where it matters: a weapon from LV 3, or whose partner is owned)
+      hint = `<span class="hint${owns ? ' ok' : ''}${owns || c.level >= 3 ? ' show' : ''}">Max it + ${PASSIVES[W.evo.with].name}${owns ? ' ✓' : ''} → <b>${esc(W.evo.name)}</b></span>`;
     } else if (c.kind === 'p') {
       const P = PASSIVES[c.id];
       icon = P.icon; name = P.name; color = P.color; desc = P.desc + (c.gain > 1 ? ' (×2)' : '');
       tag = (c.level - (c.gain || 1) === 0 ? 'NEW' : 'LV ' + c.level);
       const w = Object.keys(WEAPONS).find((id) => WEAPONS[id].evo.with === c.id);
       const owns = m && m.weapons[w];
-      hint = `<span class="hint ${owns ? 'ok' : ''}">${owns ? '✓' : '⟡'} Evolves ${WEAPONS[w].name}</span>`;
+      hint = `<span class="hint${owns ? ' ok show' : ''}">${WEAPONS[w].name}${owns ? ' ✓' : ''} at max + this → <b>${esc(WEAPONS[w].evo.name)}</b></span>`;
     } else {
-      icon = '✚'; name = 'Restore'; color = '#ff7a9a'; desc = 'Heal 40 health.'; tag = '';
+      // (a drawn cross, not the font's ✚: a glyph sits a little high or low in its box, by font; the user saw it off centre)
+      icon = '<svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z"/></svg>'; name = 'Restore'; color = '#ff7a9a'; desc = 'Heal 40 health.'; tag = '';
     }
     const r = c.rarity || RARITY[0];
     const bonus = c.kind !== 'evo' && (r.cry || r.heal) ? `<span class="bonus">${r.heal ? 'Full heal · ' : ''}+${r.cry} ◆</span>` : '';
@@ -1036,14 +1053,15 @@ export class UI {
       list.forEach((c, i) => {
         const info = this.cardInfo(c, m);
         const btn = document.createElement('button');
-        btn.className = `card r-${info.r.id}${c.kind === 'evo' ? ' evo' : ''}`;
+        const key = this.evoKey(c, m);
+        btn.className = `card r-${info.r.id}${c.kind === 'evo' ? ' evo' : ''}${key ? ' keyevo' : ''}`;
         btn.style.setProperty('--c', info.color);
         btn.style.setProperty('--r', info.r.color);
         btn.style.animationDelay = i * 0.09 + 's';
         const isNew = info.tag === 'NEW';
         const type = c.kind === 'w' ? 'WEAPON' : c.kind === 'p' ? 'PASSIVE' : '';
         const stats = this.statLines(c).map((s) => `<span>${s}</span>`).join('');
-        const tag = c.kind === 'evo' ? '<span class="rtag">★ EVOLUTION</span>' : info.r.id !== 'common' ? `<span class="rtag">${info.r.name}</span>` : '';
+        const tag = c.kind === 'evo' ? '<span class="rtag">★ EVOLUTION</span>' : key ? `<span class="rtag">★ UNLOCKS ${esc(key.toUpperCase())}</span>` : info.r.id !== 'common' ? `<span class="rtag">${info.r.name}</span>` : '';
         btn.innerHTML = `${tag}<span class="key">${i + 1}</span>
           <div class="cicon">${info.icon}</div>
           <div class="ctext">
@@ -1052,7 +1070,7 @@ export class UI {
             ${isNew || c.kind === 'evo' ? `<small>${info.desc}</small>` : ''}
             <div class="cstats">${stats}</div>
             ${this.wbarsHTML(c)}
-            ${this.evoChip(c, m)}${this.synChip(c, m)}${info.bonus}
+            ${this.evoChip(c, m)}${info.hint}${this.synChip(c, m)}${info.bonus}
           </div>`;
         btn.onclick = () => {
           if (this.banishMode) {
@@ -2545,7 +2563,10 @@ export class UI {
     const card = (have, color, icon, name, small) => `<div class="ccard ${have ? '' : 'unseen'}" style="--c:${have ? color : '#55607a'}"><i>${have ? icon : '?'}</i><b>${have ? esc(name) : '???'}</b><small>${have ? small : 'Not met yet'}</small></div>`;
     const W = Object.entries(WEAPONS);
     const weapons = W.map(([id, w]) => card(C.w.includes(id), w.color, w.icon, w.name, C.x.includes(id) && w.evo ? 'Evolved: ' + esc(w.evo.name) : esc(w.desc || ''))).join('');
-    const evos = W.filter(([, w]) => w.evo).map(([id, w]) => card(C.x.includes(id), '#ffc94d', '✦', w.evo.name, 'From ' + esc(w.name))).join('');
+    // (every evolution shows how it is made, made or not: max the weapon and own its partner)
+    const recipe = (id, w) => `${esc(w.name)} at max + ${esc(PASSIVES[w.evo.with].name)}`;
+    const evos = W.filter(([, w]) => w.evo).map(([id, w]) => (C.x.includes(id) ? card(true, '#ffc94d', w.evo.icon || '✦', w.evo.name, recipe(id, w))
+      : `<div class="ccard unseen evorec" style="--c:#8a7a4a"><i>${w.evo.icon || '✦'}</i><b>${esc(w.evo.name)}</b><small>${recipe(id, w)}</small></div>`)).join('');
     const foes = Object.entries(ENEMIES).filter(([k]) => k !== 'vent' && k !== 'relay' && k !== 'anchor' && k !== 'cradle' && k !== 'keystone' && k !== 'facet' && k !== 'pylon' && k !== 'spire' && k !== 'stake' && k !== 'umbra').map(([id, e]) => card(C.e.includes(id), '#9dff6a', '✕', e.name, e.boss ? '' : `${e.hp} health`)).join('');
     const bosses = Object.entries(BOSSES).map(([id, b]) => card(C.b.includes(id), '#ff9a5a', '☠', b.name.charAt(0) + b.name.slice(1).toLowerCase(), esc(b.sub))).join('');
     const heroes = Object.values(HEROES).map((h) => card(S.heroes.includes(h.id), h.color, '★', h.name, esc(h.title))).join('');
@@ -2556,7 +2577,9 @@ export class UI {
       <p class="muted">Everything you have met on your journey. The rest waits out there.</p>
       <div class="label">Heroes · ${S.heroes.length}/${Object.keys(HEROES).length}</div><div class="cgrid">${heroes}</div>
       <div class="label">Weapons · ${n(C.w, WEAPONS)}</div><div class="cgrid">${weapons}</div>
-      <div class="label">Evolutions · ${C.x.filter((x) => WEAPONS[x] && WEAPONS[x].evo).length}/${evoTotal}</div><div class="cgrid">${evos}</div>
+      <div class="label">Evolutions · ${C.x.filter((x) => WEAPONS[x] && WEAPONS[x].evo).length}/${evoTotal}</div>
+      <p class="muted small">A weapon at its highest level (LV 5) plus its partner item evolves at your next level-up into something far stronger.</p>
+      <div class="cgrid">${evos}</div>
       <div class="label">Foes · ${n(C.e, foeTable)}</div><div class="cgrid">${foes}</div>
       <div class="label">Bosses · ${n(C.b, BOSSES)}</div><div class="cgrid">${bosses}</div>`;
     $('goalsTitle').textContent = 'COLLECTION';

@@ -224,7 +224,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .card { pointer-events: auto; display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, #0a1430), #0a1028); transition: transform 0.1s; }
 .card:active { transform: scale(0.97); }
 .card:hover { box-shadow: 0 0 24px color-mix(in srgb, var(--c) 40%, transparent); }
-.cicon { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 28px; color: var(--c); background: rgba(0, 0, 0, 0.35); text-shadow: 0 0 14px var(--c); margin: 0 auto; }
+.cicon { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 28px; color: var(--c); background: rgba(0, 0, 0, 0.35); text-shadow: 0 0 14px var(--c); margin: 0 auto; line-height: 1; }
 .ctext { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .ctext b { font-size: 16px; }
 .ctext em { font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: 0.14em; color: var(--c); }
@@ -1159,9 +1159,10 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 /* a level-up waiting for its moment: the level badge glows */
 .lvl.pending { animation: lvlwait 0.9s ease-in-out infinite; box-shadow: 0 0 14px #ffd27a; }
 @keyframes lvlwait { 50% { transform: scale(1.15); box-shadow: 0 0 22px #ffd27a; } }
-/* phones: calmer level-up cards (an evolution recipe shows once its partner is owned) */
+/* phones: calmer level-up cards (an evolution recipe shows once its partner is owned; its line in words where it
+   matters: ui.js cardInfo marks it .show) */
 @media (max-width: 500px) {
-  #lvlup .evochip:has(.dim), #lvlup .synchip:not(.on), #lvlup .ctext .hint { display: none; }
+  #lvlup .evochip:has(.dim), #lvlup .synchip:not(.on), #lvlup .ctext .hint:not(.show) { display: none; }
   #lvlup .card .rtag { top: -8px; font-size: 8px; }
   #lvlup .cards { gap: 12px; }
 }
@@ -2189,3 +2190,14 @@ details.about > :last-child { margin-bottom: 10px; }
 .rm-shelf { display: flex; justify-content: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 .rm-shelf i { display: flex; flex-direction: column; align-items: center; font-style: normal; }
 .rm-shelf small { font-size: 9px; color: #8a9ab8; }
+
+/* a card that completes an evolution (ui.js evoKey): a gold outline that breathes */
+.card.keyevo { box-shadow: 0 0 0 2px #ffc94d, 0 0 22px rgba(255, 201, 77, 0.5); animation: keyevo 1.6s ease-in-out infinite; }
+@keyframes keyevo { 50% { box-shadow: 0 0 0 2px #ffe08a, 0 0 34px rgba(255, 201, 77, 0.8); } }
+.ctext .hint { display: block; margin-top: 4px; font-size: 11px; line-height: 1.3; color: #c9b27a; }
+.ctext .hint b { color: #ffd77a; font-weight: 600; }
+.ccard.evorec { opacity: 0.75; }
+.ccard.evorec b { color: #c9b27a; }
+
+/* the Restore card's cross, drawn (ui.js cardInfo): exactly in the middle of its box */
+.cicon svg.plus { width: 0.8em; height: 0.8em; fill: currentColor; filter: drop-shadow(0 0 6px var(--c)); }

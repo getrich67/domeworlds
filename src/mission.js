@@ -6131,6 +6131,29 @@ export class Mission {
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
   }
 
+  // Evolutions, told in the battle (most players never found them: the cards showed only a small icon sum). Once a
+  // save: weapons evolve. And until a player has made an evolution once: a weapon just maxed asks for its partner, and a
+  // partner taken for a maxed weapon says the evolution comes at the next level-up.
+  evoTips(kind, id) {
+    const app = this.app, T = app.save.tipsDone || (app.save.tipsDone = {});
+    const w = kind === 'w' ? id : Object.keys(WEAPONS).find((k) => WEAPONS[k].evo.with === id);
+    if (!w) return;
+    const W = WEAPONS[w], P = PASSIVES[W.evo.with], lv = this.weapons[w] || 0, has = (this.passives[W.evo.with] || 0) > 0;
+    if (lv >= 6 || this.seenSets.x.has(w)) return;
+    let msg = '';
+    if (lv >= W.max && has) msg = `<b>${W.evo.name}</b> is ready: it comes at your next level-up`;
+    else if (kind === 'w' && lv >= W.max) msg = `<b>${W.name}</b> is at its peak · take <b>${P.name}</b> and it evolves into <b>${W.evo.name}</b>`;
+    else if (kind === 'w' && lv >= 3 && !T.evo) {
+      T.evo = 1;
+      msg = `Weapons evolve: max one (LV 5) and own its partner item. <b>${W.name}</b> + <b>${P.name}</b> → <b>${W.evo.name}</b>`;
+    }
+    if (!msg) return;
+    this.evoTipped = this.evoTipped || new Set();
+    if (this.evoTipped.has(msg)) return;
+    this.evoTipped.add(msg);
+    app.ui.tip(msg, 6);
+  }
+
   applyUpgrade(c) {
     if (c.kind === 'evo') {
       this.weapons[c.id] = 6;
@@ -6148,12 +6171,14 @@ export class Mission {
     } else if (c.kind === 'w') {
       this.weapons[c.id] = c.level;
       this.note('w', c.id);
+      this.evoTips('w', c.id);
     }
     if (c.kind === 'w' || c.kind === 'evo') this.checkSynergies();
     setTimeout(() => this.checkGodMode(), 0);
     if (c.kind === 'p') {
       this.passives[c.id] = c.level;
       this.recalc();
+      this.evoTips('p', c.id);
       if (c.id === 'vital') this.hp = Math.min(this.stats.maxHp, this.hp + 30 * (c.gain || 1));
     } else if (c.kind === 'heal') this.hp = Math.min(this.stats.maxHp, this.hp + 40);
     const r = c.rarity;
