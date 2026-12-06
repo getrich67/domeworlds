@@ -30,6 +30,7 @@ import { oru as sw_oru, oruSteps as sw_oruSteps } from './skinoru.js';
 import { ysra as sw_ysra, ysraSteps as sw_ysraSteps } from './skinysra.js';
 import { ilen as sw_ilen, ilenSteps as sw_ilenSteps } from './skinilen.js';
 import { neyla as sw_neyla, neylaSteps as sw_neylaSteps } from './skinneyla.js';
+import { torin as sw_torin, torinSteps as sw_torinSteps } from './skintorin.js';
 import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorMendsteps, decorFeverwards, decorHealheart, arcStepsGround, arcWardGround, arcHeartGround } from './arcturus.js';
 import { decorEmberfields, decorBroodfurnace, decorHeartofantares, antAshGround, antSlagGround, antHeartGround } from './antares.js';
@@ -2815,8 +2816,8 @@ export function makeIlen(cos = null) {
 // share with the kept one, their shapes and surfaces, is never thrown away with a battle (util.js KEEP).
 // The saved hero's look is built at boot, behind the loading screen (prepareHero), and on the map any other hero or
 // costume the player picks is built in small steps, a few ms a frame (heroPrepSteps), so no battle waits for it.
-const SW_HEROES = { lyra: sw_lyra, sera: sw_sera, kael: sw_kael, vesper: sw_vesper, tarn: sw_tarn, rigel: sw_rigel, vael: sw_vael, selen: sw_selen, tethys: sw_tethys, aurel: sw_aurel, merope: sw_merope, nereus: sw_nereus, oru: sw_oru, ysra: sw_ysra, ilen: sw_ilen, neyla: sw_neyla };
-const SW_STEPS = { lyra: sw_lyraSteps, sera: sw_seraSteps, kael: sw_kaelSteps, vesper: sw_vesperSteps, tarn: sw_tarnSteps, rigel: sw_rigelSteps, vael: sw_vaelSteps, selen: sw_selenSteps, tethys: sw_tethysSteps, aurel: sw_aurelSteps, merope: sw_meropeSteps, nereus: sw_nereusSteps, oru: sw_oruSteps, ysra: sw_ysraSteps, ilen: sw_ilenSteps, neyla: sw_neylaSteps };
+const SW_HEROES = { lyra: sw_lyra, sera: sw_sera, kael: sw_kael, vesper: sw_vesper, tarn: sw_tarn, rigel: sw_rigel, vael: sw_vael, selen: sw_selen, tethys: sw_tethys, aurel: sw_aurel, merope: sw_merope, nereus: sw_nereus, oru: sw_oru, ysra: sw_ysra, ilen: sw_ilen, neyla: sw_neyla, torin: sw_torin };
+const SW_STEPS = { lyra: sw_lyraSteps, sera: sw_seraSteps, kael: sw_kaelSteps, vesper: sw_vesperSteps, tarn: sw_tarnSteps, rigel: sw_rigelSteps, vael: sw_vaelSteps, selen: sw_selenSteps, tethys: sw_tethysSteps, aurel: sw_aurelSteps, merope: sw_meropeSteps, nereus: sw_nereusSteps, oru: sw_oruSteps, ysra: sw_ysraSteps, ilen: sw_ilenSteps, neyla: sw_neylaSteps, torin: sw_torinSteps };
 const CLASSIC = { lyra: makeLyra, oru: makeOru, sera: makeSera, kael: makeKael, vesper: makeVesper, tarn: makeTarn, rigel: makeRigel, vael: makeVael, selen: makeSelen, tethys: makeTethys, merope: makeMerope, nereus: makeNereus, ysra: makeYsra, ilen: makeIlen, aurel: makeAurel, neyla: makeNeyla, torin: makeTorin };
 const _looks = new Map();
 const lookKey = (id, cos) => id + '|' + (cos ? JSON.stringify([cos.pal || null, cos.extra || null]) : '');
