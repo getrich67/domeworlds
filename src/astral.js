@@ -40,6 +40,7 @@ function sideDecor(world, col) {
   if (world === 'sirius') return siriusSide();
   if (world === 'draco') return dracoSide();
   if (world === 'lyra') return lyraSide();
+  if (world === 'arcturus') return arcturusSide();
   const out = [], mars = world === 'mars';
   const body = mars ? new THREE.MeshLambertMaterial({ color: 0x6a2c1a, emissive: 0x1a0804 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a40, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(col).multiplyScalar(0.08) });
   const edge = new THREE.MeshBasicMaterial({ color: glow(mars ? 0xffa060 : col, mars ? 1.2 : 1.8) });
@@ -565,6 +566,7 @@ function ringDecor(world, col) {
   if (world === 'sirius') return siriusRing();
   if (world === 'draco') return dracoRing();
   if (world === 'lyra') return lyraRing();
+  if (world === 'arcturus') return arcturusRing();
   if (world === 'nibiru') return nibiruRing();
   if (world === 'moon') return moonRing();
   if (world === 'venus') return venusRing();
@@ -2684,6 +2686,47 @@ function lyraSide() {
     }
   }
   return out;
+}
+// Arcturus: temple pillars along the beam, each crowned with its glass cap of the healing light; round the arena a
+// ring of temple towers under domes of glass, and Arcturus itself, huge and orange, over the far side
+const AR_MEND = 0x8affd8;
+function arcturusSide() {
+  const out = [];
+  const stone = new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.6, metalness: 0.1, emissive: new THREE.Color(0x1a120a) });
+  const mend = new THREE.MeshBasicMaterial({ color: glow(AR_MEND, 1.7) });
+  for (let i = 0; i < 16; i++) {
+    for (const sd of [-1, 1]) {
+      const g = new THREE.Group(), h = rand(5, 9);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, h, 10), stone);
+      p.position.y = h / 2;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8, 0, TAU, 0, Math.PI / 2), mend);
+      cap.position.y = h;
+      g.add(p, cap);
+      g.position.set(sd * (ROAD_W / 2 + rand(4, 8)), 0, NEAR - (i / 16) * SIDE_LEN + rand(-2, 2));
+      out.push(g);
+    }
+  }
+  return out;
+}
+function arcturusRing() {
+  const g = new THREE.Group(), n = 8;
+  const stone = new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.6, metalness: 0.1, emissive: new THREE.Color(0x1a120a) });
+  const mend = new THREE.MeshBasicMaterial({ color: glow(AR_MEND, 1.6) });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, r = 42 + rand(-1, 1), h = rand(9, 13);
+    const t = new THREE.Group();
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, h, 10), stone);
+    tower.position.y = h / 2;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.9, 14, 8, 0, TAU, 0, Math.PI / 2), mend);
+    dome.position.y = h;
+    t.add(tower, dome);
+    t.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r);
+    g.add(t);
+  }
+  const S = addSprite(new THREE.Color(0xffa860), 0.85, 46);
+  S.position.set(-12, 38, -110);
+  g.add(S);
+  return g;
 }
 function lyraRing() {
   const g = new THREE.Group(), n = 8;

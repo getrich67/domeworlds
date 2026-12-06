@@ -799,6 +799,30 @@
       "kind": "star"
     },
     {
+      "id": "AS1",
+      "name": "The Ascent",
+      "world": "arcturus",
+      "kind": "star"
+    },
+    {
+      "id": "AS2",
+      "name": "The Memory",
+      "world": "arcturus",
+      "kind": "star"
+    },
+    {
+      "id": "AS3",
+      "name": "The Bargain",
+      "world": "arcturus",
+      "kind": "star"
+    },
+    {
+      "id": "ASN",
+      "name": "The Healing Pools",
+      "world": "arcturus",
+      "kind": "trial"
+    },
+    {
       "id": "HSN",
       "name": "The Singing Strings",
       "world": "lyra",
@@ -1083,7 +1107,7 @@
       "status": "live"
     },
     {
-      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Lyra, Orion, Saturn and Nibiru each hold three trials and a choice between light and shadow",
+      "text": "Inside the Star: the stars of Earth, Mars, the Pleiades, the Moon, Sirius, Venus, Draco, the Maldek Belt, Lyra, Orion, Arcturus, Saturn and Nibiru each hold three trials and a choice between light and shadow",
       "status": "live"
     },
     {
@@ -1091,6 +1115,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-06T13:26:37.229Z",
-  "version": "8b2f9a08e2"
+  "updated": "2026-12-06T13:29:31.068Z",
+  "version": "45b2ae622e"
 }

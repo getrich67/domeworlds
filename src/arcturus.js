@@ -322,3 +322,65 @@ export function feverHunterGeo() {
   ]);
   return { body, glow: glowGeo };
 }
+
+// ---------------------------------------------------------------------------
+// The Healing Pools (the sky trial under Arcturus): three pools of the first healing light drift slowly round the
+// floor. Standing in one mends you; a foe in one burns in the clean light. Solid, normal-blended discs, made once.
+export function makeArcturusTwist(m) {
+  return m.def.twist === 'pools' ? new HealingPools(m) : null;
+}
+const POOL_R = 3.2, POOL_ORBIT = 11, POOL_SPEED = 0.22, POOL_TICK = 0.5, POOL_DMG = 14, POOL_MEND = 1.5;
+class HealingPools {
+  constructor(m) {
+    this.m = m;
+    this.g = new THREE.Group();
+    this.mat = new THREE.MeshBasicMaterial({ color: MEND, transparent: true, opacity: 0.4, depthWrite: false });
+    this.rim = new THREE.MeshBasicMaterial({ color: glow(MEND, 1.4), transparent: true, opacity: 0.85, depthWrite: false });
+    const disc = new THREE.CircleGeometry(POOL_R, 40).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(POOL_R - 0.18, POOL_R, 48).rotateX(-Math.PI / 2);
+    this.pools = [0, 1, 2].map((i) => {
+      const p = new THREE.Group();
+      const d = new THREE.Mesh(disc, this.mat), r = new THREE.Mesh(ring, this.rim);
+      d.position.y = 0.06;
+      r.position.y = 0.07;
+      p.add(d, r);
+      this.g.add(p);
+      return { p, a: (i / 3) * TAU, x: 0, z: 0 };
+    });
+    this.tick = 0;
+    this.spin = 0;
+    m.scene.add(this.g);
+    m.app.ui.banner('THE HEALING POOLS', 'Three pools of the first healing light drift round the floor · stand in one and it mends you · foes in it burn', 3.4, true);
+  }
+  inPool(x, z) {
+    for (const P of this.pools) if ((P.x - x) ** 2 + (P.z - z) ** 2 < POOL_R * POOL_R) return true;
+    return false;
+  }
+  update(dt) {
+    const m = this.m;
+    this.spin += dt * POOL_SPEED;
+    this.pools.forEach((P, i) => {
+      // (each wanders on its own: an orbit with a slow breath in and out)
+      const a = P.a + this.spin * (i % 2 ? -1 : 1), rr = POOL_ORBIT + Math.sin(this.spin * 1.7 + i * 2) * 4;
+      P.x = Math.cos(a) * rr;
+      P.z = Math.sin(a) * rr;
+      P.p.position.set(P.x, 0, P.z);
+    });
+    this.mat.opacity = 0.34 + Math.sin(m.clock * 2.4) * 0.06;
+    if (m.phase !== 'play') return;
+    this.tick -= dt;
+    if (this.tick > 0) return;
+    this.tick = POOL_TICK;
+    const H = m.player;
+    if (this.inPool(H.x, H.z)) m.hp = Math.min(m.stats.maxHp, m.hp + POOL_MEND);
+    for (const e of m.enemies) {
+      if (e.dead || e.fixed) continue;
+      if (this.inPool(e.x, e.z)) m.hit(e, POOL_DMG * m.stats.dmg, 0, 0);
+    }
+  }
+  dispose() {
+    this.m.scene.remove(this.g);
+    this.g.traverse((o) => o.geometry && o.geometry.dispose());
+    this.mat.dispose();
+    this.rim.dispose();
+  }
+}

@@ -535,6 +535,9 @@ export const GOALS = [
   G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
   G('lyra', 'The Harp Sings Again', 'Break the String-Cutter under the Harp of Vega', 'mission', 1, { rubies: 65 }, { m: 'H3' }),
   G('arcturus', 'The Fever Breaks', 'Break the Fever Engine under the great dome of Arcturus', 'mission', 1, { rubies: 70 }, { m: 'A3' }),
+  G('starA1', 'On the Warm Updrafts', 'Win The Ascent, inside the Star of Arcturus', 'mission', 1, { rubies: 15 }, { m: 'AS1' }),
+  G('starA2', 'The Healers Home', 'Win The Memory, inside the Star of Arcturus', 'mission', 1, { rubies: 17 }, { m: 'AS2' }),
+  G('starA3', 'The Fever Refused', 'Win The Bargain inside the Star of Arcturus, on either road', 'mission', 1, { rubies: 23 }, { m: 'AS3' }),
   G('panicA', 'Out of the Fever', 'Escape the Quarantine Hall', 'mission', 1, { rubies: 30 }, { m: 'AP' }),
   G('panicH', 'Out of the Silence', 'Escape the Silent Choir', 'mission', 1, { rubies: 30 }, { m: 'HP' }),
   G('starH1', 'On the Harp’s Breath', 'Win The Ascent, inside the Star of Lyra', 'mission', 1, { rubies: 15 }, { m: 'HS1' }),
@@ -1247,6 +1250,9 @@ THEMES.panic_orion = { ...THEMES.docks, sky: 0x010206, fog: 0x04060e, hemi: [0x5
 THEMES.panic_saturn = { ...THEMES.ringcourt, sky: 0x010206, fog: 0x05060c, hemi: [0x6a7088, 0x05060a, 0.5], sun: [0x8a90a8, 0.35], pad: 44 };
 // (the dying red giant: a dull ember sun, so the warm pools read over its frost)
 // (Vega: a bright blue-white sun, so the strings' gold reads over it)
+// (Arcturus: a huge orange sun, so the healing pools' teal reads over it)
+THEMES.plasma_arcturus = { ...THEMES.plasma, sky: 0x1a0a06, fog: 0x3a1e14, ground: [0x3a2418, 0x7a5236], accent: 0x8affd8, hemi: [0xffe8d8, 0x1a0c08, 1.0], sun: [0xffc090, 1.18], plasma: { lane: [0.45, 0.22, 0.1], hot: [1.0, 0.8, 0.55], loop: [1.0, 0.62, 0.35] } };
+THEMES.memory_arcturus = { ...THEMES.mendsteps, sky: 0x0e0a0a, fog: 0x2a2424, hemi: [0xe8e4e0, 0x24201e, 2.2], sun: [0xf4ece4, 2.1], memory: true, memoryOf: 'mendsteps', pad: 45 };
 THEMES.plasma_lyra = { ...THEMES.plasma, sky: 0x080a1e, fog: 0x1a1e40, ground: [0x1e2048, 0x464a8a], accent: 0xffd8a0, hemi: [0xe8eeff, 0x0c0e28, 1.0], sun: [0xdce8ff, 1.2], plasma: { lane: [0.2, 0.22, 0.45], hot: [0.92, 0.94, 1.0], loop: [0.8, 0.82, 1.0] } };
 THEMES.memory_lyra = { ...THEMES.vegashore, sky: 0x0c0a12, fog: 0x26242e, hemi: [0xe4e4ec, 0x22202a, 2.2], sun: [0xf0eef4, 2.1], memory: true, memoryOf: 'vegashore', pad: 45 };
 THEMES.panic_arcturus = { ...THEMES.healheart, sky: 0x060204, fog: 0x0e060a, hemi: [0x8a6a7a, 0x060204, 0.5], sun: [0xa88a98, 0.35], pad: 44 };
@@ -1417,6 +1423,11 @@ export const SKIES = {
     dance: 'belt', moons: [{ name: 'Moon', size: 0.4, ring: 0.5, speed: 0.45 }], night: 0.26, note: 'The three suns of the Belt in a row, sweeping the land · one small moon',
   },
   draco: { suns: [{ name: 'Red giant', col: 0xff6a40, size: 1.7 }], moons: [{ name: 'Blood moon', col: 0xff9a8a, size: 0.6 }], night: 0.22, note: 'A swollen red sun · a blood-red moon' },
+  arcturus: {
+    suns: [{ name: 'Arcturus', col: 0xffa860, size: 1.6 }],
+    moons: [{ name: 'Healer’s moon', col: 0xd8fff2, size: 0.45, ring: 0.42, speed: 0.6 }],
+    night: 0.26, note: 'A huge orange giant · one pale healer’s moon',
+  },
   lyra: {
     suns: [{ name: 'Vega', col: 0xd8e6ff, size: 1.0 }],
     moons: [{ name: 'First moon', size: 0.5, ring: 0.36, speed: 0.9 }, { name: 'Second moon', col: 0xe8d8ff, size: 0.4, ring: 0.6, speed: 0.4 }],
@@ -3141,6 +3152,39 @@ export const MISSIONS = {
     obj: { type: 'bargain', boss: 'stringcutter', bossHp: 4.4, duel: false, levels: 13 }, goal: 'Refuse the silence and break it, or take its power and face the harp’s song',
     waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
   },
+  // ---- Inside the Star (Arcturus): the orange giant itself. Its beam climbs through the fever's rain; its memory is
+  // the day the fever came; at its heart waits the fever itself
+  AS1: {
+    id: 'AS1', world: 'arcturus', inStar: 'arcturus', num: 1, tier: 15, name: 'The Ascent', theme: 'astral', hpMul: 1,
+    brief: 'Arcturus’s light climbs to the orange giant itself. Run up the beam with no weapons: your light is your health. The temples’ warm updrafts lift you, and the fever rains across the lanes.',
+    obj: { type: 'ascent', time: 90, updraft: true, debris: true }, goal: 'Run up the beam on the warm updrafts, past the fever’s rain',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  AS2: {
+    id: 'AS2', world: 'arcturus', inStar: 'arcturus', num: 2, tier: 15, name: 'The Memory', theme: 'memory_arcturus', hpMul: 1, requires: 'AS1',
+    brief: 'The star remembers the day the fever came: the healers who tended the sick caught it one by one, and their own healing turned on them. Lead the fevered souls into the light before it takes them; a Light Step breaks a chain, and a freed soul counts twice.',
+    obj: { type: 'memory', need: 15, time: 190, gate: [0, -8], keep: [[0, -8]], chains: true, tractor: true }, goal: 'Lead 15 fevered healers into the light · a soul freed from its chains counts twice', start: [0, 10],
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  AS3: {
+    id: 'AS3', world: 'arcturus', inStar: 'arcturus', num: 3, tier: 15, name: 'The Bargain', theme: 'astral', hpMul: 1, requires: 'AS2',
+    brief: 'At the heart of the star waits the shadow the war left in Arcturus: the fever itself, the hurt that never heals. Refuse it and break it in the light, or take its power, and face the first healing light.',
+    obj: { type: 'bargain', boss: 'feverengine', bossHp: 4.5, duel: false, levels: 13 }, goal: 'Refuse the fever and break it, or take its power and face the first healing',
+    waves: [{ t: 0, rate: 0, mix: { scaleling: 1 } }], events: [], portals: [],
+  },
+  // ---- Arcturus's sun (opened once the Fever Engine has fallen)
+  ASN: {
+    id: 'ASN', world: 'arcturus', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'pools', name: 'The Healing Pools', theme: 'plasma_arcturus', hpMul: 2.12, requires: 'A3',
+    brief: 'Under the orange giant three pools of the first healing light drift round the floor, clean of the fever. Standing in one mends you; a foe that wanders into one burns in the clean light.',
+    obj: { type: 'survive', time: 140, boss: 'warlord', bossName: 'THE LAST FEVERED', bossHp: 0.5, bossScale: 1.0 }, goal: 'Survive 2:20 by the healing pools, then break the last of the fevered',
+    shard: '+6 health in every battle', gift: { hpAdd: 6 }, elites: ['mender', 'brute'],
+    waves: [
+      { t: 0, rate: 1.05, mix: { feverling: 0.26, mender: 0.06, glint: 0.42, swarmer: 0.26 } },
+      { t: 45, rate: 1.47, mix: { feverling: 0.24, mender: 0.1, glint: 0.32, swarmer: 0.18, mimic: 0.16 } },
+      { t: 95, rate: 1.85, mix: { feverling: 0.22, mender: 0.12, glint: 0.28, swarmer: 0.14, mimic: 0.14, brute: 0.1 } },
+    ],
+    portals: [], events: [{ t: 60, type: 'meteors' }],
+  },
   // ---- Lyra's Vega (opened once the String-Cutter has fallen)
   HSN: {
     id: 'HSN', world: 'lyra', num: 1, tier: 17, trial: 'sun', lum: ['sun', 0], lumAll: true, twist: 'strings', name: 'The Singing Strings', theme: 'plasma_lyra', hpMul: 2.1, requires: 'H3',
@@ -3537,7 +3581,7 @@ export const WORLDS = [
     teaser: 'Vega Shore · the Broken Strings · the Harp of Vega' },
   // Arcturus (World XIII), opened by Lyra: the healers' star, its temples fevered by the False Light's last shard
   { id: 'arcturus', name: 'Arcturus', tag: 'World XIII · The Fevered Light', color: 0xffa860, land: 0xffe0c0, pos: [-16, 8.6, -22], seed: 33.7, r: 2.6,
-    opensAfter: 'H3', missions: ['A1', 'A2', 'A3'], trials: [], sites: { A1: [0.3, 0.5], A2: [0.6, -0.35], A3: [-0.2, -0.5] },
+    opensAfter: 'H3', missions: ['A1', 'A2', 'A3'], trials: ['ASN'], sites: { A1: [0.3, 0.5], A2: [0.6, -0.35], A3: [-0.2, -0.5] },
     lore: 'The healers’ star. Its temples have caught a fever.',
     teaser: 'The Mending Steps · the Fevered Wards · the Heart of Healing' },
   {
@@ -4384,6 +4428,13 @@ export const STAR = {
     shadow: { name: 'THE PERFECT COPY', sub: 'The shadow the war left in the Pleiades', offer: 'I am the copy of you the false light made, and I never fail. Take me, and you will never fail again.' },
     light: { name: 'THE SISTERS’ LIGHT', sub: 'The light of the Seven Sisters, true again, come to stop you' },
   },
+  arcturus: {
+    missions: ['AS1', 'AS2', 'AS3'], col: 0x8affd8,
+    memory: 'the day the fever came',
+    chains: ['FEVERED SOULS', 'The fever chains the healers it took · Light Step through a chain: a freed soul counts twice'],
+    shadow: { name: 'THE FEVER', sub: 'The shadow the war left in Arcturus', offer: 'I am the fever that never breaks. Take me, and nothing will ever hurt you again: you will only hurt.' },
+    light: { name: 'THE FIRST HEALING', sub: 'The first healing light of Arcturus, clean again, come to stop you' },
+  },
   lyra: {
     missions: ['HS1', 'HS2', 'HS3'], col: 0xffd8a0,
     memory: 'the day the strings were cut',
@@ -4426,6 +4477,8 @@ export const STAR_GIFTS = {
   // (Sirius's: the tide's flow, speed and a quicker step; or more speed and reach, for health)
   // (Lyra's: the harp's song, reach and a quicker step; or more speed and reach, for power)
   lyra: { light: { magnet: 0.12, step: 0.06 }, shadow: { speed: 0.05, magnet: 0.2, dmg: -0.04 } },
+  // (Arcturus's: the first healing, health and reach; or the fever's bite, power and edge, for health)
+  arcturus: { light: { hp: 0.05, magnet: 0.08 }, shadow: { dmg: 0.06, crit: 0.02, hp: -0.06 } },
   // (Draco's: the old warmth, power and health; or more power and a sharper edge, for health)
   draco: { light: { dmg: 0.03, hp: 0.04 }, shadow: { dmg: 0.06, crit: 0.02, hp: -0.06 } },
   sirius: { light: { speed: 0.03, step: 0.06 }, shadow: { speed: 0.06, magnet: 0.15, hp: -0.05 } },
