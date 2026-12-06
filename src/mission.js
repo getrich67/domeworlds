@@ -1633,9 +1633,16 @@ export class Mission {
 
   // ---------------------------------------------------------------- a live room (rooms.js)
   // every frame of a room's battle: the race's clock, the others' ghosts
+  // seconds left in a race: a live room's own clock (a level-up card stops the battle, never the room: on the
+  // battle's clock every pick put a phone behind, and the room finished first and paid nothing); the Arena's
+  // race keeps the battle's clock
+  roomLeft() {
+    const L = this.app.rooms && this.app.rooms.raceLeft();
+    return L ?? Math.max(0, this.room.dur - this.t);
+  }
   roomTick(dt) {
     const R = this.room;
-    if (R.mode === 'race' && this.phase === 'play' && this.t >= R.dur) this.win();
+    if (R.mode === 'race' && this.phase === 'play' && this.roomLeft() <= 0) this.win();
     if (this.app.rooms) this.app.rooms.ghosts(this, dt);
   }
   // the room's shared boss: its health as the room counts it (everyone's blows)
@@ -6483,7 +6490,7 @@ export class Mission {
     const o = this.def.obj;
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
-    if (this.room && this.room.mode === 'race') return this.roomFallen || this.player.dead ? 'YOUR SCORE IS IN' : (this.room.team ? 'TEAM RACE  ' : 'RACE  ') + fmtTime(Math.max(0, this.room.dur - this.t)) + '   ·   ' + this.score();
+    if (this.room && this.room.mode === 'race') return this.roomFallen || this.player.dead ? 'YOUR SCORE IS IN' : (this.room.team ? 'TEAM RACE  ' : 'RACE  ') + fmtTime(this.roomLeft()) + '   ·   ' + this.score();
     if (B && !B.dead) return B.mini ? 'MINI-BOSS · ' + B.name : 'DEFEAT ' + (/^THE /.test(B.name) ? '' : 'THE ') + B.name;
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE ${this.twists.who.many.toUpperCase()}  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');

@@ -142,6 +142,19 @@ export class Rooms {
   now() {
     return Date.now() + this.clockOff;
   }
+  // seconds left in a live race by the room's clock (null: the Arena, or no race on), for mission.roomLeft
+  raceLeft() {
+    const R = this.room;
+    if (!R || R.local || !R.endAt || !this.racing) return null;
+    return Math.max(0, (R.endAt - this.now()) / 1000);
+  }
+  // time is up while a level-up card or the pause menu holds the battle: they close, so the battle can end
+  closeHolds() {
+    const ui = this.app.ui;
+    ui.hide('lvlup');
+    ui.showPause(false);
+    this.app.paused = false;
+  }
 
   // ---------------------------------------------------------------- the server
   async http(path, body) {
@@ -294,6 +307,12 @@ export class Rooms {
         clearInterval(this.botTimer);
         this.result = m;
         this.keepHistory(m);
+        // (the room finished while this phone still raced, its tab hidden a while: the battle ends now, and
+        // its podium comes again with the pay once the run is in, localEnd)
+        if (!this.ended && mission && mission.room && mission.room.mode === 'race' && mission.phase === 'play') {
+          if (this.app.paused) this.closeHolds();
+          mission.win();
+        }
         this.showPodium(m);
         break;
       case 'err':
@@ -377,6 +396,7 @@ export class Rooms {
       return this.updateHud();
     }
     if (!this.ws) return;
+    if (m.room.mode === 'race' && m.phase === 'play' && this.app.paused && !this.ended && this.raceLeft() === 0) this.closeHolds();
     if (this.bots && this.isHost()) this.botStep(m);
     const P = m.player;
     // (and how the hero moves: its speed, facing, run pace, lean and a dodge, so on the others'
@@ -397,6 +417,13 @@ export class Rooms {
     this.ended = true;
     this.myRun = r; // (what the podium pays: payRun)
     if (this.room && this.room.local) return this.arenaEnd(r);
+    // (the room's result came first: its podium again, now with this run's pay)
+    if (this.result) {
+      clearInterval(this.stTimer);
+      this.app.paused = true;
+      this.app.resultsShown = true;
+      return this.showPodium(this.result);
+    }
     const m = this.app.mission;
     this.send({ t: 'end', sc: r.score || (m ? m.score() : 0), k: r.kills, lv: r.level, b: r.bossKills || 0, dead: !r.won });
     clearInterval(this.stTimer);
@@ -904,7 +931,7 @@ export class Rooms {
   payRun(res) {
     if (this.paid !== null && this.paid !== undefined) return this.paid;
     const r = this.myRun, mine = res.rows.find((x) => x.id === this.myId);
-    if (!r || !mine) return (this.paid = false);
+    if (!r || !mine) return false; // (not kept: the run may still come in, and pay then)
     const S = this.app.save, raid = res.mode === 'raid', teams = res.mode === 'teams';
     // (a team race pays by the side's result: every phone works it out from the same rows)
     const T = teams ? teamTotals(res.rows) : null, team = T ? { win: T.win, mine: mine.tm } : null;
@@ -1067,16 +1094,26 @@ export class Rooms {
     } catch (e) { /* storage blocked */ }
   }
 
-  // the player's Arena rank, as one line, then this week's twist and cup, and the trophy shelf (the lobby)
-  rankLine() {
+  // the lobby's four stat cards: Arena rank (and its bar), this week's twist, this week's cup (and the trophy
+  // shelf), and the rooms played on this device (a tap opens Your rooms)
+  statsHTML() {
     const S = this.app.save, k = arenaRank((S.arena || {}).pts), W = arenaWeek(), T = DAILY_MODS[W.mod];
     const C = S.cup && S.cup.week === W.key ? S.cup : { wins: 0, tier: 0 }, next = ARENA_CUPS[C.tier];
-    const left = Math.max(1, Math.ceil((W.ends - Date.now()) / 864e5));
-    const shelf = (S.cups || []).slice(-8).reverse();
-    return `<p class="rm-rank" style="--c:${k.R.col}">${arenaBadge(k.i, k.R.col, 18, 0)}<b>${k.R.name}${k.stars ? ' ★' + k.stars : ''}</b> Arena rank · ${k.N ? k.left + ' points to ' + k.N.name : k.left + ' points to Crystal ★' + (k.stars + 1)}</p>
-      <div class="rm-week"><b>This week: ${esc(T.icon + ' ' + T.name)}</b><small>${esc(T.desc)} · ${left} day${left === 1 ? '' : 's'} left</small>
-      <span>${C.tier ? cupBadge(ARENA_CUPS[C.tier - 1].col, 16) + ' ' + ARENA_CUPS[C.tier - 1].name + ' · ' : ''}${C.wins} win${C.wins === 1 ? '' : 's'} · ${next ? (next.wins - C.wins) + ' more for the ' + next.name : 'Gold cup won'}</span>
-      ${shelf.length ? `<div class="rm-shelf">${shelf.map((c) => `<i title="${esc(c.week + ' · ' + ((DAILY_MODS[c.mod] || {}).name || '') + ' · ' + ARENA_CUPS[c.tier - 1].name)}">${cupBadge(ARENA_CUPS[c.tier - 1].col, 22)}<small>${esc(c.week.slice(5))}</small></i>`).join('')}</div>` : ''}</div>`;
+    const days = Math.max(1, Math.ceil((W.ends - Date.now()) / 864e5));
+    const shelf = (S.cups || []).slice(-5).reverse();
+    let hist = [];
+    try {
+      hist = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+    } catch (e) { /* storage blocked */ }
+    const won = hist.filter((h) => (h.mode === 'raid' || h.mode === 'teams' ? h.won : h.place === 1)).length;
+    const bar = (f, col) => `<i class="rm-bar"><u style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;${col ? 'background:' + col : ''}"></u></i>`;
+    const cupCol = (C.tier ? ARENA_CUPS[C.tier - 1] : ARENA_CUPS[0]).col;
+    return `<div class="rm-stats">
+      <div class="rm-stat" style="--c:${k.R.col}"><small>Arena rank</small><b>${arenaBadge(k.i, k.R.col, 18, 0)}${k.R.name}${k.stars ? ' ★' + k.stars : ''}</b>${bar(k.frac, k.R.col)}<em>${k.left} pts to ${k.N ? k.N.name : 'Crystal ★' + (k.stars + 1)}</em></div>
+      <div class="rm-stat" title="${esc(T.desc)}"><small>This week · ${days} day${days === 1 ? '' : 's'} left</small><b>${esc(T.icon + ' ' + T.name)}</b><em class="two">${esc(T.desc)}</em></div>
+      <div class="rm-stat" style="--c:${cupCol}"><small>Weekly cup</small><b>${cupBadge(C.tier ? cupCol : 'rgba(255,255,255,0.35)', 16)}${C.wins} win${C.wins === 1 ? '' : 's'}</b>${next ? bar(C.wins / next.wins, cupCol) : ''}<em>${next ? (next.wins - C.wins) + ' more for ' + next.name.replace(' cup', '') : 'Gold cup won'}${shelf.length ? `<span class="rm-shelf">${shelf.map((c) => `<i title="${esc(c.week + ' · ' + ((DAILY_MODS[c.mod] || {}).name || '') + ' · ' + ARENA_CUPS[c.tier - 1].name)}">${cupBadge(ARENA_CUPS[c.tier - 1].col, 12)}</i>`).join('')}</span>` : ''}</em></div>
+      <div class="rm-stat go" id="rmHist" role="button" tabindex="0"><small>Your rooms</small><b>🏆 ${won} won</b><em>${hist.length ? hist.length + ' played on this device' : 'None played yet'}</em></div>
+    </div>`;
   }
 
   // ---------------------------------------------------------------- the lobby panel
@@ -1116,6 +1153,7 @@ export class Rooms {
     if (!body) return;
     const R = this.room;
     const head = (t) => `<div class="sheet-head"><div><h3>${t}</h3></div><button class="icon-btn x" id="rmClose">✕</button></div>`;
+    body.classList.toggle('home', !R && this.view !== 'history');
     if (this.view === 'history') {
       let list = [];
       try {
@@ -1133,23 +1171,29 @@ export class Rooms {
       // (two small toggles side by side, and one line saying what the pair means)
       const seg = (k, opts) => `<div class="rm-seg" data-k="${k}">${opts.map(([v, label]) => `<button class="${this[k] === v ? 'sel' : ''}" data-v="${v}">${label}</button>`).join('')}</div>`;
       const sum = words(this.pickMode).what + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count') + ' · ' + (this.pickOpen === 'open' ? 'anyone can find it' : 'friends join by code');
+      // (compact: the stat cards, then play now, join, open rooms; making a room in its own card, then friends;
+      // two columns on a wide screen, one on a phone)
       body.innerHTML = head('⚔ Play with friends') + `
         ${this.msg ? `<p class="small bad">${esc(this.msg)}</p>` : ''}
-        <button class="btn primary big rm-arena" id="rmArena">⚡ Race 3 bots now</button>
-        <p class="rm-sum">No friends online? A 3-minute Arena race against bots, on the stage below.</p>
-        ${this.rankLine()}
-        <div class="label">Open rooms</div>
-        <div class="rm-open" id="rmOpen">${this.openHTML()}</div>
-        <div class="label">Join by code</div>
-        <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
-        <div class="label">Or make one</div>
-        <div class="rm-segs">${seg('pickMode', ['race', 'teams', 'raid'].map((k) => [k, words(k).seg]))}</div>
-        <div class="rm-segs">${seg('pickPower', [['fair', '◇ Fair'], ['open', '⬆ Open']])}${seg('pickOpen', [['open', '🌐 Anyone'], ['friends', '🔒 Friends']])}</div>
-        <p class="rm-sum">${sum}</p>
-        <label class="rm-stage"><small>Stage</small><select id="rmStage">${stages.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc((WORLDS.find((w) => w.id === MISSIONS[id].world) || { name: '' }).name)} · ${esc(MISSIONS[id].name)}</option>`).join('')}</select></label>
-        <div class="sheet-btns stack"><button class="btn primary big" id="rmMake">Make a room</button></div>
-        <div class="label">Friends</div><div class="rm-friends" id="rmFriends">${this.friendsHTML()}</div>
-        <div class="sheet-btns stack"><button class="btn ghost" id="rmHist">Your rooms</button></div>`;
+        <div class="rm-home"><div class="rm-col">
+          ${this.statsHTML()}
+          <button class="btn primary rm-arena" id="rmArena">⚡ Race 3 bots now</button>
+          <p class="rm-sum">No friends online? A 3-minute Arena race against bots, on the stage you pick.</p>
+          <div class="label">Join by code</div>
+          <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
+          <div class="label">Open rooms</div>
+          <div class="rm-open" id="rmOpen">${this.openHTML()}</div>
+        </div><div class="rm-col">
+          <div class="rm-card">
+            <div class="label">Make a room</div>
+            <div class="rm-segs">${seg('pickMode', ['race', 'teams', 'raid'].map((k) => [k, words(k).seg]))}</div>
+            <div class="rm-segs">${seg('pickPower', [['fair', '◇ Fair'], ['open', '⬆ Open']])}${seg('pickOpen', [['open', '🌐 Anyone'], ['friends', '🔒 Friends']])}</div>
+            <p class="rm-sum">${sum}</p>
+            <label class="rm-stage"><small>Stage</small><select id="rmStage">${stages.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc((WORLDS.find((w) => w.id === MISSIONS[id].world) || { name: '' }).name)} · ${esc(MISSIONS[id].name)}</option>`).join('')}</select></label>
+            <button class="btn primary rm-make" id="rmMake">Make a room</button>
+          </div>
+          <div class="label">Friends</div><div class="rm-friends" id="rmFriends">${this.friendsHTML()}</div>
+        </div></div>`;
     } else {
       const me = R.players.find((p) => p.id === this.myId);
       const host = this.isHost();
