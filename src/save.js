@@ -453,12 +453,12 @@ export function exportCode(s = mem) {
   return `DW1.${body}.${checksum(body)}`;
 }
 
-// returns { ok, save, error } — never throws, never touches the live save
+// returns { ok, save, error }: never throws, never touches the live save
 export function parseCode(code) {
   const c = String(code || '').replace(/\s+/g, '');
   const m = /^DW1\.([A-Za-z0-9_-]{8,20000})\.([a-z0-9]{1,5})$/.exec(c);
   if (!m) return { ok: false, error: 'That does not look like a Domeworlds save code.' };
-  if (checksum(m[1]) !== m[2]) return { ok: false, error: 'The code is damaged — copy it again in full.' };
+  if (checksum(m[1]) !== m[2]) return { ok: false, error: 'The code is damaged. Copy it again in full.' };
   try {
     return { ok: true, save: sanitize(JSON.parse(unb64url(m[1]))) };
   } catch (e) {

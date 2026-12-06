@@ -793,7 +793,7 @@ export const WEAPONS = {
   frost: {
     name: 'Frost Field', icon: '❄', color: '#bfefff', max: 5,
     desc: ['A freezing aura slows and wounds foes near you.', 'Wider aura.', 'Colder: slows more, hurts more.', 'Wider aura.', 'Deep freeze: foes take extra damage.'],
-    evo: { with: 'wisdom', name: 'Absolute Zero', icon: '✱', desc: 'Everything near you nearly stops — and shatters.' },
+    evo: { with: 'wisdom', name: 'Absolute Zero', icon: '✱', desc: 'Everything near you nearly stops, then shatters.' },
     stats: (l) => (l >= 6
       ? { r: 5.6, dmg: 16, slow: 0.7, vuln: 0.35 }
       : { r: [2.6, 3.1, 3.1, 3.7, 3.9][l - 1], dmg: [4, 4, 6, 7, 8][l - 1], slow: [0.3, 0.3, 0.45, 0.45, 0.5][l - 1], vuln: l >= 5 ? 0.2 : 0 }),

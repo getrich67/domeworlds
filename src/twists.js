@@ -123,7 +123,7 @@ export class Twists {
       m.app.sfx.play('rare');
     } else if (type === 'meteors') {
       this.meteorT = 10;
-      const M = m.theme.meteor || ['METEOR SHOWER', 'Dodge the red circles — they hurt foes too'];
+      const M = m.theme.meteor || ['METEOR SHOWER', 'Dodge the red circles: they hurt foes too'];
       ui.banner(M[0], M[1], 2);
       m.app.sfx.play('alarm');
     } else if (type === 'pod') this.spawnPod();

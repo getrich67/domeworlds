@@ -1084,7 +1084,7 @@ export class Mission {
     this.weapons = { bolt: 5, halo: 4, pulse: 4, arc: 4 };
     if (this.heroDef.start.spire) this.weapons.spire = 4;
     const how = this.app.isMobile ? 'Drag anywhere to move' : 'Hold the mouse to run to it, or use WASD';
-    this.app.ui.banner('SURGE OF LIGHT', how + ' — your light fights for you', 3.4);
+    this.app.ui.banner('SURGE OF LIGHT', how + ' · your light fights for you', 3.4);
     this.app.sfx.play('level');
   }
   endSurge() {
@@ -1100,7 +1100,7 @@ export class Mission {
     this.phase = 'play';
     this.t = 0;
     this.spawnAcc = -2;
-    setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back — ' + this.def.goal.toLowerCase(), 3.2), 700);
+    setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back: ' + this.def.goal.toLowerCase(), 3.2), 700);
   }
 
   // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero shoots 15%
@@ -1597,7 +1597,7 @@ export class Mission {
     }
   }
 
-  // the ultimate on its own (a setting): when it is full and it counts — a crowd round you,
+  // the ultimate on its own (a setting): when it is full and it counts: a crowd round you,
   // the boss near, or your light running low
   autoUlt() {
     if (!this.app.save.autoUlt || this.ult < 1 || this.phase !== 'play' || this.cine || this.silent) return;
@@ -4377,7 +4377,7 @@ export class Mission {
       this.rush(0.12);
       this.kick(e.elite || e.runner ? 0.07 : 0.03);
     }
-    // a killed exploder still goes off — but only hurts its own kind (chain reactions)
+    // a killed exploder still goes off, but only hurts its own kind (chain reactions)
     if (e.type === 'exploder' && drops) this.blast(e.x, e.z, 2.6, 0, 30);
     // a counterfeit guide shatters into two glints
     if (e.type === 'mimic' && this.phase === 'play') {
@@ -4808,7 +4808,7 @@ export class Mission {
     B.beamCd -= dt;
     if (!B.beam && B.beamCd <= 0) {
       B.beam = { t: 0, dur: B.mini ? 2.5 : 3.5 };
-      this.app.ui.banner('TRACTOR BEAM!', target === P ? 'Break free — keep moving' : 'It is stealing the beacon — hit it hard!', 1.6);
+      this.app.ui.banner('TRACTOR BEAM!', target === P ? 'Break free · keep moving' : 'It is stealing the beacon: hit it hard!', 1.6);
       this.app.sfx.play('alarm');
     }
     if (B.beam) {
@@ -6953,9 +6953,9 @@ export class Mission {
       if (this.special) progress = this.special.progress();
       const tips = [
         'Max a weapon and own its partner passive to EVOLVE it.',
-        'Golden elites drop treasure chests — hunt them down.',
+        'Golden elites drop treasure chests: hunt them down.',
         'Step into a portal to escape when you are surrounded.',
-        'Rerolls are free — use them to chase your build.',
+        'Rerolls are free: use them to chase your build.',
         'Spend crystals in the Ark for permanent power.',
         'Chain kills fast: combos give bonus light.',
       ];

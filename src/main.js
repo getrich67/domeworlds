@@ -1060,7 +1060,7 @@ class App {
           this.paused = false;
         } },
         { label: 'Give up', fn: () => this.finishMission(r) },
-      ], { title: 'YOUR LIGHT FADES', sub: 'Rise again with 60% health — once per mission' });
+      ], { title: 'YOUR LIGHT FADES', sub: 'Rise again with 60% health · once per mission' });
       return;
     }
     this.finishMission(r);
@@ -1391,7 +1391,7 @@ class App {
     this.ui.showResults(r, actions, opts);
     // a new hero is told first; a world freed by the same win (Vesper with Venus) comes right after
     const freedNote = {
-      E3: 'Earth is free — the seal on <b>Mars</b> is broken', M3: 'Mars is free. On the far side of the <b>Moon</b>, the Greys wake',
+      E3: 'Earth is free. The seal on <b>Mars</b> is broken', M3: 'Mars is free. On the far side of the <b>Moon</b>, the Greys wake',
       L3: 'The Moon is free. On <b>Venus</b>, the Orion Syndicate holds the cloud cities',
       V3: 'Venus is free: the Sentinel towers burn again. In the <b>Maldek Belt</b>, the dead are stirring',
       B3: 'Maldek is at rest, and the Remnant sits with the Alliance. On <b>Orion</b>, the Syndicate waits at home',

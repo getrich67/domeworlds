@@ -135,7 +135,7 @@ export class UI {
           <button class="btn small" id="lvReroll">↻ Reroll <b id="lvRerollN"></b></button>
           <button class="btn small" id="lvBanish">✕ Banish <b id="lvBanishN"></b></button>
           <button class="btn small ghost" id="lvSkip">Skip <small>+15 ❤ +3 ◆</small></button>
-          <button class="btn small ghost" id="lvAuto" title="Pick upgrades automatically from now on — no more pauses">⚡ Auto</button>
+          <button class="btn small ghost" id="lvAuto" title="Pick upgrades automatically from now on, with no more pauses">⚡ Auto</button>
         </div>
       </div></div>
       <div class="layer modal hidden chestfx" id="chest">
@@ -1040,7 +1040,7 @@ export class UI {
     if (!S) return '';
     const other = S.a === c.id ? S.b : S.a, W = WEAPONS[other], owned = !!m.weapons[other];
     return owned
-      ? `<span class="synchip on">✦ Synergy: ${S.name} — with ${W.icon} ${W.name}</span>`
+      ? `<span class="synchip on">✦ Synergy: ${S.name} · with ${W.icon} ${W.name}</span>`
       : `<span class="synchip">Pairs with ${W.icon} ${W.name}</span>`;
   }
 
@@ -1117,7 +1117,7 @@ export class UI {
       this.hide('lvlup');
       const c = m.autoChoose(m.choices || choices);
       h.pick(c);
-      this.toast('Auto-pick is on — change it in the pause menu', 2.5);
+      this.toast('Auto-pick is on · change it in the pause menu', 2.5);
     };
     draw(choices);
     this.show('lvlup');
@@ -1936,7 +1936,7 @@ export class UI {
         const have = src.missions.reduce((s, m) => s + (S.stars[m] || 0), 0);
         const pct = Math.min(100, Math.round((have / w.need.stars) * 100));
         req = `<div class="req"><span>Break the seal</span><div class="rbar"><i style="width:${pct}%"></i></div>
-          <small>★ ${have} / ${w.need.stars} on ${src.name}${have >= w.need.stars ? ' — the seal is weakening. Opens in the next update.' : ''}</small></div>`;
+          <small>★ ${have} / ${w.need.stars} on ${src.name}${have >= w.need.stars ? ' · the seal is weakening. Opens in the next update.' : ''}</small></div>`;
       } else req = `<div class="req"><span>A future chapter</span><small>Free the worlds before it to reach ${w.name}.</small></div>`;
       sheet.innerHTML = `
         <div class="sheet-head"><div><h3>${w.name}</h3>${this.layerHTML(w)}</div><button class="icon-btn x" id="owClose">✕</button></div>
@@ -3180,7 +3180,7 @@ export class UI {
           ok = document.execCommand('copy');
         } catch (e2) { /* no clipboard in this frame */ }
       }
-      $('codeCopy').textContent = ok ? 'Copied ✓' : 'Selected — press Ctrl+C';
+      $('codeCopy').textContent = ok ? 'Copied ✓' : 'Selected · press Ctrl+C';
       if (ok) {
         S.codeAt = Date.now();
         Save.save();
@@ -3510,7 +3510,7 @@ export class UI {
         <div class="teaser"><small>WHAT AWAITS</small><span>${info.teaser}</span></div>
         <div class="teaser sigline"><small>SIGNALS FOUND</small><span>${signals} / 5 · one is hidden on each of its worlds</span></div>
         <div class="teaser"><small>ITS FIVE WORLDS</small><span>${away ? 'Each glowing isle in this dome is a world of its own. Tap one, or zoom in on it, to go inside.' : 'Each glowing isle is a world of its own. From here you can only scan them: zoom in on one to look. To land, travel there.'}</span></div>
-        <div class="teaser"><small>HOW TO GET THERE</small><span>${viaRift ? 'Nibiru’s rift gate opens straight into this dome — the same road the invaders use.' : 'Dive through the Inner Earth vortex to Sol, the black sun under your dome. Sol is a stargate to every other dome.'}</span></div>
+        <div class="teaser"><small>HOW TO GET THERE</small><span>${viaRift ? 'Nibiru’s rift gate opens straight into this dome: the same road the invaders use.' : 'Dive through the Inner Earth vortex to Sol, the black sun under your dome. Sol is a stargate to every other dome.'}</span></div>
       </div>
       <div class="sheet-btns stack">${away ? `<button class="btn primary big" id="owTravel">${label}</button>` : this.travelHTML(locked, charted, label)}</div>`;
     const tb = $('owTravel');
