@@ -45,7 +45,7 @@ const TEAM_WIN_PAY = 20, TEAM_DRAW_PAY = 12;
 // what each kind of room is called: the lobby's toggle and title, the line under it, an invite, a friend in one
 const MODE_WORDS = {
   race: { seg: '⚔ Race', title: '⚔ Race', what: '3 minutes, highest score wins', sub: '3-minute race', invite: 'race', busy: 'In a race' },
-  raid: { seg: '✦ Raid', title: '✦ Co-op raid', what: 'One shared boss, lift each other up', sub: 'co-op raid', invite: 'a co-op raid', busy: 'In a raid' },
+  raid: { seg: '✦ Raid', title: '✦ Co-op raid', what: 'One shared boss, lift each other up', line: 'one shared boss', sub: 'co-op raid', invite: 'a co-op raid', busy: 'In a raid' },
   teams: { seg: '☀☾ Teams', title: '☀☾ Team race', what: '3 minutes in two teams, the higher team total wins', sub: '3-minute team race', invite: 'a team race', busy: 'In a team race' },
 };
 const words = (mode) => MODE_WORDS[mode] || MODE_WORDS.race;
@@ -1157,7 +1157,7 @@ export class Rooms {
       // (a team race cannot start with a side empty: the host is told why by the Start button)
       const empty = teams ? ['s', 'm'].filter((k) => !R.players.some((p) => p.tm === k)) : [];
       body.innerHTML = head(words(R.mode).title) + `
-        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${words(R.mode).what}${this.roomOpen === true ? ' · 🌐 listed for anyone to join' : this.roomOpen === false ? ' · 🔒 friends join by code' : ''}</p>
+        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${words(R.mode).line || words(R.mode).what}${this.roomOpen === true ? ' · 🌐 listed for anyone to join' : this.roomOpen === false ? ' · 🔒 friends join by code' : ''}</p>
         <div class="rm-code"><small>Room code</small><b>${showCode(this.code)}</b>
           <div class="rm-code-btns"><button id="rmCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy code</button><button id="rmShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share link</button></div></div>
         ${teams ? this.teamsHTML(R, host) : `<div class="rm-players">${R.players.map((p) => this.playerRowHTML(R, p)).join('')}</div>`}

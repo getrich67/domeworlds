@@ -2226,7 +2226,9 @@ details.about > :last-child { margin-bottom: 10px; }
 
 /* team races (rooms v1.6): the lobby's two sides, the battle's team bar, the podium's totals */
 .rm-teams { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
-.rm-team { padding: 6px 8px 4px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.rm-team { padding: 6px 8px 4px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.03); }
+.rm-team { border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.rm-team.mine { border-color: var(--c); }
 .rm-team.mine { border-color: color-mix(in srgb, var(--c) 75%, transparent); }
 .rm-team-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 4px; }
 .rm-team-head b { color: var(--c); font-size: 15px; letter-spacing: 0.04em; }
@@ -2245,9 +2247,12 @@ details.about > :last-child { margin-bottom: 10px; }
 #roomHud .rh-rank em[style] { font-size: 12px; width: 14px; text-align: center; }
 .roomtag .tt { margin-right: 4px; font-weight: 900; }
 .pd-teams { display: flex; gap: 8px; margin: 8px 0 4px; }
-.pd-team { flex: 1; text-align: center; padding: 8px 6px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 6%, transparent); opacity: 0.8; }
+.pd-team { flex: 1; text-align: center; padding: 8px 6px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); opacity: 0.8; }
+.pd-team { border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 6%, transparent); opacity: 0.8; }
 .pd-team.win { opacity: 1; border-color: var(--c); box-shadow: 0 0 18px -6px var(--c); }
 .pd-team small { display: block; color: #9fb4d0; font-size: 12px; }
 .pd-team small:first-child { color: var(--c); font-weight: 800; letter-spacing: 0.04em; }
 .pd-team b { display: block; font-size: 26px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
 .pd-note { text-align: center; margin: 2px 0 6px; }
+/* (a narrow phone: the lobby's toggles one under another, so none runs off the panel) */
+@media (max-width: 360px) { #roomBody .rm-segs { flex-wrap: wrap; } #roomBody .rm-segs .rm-seg { flex-basis: 100%; } }
