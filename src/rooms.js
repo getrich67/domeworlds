@@ -38,7 +38,7 @@ const RACE_S = 180, RAID_S = 240;
 const BOT_NAMES = ['Vega', 'Orrin', 'Lumen', 'Kestrel', 'Sable', 'Juno', 'Tycho', 'Rhea', 'Altair', 'Nyx'];
 const BOT_SKILL = [0.8, 0.95, 1.07];
 const PLACE_PAY = [30, 20, 12], PLACE_ELSE = 6, RAID_WIN_PAY = 25;
-// a team race (rooms server v1.6): two sides, Sun and Moon; everyone on the winning side gets TEAM_WIN_PAY, a draw
+// a team race (rooms server v1.7): two sides, Sun and Moon; everyone on the winning side gets TEAM_WIN_PAY, a draw
 // TEAM_DRAW_PAY each, the other side PLACE_ELSE (a full winning side of three earns about what a race's top three do)
 export const TEAM = { s: { name: 'Sun', icon: '☀', col: '#ffc94a' }, m: { name: 'Moon', icon: '☾', col: '#a9c4ff' } };
 const TEAM_WIN_PAY = 20, TEAM_DRAW_PAY = 12;
