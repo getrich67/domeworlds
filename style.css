@@ -2136,7 +2136,9 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui .gday.big { grid-column: span 2; }
 #ui .gday.big.now { background: linear-gradient(160deg, rgba(255, 120, 160, 0.3), rgba(255, 210, 122, 0.12)); }
 /* a first-time guide (ui.js guideCard) */
-#ui .guidep { max-width: 420px; }
+#ui .guidep { max-width: 420px; position: relative; }
+#ui .guidep .guide-x { position: absolute; top: 12px; right: 12px; }
+#ui .guidep h2 { padding: 0 34px; }
 #ui .guidep ul { margin: 8px 0 14px; padding-left: 18px; text-align: left; }
 #ui .guidep li { margin: 6px 0; line-height: 1.35; color: #d6e2ff; }
 

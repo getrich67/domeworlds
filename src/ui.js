@@ -2229,9 +2229,20 @@ export class UI {
     }[kind];
     if (!G) return then && then();
     const el = this.ownModal('guideP');
-    el.innerHTML = `<div class="panel guidep"><h2>${G.title}</h2><ul>${G.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
-      <div class="sheet-btns stack"><button class="btn primary big" id="guideGo">${G.go}</button></div></div>`;
+    // (a way out too: the corner ✕, and Not now when a mode would start; the card comes again until it is used,
+    // except a card that only tells, which the ✕ also puts away)
+    el.innerHTML = `<div class="panel guidep"><button class="icon-btn x guide-x" id="guideX" aria-label="Close">✕</button><h2>${G.title}</h2><ul>${G.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+      <div class="sheet-btns stack"><button class="btn primary big" id="guideGo">${G.go}</button>${then ? '<button class="btn ghost" id="guideNo">Not now</button>' : ''}</div></div>`;
     this.show('guideP');
+    const close = () => {
+      if (!then) {
+        S.tips = { ...(S.tips || {}), [kind]: true };
+        app.saveNow();
+      }
+      this.hide('guideP');
+    };
+    $('guideX').onclick = close;
+    if ($('guideNo')) $('guideNo').onclick = close;
     $('guideGo').onclick = () => {
       S.tips = { ...(S.tips || {}), [kind]: true };
       app.saveNow();
