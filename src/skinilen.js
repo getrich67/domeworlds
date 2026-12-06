@@ -17,7 +17,7 @@ const _e = new THREE.Color();
 const K0 = { robe: 0xfff2dc, robe2: 0xe6d6bc, violet: 0x5a3aa0, violet2: 0x3c2478, gold: 0xe8b860, gold2: 0xa07028, hair: 0xeef0f8, hair2: 0xb4b8cc, tip: 0xffffff, skin: 0xe8d0c0, skin2: 0xcab2a2, blush: 0xf0b4a8, boot: 0x3a2a5a, boot2: 0x231a3a, glow: 0xffd8a0, glow2: 0xfff2dc, vega: 0xe4eeff, vega2: 0x8fb4ff, eye: 0x9fc4ff, eye2: 0x4a6ad0, crease: 0x4a3a40 };
 let K = K0;
 // a Domeworlds costume's colours: which of hers (or his) each palette key stands for (port-sw.mjs, from makeIlen)
-const ROLE = {'suit': 'robe', 'suit2': 'robe2', 'gold': 'gold', 'hair': 'hair', 'boot': 'boot', 'glow': 'glow'};
+const ROLE = {'suit': 'robe', 'suit2': 'violet', 'gold': 'gold', 'hair': 'hair', 'boot': 'boot', 'glow': 'glow'};
 
 export function ilen(...a) { return runSteps(ilenSteps(...a)); } // (built at once; ilenSteps builds the same in small steps)
 export function* ilenSteps(cos = null) {

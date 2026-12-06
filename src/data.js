@@ -330,6 +330,33 @@ export const COSTUMES = {
   },
   // Ysra's: crimson scales and gold; midnight scales with cold-signal embers (worn by the one who refused
   // it); and, won by mastering her, the white-gold of Thuban's light
+  // Ilen's: Vega's own blue, a dusk song (won by mastering her), the night of the first travellers
+  ilen_vega: {
+    hero: 'ilen', name: 'Vega’s Light', color: '#9fc4ff', price: 240, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0xeaf2ff, suit2: 0x2a4ab0, gold: 0xdfe8ff, hair: 0xf4f8ff, boot: 0x1a2450, glow: 0x9fc4ff, gglow: 0xe4eeff }, extra: 'crown',
+  },
+  ilen_dusk: {
+    hero: 'ilen', name: 'Song at Dusk', color: '#ff9a70', price: 0, goal: 'ilenM5', power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0xf8dcd2, suit2: 0x7a2a5a, gold: 0xf0a860, hair: 0xffe8d8, boot: 0x4a1a30, glow: 0xff9a70, gglow: 0xffd8b0 }, extra: 'embers',
+  },
+  ilen_night: {
+    hero: 'ilen', name: 'The Travellers’ Night', color: '#c9a6ff', price: 320, power: '+10% move speed', pow: { speed: 0.1 },
+    pal: { suit: 0x2a2458, suit2: 0xe8b860, gold: 0xffd27a, hair: 0xe8e0ff, boot: 0x14102a, glow: 0xc9a6ff, gglow: 0xffe6a0 }, extra: 'aurora',
+  },
+  // Aurel's (the Source-Born, who cannot be bought; his costumes can): the first dawn, the light of the Source (won by
+  // mastering him), the crown of an eclipse
+  aurel_dawn: {
+    hero: 'aurel', name: 'First Dawn', color: '#ffb870', price: 300, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0xfff0dc, suit2: 0xf6d8b0, gold: 0xffb060, boot: 0xc87a40, glow: 0xffc890, gglow: 0xfff0d0 }, extra: 'embers',
+  },
+  aurel_source: {
+    hero: 'aurel', name: 'Light of the Source', color: '#bff6ff', price: 0, goal: 'aurelM5', power: '+15% weapon area', pow: { area: 0.15 },
+    pal: { suit: 0xeefcff, suit2: 0xc8eef8, gold: 0x9fe8ff, boot: 0x6ab8d0, glow: 0xbff6ff, gglow: 0xffffff }, extra: 'wings',
+  },
+  aurel_eclipse: {
+    hero: 'aurel', name: 'Crown of the Eclipse', color: '#d0b8ff', price: 360, power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0xece4ff, suit2: 0xc8b8f0, gold: 0xb9a2ff, boot: 0x5a4a8a, glow: 0xd0b8ff, gglow: 0xffe6ff }, extra: 'crown',
+  },
   ysra_ember: {
     hero: 'ysra', name: 'Emberheart', color: '#ff6a40', price: 220, power: '+8% damage', pow: { dmg: 0.08 },
     pal: { suit: 0xc8382a, suit2: 0x8a1e1a, gold: 0xffd27a, armor: 0xffb030, hair: 0xffe0a0, boot: 0x3a1010, glow: 0xff7040, gglow: 0xffd27a, emis: 0x3a0a06, memis: 0x2a0a08 },
@@ -475,6 +502,12 @@ export const GOALS = [
   G('heroAurel', 'Every Star Walked', 'Win the Bargain inside seven of the stars, on either road', 'starsWalked', 7, { hero: 'aurel' }),
   G('heroes2', 'Companions', 'Have 2 heroes', 'heroes', 2, { crystals: 150 }),
   G('ysraM5', 'The Old Warmth Returns', 'Reach Mastery 5 with Ysra', 'mastery', 5, { costume: 'ysra_sun', rubies: 15 }, { h: 'ysra' }),
+  G('ilenM5', 'The Harp Remembers', 'Reach Mastery 5 with Ilen', 'mastery', 5, { costume: 'ilen_dusk', rubies: 15 }, { h: 'ilen' }),
+  G('aurelM5', 'The Source Within', 'Reach Mastery 5 with Aurel', 'mastery', 5, { costume: 'aurel_source', rubies: 15 }, { h: 'aurel' }),
+  G('lyraSecrets', 'The Silence Undone', 'Free the First Harbour, break the Hall-Keeper, escape the Silent Choir and solve the Lost Chord', 'cleared', 4, { rubies: 30 }, { ms: ['HR', 'HL', 'HP'], sv: ['lyra:chord'] }),
+  G('lyraStar', 'Vega Remembered', 'Win all three stages inside the Star of Lyra', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['HS1', 'HS2', 'HS3'] }),
+  G('singingStrings', 'Between the Strings', 'Win The Singing Strings, the trial under Lyra’s sky', 'mission', 1, { rubies: 20 }, { m: 'HSN' }),
+  G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
   G('nereusM5', 'Voice of the Tide', 'Reach Mastery 5 with Nereus', 'mastery', 5, { costume: 'nereus_storm', rubies: 15 }, { h: 'nereus' }),
   G('dracoSecrets', 'The Scales’ Secrets', 'Free the Hatcheries, break the Forge-Champion, escape the Signal Well and solve the Coil of Thuban', 'cleared', 4, { rubies: 30 }, { ms: ['DR', 'DL', 'DP'], sv: ['draco:coil'] }),
   G('dracoStar', 'Thuban Remembered', 'Win all three stages inside the Star of Draco', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['DS1', 'DS2', 'DS3'] }),
@@ -3850,6 +3883,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 53, day: '2026-12-08', items: [
+    { icon: '✦', go: 'hero:ilen', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Aurel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
+    { icon: '★', go: 'quests', text: '<b>Six new goals.</b> Master Ilen and Aurel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },
+  ] },
   { n: 52, day: '2026-12-08', items: [
     { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every six foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
   ] },

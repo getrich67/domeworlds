@@ -17,7 +17,7 @@ const _e = new THREE.Color();
 const K0 = { light: 0xfffaf0, light2: 0xf0e4cc, gold: 0xead29a, gold2: 0xb89458, pale: 0xfff4d8, boot: 0xb89a60, boot2: 0x8a7040, glow: 0xfff2c8, glow2: 0xffffff, crease: 0xc8b490 };
 let K = K0;
 // a Domeworlds costume's colours: which of hers (or his) each palette key stands for (port-sw.mjs, from makeAurel)
-const ROLE = {'gold': 'gold', 'glow': 'glow'};
+const ROLE = {'gold': 'gold', 'glow': 'glow', 'suit': 'light', 'suit2': 'light2', 'boot': 'boot'};
 const WORLD_C = [0x4ff0c8, 0xff5a2e, 0xb8d4ff, 0xff8fa0, 0xb59bff, 0x5c8cff, 0xffb84d];
 
 export function aurel(...a) { return runSteps(aurelSteps(...a)); } // (built at once; aurelSteps builds the same in small steps)

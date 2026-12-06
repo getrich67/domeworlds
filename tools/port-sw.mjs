@@ -40,6 +40,9 @@ for (const [from, to] of [['art.js', 'skinart.js'], ['sculpt.js', 'skinsculpt.js
   writeFileSync(join(root, 'src', to), head(from) + imports(nl(readFileSync(join(SW, from), 'utf8'))));
 }
 
+// roles set by hand where the classic model cannot say: Aurel's classic body took only a gold from a costume, and
+// Ilen's classic suit2 was her violet hem, which the remade Ilen calls violet (her robe2 is a cream tone of the robe)
+const EXTRA_ROLES = { aurel: { suit: 'light', suit2: 'light2', boot: 'boot' }, ilen: { suit2: 'violet' } };
 // which colour each palette key stands for, from the classic model (`role: P.key ?? default`)
 const models = nl(readFileSync(join(root, 'src', 'models.js'), 'utf8'));
 function rolesOf(classic, K0keys) {
@@ -61,7 +64,7 @@ for (const [name, id, classic] of HEROES) {
   let table = k[1];
   if (name === 'lyraSkin') table = table.replace(/ \}$/, ', glowDk: 0x2aa8e8 }');
   const K0keys = [...table.matchAll(/(\w+)\s*:/g)].map((m) => m[1]);
-  const ROLE = rolesOf(classic, K0keys);
+  const ROLE = { ...rolesOf(classic, K0keys), ...(EXTRA_ROLES[id] || {}) };
   s = rep(s, k[0], `const K0 = ${table};\nlet K = K0;\n// a Domeworlds costume's colours: which of hers (or his) each palette key stands for (port-sw.mjs, from ${classic})\nconst ROLE = ${JSON.stringify(ROLE).replace(/"/g, "'").replace(/,/g, ', ').replace(/:/g, ': ')};`, F);
   s = rep(s, "import * as THREE from 'three';\n", "import * as THREE from 'three';\nimport { skinPalette } from './skinpal.js';\n", F);
   s = rep(s, `export function* ${name}Steps() {\n`, `export function* ${name}Steps(cos = null) {\n  K = skinPalette(K0, cos, ROLE);\n`, F);

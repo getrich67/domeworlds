@@ -2749,6 +2749,13 @@ export class Mission {
   harpSong() {
     this.harpT = HARP_T;
     this.harpN = 0;
+    this.makeHarpFx();
+    this.app.flash(0.15);
+    this.app.ui.banner('THE HARP SINGS AGAIN', 'Seven strings of the harp fall across the field · every foe along one is struck', 1.4);
+    this.app.sfx.play('flash');
+  }
+  // its strings, made while the battle loads (warmUp), so the first ultimate does not build their shader mid-fight
+  makeHarpFx() {
     if (!this.harpFx) {
       this.harpMat = [];
       this.harpFx = Array.from({ length: HARP_N }, () => {
@@ -2760,9 +2767,6 @@ export class Mission {
         return { bar, mat, t: 0 };
       });
     }
-    this.app.flash(0.15);
-    this.app.ui.banner('THE HARP SINGS AGAIN', 'Seven strings of the harp fall across the field · every foe along one is struck', 1.4);
-    this.app.sfx.play('flash');
   }
   updateHarp(dt) {
     const P = this.player, B = this.boss;
@@ -2805,17 +2809,23 @@ export class Mission {
   oldWarmth() {
     this.warmT = WARM_T;
     this.warmN = 0;
-    if (!this.warmFx) {
-      this.warmMat = new THREE.MeshBasicMaterial({ color: YSRA_WARM, transparent: true, opacity: 0, depthWrite: false });
-      this.warmFx = new THREE.Mesh(new THREE.CircleGeometry(WARM_R, 56).rotateX(-Math.PI / 2), this.warmMat);
-      this.warmFx.position.y = 0.05;
-      this.scene.add(this.warmFx);
-    }
+    this.makeWarmFx();
     this.warmFx.visible = true;
     this.app.flash(0.2);
     this.app.ui.banner('THE OLD WARMTH', 'The first Draco’s warmth breaks out of her · it mends her, and its waves burn her foes', 1.4);
     this.app.sfx.play('flash');
   }
+  // its wash, made while the battle loads (warmUp), as Ilen's strings are
+  makeWarmFx() {
+    if (!this.warmFx) {
+      this.warmMat = new THREE.MeshBasicMaterial({ color: YSRA_WARM, transparent: true, opacity: 0, depthWrite: false });
+      this.warmFx = new THREE.Mesh(new THREE.CircleGeometry(WARM_R, 56).rotateX(-Math.PI / 2), this.warmMat);
+      this.warmFx.position.y = 0.05;
+      this.warmFx.visible = false;
+      this.scene.add(this.warmFx);
+    }
+  }
+
   updateWarm(dt) {
     const P = this.player, B = this.boss;
     this.warmT = Math.max(0, this.warmT - dt);
@@ -7420,6 +7430,9 @@ export class Mission {
   warmUp() {
     this.preBosses();
     this.makeGhosts();
+    // (the newest heroes' ultimates, made now: Ilen's strings, Ysra's wash)
+    if (this.heroDef.ult === 'harpsong') this.makeHarpFx();
+    if (this.heroDef.ult === 'oldwarmth') this.makeWarmFx();
     const R = this.app.renderer, prev = R.getRenderTarget();
     const hidden = this.showAll();
     let wait = null;
