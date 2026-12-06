@@ -2299,3 +2299,17 @@ details.about > :last-child { margin-bottom: 10px; }
   #roomBody.home { width: min(800px, 100%); max-width: 800px; }
   #roomBody.home .rm-home { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 }
+/* menu text, smaller everywhere (2026-12-06): every row's second line (what a stage, mode, hero, goal or
+   setting is), then the plain notes and paragraphs a step above it; titles keep their size */
+.minfo small, .hcard small, .heropick small, .arow small, .rcard small, .mstyle small, .srow small, .goalrow small,
+.ctext small, .citem .ctext small, .rprog small, .gridstat small, .starline small, .watchrow small, .so-btn small,
+.bname small, .namecall small, .hphead small, .req small, .cchip span, .grow i, .brow span, .cstats, .pstage small,
+.pstage em, .rm-players small, .rm-friends small, .rm-team-head small, .pd-row small, .pd-team small, #ui .ar-info small,
+.lockwhy, .sanctum .moves, .hplookinfo, .rtip, .pc-sec .none, .so-note { font-size: 10.5px; line-height: 1.3; }
+.muted, .sheet-head p, .sheet .req small, .sheet .teaser span { font-size: 11.5px; line-height: 1.38; }
+.small { font-size: 11px; }
+.gsec p, .linkcard p, details.about .alore { font-size: 12px; line-height: 1.42; }
+.nextline span, .fact span, .sheet .fact span, .ruler p, .hpdesc, .hprows div { font-size: 11.5px; line-height: 1.38; }
+.hpstat { font-size: 11px; }
+/* (the world's own state, freed or held, a step bigger than the notes beside it) */
+details.about > summary small i.free, details.about > summary small i.held { font-size: 12px; font-weight: 700; }
