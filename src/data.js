@@ -4044,34 +4044,34 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
-  { n: 54, day: '2026-12-08', items: [
+  { n: 54, day: '2026-12-06', items: [
     { icon: '✦', go: 'costumes:sera_abyss,sera_moon,kael_obsidian,kael_jade,vesper_dusk,vesper_veil,tarn_ember,tarn_star,vael_phobos,vael_deimos,selen_night,selen_harvest,tethys_rings,tethys_titan,merope_seventh,merope_rose', text: '<b>Sixteen new costumes.</b> Two more looks for Sera, Kael, Vesper, Tarn, Vael, Selen, Tethys and Merope: from Deep Current and Obsidian Sun to Harvest Moon and Rose of the Sisters. Open a hero’s card to see each one in 3D before you buy it.' },
     { icon: '★', go: 'goals:heroWardrobe', text: '<b>A new goal.</b> A Look for Every Hero: own one of the new looks for each of the eight.' },
   ] },
-  { n: 53, day: '2026-12-08', items: [
+  { n: 53, day: '2026-12-06', items: [
     { icon: '✦', go: 'costumes:ilen_vega,ilen_night,ilen_dusk,aurel_dawn,aurel_eclipse,aurel_source', text: '<b>Six new costumes.</b> Ilen: Vega’s Light (Vega’s own blue, a crown of light), The Travellers’ Night (midnight and gold, ribbons of aurora) and Song at Dusk (rose and plum, won by reaching Mastery 5 with her). Aurel: First Dawn, Crown of the Eclipse, and Light of the Source (wings of light, won by Mastery 5).' },
     { icon: '★', go: 'goals:ilenM5,aurelM5,lyraSecrets,lyraStar,singingStrings,harpWardrobe', text: '<b>Six new goals.</b> Master Ilen and Aurel, undo all of Lyra’s silence, win every stage inside the Star of Lyra, pass between the Singing Strings, and collect the harp and Source wardrobe.' },
   ] },
-  { n: 52, day: '2026-12-08', items: [
+  { n: 52, day: '2026-12-06', items: [
     { icon: '✦', go: 'hero:ilen', text: '<b>New hero: Ilen, the Harper of Vega.</b> Free Lyra and the last harper who remembers every string comes out of the First Harbour. Every six foes that fall near her are a chord: it rings out round her, striking and slowing every foe near it. Her ultimate, The Harp Sings Again: seven strings of the harp fall across the field.' },
   ] },
-  { n: 51, day: '2026-12-08', items: [
+  { n: 51, day: '2026-12-06', items: [
     { icon: '✦', go: 'world:lyra', text: '<b>World XII: Lyra, the Silent Harp.</b> Free Draco and the way opens to the first travellers’ harbour. The Harp of Vega sang the routes between the stars, and the last of the Dark Coalition has cut its strings. Hold Vega Shore, break the silence stakes under the Elder Arches, and face the String-Cutter under the harp itself.' },
     { icon: '◉', go: 'world:lyra', text: '<b>Lyra hides four places.</b> Free the harpers from the First Harbour, break the Hall-Keeper of the Silencer’s Hall, escape the Silent Choir, where the Hush hunts by the silence, and turn the Lost Chord true.' },
     { icon: '☀', go: 'world:lyra', text: '<b>The Star of Lyra and The Singing Strings.</b> Win Lyra’s three stages and its star opens, Vega itself. Under Vega a trial of its own: three of the harp’s strings turn round the floor, striking the foes they pass.' },
   ] },
-  { n: 50, day: '2026-12-07', items: [
+  { n: 50, day: '2026-12-06', items: [
     { icon: '✦', go: 'costumes:ysra_ember,ysra_night,ysra_sun,nereus_abyss,nereus_coral,nereus_storm', text: '<b>Six new costumes.</b> Ysra: Emberheart (crimson and gold), Nightscale (midnight scales, cold-signal embers) and Thuban’s Child (white-gold, won by reaching Mastery 5 with her). Nereus: Abyssal Elder (the deep sea’s glow), Coral King, and Stormcaller (won by Mastery 5).' },
     { icon: '★', go: 'goals:ysraM5,nereusM5,dracoSecrets,dracoStar,lastWarmth,warmWardrobe', text: '<b>Six new goals.</b> Master Ysra and Nereus, uncover all of Draco’s secrets, win every stage inside the Star of Draco, warm yourself in The Last Warmth, and collect the warm and tidal wardrobe.' },
   ] },
-  { n: 49, day: '2026-12-07', items: [
+  { n: 49, day: '2026-12-06', items: [
     { icon: '✦', go: 'hero:ysra', text: '<b>New hero: Ysra, the Warm-Blooded.</b> Free Draco and a hatchling who refused the cold signal comes out of the Hatcheries. Embers fall where she runs and burn the foes on them. Her ultimate, The Old Warmth: three waves of warm flame break out of her, mending her and burning her foes.' },
   ] },
-  { n: 48, day: '2026-12-07', items: [
+  { n: 48, day: '2026-12-06', items: [
     { icon: '✦', go: 'world:draco', text: '<b>The Star of Draco.</b> Win the three stages of Draco and its star opens: Thuban, the old pole star its people came from. Run up its beam through the cold signal’s storm, lead the souls the signal took into the light, and face the cold itself at its heart.' },
     { icon: '☀', go: 'world:draco', text: '<b>The Last Warmth.</b> Draco’s dying sun opens a trial of its own: three pools of its last warmth drift over the frost. In them your blows strike harder and you mend, and foes in them burn.' },
   ] },
-  { n: 47, day: '2026-12-07', items: [
+  { n: 47, day: '2026-12-06', items: [
     { icon: '◉', go: 'world:draco', text: '<b>Draco hides four places.</b> Free the hatchlings who refused the cold signal from the Hatcheries, break the champion of the War-Forges, and escape the Signal Well, where the blind Hollow Wyrm hunts whenever the signal pulses: when it hums, get into the light. In Shed Skins, the Coil of Thuban: the first Draco’s ring puzzle.' },
   ] },
   { n: 46, day: '2026-12-06', items: [
