@@ -32,6 +32,7 @@ import { ilen as sw_ilen, ilenSteps as sw_ilenSteps } from './skinilen.js';
 import { neyla as sw_neyla, neylaSteps as sw_neylaSteps } from './skinneyla.js';
 import { decorVegashore, decorElderarches, decorHarpofvega, lyraShoreGround, lyraArchGround, lyraHarpGround } from './lyra.js';
 import { decorMendsteps, decorFeverwards, decorHealheart, arcStepsGround, arcWardGround, arcHeartGround } from './arcturus.js';
+import { decorEmberfields, decorBroodfurnace, decorHeartofantares, antAshGround, antSlagGround, antHeartGround } from './antares.js';
 import { decorLuminary, lumGround } from './luminaries.js';
 
 const G = {
@@ -192,6 +193,12 @@ function groundRow(decor, y, data) {
         v = arcWardGround(n, m, x, y, S);
       } else if (decor === 'healheart') {
         v = arcHeartGround(n, m, x, y, S);
+      } else if (decor === 'emberfields') {
+        v = antAshGround(n, m, x, y, S);
+      } else if (decor === 'broodfurnace') {
+        v = antSlagGround(n, m, x, y, S);
+      } else if (decor === 'heartofantares') {
+        v = antHeartGround(n, m, x, y, S);
       } else if (decor === 'frostgate') {
         v = dracoFrostGround(n, m, x, y, S);
       } else if (decor === 'scalespire') {
@@ -3443,6 +3450,9 @@ export function buildArena(scene, th, R, avoid = []) {
   if (th.decor === 'mendsteps') animated.push(decorMendsteps(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'feverwards') animated.push(decorFeverwards(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'healheart') animated.push(decorHealheart(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'emberfields') animated.push(decorEmberfields(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'broodfurnace') animated.push(decorBroodfurnace(scene, R, obstacles, avoid, { freeSpot, placeProp }));
+  if (th.decor === 'heartofantares') animated.push(decorHeartofantares(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'frostgate') animated.push(decorFrostgate(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'scalespire') animated.push(decorScalespire(scene, R, obstacles, avoid, { freeSpot, placeProp }));
   if (th.decor === 'coldthrone') animated.push(decorColdthrone(scene, R, obstacles, avoid, { freeSpot, placeProp }));

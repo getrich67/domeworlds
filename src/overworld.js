@@ -26,7 +26,7 @@ const ROUTES = [
   ['earth', 'mars'], ['earth', 'maldek'], ['earth', 'pleiades'], ['mars', 'saturn'],
   ['mars', 'draco'], ['earth', 'venus'], ['saturn', 'orion'], ['maldek', 'sirius'], ['pleiades', 'lyra'],
   ['pleiades', 'sirius'], ['saturn', 'draco'], ['sirius', 'nibiru'], ['orion', 'nibiru'], ['venus', 'pleiades'],
-  ['draco', 'orion'], ['maldek', 'pleiades'], ['nibiru', 'arcturus'], ['orion', 'arcturus'],
+  ['draco', 'orion'], ['maldek', 'pleiades'], ['nibiru', 'arcturus'], ['orion', 'arcturus'], ['pleiades', 'antares'], ['venus', 'antares'],
 ];
 
 // terrain colours per world: water, shore, land, high ground, peaks, sea level
@@ -43,6 +43,7 @@ const PAL = {
   draco: [0x1e4a50, 0xc8ddd2, 0x7fa890, 0xa8c8b8, 0x7affd8, 0.42], // (frost on the scales, a cold sea: World XI)
   lyra: [0x5a3fb0, 0xd9cbff, 0xa58bff, 0xc9b6ff, 0xffffff, 0.46],
   arcturus: [0x1a6a66, 0xf0e0c8, 0xe8c49a, 0xd8a476, 0xfff0e0, 0.44], // (healing pools among warm temple stone: World XIII)
+  antares: [0x8a2a10, 0xb8a89c, 0x8a7a70, 0x5a4a44, 0xffd0a0, 0.4], // (seas of slag fire among ash and basalt: World XIV)
   nibiru: [0x3a0d0d, 0x6a1e1e, 0xa8452f, 0x5a1a14, 0xff7a3a, 0.36],
   // the hollow realm under the sea
   crystal: [0x2a6a8a, 0x9ff0ff, 0x6fd0e8, 0xbff6ff, 0xffffff, 0.4],
@@ -69,6 +70,7 @@ const GATE_STYLES = {
   orion: { ring: 'arch', metal: 0x2a3270, trim: 0x9aa9f0, node: 0x5c8cff, sw: [0x4d5dff, 0xd8dcff], base: 'steps', stone: 0x3e4680 },
   draco: { ring: 'spiked', metal: 0x1f2a1f, trim: 0x4f9a46, node: 0x6dff7a, sw: [0x2aff5a, 0xd0ffd8], base: 'spikes', stone: 0x2a3a2a, open: true },
   arcturus: { ring: 'petal', metal: 0xc89058, trim: 0xfff0d8, node: 0x8affd8, sw: [0xffa860, 0xfff0e0], base: 'steps', stone: 0xc8b090 },
+  antares: { ring: 'arch', metal: 0x4a403c, trim: 0xc8804a, node: 0xff6a3a, sw: [0xff5a2a, 0xffe0c8], base: 'rocks', stone: 0x5a4c46 },
   lyra: { ring: 'lyre', metal: 0x5a3fb0, trim: 0xd9cbff, node: 0xd9cbff, sw: [0x9a6aff, 0xf0e8ff], base: 'steps', stone: 0x5a4a80 },
   nibiru: { ring: 'jagged', metal: 0x2a0a0a, trim: 0xa8452f, node: 0xff4a2a, sw: [0xff2a1a, 0xffc0a0], base: 'rocks', stone: 0x3a1a14, open: true },
 };

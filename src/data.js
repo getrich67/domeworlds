@@ -545,6 +545,7 @@ export const GOALS = [
   G('panicP', 'Unmirrored', 'Escape the Hall of Mirrors', 'mission', 1, { rubies: 30 }, { m: 'PP' }),
   G('lyra', 'The Harp Sings Again', 'Break the String-Cutter under the Harp of Vega', 'mission', 1, { rubies: 65 }, { m: 'H3' }),
   G('arcturus', 'The Fever Breaks', 'Break the Fever Engine under the great dome of Arcturus', 'mission', 1, { rubies: 70 }, { m: 'A3' }),
+  G('antares', 'The Arks Fly', 'Break the Flare Wyrm at the heart of Antares', 'mission', 1, { rubies: 75 }, { m: 'G3' }),
   G('starA1', 'On the Warm Updrafts', 'Win The Ascent, inside the Star of Arcturus', 'mission', 1, { rubies: 15 }, { m: 'AS1' }),
   G('starA2', 'The Healers Home', 'Win The Memory, inside the Star of Arcturus', 'mission', 1, { rubies: 17 }, { m: 'AS2' }),
   G('starA3', 'The Fever Refused', 'Win The Bargain inside the Star of Arcturus, on either road', 'mission', 1, { rubies: 23 }, { m: 'AS3' }),
@@ -922,6 +923,11 @@ export const ENEMIES = {
   feverling: { name: 'Feverling', hp: 20, speed: 3.8, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
   mender: { name: 'Fevered Mender', hp: 74, speed: 1.9, dmg: 11, xp: 6, r: 0.62, scale: 1.1, cry: 0.24 },
   crucible: { name: 'Fever Crucible', hp: 860, speed: 0, dmg: 0, xp: 25, r: 1.6, scale: 1, cry: 1 },
+  // Antares: the brood of the dying star. Ember Wisps are sparks of it come down in the flares, quick and in swarms;
+  // Slag Crawlers grew in its cooling slag, slow and heavy; the Wyrm's eggs hatch more of the brood (fixed)
+  ember: { name: 'Ember Wisp', hp: 20, speed: 4.0, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
+  slag: { name: 'Slag Crawler', hp: 80, speed: 1.8, dmg: 14, xp: 6, r: 0.68, scale: 1.1, cry: 0.26 },
+  wyrmegg: { name: 'Wyrm Egg', hp: 880, speed: 0, dmg: 0, xp: 25, r: 1.7, scale: 1, cry: 1 },
   // Lyra: the Coalition's last, come to silence the harp. The Hush are its wraiths, drifting low and quick;
   // the cutters are its soldiers with blades of silence; the silence stakes damp the strings (fixed)
   hush: { name: 'Hush', hp: 19, speed: 3.8, dmg: 6, xp: 2, r: 0.45, scale: 1, cry: 0.08, fly: true },
@@ -969,6 +975,7 @@ export const BOSSES = {
   wanderking: { name: 'THE WANDERER KING', hp: 3000, flying: false, y: 0, r: 1.9, sub: 'The lord of Nibiru. The end of the road' },
   falselyra: { name: 'THE COUNTERFEIT LYRA', hp: 2800, flying: true, y: 1.2, r: 2.2, sub: 'The false light, wearing Lyra’s face', calls: 'glint' },
   feverengine: { name: 'THE FEVER ENGINE', hp: 3600, flying: false, y: 0, r: 2.4, sub: 'The False Light’s last shard, turning every healing into harm' },
+  flarewyrm: { name: 'THE FLARE WYRM', hp: 3600, flying: true, y: 1.2, r: 2.4, sub: 'Born in the dying star’s heart, drinking the last of its light' },
   stringcutter: { name: 'THE STRING-CUTTER', hp: 3400, flying: false, y: 0, r: 2.0, sub: 'The last of the Dark Coalition, come to silence the harp' },
   sovereign: { name: 'THE DRACO SOVEREIGN', hp: 3200, flying: false, y: 0, r: 2.0, sub: 'The cold signal’s oldest voice, risen from the Cold Throne' },
   stardrain: { name: 'THE STAR-DRAIN', hp: 3000, flying: true, y: 1.1, r: 2.4, sub: 'The Syndicate’s engine, drinking Sirius B dry', calls: 'leech' },
@@ -1159,6 +1166,26 @@ export const THEMES = {
     ground: [0x806c5a, 0xccb69c], accent: 0x8affd8,
     hemi: [0xfff0e4, 0x200e0c, 0.95], sun: [0xffd8b0, 1.18], decor: 'healheart', pad: 45,
     meteor: ['THE HEART BEATS', 'Each beat of the Fever Engine throws its fever down: dodge the circles'],
+  },
+  // Antares: an ash plain under a vast dying red sun, the brood's fire in the ground (antares.js). The ash a cool
+  // mid-tone grey-brown, not red, so the heroes stand out from it under the red light
+  emberfields: {
+    sky: 0x1a0806, fog: 0x4a2a22, fogNear: 30, fogFar: 100,
+    ground: [0x6e625c, 0xa8988c], accent: 0xffb04a,
+    hemi: [0xffe0d0, 0x1c0e0a, 0.95], sun: [0xffb090, 1.15], decor: 'emberfields', pad: 45,
+    meteor: ['STAR FALL', 'Antares throws its fire down: dodge the circles'],
+  },
+  broodfurnace: {
+    sky: 0x180604, fog: 0x4a2418, fogNear: 30, fogFar: 100,
+    ground: [0x665852, 0x9c8a7e], accent: 0xff6a1a,
+    hemi: [0xffd8c8, 0x1a0c08, 0.92], sun: [0xffa880, 1.12], decor: 'broodfurnace', pad: 45,
+    meteor: ['SLAG RAIN', 'The furnace spits its slag: dodge the circles'],
+  },
+  heartofantares: {
+    sky: 0x200806, fog: 0x5a2a1e, fogNear: 32, fogFar: 110,
+    ground: [0x6a5c56, 0xa49488], accent: 0xffb04a,
+    hemi: [0xffe4d4, 0x200e0a, 0.98], sun: [0xffb898, 1.2], decor: 'heartofantares', pad: 45,
+    meteor: ['THE STAR SHUDDERS', 'Each shudder of Antares throws its fire down: dodge the circles'],
   },
   // Lyra: the first travellers' white shore under bright blue Vega, the harp's strings cut (lyra.js)
   vegashore: {
@@ -3311,6 +3338,65 @@ export const MISSIONS = {
       { t: 44, type: 'runner' }, { t: 75, type: 'gemrain' },
     ],
   },
+  // ---- Antares: the heart of the Scorpion (World XIV). The Dying Giant: the red supergiant is about to burst. Its
+  // people load their arks for the long road out while the star's flares sweep the land (flare: how often, the share
+  // of the hero's health one takes in the open, when the first comes; the shade behind anything solid is safe:
+  // antares.js SolarFlares), and the brood born in its fire, the Flare Wyrm's, comes up out of the ground
+  G1: {
+    id: 'G1', world: 'antares', num: 1, tier: 29, name: 'The Ember Fields', theme: 'emberfields', hpMul: 2.7, requires: 'A3',
+    brief: 'With Arcturus healed, its healers hear Antares calling: the red giant is dying, and its people are loading their arks. The road to them runs across the Ember Fields. Hold it while the flares sweep over, keep to the shade of the obelisks when the sky burns, then break the Cinder Lord.',
+    obj: { type: 'survive', time: 150, boss: 'warlord', bossName: 'THE CINDER LORD', bossHp: 0.7, bossScale: 1.05,
+      bossSub: 'The brood’s first-born, walking up out of the ash' },
+    goal: 'Survive 2:30 on the Ember Fields, then break the Cinder Lord',
+    flare: { every: 20, dmg: 0.18, first: 14 }, elites: ['guard', 'corsair'],
+    waves: [
+      { t: 0, rate: 0.8, mix: { ember: 0.38, scaleling: 0.28, swarmer: 0.34 } },
+      { t: 20, rate: 1.08, mix: { ember: 0.32, slag: 0.04, scaleling: 0.26, spitter: 0.14, swarmer: 0.24 } },
+      { t: 50, rate: 1.32, mix: { ember: 0.3, slag: 0.06, scaleling: 0.2, spitter: 0.12, exploder: 0.12, corsair: 0.2 } },
+      { t: 85, rate: 1.54, mix: { ember: 0.28, slag: 0.07, scaleling: 0.18, spitter: 0.1, corsair: 0.16, brute: 0.07, guard: 0.14 } },
+      { t: 120, rate: 1.7, mix: { ember: 0.28, slag: 0.08, scaleling: 0.16, spitter: 0.1, corsair: 0.16, brute: 0.08, guard: 0.14 } },
+    ],
+    portals: [[[-24, 12], [24, -12]], [[-12, -26], [12, 26]]],
+    events: [
+      { t: 28, type: 'ring', enemy: 'ember', count: 18 }, { t: 40, type: 'runner' }, { t: 55, type: 'meteors' },
+      { t: 70, type: 'pack', enemy: 'slag', count: 2 }, { t: 90, type: 'gemrain' }, { t: 106, type: 'ring', enemy: 'scaleling', count: 14 }, { t: 122, type: 'meteors' },
+    ],
+  },
+  G2: {
+    id: 'G2', world: 'antares', num: 2, tier: 30, name: 'The Brood Furnace', theme: 'broodfurnace', hpMul: 2.72, requires: 'G1',
+    brief: 'In a hollow of cooling slag the Flare Wyrm has laid its eggs, and the brood hatching from them is what keeps the arks from leaving. Break the three eggs, mind the flares, and the Broodmother comes up out of the slag to meet you.',
+    obj: { type: 'vents', kind: 'wyrmegg', vents: [[0, 12], [-15, -7], [14, -17]], boss: 'warlord', bossName: 'THE BROODMOTHER', bossHp: 0.45, bossScale: 1.15,
+      bossSub: 'The keeper of the Wyrm’s eggs, as old as the slag' },
+    goal: 'Break the three Wyrm eggs, then bring down the Broodmother',
+    start: [0, 26], flare: { every: 22, dmg: 0.18, first: 16 }, elites: ['slag', 'guard'],
+    waves: [
+      { t: 0, rate: 1.1, mix: { ember: 0.36, slag: 0.04, scaleling: 0.34, swarmer: 0.26 } },
+      { t: 25, rate: 1.5, mix: { ember: 0.3, slag: 0.06, scaleling: 0.28, spitter: 0.14, corsair: 0.1, swarmer: 0.12 } },
+      { t: 60, rate: 1.9, mix: { ember: 0.28, slag: 0.08, scaleling: 0.24, spitter: 0.1, corsair: 0.12, exploder: 0.08, guard: 0.1 } },
+      { t: 100, rate: 2.25, mix: { ember: 0.26, slag: 0.1, scaleling: 0.2, corsair: 0.14, exploder: 0.08, brute: 0.08, guard: 0.14 } },
+    ],
+    portals: [[[-26, 12], [25, 2]]],
+    events: [
+      { t: 30, type: 'meteors' }, { t: 42, type: 'runner' }, { t: 62, type: 'pack', enemy: 'slag', count: 3 },
+      { t: 95, type: 'gemrain' }, { t: 110, type: 'ring', enemy: 'ember', count: 18 }, { t: 130, type: 'meteors' },
+    ],
+  },
+  G3: {
+    id: 'G3', world: 'antares', num: 3, tier: 31, name: 'The Heart of Antares', theme: 'heartofantares', hpMul: 2.76, requires: 'G1',
+    brief: 'At the very edge of the star, on a shelf of basalt with Antares filling the sky, the Flare Wyrm drinks the last of its light and makes it burst the sooner. Hold the shelf against its brood, hide from the flares, then break the Wyrm, and the arks will have the time they need.',
+    obj: { type: 'boss', at: 55, boss: 'flarewyrm', arrive: 'THE FLARE WYRM RISES', label: 'The Flare Wyrm' }, goal: 'Hold the shelf, then break the Flare Wyrm',
+    mini: { at: 24, kind: 'warlord' }, flare: { every: 18, dmg: 0.18, first: 12 }, elites: ['slag', 'guard'],
+    waves: [
+      { t: 0, rate: 1.4, mix: { ember: 0.4, slag: 0.08, scaleling: 0.36, swarmer: 0.16 } },
+      { t: 24, rate: 2, mix: { ember: 0.32, slag: 0.12, scaleling: 0.24, corsair: 0.1, exploder: 0.08, guard: 0.14 } },
+      { t: 55, rate: 1.2, mix: { ember: 0.44, slag: 0.1, scaleling: 0.46 } },
+    ],
+    portals: [[[-24, -10], [22, 14]]],
+    events: [
+      { t: 12, type: 'ring', enemy: 'ember', count: 20 }, { t: 36, type: 'pack', enemy: 'slag', count: 3 },
+      { t: 44, type: 'runner' }, { t: 75, type: 'gemrain' },
+    ],
+  },
   // ---- Arcturus's hidden places
   AP: {
     id: 'AP', world: 'arcturus', num: 6, tier: 18, hidden: 'panic', name: 'The Quarantine Hall', theme: 'panic_arcturus', hpMul: 1,
@@ -3594,6 +3680,11 @@ export const WORLDS = [
     opensAfter: 'H3', missions: ['A1', 'A2', 'A3'], trials: ['ASN'], sites: { A1: [0.3, 0.5], A2: [0.6, -0.35], A3: [-0.2, -0.5] },
     lore: 'The healers’ star. Its temples have caught a fever.',
     teaser: 'The Mending Steps · the Fevered Wards · the Heart of Healing' },
+  // Antares (World XIV), opened by Arcturus: the red supergiant about to burst, its people leaving on their arks
+  { id: 'antares', name: 'Antares', tag: 'World XIV · The Dying Giant', color: 0xff5a3a, land: 0xffc0a0, pos: [26, 8.8, -2], seed: 41.3, r: 2.8,
+    opensAfter: 'A3', missions: ['G1', 'G2', 'G3'], trials: [], sites: { G1: [0.3, 0.5], G2: [0.6, -0.35], G3: [-0.2, -0.5] },
+    lore: 'The heart of the Scorpion, a red giant about to burst. Its people are leaving.',
+    teaser: 'The Ember Fields · the Brood Furnace · the Heart of Antares' },
   {
     id: 'inner', name: 'Inner Earth', tag: 'Hidden world · the hollow realm', vortex: true, onEarth: true, color: 0x2a6a4a, land: 0x7fe0a0,
     pos: [0, 3.2, 3], r: 0.7, lore: 'The hollow realm inside the Earth. Its way in is the glowing opening at the North Pole.',
@@ -3675,6 +3766,7 @@ export const COSMOS = {
   core: { d: 5, side: 1, era: 1 },
   lyra: { d: 5, side: 1, era: 1, f: 'lyrans' },
   arcturus: { d: 5, side: 1, f: 'arcturians' },
+  antares: { d: 5, side: 1, f: 'antareans' },
   pleiades: { d: 5, side: 1, f: 'pleiadians' }, sirius: { d: 5, side: 0, f: 'sirians' },
   draco: { d: 5, side: -1, era: 2, f: 'draco' }, nibiru: { d: 5, side: -1, f: 'wanderers' },
   // the far domes (outer.js), and the Source above everything
@@ -4022,6 +4114,7 @@ export const FACTS = {
   "draco": "Thuban, in Draco, was the pole star about 4,700 years ago, when the Great Pyramid was built.",
   "lyra": "Vega, in Lyra, was the pole star about 12,000 years ago and will be again around the year 13,700.",
   "arcturus": "Arcturus is the brightest star in the northern half of the sky: an orange giant about 37 light-years away.",
+  "antares": "Antares is a red supergiant about 550 light-years away: set where the Sun is, it would reach past the orbit of Mars.",
   "nibiru": "Nibiru is a legend: astronomers have never found such a planet.",
   "inner": "Earth’s inner core is about 5,200 °C, close to the temperature of the Sun’s surface."
 };
@@ -4040,6 +4133,7 @@ export const DOME_LORE = {
   draco: 'Here Draco coils at the edge of the dome, its scales a land of their own: older than every other world, and hungry.',
   lyra: 'Here Lyra is the harbour of the first travellers: the oldest light in the dome set out from its shores.',
   arcturus: 'Here Arcturus is the healers’ star: its temples of white stone and glass mend what every war breaks, under an orange sun as warm as a hand.',
+  antares: 'Here Antares is the heart of the Scorpion: a red giant at the dome’s far edge, so old its light is running out, its people building arks for the road.',
   nibiru: 'Here Nibiru is the wanderer: a red world on a long road of its own through the dome, opening a rift wherever it stops.',
   inner: 'Here the Earth is hollow at its heart: under the North Pole a vortex leads down to a sun of its own, and the peoples who live by its light.',
 };
@@ -4079,6 +4173,7 @@ export const FACTIONS = {
   orion: { name: 'Orion Syndicate', color: '#aab8ff', stance: 'enemy', note: 'Traders of worlds, partners of the Draco.' },
   lyrans: { name: 'Lyran Elders', color: '#d9cbff', stance: 'ally', note: 'The first travellers. Most of them are gone.' },
   arcturians: { name: 'Arcturian Healers', color: '#ffc890', stance: 'ally', note: 'Healers of the dome. Their temples mend what the war breaks.' },
+  antareans: { name: 'Antarean Arkfolk', color: '#ffb890', stance: 'ally', note: 'Builders of the arks. Their star is dying.' },
   inner: { name: 'Inner Council', color: '#7fe0a0', stance: 'unknown', note: 'Five peoples of the hollow realm, ruling together around Sol.' },
   crystalfolk: { name: 'Crystal Folk', color: '#9ff0ff', stance: 'unknown', note: 'Beings of living crystal. They hear Sol sing.' },
   giants: { name: 'The Giants', color: '#e0c89a', stance: 'unknown', note: 'The last of an old race of giants, asleep since the old war.' },
@@ -4090,18 +4185,18 @@ export const FACTIONS = {
 export const RULERS = {
   // (Venus belongs to the Sentinels, but the Orion Syndicate holds it until it is freed)
   earth: 'draco', moon: 'greys', mars: 'mantids', saturn: 'council', maldek: 'remnant', venus: 'orion',
-  pleiades: 'pleiadians', sirius: 'sirians', orion: 'orion', draco: 'draco', lyra: 'lyrans', arcturus: 'arcturians', inner: 'inner',
+  pleiades: 'pleiadians', sirius: 'sirians', orion: 'orion', draco: 'draco', lyra: 'lyrans', arcturus: 'arcturians', antares: 'antareans', inner: 'inner',
   crystal: 'crystalfolk', giants: 'giants', telepaths: 'telepaths', keepers: 'keepers', raptors: 'raptors', nibiru: 'wanderers',
 };
 for (const w of WORLDS) w.ruler = RULERS[w.id];
 // Earth is freed when its last mission (the mothership) is beaten
-export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3', draco: 'D3', lyra: 'H3', arcturus: 'A3' };
+export const LIBERATED_BY = { earth: 'E3', mars: 'M3', moon: 'L3', venus: 'V3', maldek: 'B3', orion: 'O3', saturn: 'S3', nibiru: 'N3', pleiades: 'P3', sirius: 'T3', draco: 'D3', lyra: 'H3', arcturus: 'A3', antares: 'G3' };
 
 // worlds that open as you play (Mars when Earth is free): call before the map is built
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: there the newest
 // chapter opens straight away so it can be tried; the live site keeps the real way to open it
 export const PREVIEW = typeof location !== 'undefined' && location.hostname.endsWith('.domeworlds.pages.dev');
-const NEWEST = 'arcturus';
+const NEWEST = 'antares';
 
 // Ascension: a stage you have won opens its first ascension; each one won opens the next, ten in
 // all. Ascension plays on Normal: each level keeps every twist of the levels below it and adds its own

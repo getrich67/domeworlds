@@ -390,6 +390,7 @@ export class InnerMap {
     // (Earth's and Venus's clouds are soft heaps now, drawn with the trees: see buildProps)
     if (w.id === 'draco') for (let i = 0; i < 16; i++) parts.push(part(new THREE.ConeGeometry(R * 0.025, tall * (0.8 + (i % 3) * 0.4), 5), 0x24502a, at(i * 2.39, R * (0.1 + (i % 5) * 0.14), tall * 0.6 + 2)));
     if (w.id === 'arcturus') for (const a of [0.5, 2.6, 4.4]) parts.push(part(new THREE.SphereGeometry(R * 0.1, 12, 8, 0, TAU, 0, Math.PI / 2), 0xbfeee6, at(a, R * 0.24, 2)));
+    if (w.id === 'antares') for (const a of [0.8, 2.9, 4.7]) parts.push(part(new THREE.CylinderGeometry(R * 0.04, R * 0.065, R * 0.3, 8), 0xe8e2d6, at(a, R * 0.26, R * 0.15 + 2))); // (the arks on their cradles)
     if (w.id === 'sirius') for (const a of [0.6, 2.2]) parts.push(part(new THREE.ConeGeometry(R * 0.16, R * 0.34, 7), 0xeef8ff, at(a, R * 0.2, R * 0.17 + 2)));
     if (w.id === 'orion') for (let i = -1; i <= 1; i++) {
       parts.push(part(new THREE.CylinderGeometry(R * 0.03, R * 0.045, tall * 1.6, 8), 0x9aa9f0, [c.x + i * R * 0.25, tall * 0.8 + 2, c.z - i * R * 0.08]));

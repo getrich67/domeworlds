@@ -48,6 +48,9 @@ const THEMES = {
   // Arcturus: a healer's chalice of glass on a gold stem, the healing light over it; the sigil the chalice with the
   // light rising from it, in the temples' teal
   arcturus: { core: 'chalice', sigil: 13, aura: 0x8affd8, edge: 0xeafff8, base: 0x4a2a1a, metal: 0.6, stone: 0xc8b090, stone2: 0x9a8468 },
+  // Antares: an ark standing nose up on its cradle, the dying star a small red sun under it; the sigil the star's disc,
+  // a flare's loop off its rim, an ark rising over it
+  antares: { core: 'ark', sigil: 14, aura: 0xff6a3a, edge: 0xffe0c8, base: 0x2a1410, metal: 0.55, stone: 0x6a5c56, stone2: 0x4a403c },
   lyra: { core: 'lyre', sigil: 12, aura: 0xffd8a0, edge: 0xfff4e0, base: 0x3a2a5a, metal: 0.6, stone: 0xb8b0d8, stone2: 0x8a80b0 },
   draco: { core: 'coil', sigil: 11, aura: 0x7affd8, edge: 0xe8fff6, base: 0x1e3a22, metal: 0.6, stone: 0x6a8a70, stone2: 0x4a6a50 },
   sirius: { core: 'twin', sigil: 10, aura: 0x7fd6ff, edge: 0xeaf8ff, base: 0x183a52, metal: 0.55, stone: 0x6a90a8, stone2: 0x4a6a80 },
@@ -203,6 +206,14 @@ const SIGIL_FRAG = `uniform float uTime; uniform float uOn; uniform float uKind;
         float lit = (1.0 - smoothstep(0.085, 0.085 + fwidth(d) * 1.5, d)) * smoothstep(0.085, 0.085 + fwidth(ds) * 1.5, ds);
         L += ring(d, 0.085, w * 0.7) + lit * 0.55;
       }
+    } else if (uKind > 13.5) {
+      // Antares: the dying giant's disc, a flare's loop off its rim, an ark rising over it, its flame under it
+      float rc = length(p - vec2(0.0, -0.2));
+      L += ring(rc, 0.34, w) + ring(rc, 0.26, w * 0.6) * 0.7;
+      L += ring(length(p - vec2(0.27, -0.02)), 0.15, w * 0.8) * step(0.36, rc) * 0.9;
+      L += ring(length((p - vec2(0.0, 0.4)) * vec2(1.0, 0.42)), 0.08, w);
+      L += (1.0 - smoothstep(w, w + fwidth(p.x) * 1.5, abs(p.x))) * step(0.13, p.y) * step(p.y, 0.2);
+      L += ring(r, 0.72, w) + ring(r, 0.66, w * 0.5) * 0.6;
     } else if (uKind > 12.5) {
       // Arcturus: a chalice, its bowl, stem and foot, the healing light rising from it in three waves
       L += ring(length((p - vec2(0.0, 0.12)) * vec2(1.0, 1.6)), 0.34, w) * step(p.y, 0.12);
@@ -509,6 +520,28 @@ export function makeRelic(theme, x, z, floorAt) {
     cr.add(new THREE.Mesh(withEdges(new THREE.OctahedronGeometry(0.55, 0)), relicMat));
     core.add(cr);
     spin.push([cr, 0.3]);
+  } else if (T.core === 'ark') {
+    // Antares: an ark standing nose up, a copper band round it, three fins at its foot, the dying star under it
+    const ak = new THREE.Group();
+    const hull = new THREE.Mesh(withEdges(new THREE.SphereGeometry(0.42, 14, 10)), relicMat);
+    hull.scale.set(1, 2.4, 1);
+    hull.position.y = 0.9;
+    ak.add(hull);
+    const band = new THREE.Mesh(withEdges(new THREE.TorusGeometry(0.44, 0.06, 4, 20)), relicMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 1.1;
+    ak.add(band);
+    for (const a of [0, 2.09, 4.19]) {
+      const fin = new THREE.Mesh(withEdges(new THREE.BoxGeometry(0.06, 0.6, 0.36)), relicMat);
+      fin.position.set(Math.cos(a) * 0.4, 0.2, Math.sin(a) * 0.4);
+      fin.rotation.y = -a;
+      ak.add(fin);
+    }
+    const star = new THREE.Mesh(withEdges(new THREE.IcosahedronGeometry(0.3, 0)), relicMat);
+    star.position.y = -0.4;
+    ak.add(star);
+    core.add(ak);
+    spin.push([ak, 0.3]);
   } else if (T.core === 'chalice') {
     // Arcturus: a healer's chalice, its bowl of glass on a gold stem, the healing light a small sun over it
     const ch = new THREE.Group();

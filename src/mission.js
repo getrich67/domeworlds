@@ -14,6 +14,7 @@ import * as Sirius from './sirius.js';
 import * as Draco from './draco.js';
 import * as Lyra from './lyra.js';
 import * as Arcturus from './arcturus.js';
+import * as Antares from './antares.js';
 import * as Watch from './watch.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
@@ -56,6 +57,7 @@ const foeMakers = (world) => ({
   glint: () => Pleiades.glintGeo(), mimic: () => Pleiades.mimicGeo(), facet: () => Pleiades.facetGeo(),
   hush: () => Lyra.hushGeo(), cutter: () => Lyra.cutterGeo(), stake: () => Lyra.stakeGeo(),
   feverling: () => Arcturus.feverlingGeo(), mender: () => Arcturus.menderGeo(), crucible: () => Arcturus.crucibleGeo(),
+  ember: () => Antares.emberGeo(), slag: () => Antares.slagGeo(), wyrmegg: () => Antares.wyrmEggGeo(),
   drakeling: () => Draco.drakelingGeo(), scaleguard: () => Draco.scaleguardGeo(), spire: () => Draco.spireGeo(),
   leech: () => Sirius.leechGeo(), diver: () => Sirius.diverGeo(), pylon: () => Sirius.pylonGeo(),
   wraith: () => Astral.wraithGeo(), umbra: () => Astral.umbraGeo(),
@@ -113,6 +115,7 @@ const FIXED = {
   relay: { calls: ['walker', 'drone'], col: 0x8ff6ff, spark: 0xbffaff, burst: 0x8ff6ff, ring: 0xbffaff, y: 4.2, verb: 'CUT THE RELAYS', did: 'Cut', thing: 'relays', one: 'RELAY CUT', next: 'The next relay powers up', all: 'The Overseer turns its mind to you…' },
   keystone: { calls: ['reaver', 'thrall', 'reaver'], col: 0xff3a2a, spark: 0xffb070, burst: 0xff5a2a, ring: 0xff7a3a, y: 5.7, verb: 'BREAK THE KEYSTONES', did: 'Broke', thing: 'keystones', one: 'A KEYSTONE FALLS', next: 'The rift holds on its next keystone', all: 'The rift is closing. Its Herald comes back for you…' },
   crucible: { calls: ['feverling', 'feverling', 'glint'], col: 0xff2ec4, spark: 0xffb0e8, burst: 0xffd0f0, ring: 0xff2ec4, y: 4.4, verb: 'BREAK THE CRUCIBLES', did: 'Broke', thing: 'fever crucibles', one: 'A CRUCIBLE BREAKS', next: 'The fever boils on in the next crucible', all: 'The crucibles are broken. The Ward-Keeper comes for you…' },
+  wyrmegg: { calls: ['ember', 'ember', 'scaleling'], col: 0xff6a1a, spark: 0xffb04a, burst: 0xffd0a0, ring: 0xff6a1a, y: 4.7, verb: 'BREAK THE EGGS', did: 'Broke', thing: 'Wyrm eggs', one: 'AN EGG BREAKS', next: 'The brood stirs in the next egg', all: 'The eggs are broken. The Broodmother comes for you…' },
   stake: { calls: ['hush', 'hush', 'scaleling'], col: 0xb08aff, spark: 0xffd8a0, burst: 0xe8dcff, ring: 0xb08aff, y: 5.9, verb: 'BREAK THE STAKES', did: 'Broke', thing: 'silence stakes', one: 'A STAKE FALLS', next: 'The silence runs to the next stake', all: 'The stakes are broken. The Stake-Warden comes for you…' },
   spire: { calls: ['drakeling', 'drakeling', 'scaleling'], col: 0x7affd8, spark: 0xd8f0ff, burst: 0xc8fff0, ring: 0x7affd8, y: 6.1, verb: 'BREAK THE SPIRES', did: 'Broke', thing: 'signal spires', one: 'A SPIRE FALLS', next: 'The signal runs to the next spire', all: 'The spires are silent. The Spire-Keeper comes for you…' },
   pylon: { calls: ['diver', 'leech', 'leech'], col: 0xbfe4ff, spark: 0xf4f8ff, burst: 0xdff0ff, ring: 0xbfe4ff, y: 6.0, verb: 'BREAK THE PYLONS', did: 'Broke', thing: 'drain pylons', one: 'A PYLON FALLS', next: 'The light runs to the next pylon', all: 'The pylons are down. The Tidebreaker comes for you…' },
@@ -727,6 +730,8 @@ export class Mission {
     this.special = makeSpecial(this);
     // a sun's or moon's own twist over a stage (marssky.js: Mars' far sun, Phobos, Deimos)
     this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this) || Lyra.makeLyraTwist(this) || Arcturus.makeArcturusTwist(this);
+    // Antares's flares sweep its story stages (antares.js SolarFlares): the shade behind anything solid is safe
+    this.flares = this.def.flare ? new Antares.SolarFlares(this, ARENA_R, this.def.flare) : null;
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -1192,6 +1197,7 @@ export class Mission {
     if (this.warmT > 0) this.updateWarm(dt);
     if (this.harpT > 0) this.updateHarp(dt);
     if (this.feverQ && this.feverQ.length) this.updateFever(dt);
+    if (this.flares) this.flares.update(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -4513,7 +4519,7 @@ export class Mission {
     return BFX.bakeBoss(this.buildBossModel0(kind));
   }
   buildBossModel0(kind) {
-    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'sovereign' ? Draco.makeSovereign() : kind === 'stringcutter' ? Lyra.makeStringCutter() : kind === 'feverengine' ? Arcturus.makeFeverEngine() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
+    return kind === 'shadow' ? this.makeShadow() : kind === 'sentinel' ? Lum.makeSentinel() : Mars.isMantidBoss(kind) ? Mars.makeMantidBoss(kind) : kind === 'warlord' ? Models.makeWarlord() : kind === 'abductor' ? Models.makeAbductor() : kind === 'overseer' ? Moon.makeOverseer() : kind === 'broker' ? Venus.makeBroker() : kind === 'engine' ? Maldek.makeEngine() : kind === 'magister' ? Orion.makeMagister() : kind === 'herald' ? Saturn.makeHerald() : kind === 'wanderking' ? Nibiru.makeWanderKing() : kind === 'falselyra' ? Pleiades.makeFalseLyra(Models.makeLyra) : kind === 'stardrain' ? Sirius.makeStarDrain() : kind === 'sovereign' ? Draco.makeSovereign() : kind === 'stringcutter' ? Lyra.makeStringCutter() : kind === 'feverengine' ? Arcturus.makeFeverEngine() : kind === 'flarewyrm' ? Antares.makeFlareWyrm() : kind === 'solheart' ? makeSolHeart() : Models.makeMothership();
   }
 
   spawnBoss(kind = 'mothership', mini = false) {
@@ -7679,6 +7685,7 @@ export class Mission {
     if (this.stillHint) this.app.ui.moveHint(false);
     if (this.vault) this.vault.dispose();
     if (this.twist && this.twist.dispose) this.twist.dispose();
+    if (this.flares) this.flares.dispose();
     // (a stage left while a Star's Bargain was still offered, by quitting: its card goes with it)
     const offer = document.getElementById('starOffer');
     if (offer) offer.classList.remove('on');
