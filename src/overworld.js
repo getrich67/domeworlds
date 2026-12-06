@@ -5208,7 +5208,21 @@ export class Overworld {
     // on screen, not the aim, so the world sits beside the card from any angle, even straight above
     // (on a phone the card opens over the world and the world stays exactly where it is)
     const lookDrop = 0;
-    const side = sheetOpen && !this.portrait ? 0.19 : 0;
+    // (on a wide screen the world sits in the free middle: halfway between its big title, low on the left, and its
+    // card on the right; at a fixed 0.19 it sat behind the title. The two are measured a few times a second)
+    let side = 0;
+    if (sheetOpen && !this.portrait) {
+      const now = performance.now();
+      if (now - (this._midT || 0) > 300) {
+        this._midT = now;
+        const W0 = this.vw || innerWidth, sh = document.getElementById('owSheet'), tt = document.getElementById('owTitle');
+        const sr = sh && sh.offsetParent ? sh.getBoundingClientRect() : null, tr = tt && tt.classList.contains('on') ? tt.getBoundingClientRect() : null;
+        const cardL = sr && sr.width ? sr.left : W0 * 0.7, titleR = tr && tr.width ? Math.min(tr.right, cardL - 200) : 0;
+        this._midX = (titleR + cardL) / 2;
+      }
+      const W0 = this.vw || innerWidth;
+      side = clamp((W0 / 2 - (this._midX || W0 * 0.31)) / W0, -0.2, 0.3);
+    }
     const cx = Math.sin(this.yaw) * Math.cos(this.pitch) * this.dist;
     const cz = Math.cos(this.yaw) * Math.cos(this.pitch) * this.dist;
     cam.position.set(this.focus.x + cx, this.focus.y + Math.sin(this.pitch) * this.dist, this.focus.z + cz);
@@ -5216,7 +5230,7 @@ export class Overworld {
     this._drop = damp(this._drop || 0, lookDrop, 3, dt);
     cam.lookAt(this.focus.x, this.focus.y, this.focus.z);
     const VW = this.vw || innerWidth, VH = this.vh || innerHeight;
-    if (this._side > 0.001 || this._drop > 0.001) cam.setViewOffset(VW, VH, this._side * VW, this._drop * VH, VW, VH);
+    if (Math.abs(this._side) > 0.001 || this._drop > 0.001) cam.setViewOffset(VW, VH, this._side * VW, this._drop * VH, VW, VH);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     this.sky.position.copy(cam.position);
     if (tcam === 'tunnel' && this.gate) this.gate.camera(cam, dt);
