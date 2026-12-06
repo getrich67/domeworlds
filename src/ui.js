@@ -2281,7 +2281,7 @@ export class UI {
         <span class="mstars">${tag}</span></button>`;
     }).join('');
     // (live rooms with friends: a race or a co-op raid, rooms.js)
-    const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
+    const room = `<button class="mrow mode room" id="owRooms"><span class="mnum">⚔</span><span class="minfo"><b>Play with friends</b><small>A live race, a team race or a co-op raid, by room code</small></span><span class="mstars">NEW</span></button>`;
     // (the Arena: a 3-minute race against bots, on this world's furthest open stage: rooms.js arena)
     const ark = arenaRank((S.arena || {}).pts);
     const arena = `<button class="mrow mode arena" id="owArena"><span class="mnum">⚡</span><span class="minfo"><b>Arena</b><small>A 3-minute race against 3 bots · this week: ${(DAILY_MODS[arenaWeek().mod] || {}).name || ''}</small></span><span class="mstars arank" style="--c:${ark.R.col}">${arenaBadge(ark.i, ark.R.col, 16, 0)}${ark.R.name}${ark.stars ? ' ★' + ark.stars : ''}</span></button>`;
@@ -2640,6 +2640,11 @@ export class UI {
     // (the goals and costumes a line names, first and marked: these lines opened the day's quests, or one hero's card)
     else if (k === 'goals') this.openGoals('goals', (v || '').split(','));
     else if (k === 'costumes') this.openStore((v || '').split(',').filter((c) => COSTUMES[c]));
+    // (Play with friends, with the kind of room the line names picked: 'rooms:teams')
+    else if (k === 'rooms' && app.rooms) {
+      if (v && !app.rooms.room) app.rooms.pickMode = v;
+      app.rooms.openLobby();
+    }
   }
 
   // A locked hero's preview: a clip of them in battle, what they bring, how far the player is from

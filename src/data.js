@@ -4154,6 +4154,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 57, day: '2026-12-06', items: [
+    { icon: '☀', go: 'rooms:teams', text: '<b>Team races.</b> Play with friends now has Teams: Sun against Moon for three minutes, and the side with the higher total wins. Pick your side in the room, team up with a friend or face them, and fill any empty seats with bots. Everyone on the winning side earns the reward.' },
+  ] },
   { n: 56, day: '2026-12-06', items: [
     { icon: '✦', go: 'hero:neyla', text: '<b>New hero: Neyla, the Last Healer.</b> Free Arcturus and the one healer the fever never touched comes out of the Infirmary Cells. Every foe that falls gives her back a little of its life. Her ultimate, The First Healing: a wave of clean light mends her, cleanses the fever and burns every foe near her.' },
   ] },

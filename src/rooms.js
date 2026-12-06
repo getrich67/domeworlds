@@ -19,7 +19,16 @@ import * as Models from './models.js';
 import * as Quests from './quests.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|192\.168\.)/.test(location.hostname);
-const HTTP = LOCAL ? `http://${location.hostname === '127.0.0.1' || location.hostname.startsWith('192.168.') ? location.hostname : 'localhost'}:8787` : 'https://rooms.thelightworkers.co.uk';
+// (on a test machine only: localStorage dw.roomsPort points the game at a test room server on another port)
+const LOCAL_PORT = (() => {
+  try {
+    const p = LOCAL && localStorage.getItem('dw.roomsPort');
+    return /^\d{4,5}$/.test(p || '') ? p : '8787';
+  } catch (e) {
+    return '8787';
+  }
+})();
+const HTTP = LOCAL ? `http://${location.hostname === '127.0.0.1' || location.hostname.startsWith('192.168.') ? location.hostname : 'localhost'}:${LOCAL_PORT}` : 'https://rooms.thelightworkers.co.uk';
 const WSU = HTTP.replace(/^http/, 'ws');
 const STATS = 'https://stats.thelightworkers.co.uk';
 export const ROOM_COLS = ['#6fe7ff', '#ffd27a', '#c8a8ff', '#ff8fb0', '#7dffb2', '#ff9a5a'];
@@ -29,6 +38,33 @@ const RACE_S = 180, RAID_S = 240;
 const BOT_NAMES = ['Vega', 'Orrin', 'Lumen', 'Kestrel', 'Sable', 'Juno', 'Tycho', 'Rhea', 'Altair', 'Nyx'];
 const BOT_SKILL = [0.8, 0.95, 1.07];
 const PLACE_PAY = [30, 20, 12], PLACE_ELSE = 6, RAID_WIN_PAY = 25;
+// a team race (rooms server v1.6): two sides, Sun and Moon; everyone on the winning side gets TEAM_WIN_PAY, a draw
+// TEAM_DRAW_PAY each, the other side PLACE_ELSE (a full winning side of three earns about what a race's top three do)
+export const TEAM = { s: { name: 'Sun', icon: '☀', col: '#ffc94a' }, m: { name: 'Moon', icon: '☾', col: '#a9c4ff' } };
+const TEAM_WIN_PAY = 20, TEAM_DRAW_PAY = 12;
+// what each kind of room is called: the lobby's toggle and title, the line under it, an invite, a friend in one
+const MODE_WORDS = {
+  race: { seg: '⚔ Race', title: '⚔ Race', what: '3 minutes, highest score wins', sub: '3-minute race', invite: 'race', busy: 'In a race' },
+  raid: { seg: '✦ Raid', title: '✦ Co-op raid', what: 'One shared boss, lift each other up', sub: 'co-op raid', invite: 'a co-op raid', busy: 'In a raid' },
+  teams: { seg: '☀☾ Teams', title: '☀☾ Team race', what: '3 minutes in two teams, the higher team total wins', sub: '3-minute team race', invite: 'a team race', busy: 'In a team race' },
+};
+const words = (mode) => MODE_WORDS[mode] || MODE_WORDS.race;
+// a team race's totals from its rows (or the live ranking): each side's sum and size (a player who left still counts,
+// with the score they had), and the score shown for it, an uneven side's total scaled to the other side's size. The
+// winner is found by cross-multiplying (sum × the other side's size), so no rounding decides it; '' is a draw
+export function teamTotals(rows) {
+  const T = { s: { sum: 0, n: 0, score: 0 }, m: { sum: 0, n: 0, score: 0 } };
+  for (const r of rows) if (T[r.tm]) {
+    T[r.tm].sum += r.sc || 0;
+    T[r.tm].n++;
+  }
+  const N = Math.max(T.s.n, T.m.n);
+  for (const k of ['s', 'm']) T[k].score = T[k].n ? Math.round((T[k].sum * N) / T[k].n) : 0;
+  const a = T.s.sum * Math.max(1, T.m.n), b = T.m.sum * Math.max(1, T.s.n);
+  T.win = a > b ? 's' : b > a ? 'm' : '';
+  T.uneven = !!(T.s.n && T.m.n && T.s.n !== T.m.n);
+  return T;
+}
 const HIST_KEY = 'dw.roomHist';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -274,6 +310,11 @@ export class Rooms {
     const p = this.room && this.room.players.find((q) => q.id === id);
     return ROOM_COLS[(p && p.col) || 0];
   }
+  // a player's side in a team race ('s' Sun, 'm' Moon; '' in any other room)
+  teamOf(id) {
+    const p = this.room && this.room.mode === 'teams' && this.room.players.find((q) => q.id === id);
+    return (p && TEAM[p.tm] && p.tm) || '';
+  }
   isHost() {
     return this.room && this.room.host === this.myId;
   }
@@ -306,12 +347,13 @@ export class Rooms {
     tick();
     setTimeout(() => {
       if (!this.racing || !this.room) return;
-      const mode = R.mode;
+      // (a team race is a race on each phone: the battle never needs to know the sides, only its label does)
+      const mode = R.mode === 'teams' ? 'race' : R.mode;
       let def = roomDef(R.stage, mode);
       if (!def) return this.app.ui.toast('That stage is not in this version of the game', 3);
       // (an Arena race: this week's twist)
       if (R.local && R.mods) def = { ...def, mods: R.mods };
-      this.app.startMission(R.stage, { def, diff: 0, asc: 0, room: { mode, dur: mode === 'raid' ? RAID_S : RACE_S, fair: R.power === 'fair', bossMax: R.bossMax || 6000 * R.players.length, players: R.players.length } });
+      this.app.startMission(R.stage, { def, diff: 0, asc: 0, room: { mode, team: R.mode === 'teams' ? this.teamOf(this.myId) : '', dur: mode === 'raid' ? RAID_S : RACE_S, fair: R.power === 'fair', bossMax: R.bossMax || 6000 * R.players.length, players: R.players.length } });
       if (!R.local) {
         clearInterval(this.botTimer);
         if (this.isHost()) this.roomBots(R);
@@ -506,13 +548,21 @@ export class Rooms {
     if (!R || !el) return;
     const m = this.app.mission;
     const rows = R.players.map((p) => {
-      if (p.id === this.myId) return { id: p.id, name: p.name, col: p.col, sc: m && m.room ? m.score() : 0, dead: !!(m && (m.player.dead || m.roomFallen)) };
+      // (my own score: the battle's while it runs, the one I sent once it is over)
+      if (p.id === this.myId) return { id: p.id, name: p.name, col: p.col, tm: p.tm, sc: m && m.room ? m.score() : this.myScore || 0, dead: !!(m && (m.player.dead || m.roomFallen)) };
       const s = this.peers.get(p.id);
-      return { id: p.id, name: p.name, col: p.col, sc: s ? s.sc : 0, dead: s ? s.dead : false, left: p.left };
+      return { id: p.id, name: p.name, col: p.col, tm: p.tm, sc: s ? s.sc : 0, dead: s ? s.dead : false, left: p.left };
     }).sort((a, b) => b.sc - a.sc);
-    const raid = R.mode === 'raid';
+    const raid = R.mode === 'raid', teams = R.mode === 'teams';
     el.innerHTML = (raid ? `<div class="rh-boss"><span>RAID BOSS</span><i><b style="width:${Math.round((this.bossF ?? 1) * 100)}%"></b></i></div>` : '') +
-      rows.map((r, i) => `<div class="${r.id === this.myId ? 'me' : ''} ${r.dead ? 'dead' : ''}"><em>${raid ? '' : i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><span>${esc(r.name)}${r.left ? ' · left' : ''}</span><b>${r.sc}</b></div>`).join('');
+      (teams ? this.teamBarHTML(teamTotals(rows), this.teamOf(this.myId)) : '') +
+      rows.map((r, i) => `<div class="${r.id === this.myId ? 'me' : ''} ${r.dead ? 'dead' : ''}"><em ${teams && TEAM[r.tm] ? `style="color:${TEAM[r.tm].col}"` : ''}>${raid ? '' : teams ? (TEAM[r.tm] || { icon: '' }).icon : i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><span>${esc(r.name)}${r.left ? ' · left' : ''}</span><b>${r.sc}</b></div>`).join('');
+  }
+
+  // a team race's two totals face to face, a bar between them for who leads (my side marked)
+  teamBarHTML(T, mine) {
+    const all = T.s.score + T.m.score, f = all ? Math.round((T.s.score / all) * 100) : 50;
+    return `<div class="rh-teams"><span class="${mine === 's' ? 'mine' : ''}" style="color:${TEAM.s.col}">${TEAM.s.icon} ${T.s.score}</span><i><b style="width:${f}%"></b></i><span class="${mine === 'm' ? 'mine' : ''}" style="color:${TEAM.m.col}">${T.m.score} ${TEAM.m.icon}</span></div>`;
   }
 
   // a fallen teammate in a raid: a button to send them light (it takes half your ultimate's charge)
@@ -606,7 +656,9 @@ export class Rooms {
       g.tag.style.display = vis ? '' : 'none';
       if (vis) {
         const em = s.emote && s.emote.until > now ? `<i>${esc(s.emote.text)}</i>` : '';
-        const html = `${em}<b style="color:${this.colOf(id)}">${esc(this.nameOf(id))}</b>`;
+        // (a team race: the side's sign before the name, so a teammate reads at a glance)
+        const tm = TEAM[this.teamOf(id)];
+        const html = `${em}<b style="color:${this.colOf(id)}">${tm ? `<span class="tt" style="color:${tm.col}">${tm.icon}</span>` : ''}${esc(this.nameOf(id))}</b>`;
         if (g.tag._h !== html) g.tag.innerHTML = g.tag._h = html;
         g.tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
       }
@@ -853,8 +905,12 @@ export class Rooms {
     if (this.paid !== null && this.paid !== undefined) return this.paid;
     const r = this.myRun, mine = res.rows.find((x) => x.id === this.myId);
     if (!r || !mine) return (this.paid = false);
-    const S = this.app.save, raid = res.mode === 'raid';
-    const bonus = raid ? (res.raid && res.raid.won ? RAID_WIN_PAY : PLACE_ELSE) : res.rows.length < 2 ? PLACE_ELSE : PLACE_PAY[mine.place - 1] || PLACE_ELSE;
+    const S = this.app.save, raid = res.mode === 'raid', teams = res.mode === 'teams';
+    // (a team race pays by the side's result: every phone works it out from the same rows)
+    const T = teams ? teamTotals(res.rows) : null, team = T ? { win: T.win, mine: mine.tm } : null;
+    const bonus = raid ? (res.raid && res.raid.won ? RAID_WIN_PAY : PLACE_ELSE)
+      : team ? (team.win === '' ? TEAM_DRAW_PAY : team.win === team.mine ? TEAM_WIN_PAY : PLACE_ELSE)
+        : res.rows.length < 2 ? PLACE_ELSE : PLACE_PAY[mine.place - 1] || PLACE_ELSE;
     const cry = (r.found || 0) + bonus;
     S.crystals += cry;
     // (the quests count what the run did; a race is no stage win)
@@ -866,7 +922,7 @@ export class Rooms {
     // (an Arena race: rank points for the place, and a new rank's pay)
     const rank = this.room && this.room.local && !raid ? this.arenaPoints(mine.place) : null;
     if (this.app.saveNow) this.app.saveNow();
-    return (this.paid = { cry, bonus, place: mine.place, raid, q, rank });
+    return (this.paid = { cry, bonus, place: mine.place, raid, team, q, rank });
   }
 
   // the Arena's rank points for a race's place (never taken away); each new rank pays once, and past
@@ -954,15 +1010,20 @@ export class Rooms {
       el.className = 'layer modal';
       ($('ui') || document.body).appendChild(el);
     }
-    const raid = res.mode === 'raid';
+    const raid = res.mode === 'raid', teams = res.mode === 'teams';
     const medal = ['🥇', '🥈', '🥉'];
-    const rows = res.rows.map((r, i) => `<div class="pd-row ${r.id === this.myId ? 'me' : ''}"><em>${raid ? '' : medal[i] || i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><b>${esc(r.name)}</b><small>${esc((HEROES[r.hero] || {}).name || '')} · Lv ${r.lv || 1} · ${r.k || 0} foes${r.dead ? ' · fell' : ''}</small><span>${r.sc}</span></div>`).join('');
+    // (a team race: each row marked with its side, the side's sign where a medal would be)
+    const rows = res.rows.map((r, i) => `<div class="pd-row ${r.id === this.myId ? 'me' : ''}" ${teams && TEAM[r.tm] ? `style="box-shadow:inset 3px 0 0 ${TEAM[r.tm].col}"` : ''}><em ${teams && TEAM[r.tm] ? `style="color:${TEAM[r.tm].col}"` : ''}>${raid ? '' : teams ? (TEAM[r.tm] || { icon: '' }).icon : medal[i] || i + 1}</em><i style="background:${ROOM_COLS[r.col || 0]}"></i><b>${esc(r.name)}</b><small>${esc((HEROES[r.hero] || {}).name || '')} · Lv ${r.lv || 1} · ${r.k || 0} foes${r.dead ? ' · fell' : ''}</small><span>${r.sc}</span></div>`).join('');
     const mine = res.rows.find((r) => r.id === this.myId);
-    const title = raid ? (res.raid && res.raid.won ? 'THE RAID IS WON' : 'THE RAID HAS FALLEN') : mine && mine.place === 1 ? 'YOU WIN THE RACE' : 'THE RACE IS OVER';
-    el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${raid ? 'co-op raid' : '3-minute race'} · ${this.room && this.room.local ? 'Arena, against bots' : 'room ' + showCode(this.code)}</p>
+    const T = teams ? teamTotals(res.rows) : null;
+    const title = raid ? (res.raid && res.raid.won ? 'THE RAID IS WON' : 'THE RAID HAS FALLEN')
+      : T ? (T.win === '' ? 'A DRAW' : mine && mine.tm === T.win ? 'YOUR TEAM WINS' : `THE ${TEAM[T.win].name.toUpperCase()} TEAM WINS`)
+        : mine && mine.place === 1 ? 'YOU WIN THE RACE' : 'THE RACE IS OVER';
+    el.innerHTML = `<div class="panel podium"><h2>${title}</h2><p class="muted">${esc((MISSIONS[this.room ? this.room.stage : ''] || {}).name || '')} · ${words(res.mode).sub} · ${this.room && this.room.local ? 'Arena, against bots' : 'room ' + showCode(this.code)}</p>
+      ${T ? this.teamPodHTML(T, mine && mine.tm) : ''}
       <div class="pd-rows">${rows}</div>
       ${pay ? this.rankHTML(pay.rank) : ''}
-      ${pay ? `<p class="pd-pay">+${pay.cry} <b class="ic-cry">◆</b> <small>(${pay.raid ? (pay.bonus === RAID_WIN_PAY ? 'raid won +' : '+') + pay.bonus : (['1st', '2nd', '3rd'][pay.place - 1] || pay.place + 'th') + ' place +' + pay.bonus}${pay.cry > pay.bonus ? ' · picked up +' + (pay.cry - pay.bonus) : ''})</small>${pay.q.done.length ? ` · quest done +${pay.q.rubies} <b class="ic-rub">♦</b>` : ''}</p>` : ''}
+      ${pay ? `<p class="pd-pay">+${pay.cry} <b class="ic-cry">◆</b> <small>(${pay.raid ? (pay.bonus === RAID_WIN_PAY ? 'raid won +' : '+') + pay.bonus : pay.team ? (pay.team.win === '' ? 'draw +' : pay.team.win === pay.team.mine ? 'team won +' : '+') + pay.bonus : (['1st', '2nd', '3rd'][pay.place - 1] || pay.place + 'th') + ' place +' + pay.bonus}${pay.cry > pay.bonus ? ' · picked up +' + (pay.cry - pay.bonus) : ''})</small>${pay.q.done.length ? ` · quest done +${pay.q.rubies} <b class="ic-rub">♦</b>` : ''}</p>` : ''}
       <div class="sheet-btns stack">${this.isHost() ? `<button class="btn primary big" id="pdAgain">${raid ? 'Raid again' : 'Race again'}</button>` : '<p class="muted small">The host can start a rematch.</p>'}<button class="btn ghost" id="pdLeave">Leave the room</button></div></div>`;
     el.classList.remove('hidden');
     // (the rank bar fills to where the race left it)
@@ -975,6 +1036,13 @@ export class Rooms {
       this.racing = false;
       if (this.app.mode === 'mission') this.app.goOverworld();
     });
+  }
+
+  // the podium's two team totals, the winner lit; an uneven race says how the smaller side was counted
+  teamPodHTML(T, mine) {
+    const side = (k) => `<div class="pd-team ${T.win === k ? 'win' : ''} ${mine === k ? 'mine' : ''}" style="--c:${TEAM[k].col}"><small>${TEAM[k].icon} ${TEAM[k].name}${mine === k ? ' · your team' : ''}</small><b>${T[k].score}</b><small>${T[k].n} player${T[k].n === 1 ? '' : 's'}</small></div>`;
+    const few = T.uneven ? (T.s.n < T.m.n ? 's' : 'm') : '';
+    return `<div class="pd-teams">${side('s')}${side('m')}</div>${few ? `<p class="muted small pd-note">${TEAM[few].name} had fewer players: its total counts as if the side were full.</p>` : ''}`;
   }
 
   // the host called a rematch: off the battlefield, back to the lobby
@@ -992,7 +1060,9 @@ export class Rooms {
     try {
       const mine = res.rows.find((r) => r.id === this.myId);
       const list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
-      list.unshift({ at: Date.now(), code: this.code, arena: !!(this.room && this.room.local), mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0, won: !!(res.raid && res.raid.won), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
+      const T = res.mode === 'teams' ? teamTotals(res.rows) : null;
+      list.unshift({ at: Date.now(), code: this.code, arena: !!(this.room && this.room.local), mode: res.mode, stage: this.room ? this.room.stage : '', place: mine ? mine.place : 0, n: res.rows.length, sc: mine ? mine.sc : 0,
+        won: T ? !!(mine && T.win === mine.tm) : !!(res.raid && res.raid.won), draw: !!(T && T.win === ''), with: res.rows.filter((r) => r.id !== this.myId).map((r) => r.name).slice(0, 5) });
       localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 20)));
     } catch (e) { /* storage blocked */ }
   }
@@ -1051,7 +1121,7 @@ export class Rooms {
       try {
         list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
       } catch (e) { /* none */ }
-      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div class="rm-again" data-again="${esc(h.code || '')}" ${h.arena ? `data-arena="${esc(h.stage || '')}"` : ''} role="button"><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}${h.arena ? ' · Arena · tap to race again' : h.code ? ' · tap to play again' : ''}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
+      body.innerHTML = head('Your rooms') + (list.length ? `<div class="rm-hist">${list.map((h) => `<div class="rm-again" data-again="${esc(h.code || '')}" ${h.arena ? `data-arena="${esc(h.stage || '')}"` : ''} role="button"><b>${h.mode === 'raid' ? (h.won ? '✦ Raid won' : '✧ Raid lost') : h.mode === 'teams' ? (h.draw ? '☀☾ Team draw' : h.won ? '🏆 Team won' : '☀☾ Team lost') : h.place === 1 ? '🥇 1st' : h.place + (['', 'st', 'nd', 'rd'][h.place] || 'th') + ' of ' + h.n}</b><span>${esc((MISSIONS[h.stage] || {}).name || h.stage)} · ${h.sc} points${h.with.length ? ' · with ' + esc(h.with.join(', ')) : ''}</span><small>${new Date(h.at).toLocaleDateString()}${h.arena ? ' · Arena · tap to race again' : h.code ? ' · tap to play again' : ''}</small></div>`).join('')}</div>` : '<p class="muted">No rooms played on this device yet.</p>') +
         `<p class="muted small">Rooms close by themselves 30 minutes after their last game. This list is a record of your results on this device.</p><div class="sheet-btns stack"><button class="btn ghost" id="rmBack">‹ Back</button>${list.length ? '<button class="btn ghost small" id="rmClear">Clear the list</button>' : ''}</div>`;
     } else if (!R) {
       const stages = this.stagesOpen();
@@ -1062,7 +1132,7 @@ export class Rooms {
       this.pickOpen = this.pickOpen || 'open';
       // (two small toggles side by side, and one line saying what the pair means)
       const seg = (k, opts) => `<div class="rm-seg" data-k="${k}">${opts.map(([v, label]) => `<button class="${this[k] === v ? 'sel' : ''}" data-v="${v}">${label}</button>`).join('')}</div>`;
-      const sum = (this.pickMode === 'raid' ? 'One shared boss, lift each other up' : '3 minutes, highest score wins') + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count') + ' · ' + (this.pickOpen === 'open' ? 'anyone can find it' : 'friends join by code');
+      const sum = words(this.pickMode).what + ' · ' + (this.pickPower === 'fair' ? 'everyone starts equal' : 'your upgrades count') + ' · ' + (this.pickOpen === 'open' ? 'anyone can find it' : 'friends join by code');
       body.innerHTML = head('⚔ Play with friends') + `
         ${this.msg ? `<p class="small bad">${esc(this.msg)}</p>` : ''}
         <button class="btn primary big rm-arena" id="rmArena">⚡ Race 3 bots now</button>
@@ -1073,8 +1143,8 @@ export class Rooms {
         <div class="label">Join by code</div>
         <div class="rm-join"><input id="rmCode" maxlength="7" placeholder="ABC-123" autocomplete="off" spellcheck="false" value=""><button class="btn primary" id="rmJoin">Join</button></div>
         <div class="label">Or make one</div>
-        <div class="rm-segs">${seg('pickMode', [['race', '⚔ Race'], ['raid', '✦ Raid']])}${seg('pickPower', [['fair', '◇ Fair'], ['open', '⬆ Open']])}</div>
-        <div class="rm-segs">${seg('pickOpen', [['open', '🌐 Anyone'], ['friends', '🔒 Friends']])}</div>
+        <div class="rm-segs">${seg('pickMode', ['race', 'teams', 'raid'].map((k) => [k, words(k).seg]))}</div>
+        <div class="rm-segs">${seg('pickPower', [['fair', '◇ Fair'], ['open', '⬆ Open']])}${seg('pickOpen', [['open', '🌐 Anyone'], ['friends', '🔒 Friends']])}</div>
         <p class="rm-sum">${sum}</p>
         <label class="rm-stage"><small>Stage</small><select id="rmStage">${stages.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc((WORLDS.find((w) => w.id === MISSIONS[id].world) || { name: '' }).name)} · ${esc(MISSIONS[id].name)}</option>`).join('')}</select></label>
         <div class="sheet-btns stack"><button class="btn primary big" id="rmMake">Make a room</button></div>
@@ -1083,18 +1153,36 @@ export class Rooms {
     } else {
       const me = R.players.find((p) => p.id === this.myId);
       const host = this.isHost();
-      const raid = R.mode === 'raid';
-      body.innerHTML = head(raid ? '✦ Co-op raid' : '⚔ Race') + `
-        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${raid ? 'one shared boss' : '3 minutes, highest score wins'}${this.roomOpen === true ? ' · 🌐 listed for anyone to join' : this.roomOpen === false ? ' · 🔒 friends join by code' : ''}</p>
+      const raid = R.mode === 'raid', teams = R.mode === 'teams';
+      // (a team race cannot start with a side empty: the host is told why by the Start button)
+      const empty = teams ? ['s', 'm'].filter((k) => !R.players.some((p) => p.tm === k)) : [];
+      body.innerHTML = head(words(R.mode).title) + `
+        <p class="muted small">${esc((MISSIONS[R.stage] || {}).name || R.stage)} · ${R.power === 'fair' ? 'Fair: equal power' : 'Open: your upgrades count'} · ${words(R.mode).what}${this.roomOpen === true ? ' · 🌐 listed for anyone to join' : this.roomOpen === false ? ' · 🔒 friends join by code' : ''}</p>
         <div class="rm-code"><small>Room code</small><b>${showCode(this.code)}</b>
           <div class="rm-code-btns"><button id="rmCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy code</button><button id="rmShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share link</button></div></div>
-        <div class="rm-players">${R.players.map((p) => `<div class="${p.id === this.myId ? 'me' : ''} ${p.bot ? 'bot' : ''}"><i style="background:${ROOM_COLS[p.col || 0]}"></i><b>${esc(p.name)}${p.id === R.host ? ' ★' : ''}</b><small>${esc((HEROES[p.hero] || {}).name || '')}</small><em>${p.bot ? 'bot' : p.ready || p.id === R.host ? '✓ ready' : '…'}</em></div>`).join('')}</div>
+        ${teams ? this.teamsHTML(R, host) : `<div class="rm-players">${R.players.map((p) => this.playerRowHTML(R, p)).join('')}</div>`}
         ${host && !raid && R.phase === 'lobby' ? this.botsHTML(R) : ''}
         ${R.phase !== 'lobby' ? '<p class="small">This room is playing. You will join the next round.</p>' : ''}
         <div class="label">Invite friends</div><div class="rm-friends" id="rmFriends">${this.friendsHTML(true)}</div>
-        <div class="sheet-btns stack">${host ? `<button class="btn primary big" id="rmStart" ${R.phase !== 'lobby' ? 'disabled' : ''}>Start${R.players.length < 2 ? ' (alone)' : ''}</button>` : `<button class="btn primary big" id="rmReady">${me && me.ready ? 'Not ready' : 'Ready'}</button>`}<button class="btn ghost" id="rmLeave">Leave the room</button></div>`;
+        ${host && empty.length && R.phase === 'lobby' ? `<p class="small rm-why">The ${empty.map((k) => TEAM[k].name).join(' and ')} team needs a player or a bot before the race can start.</p>` : ''}
+        <div class="sheet-btns stack">${host ? `<button class="btn primary big" id="rmStart" ${R.phase !== 'lobby' || empty.length ? 'disabled' : ''}>Start${R.players.length < 2 && !teams ? ' (alone)' : ''}</button>` : `<button class="btn primary big" id="rmReady">${me && me.ready ? 'Not ready' : 'Ready'}</button>`}<button class="btn ghost" id="rmLeave">Leave the room</button></div>`;
     }
     this.wireLobby();
+  }
+
+  // one player in the lobby: colour, name (★ the host), hero, ready; in a team race the host can send a bot across (⇄)
+  playerRowHTML(R, p, move) {
+    return `<div class="${p.id === this.myId ? 'me' : ''} ${p.bot ? 'bot' : ''}"><i style="background:${ROOM_COLS[p.col || 0]}"></i><b>${esc(p.name)}${p.id === R.host ? ' ★' : ''}</b><small>${esc((HEROES[p.hero] || {}).name || '')}</small><em>${p.bot ? 'bot' : p.ready || p.id === R.host ? '✓ ready' : '…'}</em>${move && p.bot ? `<button class="rm-mv" data-mv="${esc(p.id)}" data-to="${p.tm === 's' ? 'm' : 's'}" aria-label="Move to the other team">⇄</button>` : ''}</div>`;
+  }
+
+  // a team race's lobby: the two sides one above the other (wide enough on a phone), each with Join if I am not on it
+  teamsHTML(R, host) {
+    const mine = this.teamOf(this.myId), lobby = R.phase === 'lobby';
+    return `<div class="rm-teams">${['s', 'm'].map((k) => {
+      const list = R.players.filter((p) => p.tm === k);
+      return `<div class="rm-team ${mine === k ? 'mine' : ''}" style="--c:${TEAM[k].col}"><div class="rm-team-head"><b>${TEAM[k].icon} ${TEAM[k].name}</b><small>${list.length} player${list.length === 1 ? '' : 's'}</small>${lobby && mine !== k ? `<button class="btn ghost small" data-tm="${k}">Join ${TEAM[k].name}</button>` : mine === k ? '<em>your team</em>' : ''}</div>
+        <div class="rm-players">${list.map((p) => this.playerRowHTML(R, p, host && lobby)).join('') || '<p class="muted small">Nobody yet</p>'}</div></div>`;
+    }).join('')}</div>`;
   }
 
   // the open rooms of Domeworlds waiting for players (protocol v1.4): a row each, fullest first, with Join
@@ -1104,7 +1192,7 @@ export class Rooms {
     if (!L.length) return '<p class="muted small">No open rooms right now. Make one below with 🌐 Anyone, and other players can find it here.</p>';
     return L.map((o) => {
       const M = MISSIONS[o.stage], W = M && WORLDS.find((w) => w.id === M.world);
-      return `<div class="rm-orow"><div><b>${o.mode === 'raid' ? '✦ Raid' : '⚔ Race'} · ${esc(M ? M.name : o.stage)}</b><small>${W ? esc(W.name) + ' · ' : ''}${o.host ? esc(o.host) + '’s room · ' : ''}${o.players}/${o.max} players</small></div><button class="btn primary small" data-open="${esc(o.code)}">Join</button></div>`;
+      return `<div class="rm-orow"><div><b>${words(o.mode).seg} · ${esc(M ? M.name : o.stage)}</b><small>${W ? esc(W.name) + ' · ' : ''}${o.host ? esc(o.host) + '’s room · ' : ''}${o.players}/${o.max} players</small></div><button class="btn primary small" data-open="${esc(o.code)}">Join</button></div>`;
     }).join('');
   }
   async loadOpen() {
@@ -1141,6 +1229,9 @@ export class Rooms {
 
   wireLobby() {
     const ui = this.app.ui;
+    // (a team race: my own side, and the host sending a bot across)
+    document.querySelectorAll('#roomBody [data-tm]').forEach((btn) => tap(btn, () => this.send({ t: 'team', tm: btn.dataset.tm })));
+    document.querySelectorAll('#roomBody [data-mv]').forEach((btn) => tap(btn, () => this.send({ t: 'team', tm: btn.dataset.to, id: btn.dataset.mv })));
     document.querySelectorAll('#rmBots [data-bots]').forEach((btn) => tap(btn, () => {
       const ids = Object.keys(HEROES), heroes = Array.from({ length: 5 }, () => ids[Math.floor(Math.random() * ids.length)]);
       this.send({ t: 'bots', n: +btn.dataset.bots, heroes });
@@ -1275,7 +1366,7 @@ export class Rooms {
     if (!this.friends.length) return '<p class="muted small">You follow nobody yet: follow players from their profiles on thelightworkers.co.uk.</p>';
     return this.friends.slice(0, 30).map((f) => {
       const pr = (this.presence || {})[f.p];
-      const act = pr && (!this.room || pr.code !== this.code) ? `<button class="btn ghost small" data-join="${esc(pr.code)}">${pr.phase === 'lobby' ? 'In a room · Join' : pr.mode === 'raid' ? 'In a raid' : 'In a race'}</button>`
+      const act = pr && (!this.room || pr.code !== this.code) ? `<button class="btn ghost small" data-join="${esc(pr.code)}">${pr.phase === 'lobby' ? 'In a room · Join' : words(pr.mode).busy}</button>`
         : invite && this.room && this.handle() ? `<button class="btn ghost small" data-inv="${esc(f.p)}">Invite</button>` : '';
       return `<div><b>${esc(f.name)}</b><small>${f.playing ? 'playing now' : f.week ? f.week + ' points this week' : ''}</small>${act}</div>`;
     }).join('');
@@ -1319,7 +1410,7 @@ export class Rooms {
       el.id = 'roomInv';
       document.body.appendChild(el);
     }
-    el.innerHTML = `<b>${esc(iv.from && iv.from.name)}</b> invites you to ${iv.mode === 'raid' ? 'a co-op raid' : 'race'}: ${esc((MISSIONS[iv.stage] || {}).name || '')}<div><button class="btn primary small" id="rinJoin">Join</button><button class="btn ghost small" id="rinNo">Not now</button></div>`;
+    el.innerHTML = `<b>${esc(iv.from && iv.from.name)}</b> invites you to ${words(iv.mode).invite}: ${esc((MISSIONS[iv.stage] || {}).name || '')}<div><button class="btn primary small" id="rinJoin">Join</button><button class="btn ghost small" id="rinNo">Not now</button></div>`;
     el.classList.add('on');
     tap($('rinJoin'), () => {
       el.classList.remove('on');

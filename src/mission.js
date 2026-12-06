@@ -6483,7 +6483,7 @@ export class Mission {
     const o = this.def.obj;
     const B = this.boss;
     if (this.phase === 'intro') return 'SURGE OF LIGHT';
-    if (this.room && this.room.mode === 'race') return this.roomFallen || this.player.dead ? 'YOUR SCORE IS IN' : 'RACE  ' + fmtTime(Math.max(0, this.room.dur - this.t)) + '   ·   ' + this.score();
+    if (this.room && this.room.mode === 'race') return this.roomFallen || this.player.dead ? 'YOUR SCORE IS IN' : (this.room.team ? 'TEAM RACE  ' : 'RACE  ') + fmtTime(Math.max(0, this.room.dur - this.t)) + '   ·   ' + this.score();
     if (B && !B.dead) return B.mini ? 'MINI-BOSS · ' + B.name : 'DEFEAT ' + (/^THE /.test(B.name) ? '' : 'THE ') + B.name;
     if (this.special) return this.special.text();
     if (o.type === 'rescue') return `FREE THE ${this.twists.who.many.toUpperCase()}  ${this.twists.rescued}/${o.need}` + (this.twists.lost ? `   · ${this.twists.lost} lost` : '');

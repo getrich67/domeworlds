@@ -2223,3 +2223,31 @@ details.about > :last-child { margin-bottom: 10px; }
 /* what a What's new line points at (ui.js newsGo): its goals and costumes first, marked */
 .goalrow.gnew { border-color: rgba(255, 215, 122, 0.6); box-shadow: 0 0 0 1px rgba(255, 215, 122, 0.35), 0 0 16px rgba(255, 215, 122, 0.18); }
 .asec.snew h4 { color: #ffd77a; }
+
+/* team races (rooms v1.6): the lobby's two sides, the battle's team bar, the podium's totals */
+.rm-teams { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.rm-team { padding: 6px 8px 4px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.rm-team.mine { border-color: color-mix(in srgb, var(--c) 75%, transparent); }
+.rm-team-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 4px; }
+.rm-team-head b { color: var(--c); font-size: 15px; letter-spacing: 0.04em; }
+.rm-team-head small { flex: 1; color: #9fb4d0; font-size: 12px; }
+.rm-team-head em { font-style: normal; font-size: 12px; color: var(--c); }
+.rm-team-head .btn { padding: 5px 10px; }
+.rm-team .rm-players > div { margin: 3px 0; }
+.rm-team .rm-players p { margin: 4px 2px 6px; }
+.rm-mv { flex: none; width: 30px; height: 26px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: #dfe8f6; font: inherit; font-size: 14px; cursor: pointer; }
+.rm-why { color: #ffd27a; text-align: center; margin: 6px 0 0; }
+#roomHud .rh-teams { display: flex !important; align-items: center; gap: 6px; background: rgba(4, 10, 26, 0.7) !important; font-weight: 900; }
+#roomHud .rh-teams span { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; }
+#roomHud .rh-teams span.mine { text-decoration: underline; text-underline-offset: 3px; }
+#roomHud .rh-teams i { flex: 1; width: auto; height: 6px; border-radius: 3px; background: #a9c4ff; overflow: hidden; }
+#roomHud .rh-teams i b { display: block; height: 100%; background: #ffc94a; transition: width 0.4s; }
+#roomHud .rh-rank em[style] { font-size: 12px; width: 14px; text-align: center; }
+.roomtag .tt { margin-right: 4px; font-weight: 900; }
+.pd-teams { display: flex; gap: 8px; margin: 8px 0 4px; }
+.pd-team { flex: 1; text-align: center; padding: 8px 6px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 6%, transparent); opacity: 0.8; }
+.pd-team.win { opacity: 1; border-color: var(--c); box-shadow: 0 0 18px -6px var(--c); }
+.pd-team small { display: block; color: #9fb4d0; font-size: 12px; }
+.pd-team small:first-child { color: var(--c); font-weight: 800; letter-spacing: 0.04em; }
+.pd-team b { display: block; font-size: 26px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+.pd-note { text-align: center; margin: 2px 0 6px; }
