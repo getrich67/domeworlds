@@ -198,7 +198,7 @@ export class UI {
         <button class="icon-btn x pclose" id="pClose" aria-label="Close">✕</button>
         <h2 id="pTitle">PAUSED</h2>
         <div class="btns col">
-          <div class="prow" id="pRow"><button class="btn ghost" id="pQuit">Leave mission</button><button class="btn primary" id="pResume">Resume</button><button class="btn primary" id="pDone" hidden>Done</button></div>
+          <div class="prow" id="pRow"><button class="btn ghost" id="pQuit">Leave mission</button><button class="btn primary" id="pResume">Resume</button><button class="btn ghost" id="pHome" hidden title="Home: The Lightworkers, more games and guides">⌂ Home</button><button class="btn primary" id="pDone" hidden>Done</button></div>
           <button class="btn set" id="pSound"></button>
           <button class="btn set" id="pQuality"></button>
           <button class="btn set" id="pAuto"></button>
@@ -219,7 +219,6 @@ export class UI {
           <button class="btn link" id="pAcct">Account &amp; save</button>
           <button class="btn link" id="pCtl">Controls</button>
           <button class="btn link" id="pGuide">How power works</button>
-          <button class="btn link web" id="pHome" title="Home: The Lightworkers, more games and guides">The Lightworkers ↗</button>
         </div>
       </div></div>
       <div class="layer modal hidden" id="ark"><div class="panel">
@@ -354,7 +353,7 @@ export class UI {
       this.hide('goalsP');
       this.openGuide();
     };
-    // home to The Lightworkers (more games, guides, the dashboard): in Settings, no longer on the map
+    // home to The Lightworkers (more games, guides, the dashboard): in Settings, beside Done
     $('pHome').onclick = () => {
       app.saveNow();
       location.href = 'https://thelightworkers.co.uk/';
@@ -1417,6 +1416,7 @@ export class UI {
     $('pResume').hidden = on;
     $('pQuit').hidden = on;
     $('pDone').hidden = !on;
+    $('pHome').hidden = !on; // (home to The Lightworkers, beside Done: from the map only, never mid-battle)
   }
 
   // each setting a tile: what it is, small, over its value (greyed when it is off); the longer word
