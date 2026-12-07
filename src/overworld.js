@@ -30,6 +30,8 @@ const ROUTES = [
 ];
 
 // terrain colours per world: water, shore, land, high ground, peaks, sea level
+// the islands' land, kept for the visit (terrainDisc): the map is built afresh after every battle
+const LAND_KEEP = new Map();
 const PAL = {
   earth: [0x1f6fc4, 0xe6d49a, 0x4fae4f, 0x3d7d3a, 0xf2f4f6, 0.5],
   mars: [0x7a2a14, 0xb5532c, 0xd0703a, 0x9a4426, 0xe9b48a, 0.32],
@@ -2814,7 +2816,12 @@ export class Overworld {
     const sea = pal[5];
     // the land, cut fine for a close look, and again coarse for far off: the same heights and colours
     // from the same noise, so from afar one cannot tell them apart (see the LOD below)
+    // (the same island comes out the same every time the map is built: its land is kept for the visit, and the next
+    // map takes a copy, not some 190 ms of noise on a PC, more on a phone, every time a battle ends)
+    const landKey = [r, seed, sea, earthM ? 1 : 0, ...pal.slice(0, 5).map((q) => q.getHex())].join(',');
     const landGeo = (seg, rings) => {
+    const K = landKey + '|' + seg + 'x' + rings, kept = LAND_KEEP.get(K);
+    if (kept) return kept.clone();
     const top = new THREE.RingGeometry(0.001, r, seg, rings);
     top.rotateX(-Math.PI / 2);
     const pos = top.attributes.position;
@@ -2850,6 +2857,7 @@ export class Overworld {
     }
     top.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     top.computeVertexNormals();
+    if (LAND_KEEP.size < 400) LAND_KEEP.set(K, top.clone());
     return top;
     };
     // (a world is about 30 pixels across at r x 65 from the camera: past that, the coarse land; the

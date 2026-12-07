@@ -255,6 +255,11 @@ export function disposeTree(root) {
       for (const m of mats) {
         if (KEEP.has(m)) continue;
         if (m.map) m.map.dispose();
+        // (a shader of our own is not disposed: three gives a shader's code a new number once the last material using
+        // it is disposed, so the next map or battle compiled the same code again, some 30 shaders every time a battle
+        // ended. Left alone, the code keeps its number and the compiled shader is reused. Its uniform pictures were
+        // never disposed here, as before)
+        if (m.isShaderMaterial) continue;
         m.dispose();
       }
     }

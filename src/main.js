@@ -51,6 +51,8 @@ const today = () => new Date().toLocaleDateString('en-CA');
 // steps up at the next quiet moment (on the map, never mid-fight). If High then slows, it drops back
 // to Medium at once. This device remembers both: a phone that held High through a battle starts on
 // it next time; one that was too slow for it twice never climbs again.
+// the most compiled shaders kept for the visit (main.js keepPrograms): about 130 cover the map and a battle
+const PROGRAM_KEEP = 320;
 const PH = 'dw.qhigh';
 const phoneGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const phoneSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: this visit only */ } };
@@ -414,6 +416,7 @@ class App {
     this.clockLast = now;
     if (dt <= 0) return;
     this.health(raw, now);
+    this.keepPrograms();
     // (the automatic quality first: a resize clears the canvas, so it must come before this
     // frame is drawn, never after it, or the screen shows one blank frame: a flicker)
     this.perf(Math.min(dt, 1 / 20));
@@ -430,6 +433,23 @@ class App {
       }
     }
   }
+  // Compiled shaders are kept for the visit: the map and every battle are built afresh each time, and three.js
+  // deleted a shader the moment its last material was disposed, so going back to the map rebuilt its 51 shaders
+  // (about 0.4 s on a PC, much more on a phone) and every battle its own. Holding one extra use on each program
+  // keeps it in three's cache, where the next material with the same key takes it at once. (At most PROGRAM_KEEP:
+  // a long visit through every world cannot grow it without end; past that, shaders come and go as before)
+  keepPrograms() {
+    const P = this.renderer.info.programs;
+    if (!P || P.length === this._progN) return;
+    this._progN = P.length;
+    for (const p of P) {
+      if (p.__kept || (this._kept || 0) >= PROGRAM_KEEP) continue;
+      p.__kept = true;
+      p.usedTimes++;
+      this._kept = (this._kept || 0) + 1;
+    }
+  }
+
   // The game's health, counted (once a day each, see telemetry): a freeze (a frame over a quarter of
   // a second; not the first seconds of loading, nor the frame after the game was in the background),
   // five of them in one visit, and in battle the frame rate a run settles at, once it has run a minute
