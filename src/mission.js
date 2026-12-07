@@ -66,6 +66,20 @@ const foeMakers = (world) => ({
 });
 // (the creeper takes its world's look)
 const foeKey = (k, world) => (k === 'creeper' ? 'creeper:' + world : k);
+// A moving body's (SkinnedMesh) bounding sphere: three builds it at its first drawing, to sort what it draws, by
+// running every vertex through its bones (a hero's 54,000: about 0.16 s on an iPhone, in every battle's first frame,
+// as each battle has new copies). Taken from the resting shape instead (the shape's own sphere, worked out once and
+// kept with it), a little wider for the limbs; such a body is never left out of a drawing for being off screen.
+function restSpheres(root) {
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh || o.boundingSphere) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    o.boundingSphere = g.boundingSphere.clone();
+    o.boundingSphere.radius *= 1.3;
+    o.frustumCulled = false;
+  });
+}
 const enemyGeo = (key, make) => {
   let g = ENEMY_GEOS.get(key);
   if (!g) ENEMY_GEOS.set(key, (g = make()));
@@ -7629,6 +7643,7 @@ export class Mission {
     // (the newest heroes' ultimates, made now: Ilen's strings, Ysra's wash)
     if (this.heroDef.ult === 'harpsong') this.makeHarpFx();
     if (this.heroDef.ult === 'oldwarmth') this.makeWarmFx();
+    restSpheres(this.scene);
     const R = this.app.renderer, prev = R.getRenderTarget(), P = R.info.programs, n0 = P.length;
     const hidden = this.showAll();
     let wait = null;
