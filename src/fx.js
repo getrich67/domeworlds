@@ -200,28 +200,35 @@ export class Rings {
 const GLYPHS = "0123456789-+ ABCDEFGHIJKLMNOPQRSTUVWXYZ!'.";
 const GCOLS = 8, GROWS = 6, GW = 56, GH = 72;
 const NUM_WHITE = new THREE.Color(0xffffff), NUM_CRIT = new THREE.Color(0xffd84d), NUM_HURT = new THREE.Color(0xff5a6e);
+// the sheet of glyphs never changes: drawn once and kept for every battle (one built per battle was never freed)
+let glyphSheet = null;
+function glyphTexture() {
+  if (glyphSheet) return glyphSheet;
+  const cv = document.createElement('canvas');
+  cv.width = GCOLS * GW;
+  cv.height = GROWS * GH;
+  const g = cv.getContext('2d');
+  g.font = '900 46px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  for (let i = 0; i < GLYPHS.length; i++) {
+    const x = ((i % GCOLS) + 0.5) * GW, y = (Math.floor(i / GCOLS) + 0.5) * GH + 2;
+    // a dark edge round each white character: it reads over any ground, and a tint leaves the edge dark
+    g.lineWidth = 9;
+    g.strokeStyle = 'rgba(0,0,0,0.85)';
+    g.strokeText(GLYPHS[i], x, y);
+    g.fillStyle = '#fff';
+    g.fillText(GLYPHS[i], x, y);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.generateMipmaps = false;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  return (glyphSheet = tex);
+}
 export class Numbers {
   constructor(scene, max = 320) {
-    const cv = document.createElement('canvas');
-    cv.width = GCOLS * GW;
-    cv.height = GROWS * GH;
-    const g = cv.getContext('2d');
-    g.font = '900 46px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    for (let i = 0; i < GLYPHS.length; i++) {
-      const x = ((i % GCOLS) + 0.5) * GW, y = (Math.floor(i / GCOLS) + 0.5) * GH + 2;
-      // a dark edge round each white character: it reads over any ground, and a tint leaves the edge dark
-      g.lineWidth = 9;
-      g.strokeStyle = 'rgba(0,0,0,0.85)';
-      g.strokeText(GLYPHS[i], x, y);
-      g.fillStyle = '#fff';
-      g.fillText(GLYPHS[i], x, y);
-    }
-    const tex = new THREE.CanvasTexture(cv);
-    tex.generateMipmaps = false;
-    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    const tex = glyphTexture();
     this.max = max;
     this.pos = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.info = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); // offset along the word, glyph, size (px), opacity

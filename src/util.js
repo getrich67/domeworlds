@@ -249,6 +249,14 @@ export function bakeStatic(root, keep = [], live = []) {
 export const KEEP = new WeakSet();
 export function disposeTree(root) {
   root.traverse((o) => {
+    // a light's shadow picture (2048 square on a battle's sun) and a moving body's bone picture were never freed, so
+    // each battle left them behind. Freed here; three makes them again if the light or body is used once more
+    if (o.isLight && o.shadow && o.shadow.map) {
+      if (o.shadow.map.depthTexture) o.shadow.map.depthTexture.dispose();
+      o.shadow.dispose();
+      o.shadow.map = null;
+    }
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
     if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];

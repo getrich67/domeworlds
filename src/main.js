@@ -433,6 +433,14 @@ class App {
       }
     }
   }
+  // what the map is built from (overworld.js keepable, goOverworld): the kept map is shown again only while this is
+  // the same (the stars on its labels, its light and its stage pins are brought up to date as it comes back)
+  mapSig() {
+    const S = this.save;
+    return [WORLDS.map((w) => (w.open ? 1 : w.next ? 2 : 0)).join(''), Object.keys(LIBERATED_BY).filter((k) => (S.stars[LIBERATED_BY[k]] || 0) > 0).join(','),
+      (S.landed || []).length, (S.charted || []).length, (S.signals || []).length, S.rose || 0, this.quality, this.autoQuality ? 1 : 0].join('|');
+  }
+
   // Compiled shaders are kept for the visit: the map and every battle are built afresh each time, and three.js
   // deleted a shader the moment its last material was disposed, so going back to the map rebuilt its 51 shaders
   // (about 0.4 s on a PC, much more on a phone) and every battle its own. Holding one extra use on each program
@@ -777,7 +785,14 @@ class App {
     document.getElementById('keepNote')?.classList.remove('on');
     this.sfx.preloadVoices();
     if (this.overworld) {
-      this.overworld.dispose();
+      // (the map is kept for the way back, unless it was in one of its special views: overworld.js keepable)
+      if (this.keptMap) this.keptMap.dispose();
+      this.keptMap = null;
+      if (this.overworld.keepable()) {
+        this.overworld.suspend();
+        this.keptMap = this.overworld;
+        this.keptSig = this.mapSig();
+      } else this.overworld.dispose();
       this.overworld = null;
     }
     if (this.mission) this.mission.dispose();
@@ -1467,7 +1482,17 @@ class App {
       Save.save();
       setTimeout(() => this.ui.toast(`<b>${h.name}, ${h.title.replace(/^The /, 'the ')}</b>, joins you`, 5), 2000);
     }
-    this.overworld = new Overworld(this);
+    // the map kept from before the battle, if nothing it is built from has changed (a world opened or freed, a far
+    // dome landed in or charted, the graphics quality); else a new one, as always
+    const kept = this.keptMap;
+    this.keptMap = null;
+    if (kept && !boot && this.keptSig === this.mapSig()) {
+      this.overworld = kept;
+      kept.resume();
+    } else {
+      if (kept) kept.dispose();
+      this.overworld = new Overworld(this);
+    }
     this.overworld.resize(this.w, this.h);
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
     this.ui.showOverworld();

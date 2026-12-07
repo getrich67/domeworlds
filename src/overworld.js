@@ -32,6 +32,10 @@ const ROUTES = [
 // terrain colours per world: water, shore, land, high ground, peaks, sea level
 // the islands' land, kept for the visit (terrainDisc): the map is built afresh after every battle
 const LAND_KEEP = new Map();
+// the Moon's face (Earth's lands, reversed): one picture for the visit. A new one was drawn and sent to the graphics
+// card with every map, and never freed (a shader's uniform), one more each time a battle ended
+let moonOrbFace = null;
+const moonOrbTexture = () => moonOrbFace || (moonOrbFace = new THREE.CanvasTexture(earthMapCanvas(512, true)));
 const PAL = {
   earth: [0x1f6fc4, 0xe6d49a, 0x4fae4f, 0x3d7d3a, 0xf2f4f6, 0.5],
   mars: [0x7a2a14, 0xb5532c, 0xd0703a, 0x9a4426, 0xe9b48a, 0.32],
@@ -952,6 +956,7 @@ export class Overworld {
     this.build();
     this.labels = document.getElementById('labels');
     this.labels.innerHTML = '';
+    this.labels.style.display = ''; // (a map put away for a battle hides the layer: shown again for a new one)
     for (const isl of this.islands) {
       const d = document.createElement('div');
       d.className = 'wlabel' + (isl.w.open ? ' open' : '') + (isl.w.next ? ' next' : '');
@@ -2045,6 +2050,7 @@ export class Overworld {
       c.head.position.lerpVectors(c.from, c.to, c.t / c.dur);
       if (c.t >= c.dur) {
         this.scene.remove(c.head);
+        disposeTree(c.head); // (a comet every few seconds was never freed)
         c.done = true;
       }
     }
@@ -2258,6 +2264,7 @@ export class Overworld {
           tr.done = true;
           tr.B.gate.flare.material.opacity = 1;
           this.scene.remove(m);
+          disposeTree(m); // (a passing ship's hull was never freed)
           const B = tr.B;
           setTimeout(() => {
             if (!B.gate.always && !(this.flight && (this.flight.to === B || this.flight.from === B)) && !this.traffic.some((t) => t.A === B || t.B === B)) B.gate.open = 0;
@@ -2657,7 +2664,7 @@ export class Overworld {
   moonOrb(g, r) {
     const R = r * 0.65;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uMap: { value: new THREE.CanvasTexture(earthMapCanvas(512, true)) } },
+      uniforms: { uTime: { value: 0 }, uMap: { value: moonOrbTexture() } },
       vertexShader: `varying vec3 vL; varying vec3 vN; varying vec3 vV;
         void main(){
           vL = normalize(position);
@@ -5433,6 +5440,66 @@ export class Overworld {
     if ((c.y > 0) === (p.y > 0)) return false;
     const t = c.y / (c.y - p.y);
     return Math.hypot(c.x + (p.x - c.x) * t, c.z + (p.z - c.z) * t) < 34;
+  }
+
+  // The map is kept while a battle runs (main.js startMission and goOverworld): built afresh after every battle it
+  // froze the game for about 0.4 s on a PC and over 2.5 s on a phone with some progress. Kept only from its plain
+  // views: a journey to another dome, a flight, the Source or the black sun's heart are left as they always were.
+  keepable() {
+    return !this.trip && !this.flight && !this.flightView && !this.inSource && !this.inHeart && this.atDome === null && this.app.awayDome == null
+      && !(this.worldMap && String(this.worldMap.id).startsWith('outer:'));
+  }
+  // put away for the battle: its pointer handlers, its labels, and the views inside it (a world's map and the inner
+  // dome are entered again on the way back, as for a new map; app.insideWorld and app.insideDome stay set for that)
+  suspend() {
+    const c = this.app.canvas;
+    c.removeEventListener('pointerdown', this.onDown);
+    c.removeEventListener('pointermove', this.onMove);
+    c.removeEventListener('pointerup', this.onUp);
+    c.removeEventListener('pointercancel', this.onUp);
+    c.removeEventListener('wheel', this.onWheel);
+    clearTimeout(this._bridgeWarm);
+    if (this.worldMap) {
+      this.worldMap.leave();
+      this.worldMap.dispose();
+      this.worldMap = null;
+    }
+    this.inWorld = false;
+    if (this.inside && this.inner) this.inner.leave();
+    this.inside = false;
+    if (this.gate) this.gate.dispose();
+    this.gate = null;
+    this.launching = false;
+    this.sel = null;
+    this.lumSel = null;
+    this.dragging = false;
+    this.labels.style.display = 'none';
+    this.app.ui.sourceUI(false, true);
+    this.app.ui.scanFx(false);
+  }
+  // back from the battle: shown again from above the dome as a new map would be, its stars and light brought up to
+  // date (the stage pins follow the save by themselves every frame)
+  resume() {
+    this.labels.style.display = '';
+    this.t = 0;
+    this.yaw = 0.35;
+    this.yawVel = 0;
+    this.pitch = this.pitchTarget = 0.6;
+    this.dist = 64;
+    this.zoom = 1;
+    this.zoomGoal = null;
+    this.zoomPan = null;
+    this.pan.set(0, 0, 0);
+    this.focus.set(0, 3, 0);
+    this.focusTarget.set(0, 3, 0);
+    this.domeView = null;
+    this._side = 0;
+    this.shipAt = WORLDS.some((w) => w.id === this.app.shipAt && w.open && !w.onEarth) ? this.app.shipAt : 'earth';
+    this.placeShip(true);
+    this.refreshLabels();
+    this.lightGoal = this.domeLight();
+    this.bindPointer();
+    this._bridgeWarm = setTimeout(() => this.prewarmBridge(), 6000);
   }
 
   refreshLabels() {
