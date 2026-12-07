@@ -854,7 +854,7 @@ class App {
     if (warm) {
       const done = () => {
         if (this.mission !== run) return;
-        run.warmShadows();
+        if (run.newShaders) run.warmShadows(); // (all built before, this visit: nothing to warm, mission.js warmUp)
         this.warming = false;
       };
       Promise.race([warm, new Promise((r) => setTimeout(r, 3000))]).then(done, done);

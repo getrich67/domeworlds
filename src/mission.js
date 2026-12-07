@@ -7629,7 +7629,7 @@ export class Mission {
     // (the newest heroes' ultimates, made now: Ilen's strings, Ysra's wash)
     if (this.heroDef.ult === 'harpsong') this.makeHarpFx();
     if (this.heroDef.ult === 'oldwarmth') this.makeWarmFx();
-    const R = this.app.renderer, prev = R.getRenderTarget();
+    const R = this.app.renderer, prev = R.getRenderTarget(), P = R.info.programs, n0 = P.length;
     const hidden = this.showAll();
     let wait = null;
     R.setRenderTarget(this.app.composer.readBuffer);
@@ -7646,14 +7646,27 @@ export class Mission {
           this.applyShadows(on);
         }
       } else {
-        R.render(this.scene, this.camera);
+        // built without drawing; drawn (everything, hidden things too) only when a shader was missing, as the
+        // shadows' own shaders are built only by a drawing
+        R.compile(this.scene, this.camera);
         if (both) {
           this.applyShadows(!on);
-          R.render(this.scene, this.camera);
+          R.compile(this.scene, this.camera);
           this.applyShadows(on);
+        }
+        if (P.length > n0) {
+          R.render(this.scene, this.camera);
+          if (both) {
+            this.applyShadows(!on);
+            R.render(this.scene, this.camera);
+            this.applyShadows(on);
+          }
         }
       }
     } catch (e) { /* a driver that cannot: the shaders build on first use as before */ }
+    // (compiled shaders are kept for the visit, main.js keepPrograms: a battle whose shaders were all built before
+    // needs no drawing to warm them, which took a whole frame of drawing everything at every battle start)
+    this.newShaders = P.length > n0;
     if (this.shadowsOn !== on) this.applyShadows(on);
     R.setRenderTarget(prev);
     for (const o of hidden) o.visible = false;
