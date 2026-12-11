@@ -882,9 +882,10 @@ class App {
     this.ui.showHUD(this.mission);
     // the first three stages open with the controls, once the stage's name has been shown (the first battle opens them
     // itself once the flash's banner has gone: mission.js endSurge; at a fixed 9.8 s the two were on screen together)
+    // (after a challenge's or a trial's banner, which goes up at 1.8 s for about 3 s: the card shut it at once)
     if ((this.save.ctlSeen || 0) < 3 && !opts.surge) {
       const mm = this.mission;
-      setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), 2800);
+      setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), opts.challenge || opts.trialHero ? 5400 : 2800);
     }
     const th = this.mission.def.theme;
     this.sfx.startPad(THEMES[th].pad || { giza: 55, ice: 49, atlantis: 41 }[th] || 55);

@@ -9,10 +9,11 @@ import { MISSIONS, HEROES } from './data.js';
 const fmtInt = (n) => Math.floor(+n || 0).toLocaleString('en-US');
 const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
-// only the journey's own stages: no modes, stars, special or hidden stages, and no suns' or moons' trials
+// only the journey's own stages: no modes, stars, special or hidden stages, no suns' or moons' trials, and no
+// Watch stages (those open with the Sealwatch link)
 export const challengeable = (id) => {
   const M = MISSIONS[id];
-  return !!M && !!M.obj && !M.mode && !M.inStar && !M.special && !M.trial && !M.hidden && !M.lum;
+  return !!M && !!M.obj && !M.mode && !M.inStar && !M.special && !M.trial && !M.hidden && !M.lum && !M.watch;
 };
 
 // a name as it may show in a link and on screen: letters, digits, spaces and . _ ' - (16 at most)
