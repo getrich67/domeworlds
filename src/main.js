@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission, preFoes, ARENA_R } from './mission.js';
 import { setGroundAniso, preArena, prepareHero, heroPrepSteps, lookBuilt } from './models.js';
+import { warmGlyphs } from './fx.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -102,6 +103,7 @@ class App {
     // battle's first frame: a freeze)
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     setGroundAniso(this.renderer.capabilities.getMaxAnisotropy());
+    warmGlyphs(this.renderer); // (the damage numbers' glyphs, sent while the game loads: fx.js)
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     // tighter, cleaner glow: only truly bright things bloom, and the halo stays small

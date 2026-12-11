@@ -1,6 +1,7 @@
 // Every model in the game is built here from primitives: no model or texture files.
 import * as THREE from 'three';
 import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot, KEEP } from './util.js';
+import { stillCanvas } from './texfix.js';
 // the machines (bosses and ships) are built in ships.js, the teardown way
 export { makeMothership, makeAbductor } from './ships.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
@@ -58,21 +59,51 @@ function pHash(x, y, p) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-function pNoise(x, y, p) {
-  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  const a = pHash(xi, yi, p), b = pHash(xi + 1, yi, p), c = pHash(xi, yi + 1, p), d = pHash(xi + 1, yi + 1, p);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+// Seamless fractal noise on a size×size tile, a whole row at a time: out[x] for x = 0..size-1 is the noise at
+// (x + dx, y). Hashing every corner of every pixel (pHash, 6 million times a ground) took 1.2 s per world on an
+// iPhone, the pause before a world's first battle; each period's corners are hashed once now (lattice), and a
+// column's corners and blend once per size and shift (latCols). The same numbers as before, worked out in the
+// same order: the grounds are the same to the last pixel.
+const lattices = [];
+function lattice(p) {
+  let T = lattices[p];
+  if (!T) {
+    T = lattices[p] = new Float64Array(p * p);
+    for (let y = 0; y < p; y++) for (let x = 0; x < p; x++) T[y * p + x] = pHash(x, y, p);
+  }
+  return T;
 }
-// seamless fractal noise on a size×size tile
-function tileNoise(x, y, size, base, oct) {
-  let s = 0, a = 0.5, f = base;
+const latColsKept = new Map();
+function latCols(p, size, dx) {
+  const k = p + ':' + size + ':' + dx;
+  let C = latColsKept.get(k);
+  if (!C) {
+    C = { x0: new Int32Array(size), x1: new Int32Array(size), u: new Float64Array(size) };
+    for (let x = 0; x < size; x++) {
+      const fx = ((x + dx) / size) * p, xi = Math.floor(fx), xf = fx - xi;
+      const x0 = ((xi % p) + p) % p;
+      C.x0[x] = x0;
+      C.x1[x] = x0 + 1 === p ? 0 : x0 + 1;
+      C.u[x] = xf * xf * (3 - 2 * xf);
+    }
+    latColsKept.set(k, C);
+  }
+  return C;
+}
+function noiseRow(out, dx, y, size, base, oct) {
+  out.fill(0);
+  let a = 0.5, p = base;
   for (let i = 0; i < oct; i++) {
-    s += a * pNoise((x / size) * f, (y / size) * f, f);
-    f *= 2;
+    const T = lattice(p), C = latCols(p, size, dx), X0 = C.x0, X1 = C.x1, U = C.u;
+    const fy = (y / size) * p, yi = Math.floor(fy), yf = fy - yi, v = yf * yf * (3 - 2 * yf);
+    const y0 = ((yi % p) + p) % p, r0 = y0 * p, r1 = (y0 + 1 === p ? 0 : y0 + 1) * p;
+    for (let x = 0; x < size; x++) {
+      const u = U[x], A = T[r0 + X0[x]], B = T[r0 + X1[x]], Cc = T[r1 + X0[x]], D = T[r1 + X1[x]];
+      out[x] += a * (A + (B - A) * u + (Cc - A) * v + (A - B - Cc + D) * u * v);
+    }
+    p *= 2;
     a *= 0.5;
   }
-  return s;
 }
 
 let groundAniso = 4;
@@ -92,6 +123,7 @@ function groundJob(decor) {
     const cv = document.createElement('canvas');
     cv.width = cv.height = GROUND_S;
     const ctx = cv.getContext('2d');
+    stillCanvas(cv); // (painted once: texfix.js keeps that it needs no cleaning)
     J = { cv, ctx, img: ctx.createImageData(GROUND_S, GROUND_S), y: 0, done: false, busy: false };
     groundJobs.set(decor, J);
   }
@@ -132,12 +164,27 @@ export function groundDetail(decor) {
   tex.anisotropy = groundAniso;
   return tex;
 }
-function groundRow(decor, y, data) {
+// the two noises every ground is painted from (n, m) are the same for every world: worked out once a visit, row by
+// row as the first ground is painted, then only read (4 MB, kept)
+let nField = null, mField = null, fieldRows = 0;
+function noiseFields(y) {
   const S = GROUND_S;
+  if (!nField) {
+    nField = new Float64Array(S * S);
+    mField = new Float64Array(S * S);
+  }
+  for (; fieldRows <= y; fieldRows++) {
+    const o = fieldRows * S;
+    noiseRow(nField.subarray(o, o + S), 0, fieldRows, S, 4, 4);
+    noiseRow(mField.subarray(o, o + S), 37, fieldRows + 91, S, 16, 2);
+  }
+}
+function groundRow(decor, y, data) {
+  const S = GROUND_S, o = y * S;
+  noiseFields(y);
   {
     for (let x = 0; x < S; x++) {
-      const n = tileNoise(x, y, S, 4, 4);
-      const m = tileNoise(x + 37, y + 91, S, 16, 2);
+      const n = nField[o + x], m = mField[o + x];
       let v;
       if (decor === 'giza') {
         // wind ripples in the sand + grains
@@ -226,7 +273,16 @@ function groundRow(decor, y, data) {
   }
 }
 
+// (painted once a visit: a new one each battle was also cleaned afresh on Apple devices, about 30 ms of the battle's
+// first frame on an iPhone, texfix.js; each battle's texture is made from this one picture)
+let sigilCanvas = null;
 export function sigilTexture() {
+  if (!sigilCanvas) sigilCanvas = stillCanvas(paintSigil());
+  const tex = new THREE.CanvasTexture(sigilCanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function paintSigil() {
   const S = 512;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
@@ -260,9 +316,7 @@ export function sigilTexture() {
     ctx.fillRect(R * 2.32, -3, i % 3 === 0 ? 14 : 6, 6);
     ctx.restore();
   }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return cv;
 }
 
 let _poolTex = null;
@@ -278,7 +332,7 @@ export function lightPool(color, radius = 3.2) {
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, S, S);
-    _poolTex = new THREE.CanvasTexture(cv);
+    _poolTex = new THREE.CanvasTexture(stillCanvas(cv)); // (sent anew each battle, its cleaned picture kept: texfix.js)
   }
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2),
@@ -3352,33 +3406,78 @@ function shapeJob(th, R, size) {
   let J = groundGeos.get(th);
   if (!J || J.size !== size) {
     if (groundGeos.size >= 8) groundGeos.clear(); // (a few worlds kept, not every one ever played)
-    const geo = new THREE.PlaneGeometry(size, size, 120, 120);
-    geo.rotateX(-Math.PI / 2);
-    J = { size, R, geo, cols: new Float32Array(geo.attributes.position.count * 3), i: 0, done: false, busy: false };
+    J = { size, R, base: groundBase(size, R), geo: null, cols: null, i: 0, done: false, busy: false };
     groundGeos.set(th, J);
   }
   return J;
 }
-// shape vertices until the ground is done or the time is up
-function shapeGround(th, J, until) {
-  const R = J.R, geo = J.geo, pos = geo.attributes.position, cols = J.cols;
-  const c1 = new THREE.Color(th.ground[0]), c2 = new THREE.Color(th.ground[1]), c = new THREE.Color();
-  const dusk = new THREE.Color(th.fog);
-  for (; J.i < pos.count; J.i++) {
-    const i = J.i;
-    if ((i & 255) === 0 && i && performance.now() > until) return;
+// What every world's ground is shaped from is the same for every world: its noise and the hills beyond the wall
+// (only the colours are a world's own). Worked out for each world, it took about 140 ms of a world's first battle
+// on an iPhone; now once a visit (groundBase), and each of the three shapes of the land beyond the wall (hills, a
+// cloud sea's drop, the void's) with its normals once too (baseShape). The same numbers as before.
+const groundBases = new Map();
+function groundBase(size, R) {
+  const key = size + ':' + R;
+  let B = groundBases.get(key);
+  if (!B) {
+    const geo = new THREE.PlaneGeometry(size, size, 120, 120);
+    geo.rotateX(-Math.PI / 2);
+    const N = geo.attributes.position.count, F = () => new Float64Array(N);
+    B = { geo, R, N, i: 0, done: false, n: F(), fine: F(), ripple: F(), r: F(), hill: F(), shapes: {} };
+    groundBases.set(key, B);
+  }
+  return B;
+}
+// the base worked out until it is done or the time is up (true once done)
+function shapeBase(B, until) {
+  const pos = B.geo.attributes.position, R = B.R;
+  for (; B.i < B.N; B.i++) {
+    const i = B.i;
+    if ((i & 255) === 0 && i && performance.now() > until) return false;
     const x = pos.getX(i), z = pos.getZ(i);
     const n = fbm(x * 0.05 + 100, z * 0.05 + 100, 4);
-    const fine = fbm(x * 0.35 + 7, z * 0.35 + 3, 2);
-    const ripple = Math.sin(x * 0.9 + z * 0.35 + n * 6) * 0.5 + 0.5;
-    const r = Math.hypot(x, z);
-    c.copy(c1).lerp(c2, clamp(n * 1.9 - 0.45 + (fine - 0.5) * 0.5 + ripple * 0.12, 0, 1));
+    B.n[i] = n;
+    B.fine[i] = fbm(x * 0.35 + 7, z * 0.35 + 3, 2);
+    B.ripple[i] = Math.sin(x * 0.9 + z * 0.35 + n * 6) * 0.5 + 0.5;
+    const r = (B.r[i] = Math.hypot(x, z));
+    if (r > R) B.hill[i] = Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9;
+  }
+  B.done = true;
+  return true;
+}
+// the land beyond the wall: rolling hills, or (a city in the clouds) the paving falling away under the cloud, or
+// (a shard of a broken world) the rock breaking off into the dark; with its normals
+function baseShape(B, kind) {
+  let g = B.shapes[kind];
+  if (!g) {
+    g = B.geo.clone();
+    const pos = g.attributes.position, R = B.R;
+    for (let i = 0; i < B.N; i++) {
+      const r = B.r[i];
+      if (r <= R) continue;
+      const k = clamp((r - R - 2) / 14, 0, 1);
+      pos.setY(i, kind === 'clouds' ? -16 * k : kind === 'void' ? -42 * k : B.hill[i] * k);
+    }
+    g.computeVertexNormals();
+    B.shapes[kind] = g;
+  }
+  return g;
+}
+// a world's ground coloured until it is done or the time is up
+function shapeGround(th, J, until) {
+  const B = J.base;
+  if (!B.done && !shapeBase(B, until)) return;
+  const R = J.R, N = B.N, cols = J.cols || (J.cols = new Float32Array(N * 3));
+  const c1 = new THREE.Color(th.ground[0]), c2 = new THREE.Color(th.ground[1]), c = new THREE.Color();
+  const dusk = new THREE.Color(th.fog);
+  for (; J.i < N; J.i++) {
+    const i = J.i;
+    if ((i & 255) === 0 && i && performance.now() > until) return;
+    const n = B.n[i], fine = B.fine[i], r = B.r[i];
+    c.copy(c1).lerp(c2, clamp(n * 1.9 - 0.45 + (fine - 0.5) * 0.5 + B.ripple[i] * 0.12, 0, 1));
     c.multiplyScalar(0.95 + fine * 0.3);
     if (r > R) {
       const k = clamp((r - R - 2) / 14, 0, 1);
-      // (a city in the clouds: past the wall the paving falls away, down under the cloud)
-      // (a shard of a broken world: past the wall the rock breaks off and falls away into the dark)
-      pos.setY(i, th.clouds ? -16 * k : th.void ? -42 * k : Math.pow(fbm(x * 0.03, z * 0.03, 3), 1.6) * 9 * k);
       // beyond the wall: the colour drains toward the dusk and the light falls away
       const o = clamp((r - R) / 5, 0, 1);
       c.lerp(dusk, 0.55 * o).multiplyScalar(1 - 0.45 * o - 0.2 * k);
@@ -3388,8 +3487,9 @@ function shapeGround(th, J, until) {
     cols[i * 3 + 2] = c.b;
   }
   if (!J.done) {
+    const geo = baseShape(B, th.clouds ? 'clouds' : th.void ? 'void' : 'land').clone();
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    geo.computeVertexNormals();
+    J.geo = geo;
     J.done = true;
   }
 }

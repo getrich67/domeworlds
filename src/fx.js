@@ -10,7 +10,10 @@ const _p = new THREE.Vector3();
 // One InstancedMesh refilled every frame: begin() / push() / end().
 export class Batch {
   constructor(geo, mat, max, colors = false) {
-    this.mesh = new THREE.InstancedMesh(geo, mat, max);
+    // (made empty, then given room for max: three fills every place of a new InstancedMesh with a matrix, one by one,
+    // over 37,000 at each battle start for its batches; only the places pushed are ever drawn)
+    this.mesh = new THREE.InstancedMesh(geo, mat, 0);
+    this.mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(max * 16), 16);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     if (colors) {
@@ -225,6 +228,13 @@ function glyphTexture() {
   tex.generateMipmaps = false;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   return (glyphSheet = tex);
+}
+// the sheet made and sent to the graphics chip while the game loads: its first sending (cleaned on Apple devices,
+// texfix.js) took 68 ms of the visit's first battle on an iPhone
+export function warmGlyphs(renderer) {
+  try {
+    renderer.initTexture(glyphTexture());
+  } catch (e) { /* sent with the first battle, as before */ }
 }
 export class Numbers {
   constructor(scene, max = 320) {
