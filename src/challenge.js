@@ -17,7 +17,7 @@ export const challengeable = (id) => {
 };
 
 // a name as it may show in a link and on screen: letters, digits, spaces and . _ ' - (16 at most)
-const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+export const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const heroName = (id) => (HEROES[id] ? HEROES[id].name : 'a hero');
 const DIFF = ['', 'Hard', 'Nightmare'];
 

@@ -2,6 +2,7 @@
 // message shows the hero in battle, the stage, and the time or score to beat. Drawn in a canvas from the hero's
 // battle shot (media/heroes/<id>.jpg): 1080 x 1080, a JPEG. Nothing is sent anywhere to make it.
 import { MISSIONS, HEROES, WORLDS, DAILY_MODS } from './data.js';
+import { cleanName } from './challenge.js';
 
 const S = 1080, PIC = 560, PAD = 56, BG = '#0a0f22';
 const fmtInt = (n) => Math.floor(+n || 0).toLocaleString('en-US');
@@ -78,7 +79,7 @@ export async function drawChallengeCard(c, clipV = 0) {
   g.fillStyle = accent; g.font = `800 26px ${SANS}`;
   spaced(g, c.daily ? 'SCORED' : 'CLEARED IN', PAD, 774, 5);
   const big = c.daily ? fmtInt(c.score) : fmtTime(c.time);
-  const by = String(c.by || 'A friend').slice(0, 16), as = H ? 'as ' + H.name : '';
+  const by = cleanName(c.by) || 'A friend', as = H ? 'as ' + H.name : '';
   g.font = `700 40px ${SANS}`;
   const colW = Math.max(g.measureText(by).width, (g.font = `600 34px ${SANS}`, g.measureText(as).width));
   const bpx = fit(g, big, 184, S - 2 * PAD - colW - 44, (px) => `800 ${px}px ${SANS}`);
