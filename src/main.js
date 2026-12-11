@@ -8,7 +8,7 @@ import { Mission, preFoes, ARENA_R } from './mission.js';
 import { setGroundAniso, preArena, prepareHero, heroPrepSteps, lookBuilt } from './models.js';
 import { warmGlyphs } from './fx.js';
 import { Overworld } from './overworld.js';
-import { UI } from './ui.js';
+import { UI, CLIP_V } from './ui.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import * as Save from './save.js';
@@ -30,6 +30,7 @@ import { Rooms } from './rooms.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 import { installTexFix } from './texfix.js';
 import { readChallenge, challengeLink, challengeText, challengeOutcome, challengeable } from './challenge.js';
+import { drawChallengeCard } from './chcard.js';
 // (on Apple's WebKit: canvas textures lose the colour speckle of Safari's gradient dither: texfix.js)
 installTexFix();
 
@@ -935,12 +936,36 @@ class App {
   sendChallenge(c) {
     Tel.ev('chsend');
     const C = { ...c, by: this.boardName() };
-    this.shareText(challengeText(C), challengeLink(C), 'Challenge link copied: send it to a friend');
+    this.shareText(challengeText(C), challengeLink(C), 'Challenge link copied: send it to a friend', this.prepCard(c).file);
   }
-  // a message to share: the phone's share sheet, else copied
-  shareText(text, url, copied = 'Copied: paste it anywhere') {
+  // the challenge's picture (chcard.js), drawn as soon as its button shows: a phone shares only from the tap
+  // itself, and drawing takes a moment. (Kept for the last challenge only; a new name or run draws it again.)
+  prepCard(c) {
+    const C = { ...c, by: this.boardName() }, key = challengeLink(C) + (c.mods ? '.' + c.mods.join('') : '');
+    if (this._card && this._card.key === key) return this._card;
+    const card = (this._card = { key, file: null });
+    drawChallengeCard(C, CLIP_V).then((b) => { if (b) card.file = new File([b], 'domeworlds-challenge.jpg', { type: 'image/jpeg' }); }, () => {});
+    return card;
+  }
+  // a computer's way to the picture: saved as a file
+  saveCard(c) {
+    const card = this.prepCard(c), t0 = performance.now();
+    const go = () => {
+      if (!card.file) return performance.now() - t0 < 4000 ? setTimeout(go, 150) : this.ui.toast('Could not make the picture', 2);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(card.file); a.download = card.file.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      this.ui.toast('Picture saved: send it with the link', 2.5);
+    };
+    go();
+  }
+  // a message to share: the phone's share sheet (with the picture, when there is one and the phone can share it),
+  // else copied
+  shareText(text, url, copied = 'Copied: paste it anywhere', file = null) {
     if (navigator.share && this.isMobile) {
-      navigator.share(url ? { text, url } : { text }).catch(() => {});
+      // (beside a picture the link goes in the words: some apps keep only the words and the picture)
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: url ? text + '\n' + url : text }).catch(() => {});
+      else navigator.share(url ? { text, url } : { text }).catch(() => {});
       return;
     }
     const done = () => this.ui.toast(copied, 2.5);
@@ -1301,10 +1326,14 @@ class App {
     let actions = [];
     // (a challenge played again keeps its time or score to beat)
     const again = ch && !ch.stale ? () => this.startChallenge(ch) : () => this.startMission(r.id);
+    // (the Daily's picture is drawn with the results; a computer gets Save picture)
+    const dc = daily && !PORTAL ? this.dailyCard(r) : null;
+    if (dc) this.prepCard(dc);
     if (daily) actions = [
       { label: 'Play again', primary: true, fn: again },
       { label: '🏆 Board', keep: true, fn: () => this.ui.openBoard(daily.day) },
       { label: 'Share', keep: true, fn: () => this.shareDaily(r) },
+      ...(dc && !this.isMobile ? [{ label: '🖼 Save picture', keep: true, fn: () => this.saveCard(dc) }] : []),
       { label: 'World map', fn: () => this.goOverworld() },
     ];
     else if (endless) actions = [
@@ -1334,6 +1363,8 @@ class App {
       if (r.won && !PORTAL && !r.asc && challengeable(r.id)) {
         const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero };
         actions.splice(1, 0, { label: chOut && chOut.beat ? '⚔ Send it back' : '⚔ Challenge a friend', keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
+        this.prepCard(send);
+        if (!this.isMobile) actions.splice(2, 0, { label: '🖼 Save picture', keep: true, fn: () => this.saveCard(send) });
       }
       // (and when the crystals already cover an Ark upgrade, the way to it)
       if (!r.won) {
@@ -1502,7 +1533,12 @@ class App {
     if (PORTAL) return this.shareText(lines.join('\n'), '');
     Tel.ev('chsend');
     lines.push('Can you beat it? ⚔');
-    this.shareText(lines.join('\n'), challengeLink({ daily: true, day: r.day || utcDay(), score: r.score, hero: r.hero, by: this.boardName() }));
+    const dc = this.dailyCard(r);
+    this.shareText(lines.join('\n'), challengeLink({ ...dc, by: this.boardName() }), undefined, this.prepCard(dc).file);
+  }
+  // a Daily run as a challenge (its link and picture)
+  dailyCard(r) {
+    return { daily: true, day: r.day || utcDay(), score: r.score, hero: r.hero, mods: r.mods || [] };
   }
 
   afterResults(r, actions, unlocked, firstClear, opts) {
@@ -1698,7 +1734,9 @@ class App {
     S.lastSeen = Date.now();
     Save.save();
     const actions = [];
-    if (out.beat) actions.push({ label: '⚔ Send it back', primary: true, keep: true, cls: 'ch', fn: () => this.sendChallenge({ id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero }) });
+    const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero };
+    if (out.beat) actions.push({ label: '⚔ Send it back', primary: true, keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
+    if (out.beat) { this.prepCard(send); if (!this.isMobile) actions.push({ label: '🖼 Save picture', keep: true, fn: () => this.saveCard(send) }); }
     actions.push({ label: 'Try again', primary: !out.beat, fn: () => this.startChallenge(C) });
     // (a new player's first battle was this challenge: the journey's own first battle next)
     if (!S.seenIntro) actions.push({ label: 'Start your journey', fn: () => this.startMission('E1', { surge: true }) });
