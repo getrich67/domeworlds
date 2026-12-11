@@ -429,6 +429,34 @@ export const COSTUMES = {
     hero: 'ilen', name: 'The Travellers’ Night', color: '#c9a6ff', price: 320, power: '+10% move speed', pow: { speed: 0.1 },
     pal: { suit: 0x2a2458, suit2: 0xe8b860, gold: 0xffd27a, hair: 0xe8e0ff, boot: 0x14102a, glow: 0xc9a6ff, gglow: 0xffe6a0 }, extra: 'aurora',
   },
+  // Torin's: ash and gold, the arks' captain, and the heart of the giant itself (won by mastering him). (Every one keeps
+  // him clear of Antares's red ash: pale, navy, or charcoal with molten copper)
+  torin_white: {
+    hero: 'torin', name: 'Ash and Gold', color: '#ffe6a8', price: 260, power: '+8% damage', pow: { dmg: 0.08 },
+    pal: { suit: 0xe8e4dc, suit2: 0x8a8478, gold: 0xffd27a, armor: 0x5a3a24, hair: 0x2a1c16, boot: 0x2a2420, glow: 0xfff0c0, gglow: 0xffffff }, extra: 'embers',
+  },
+  torin_ark: {
+    hero: 'torin', name: 'The Ark Captain', color: '#9fd8ff', price: 320, power: '+10% move speed', pow: { speed: 0.1 },
+    pal: { suit: 0x1a2a5a, suit2: 0x0e1838, gold: 0xe8c060, armor: 0x3a2a1a, hair: 0x1a120e, boot: 0x14182a, glow: 0x9fd8ff, gglow: 0xe0f4ff }, extra: 'aurora',
+  },
+  torin_ember: {
+    hero: 'torin', name: 'Heart of the Giant', color: '#ff8a3a', price: 0, goal: 'torinM5', power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0x2e2e36, suit2: 0x1a1a20, gold: 0xff7a2a, armor: 0x4a2a1a, hair: 0x1a120e, boot: 0x1a1414, glow: 0xff6a1a, gglow: 0xffc080 }, extra: 'crown',
+  },
+  // Neyla's: the glass of the temple domes, the orange sun over Arcturus, and the first healing light itself (won by
+  // mastering her)
+  neyla_glass: {
+    hero: 'neyla', name: 'The Glass Temple', color: '#bff6ff', price: 260, power: '+12% health', pow: { hp: 0.12 },
+    pal: { suit: 0xeefcff, suit2: 0x2a6a8a, gold: 0xdfeff8, hair: 0xb8542a, boot: 0x2a3a4a, glow: 0xbff6ff, gglow: 0xffffff }, extra: 'crown',
+  },
+  neyla_ember: {
+    hero: 'neyla', name: 'Healer of the Orange Sun', color: '#ffc890', price: 320, power: '+12% weapon area', pow: { area: 0.12 },
+    pal: { suit: 0xfff0dc, suit2: 0xc8601e, gold: 0xffd08a, hair: 0x8a3a1a, boot: 0x4a2818, glow: 0xffc890, gglow: 0xfff0d8 }, extra: 'embers',
+  },
+  neyla_first: {
+    hero: 'neyla', name: 'The First Healing', color: '#8affd8', price: 0, goal: 'neylaM5', power: '+12% ultimate charge', pow: { ult: 0.12 },
+    pal: { suit: 0xffffff, suit2: 0x8affd8, gold: 0xfff0b0, hair: 0xe8c8a0, boot: 0x6ab8a8, glow: 0x8affd8, gglow: 0xffffff }, extra: 'wings',
+  },
   // Aurel's (the Source-Born, who cannot be bought; his costumes can): the first dawn, the light of the Source (won by
   // mastering him), the crown of an eclipse
   aurel_dawn: {
@@ -605,6 +633,16 @@ export const GOALS = [
   G('lyraStar', 'Vega Remembered', 'Win all three stages inside the Star of Lyra', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['HS1', 'HS2', 'HS3'] }),
   G('singingStrings', 'Between the Strings', 'Win The Singing Strings, the trial under Lyra’s sky', 'mission', 1, { rubies: 20 }, { m: 'HSN' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
+  G('torinM5', 'The Fire Never Out', 'Reach Mastery 5 with Torin', 'mastery', 5, { costume: 'torin_ember', rubies: 15 }, { h: 'torin' }),
+  G('antaresSecrets', 'The Brood Undone', 'Free the Ash Shelters, break the Slag King, escape the Dark Hold and solve the Last Ember', 'cleared', 4, { rubies: 30 }, { ms: ['GR', 'GL', 'GP'], sv: ['antares:lastember'] }),
+  G('antaresStar', 'The Giant Remembered', 'Win all three stages inside the Star of Antares', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['GS1', 'GS2', 'GS3'] }),
+  G('starsBreath', 'In the Star’s Breath', 'Win The Star’s Breath, the trial under Antares’s sky', 'mission', 1, { rubies: 20 }, { m: 'GSN' }),
+  G('torinWardrobe', 'The Flame-Tender’s Wardrobe', 'Own Ash and Gold and The Ark Captain', 'costumeSet', 2, { rubies: 20 }, { set: ['torin_white', 'torin_ark'] }),
+  G('neylaM5', 'The Light Kept', 'Reach Mastery 5 with Neyla', 'mastery', 5, { costume: 'neyla_first', rubies: 15 }, { h: 'neyla' }),
+  G('arcturusSecrets', 'The Fever Gone', 'Free the Infirmary Cells, break the Fevered Abbot, escape the Quarantine Hall and solve the First Remedy', 'cleared', 4, { rubies: 30 }, { ms: ['AR', 'AL', 'AP'], sv: ['arcturus:remedy'] }),
+  G('arcturusStar', 'Arcturus Remembered', 'Win all three stages inside the Star of Arcturus', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['AS1', 'AS2', 'AS3'] }),
+  G('healingPools', 'In the Healing Pools', 'Win The Healing Pools, the trial under Arcturus’s sky', 'mission', 1, { rubies: 20 }, { m: 'ASN' }),
+  G('neylaWardrobe', 'The Healer’s Wardrobe', 'Own The Glass Temple and Healer of the Orange Sun', 'costumeSet', 2, { rubies: 20 }, { set: ['neyla_glass', 'neyla_ember'] }),
   G('nereusM5', 'Voice of the Tide', 'Reach Mastery 5 with Nereus', 'mastery', 5, { costume: 'nereus_storm', rubies: 15 }, { h: 'nereus' }),
   G('dracoSecrets', 'The Scales’ Secrets', 'Free the Hatcheries, break the Forge-Champion, escape the Signal Well and solve the Coil of Thuban', 'cleared', 4, { rubies: 30 }, { ms: ['DR', 'DL', 'DP'], sv: ['draco:coil'] }),
   G('dracoStar', 'Thuban Remembered', 'Win all three stages inside the Star of Draco', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['DS1', 'DS2', 'DS3'] }),
@@ -4360,8 +4398,16 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
-  { n: 62, day: '2026-12-06', items: [
+  { n: 62, day: '2026-12-11', items: [
     { icon: '⚔', go: 'goals:chWin1', text: '<b>Challenge your friends.</b> Win a stage and tap <b>⚔ Challenge a friend</b>: they get a link that drops them straight into that stage, at the same difficulty, with your time to beat on screen. The Daily’s Share does the same with your score. A friend who hasn’t reached that stage yet still plays it, with your hero lent to them. Beat a challenge and send it back: the first one you beat each day pays a ruby.' },
+  ] },
+  { n: 61, day: '2026-12-06', items: [
+    { icon: '✦', go: 'costumes:neyla_glass,neyla_ember,neyla_first', text: '<b>Three costumes for Neyla.</b> The Glass Temple (pale glass and deep teal-blue, a crown of light), Healer of the Orange Sun (apricot and burnt orange, embers round her) and The First Healing (shining white and mint, wings of light, won by reaching Mastery 5 with her).' },
+    { icon: '★', go: 'goals:neylaM5,arcturusSecrets,arcturusStar,healingPools,neylaWardrobe', text: '<b>Five new goals.</b> Master Neyla, undo all of the fever’s work on Arcturus, win every stage inside the Star of Arcturus, win in the Healing Pools, and collect the healer’s wardrobe.' },
+  ] },
+  { n: 60, day: '2026-12-06', items: [
+    { icon: '✦', go: 'costumes:torin_white,torin_ark,torin_ember', text: '<b>Three costumes for Torin.</b> Ash and Gold (a pale coat with gold, embers round him), The Ark Captain (navy and brass, ribbons of aurora) and Heart of the Giant (charcoal and molten copper, a crown of fire, won by reaching Mastery 5 with him).' },
+    { icon: '★', go: 'goals:torinM5,antaresSecrets,antaresStar,starsBreath,torinWardrobe', text: '<b>Five new goals.</b> Master Torin, undo all of the brood’s work on Antares, win every stage inside the Star of Antares, survive the Star’s Breath, and collect the Flame-Tender’s wardrobe.' },
   ] },
   { n: 59, day: '2026-12-06', items: [
     { icon: '✦', go: 'hero:torin', text: '<b>New hero: Torin, the Flame-Tender.</b> Free Antares and the last keeper of its ark furnaces comes out of the Ash Shelters. His fire burns hotter the longer he goes unhurt, up to white heat, and a hit cools it by half. His ultimate, The Last Flare: a flare of the dying star bursts out of him, hotter the hotter his fire.' },

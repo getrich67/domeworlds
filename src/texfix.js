@@ -11,14 +11,39 @@
 const APPLE = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android|Firefox/.test(navigator.userAgent) ||
   (typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent));
 const MAX = 512 * 512; // (a big canvas, the ground's detail or a map, is opaque or painted pixel by pixel: left alone)
-const seen = new WeakMap(); // canvas -> how often it was sent (one sent again and again is drawn live: left alone)
+// A canvas sent more than 3 times, each within a second of the one before, is drawn live: left alone from then on.
+// (It was any canvas sent more than 3 times ever: a picture kept for the visit is sent anew at each battle, so from
+// the fourth battle on the hero's light pool, and a duel ring's wall, went up speckled.)
+const seen = new WeakMap(); // canvas -> { n: sends close together, t: when the last was, live }
+// A canvas painted once and never again (a ground's detail, the arena's sigil, the light pool), sent anew at every
+// battle: its cleaned picture (or that it needs none) is kept and sent as it is. Read back and cleaned at every
+// battle (the sigil was painted afresh each time), they took about 45 ms of a battle's first frame on an iPhone.
+const stills = new WeakSet(), stillDone = new WeakMap();
+export function stillCanvas(cv) {
+  stills.add(cv);
+  return cv;
+}
 
 function clean(cv) {
+  if (stillDone.has(cv)) return stillDone.get(cv);
+  const r = cleanNow(cv);
+  if (stills.has(cv)) stillDone.set(cv, r);
+  return r;
+}
+
+function cleanNow(cv) {
   const w = cv.width, h = cv.height;
   if (!w || !h || w * h > MAX) return null;
-  let n = seen.get(cv) || 0;
-  seen.set(cv, ++n);
-  if (n > 3) return null;
+  let s = seen.get(cv);
+  if (!s) seen.set(cv, (s = { n: 0, t: -1e9, live: false }));
+  if (s.live) return null;
+  const now = performance.now();
+  s.n = now - s.t < 1000 ? s.n + 1 : 1;
+  s.t = now;
+  if (s.n > 3) {
+    s.live = true;
+    return null;
+  }
   let ctx;
   try {
     ctx = cv.getContext('2d');

@@ -249,12 +249,25 @@ export function bakeStatic(root, keep = [], live = []) {
 export const KEEP = new WeakSet();
 export function disposeTree(root) {
   root.traverse((o) => {
+    // a light's shadow picture (2048 square on a battle's sun) and a moving body's bone picture were never freed, so
+    // each battle left them behind. Freed here; three makes them again if the light or body is used once more
+    if (o.isLight && o.shadow && o.shadow.map) {
+      if (o.shadow.map.depthTexture) o.shadow.map.depthTexture.dispose();
+      o.shadow.dispose();
+      o.shadow.map = null;
+    }
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
     if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (KEEP.has(m)) continue;
         if (m.map) m.map.dispose();
+        // (a shader of our own is not disposed: three gives a shader's code a new number once the last material using
+        // it is disposed, so the next map or battle compiled the same code again, some 30 shaders every time a battle
+        // ended. Left alone, the code keeps its number and the compiled shader is reused. Its uniform pictures were
+        // never disposed here, as before)
+        if (m.isShaderMaterial) continue;
         m.dispose();
       }
     }

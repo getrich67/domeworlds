@@ -66,6 +66,20 @@ const foeMakers = (world) => ({
 });
 // (the creeper takes its world's look)
 const foeKey = (k, world) => (k === 'creeper' ? 'creeper:' + world : k);
+// A moving body's (SkinnedMesh) bounding sphere: three builds it at its first drawing, to sort what it draws, by
+// running every vertex through its bones (a hero's 54,000: about 0.16 s on an iPhone, in every battle's first frame,
+// as each battle has new copies). Taken from the resting shape instead (the shape's own sphere, worked out once and
+// kept with it), a little wider for the limbs; such a body is never left out of a drawing for being off screen.
+function restSpheres(root) {
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh || o.boundingSphere) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    o.boundingSphere = g.boundingSphere.clone();
+    o.boundingSphere.radius *= 1.3;
+    o.frustumCulled = false;
+  });
+}
 const enemyGeo = (key, make) => {
   let g = ENEMY_GEOS.get(key);
   if (!g) ENEMY_GEOS.set(key, (g = make()));
@@ -1109,6 +1123,8 @@ export class Mission {
     this.t = 0;
     this.spawnAcc = -2;
     setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back: ' + this.def.goal.toLowerCase(), 3.2), 700);
+    // then the controls, once that banner has gone (one message at a time)
+    if ((this.app.save.ctlSeen || 0) < 3) setTimeout(() => this.app.mission === this && this.phase === 'play' && this.app.ui.controlsCard(false), 700 + 3200 + 400);
   }
 
   // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero shoots 15%
@@ -1704,6 +1720,12 @@ export class Mission {
       return;
     }
     if (this.phase !== 'play' && this.phase !== 'intro') return;
+    // (one message at a time: while a banner or the controls card is up the hint steps aside and the wait pauses;
+    // a new player saw the banner, the controls card and this hint all at once in the first seconds)
+    if (this.app.ui.topBusy()) {
+      this.app.ui.stillHintAside();
+      return;
+    }
     this.stillT += dt;
     if (this.stillT > 4 && !this.stillHint) {
       this.stillHint = true;
@@ -7621,7 +7643,8 @@ export class Mission {
     // (the newest heroes' ultimates, made now: Ilen's strings, Ysra's wash)
     if (this.heroDef.ult === 'harpsong') this.makeHarpFx();
     if (this.heroDef.ult === 'oldwarmth') this.makeWarmFx();
-    const R = this.app.renderer, prev = R.getRenderTarget();
+    restSpheres(this.scene);
+    const R = this.app.renderer, prev = R.getRenderTarget(), P = R.info.programs, n0 = P.length;
     const hidden = this.showAll();
     let wait = null;
     R.setRenderTarget(this.app.composer.readBuffer);
@@ -7638,14 +7661,27 @@ export class Mission {
           this.applyShadows(on);
         }
       } else {
-        R.render(this.scene, this.camera);
+        // built without drawing; drawn (everything, hidden things too) only when a shader was missing, as the
+        // shadows' own shaders are built only by a drawing
+        R.compile(this.scene, this.camera);
         if (both) {
           this.applyShadows(!on);
-          R.render(this.scene, this.camera);
+          R.compile(this.scene, this.camera);
           this.applyShadows(on);
+        }
+        if (P.length > n0) {
+          R.render(this.scene, this.camera);
+          if (both) {
+            this.applyShadows(!on);
+            R.render(this.scene, this.camera);
+            this.applyShadows(on);
+          }
         }
       }
     } catch (e) { /* a driver that cannot: the shaders build on first use as before */ }
+    // (compiled shaders are kept for the visit, main.js keepPrograms: a battle whose shaders were all built before
+    // needs no drawing to warm them, which took a whole frame of drawing everything at every battle start)
+    this.newShaders = P.length > n0;
     if (this.shadowsOn !== on) this.applyShadows(on);
     R.setRenderTarget(prev);
     for (const o of hidden) o.visible = false;

@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Mission, preFoes, ARENA_R } from './mission.js';
 import { setGroundAniso, preArena, prepareHero, heroPrepSteps, lookBuilt } from './models.js';
+import { warmGlyphs } from './fx.js';
 import { Overworld } from './overworld.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -63,6 +64,8 @@ const today = () => new Date().toLocaleDateString('en-CA');
 // steps up at the next quiet moment (on the map, never mid-fight). If High then slows, it drops back
 // to Medium at once. This device remembers both: a phone that held High through a battle starts on
 // it next time; one that was too slow for it twice never climbs again.
+// the most compiled shaders kept for the visit (main.js keepPrograms): about 130 cover the map and a battle
+const PROGRAM_KEEP = 320;
 const PH = 'dw.qhigh';
 const phoneGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const phoneSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: this visit only */ } };
@@ -112,6 +115,7 @@ class App {
     // battle's first frame: a freeze)
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     setGroundAniso(this.renderer.capabilities.getMaxAnisotropy());
+    warmGlyphs(this.renderer); // (the damage numbers' glyphs, sent while the game loads: fx.js)
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     // tighter, cleaner glow: only truly bright things bloom, and the halo stays small
@@ -429,6 +433,7 @@ class App {
     this.clockLast = now;
     if (dt <= 0) return;
     this.health(raw, now);
+    this.keepPrograms();
     // (the automatic quality first: a resize clears the canvas, so it must come before this
     // frame is drawn, never after it, or the screen shows one blank frame: a flicker)
     this.perf(Math.min(dt, 1 / 20));
@@ -445,6 +450,31 @@ class App {
       }
     }
   }
+  // what the map is built from (overworld.js keepable, goOverworld): the kept map is shown again only while this is
+  // the same (the stars on its labels, its light and its stage pins are brought up to date as it comes back)
+  mapSig() {
+    const S = this.save;
+    return [WORLDS.map((w) => (w.open ? 1 : w.next ? 2 : 0)).join(''), Object.keys(LIBERATED_BY).filter((k) => (S.stars[LIBERATED_BY[k]] || 0) > 0).join(','),
+      (S.landed || []).length, (S.charted || []).length, (S.signals || []).length, S.rose || 0, this.quality, this.autoQuality ? 1 : 0].join('|');
+  }
+
+  // Compiled shaders are kept for the visit: the map and every battle are built afresh each time, and three.js
+  // deleted a shader the moment its last material was disposed, so going back to the map rebuilt its 51 shaders
+  // (about 0.4 s on a PC, much more on a phone) and every battle its own. Holding one extra use on each program
+  // keeps it in three's cache, where the next material with the same key takes it at once. (At most PROGRAM_KEEP:
+  // a long visit through every world cannot grow it without end; past that, shaders come and go as before)
+  keepPrograms() {
+    const P = this.renderer.info.programs;
+    if (!P || P.length === this._progN) return;
+    this._progN = P.length;
+    for (const p of P) {
+      if (p.__kept || (this._kept || 0) >= PROGRAM_KEEP) continue;
+      p.__kept = true;
+      p.usedTimes++;
+      this._kept = (this._kept || 0) + 1;
+    }
+  }
+
   // The game's health, counted (once a day each, see telemetry): a freeze (a frame over a quarter of
   // a second; not the first seconds of loading, nor the frame after the game was in the background),
   // five of them in one visit, and in battle the frame rate a run settles at, once it has run a minute
@@ -772,7 +802,14 @@ class App {
     document.getElementById('keepNote')?.classList.remove('on');
     this.sfx.preloadVoices();
     if (this.overworld) {
-      this.overworld.dispose();
+      // (the map is kept for the way back, unless it was in one of its special views: overworld.js keepable)
+      if (this.keptMap) this.keptMap.dispose();
+      this.keptMap = null;
+      if (this.overworld.keepable()) {
+        this.overworld.suspend();
+        this.keptMap = this.overworld;
+        this.keptSig = this.mapSig();
+      } else this.overworld.dispose();
       this.overworld = null;
     }
     if (this.mission) this.mission.dispose();
@@ -835,7 +872,7 @@ class App {
     if (warm) {
       const done = () => {
         if (this.mission !== run) return;
-        run.warmShadows();
+        if (run.newShaders) run.warmShadows(); // (all built before, this visit: nothing to warm, mission.js warmUp)
         this.warming = false;
       };
       Promise.race([warm, new Promise((r) => setTimeout(r, 3000))]).then(done, done);
@@ -843,10 +880,11 @@ class App {
     // (t and done stay in the game: they only tell a page closing mid-run whether it was the first minute)
     Tel.runInfo(() => (this.mission === run && this.mode === 'mission' ? { lv: run.level, k: run.kills, t: run.t, done: !!run.done } : null));
     this.ui.showHUD(this.mission);
-    // the first three stages open with the controls, once the stage's name has been shown
-    if ((this.save.ctlSeen || 0) < 3) {
+    // the first three stages open with the controls, once the stage's name has been shown (the first battle opens them
+    // itself once the flash's banner has gone: mission.js endSurge; at a fixed 9.8 s the two were on screen together)
+    if ((this.save.ctlSeen || 0) < 3 && !opts.surge) {
       const mm = this.mission;
-      setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), opts.surge ? 9800 : 2800);
+      setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), 2800);
     }
     const th = this.mission.def.theme;
     this.sfx.startPad(THEMES[th].pad || { giza: 55, ice: 49, atlantis: 41 }[th] || 55);
@@ -1518,7 +1556,17 @@ class App {
       Save.save();
       setTimeout(() => this.ui.toast(`<b>${h.name}, ${h.title.replace(/^The /, 'the ')}</b>, joins you`, 5), 2000);
     }
-    this.overworld = new Overworld(this);
+    // the map kept from before the battle, if nothing it is built from has changed (a world opened or freed, a far
+    // dome landed in or charted, the graphics quality); else a new one, as always
+    const kept = this.keptMap;
+    this.keptMap = null;
+    if (kept && !boot && this.keptSig === this.mapSig()) {
+      this.overworld = kept;
+      kept.resume();
+    } else {
+      if (kept) kept.dispose();
+      this.overworld = new Overworld(this);
+    }
     this.overworld.resize(this.w, this.h);
     if (this.awayDome != null) this.overworld.domeHover(this.awayDome, 0, this.overworld.ship.position);
     this.ui.showOverworld();
