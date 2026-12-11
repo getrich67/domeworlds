@@ -23,7 +23,7 @@ import { labDef } from './lab.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
 import { LOGIN_GIFTS } from './data.js';
-import { MISSIONS, HEROES, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
+import { MISSIONS, HEROES, DIFFS, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
 import * as Store from './store.js';
 import { playEnding } from './ending.js';
 import { Rooms } from './rooms.js';
@@ -882,10 +882,10 @@ class App {
     this.ui.showHUD(this.mission);
     // the first three stages open with the controls, once the stage's name has been shown (the first battle opens them
     // itself once the flash's banner has gone: mission.js endSurge; at a fixed 9.8 s the two were on screen together)
-    // (after a challenge's or a trial's banner, which goes up at 1.8 s for about 3 s: the card shut it at once)
+    // (and after a challenge's or a trial's banner, which goes up at 1.8 s for about 3 s: one message at a time)
     if ((this.save.ctlSeen || 0) < 3 && !opts.surge) {
       const mm = this.mission;
-      setTimeout(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), opts.challenge || opts.trialHero ? 5400 : 2800);
+      this.ui.whenFree(() => this.mission === mm && mm.phase === 'play' && this.ui.controlsCard(false), 2800);
     }
     const th = this.mission.def.theme;
     this.sfx.startPad(THEMES[th].pad || { giza: 55, ice: 49, atlantis: 41 }[th] || 55);
@@ -900,8 +900,11 @@ class App {
     if (opts.challenge) {
       const C = opts.challenge;
       const sub = C.stale ? 'That Daily has ended: set a score on today’s and send it back'
-        : (C.daily ? `Beat ${fmtInt(C.score)} points` : `Beat ${fmtTime(C.time)}`) + (C.locked ? ' · a stage further on: crystals only' : '');
-      setTimeout(() => this.mission === run && this.ui.banner(`⚔ ${C.by.toUpperCase()}’S CHALLENGE`, sub, 3.2), 1800);
+        : (C.daily ? `Beat ${fmtInt(C.score)} points` : `Beat ${fmtTime(C.time)}`) + (C.early ? ` · ${DIFFS[C.diff].name} is not open to you there yet: crystals only` : C.locked ? ' · a stage further on: crystals only' : '');
+      // (after the stage's name; in the first battle after the flash's banner, mission.js endSurge: one message at a time)
+      const show = () => this.mission === run && this.ui.banner(`⚔ ${C.by.toUpperCase()}’S CHALLENGE`, sub, 3.2);
+      if (opts.surge) run.afterFlash = show;
+      else this.ui.whenFree(show, 1800);
     }
   }
 
@@ -919,8 +922,12 @@ class App {
     if (!M) return false;
     openWorlds(S.stars);
     const open = stageOpen(M, S.stars);
-    const opts = { challenge: { ...c, locked: !open }, diff: c.diff || 0, asc: 0 };
+    // (a difficulty not opened on that stage yet, Hard before a clear or Nightmare before a Hard one: crystals only too)
+    const early = open && (c.diff || 0) > this.maxDiff(c.id);
+    const opts = { challenge: { ...c, locked: !open || early, early }, diff: c.diff || 0, asc: 0 };
     if (!open && c.hero) opts.lendHero = c.hero;
+    // (a new player's link to the first stage: the journey's own first battle, with the time to beat)
+    if (!S.seenIntro && c.id === 'E1' && !early) opts.surge = true;
     this.startMission(c.id, opts);
     return true;
   }
@@ -1698,7 +1705,7 @@ class App {
     else actions.push({ label: 'World map', fn: () => this.goOverworld() });
     r.badges = badges;
     const opts = { title: out.beat ? 'CHALLENGE WON' : 'CHALLENGE', cls: r.won ? 'win' : 'lose', sub: `${C.by}’s challenge · ${MISSIONS[r.id].name}`, noStars: true,
-      tip: 'This stage is further along your journey, so for now it counts for crystals only.' };
+      tip: C.early ? `You have not opened ${DIFFS[C.diff].name} on this stage yet, so for now it counts for crystals only.` : 'This stage is further along your journey, so for now it counts for crystals only.' };
     this.showHaul(() => this.ui.showResults(r, actions, opts));
   }
   finishPreview(r) {

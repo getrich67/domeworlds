@@ -435,11 +435,13 @@ export class Mission {
     if (opts.surge) this.startSurge();
     else {
       this.app.ui.banner(this.def.name.toUpperCase(), this.def.goal + (this.diffIdx ? ' · ' + this.diff.name.toUpperCase() + ' MODE' : ''), 2.4, true);
-      if ((app.save.hints || 0) < 5) {
+      // (not while the controls card is still shown at a stage's start: it says all of this; and never over a
+      // banner, such as a challenge's: one message at a time)
+      if ((app.save.hints || 0) < 5 && (app.save.ctlSeen || 0) >= 3) {
         app.save.hints = (app.save.hints || 0) + 1;
         const how = app.isMobile ? 'Drag anywhere to move · DASH to dodge · the round button for your ultimate'
           : 'Hold the mouse to run toward it, or WASD · Shift = dash · Space = ultimate';
-        setTimeout(() => app.ui.toast(how, 4), 2600);
+        app.ui.whenFree(() => app.mission === this && app.ui.toast(how, 4), 2600);
       }
     }
   }
@@ -1123,8 +1125,10 @@ export class Mission {
     this.t = 0;
     this.spawnAcc = -2;
     setTimeout(() => this.app.ui.banner('THE FLASH DRAINED YOUR LIGHT', 'Gather it back: ' + this.def.goal.toLowerCase(), 3.2), 700);
-    // then the controls, once that banner has gone (one message at a time)
-    if ((this.app.save.ctlSeen || 0) < 3) setTimeout(() => this.app.mission === this && this.phase === 'play' && this.app.ui.controlsCard(false), 700 + 3200 + 400);
+    // then a friend's challenge, once that banner has gone (main.js startMission), then the controls (one message
+    // at a time)
+    if (this.afterFlash) this.app.ui.whenFree(this.afterFlash, 900);
+    if ((this.app.save.ctlSeen || 0) < 3) this.app.ui.whenFree(() => this.app.mission === this && this.phase === 'play' && this.app.ui.controlsCard(false), 700 + 3200 + 400);
   }
 
   // adrenaline: a kill pumps it up (a brute or a boss much more); at full the hero shoots 15%

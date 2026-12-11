@@ -850,6 +850,13 @@ export class UI {
     const b = $('banner'), c = $('ctlCard');
     return !!((b && b.classList.contains('on')) || (c && c.classList.contains('on')));
   }
+  // fn, from `after` ms on, once no banner or controls card is up (a challenge's banner stays up to 5 s: the
+  // controls card and the move hint went up over it). Given up after 12 s.
+  whenFree(fn, after = 0) {
+    const t0 = performance.now() + after;
+    const go = () => (this.topBusy() && performance.now() - t0 < 12000 ? setTimeout(go, 250) : fn());
+    setTimeout(go, after);
+  }
 
   // the move hint steps aside for a choice or the pause menu; back in play it comes again
   // (mission.js watchStill shows it once more if the player has still not moved)
