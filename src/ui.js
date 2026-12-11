@@ -112,6 +112,7 @@ export class UI {
           </div>
           <div class="combo hidden" id="hCombo"><b id="hComboN">0</b><small>COMBO</small></div>
           <div class="objline"><i class="ringtimer hidden" id="hStage"></i><span class="obj" id="hObj"></span></div>
+          <div class="chline hidden" id="hCh"></div>
           <div class="bar wide boss hidden" id="hBoss"><i></i><em class="ph p1"></em><em class="ph p2"></em><span id="hBossName">BOSS</span></div>
           <div class="bar wide beacon hidden" id="hBeacon"><i></i><span>BEACON</span></div>
           <div class="kit" id="hKit"></div>
@@ -668,6 +669,10 @@ export class UI {
     $('hBoss').classList.add('hidden');
     $('hBeacon').classList.toggle('hidden', !m.beacon);
     $('hStage').style.setProperty('--c', '#' + m.theme.accent.toString(16).padStart(6, '0'));
+    // a friend's challenge: their time or score beside yours, under the goal (updateHUD)
+    const C = m.opts && m.opts.challenge;
+    $('hCh').classList.toggle('hidden', !C || !!C.stale);
+    $('hCh').classList.remove('over', 'ahead');
   }
   hideHUD() {
     this.hide('hud');
@@ -688,6 +693,16 @@ export class UI {
     this.set('hHpT', 't', Math.ceil(m.hp) + '/' + Math.round(m.stats.maxHp), (el, v) => (el.textContent = v));
     this.set('hCry', 't', m.crystalsGot, (el, v) => (el.textContent = fmtNum(v)));
     this.set('hObj', 't', m.objectiveText(), (el, v) => (el.textContent = v));
+    // (a challenge: "⚔ ALIN 3:12 · you 1:05", red once their time has passed; a Daily's points turn gold when ahead)
+    const C = m.opts && m.opts.challenge;
+    if (C && !C.stale) {
+      const mine = C.daily ? m.score() : m.t;
+      this.set('hCh', 't', C.daily ? `⚔ ${C.by} ${fmtInt(C.score)} · you ${fmtInt(mine)}` : `⚔ ${C.by} ${fmtTime(C.time)} · you ${fmtTime(Math.floor(mine))}`, (el, v) => (el.textContent = v));
+      this.set('hCh', 'c', C.daily ? (mine > C.score ? 'ahead' : '') : Math.floor(mine) >= C.time ? 'over' : '', (el, v) => {
+        el.classList.toggle('over', v === 'over');
+        el.classList.toggle('ahead', v === 'ahead');
+      });
+    }
     // the stage's own progress, under the objective (the hero's level is the bar at the top)
     const sp = m.stageProgress();
     this.set('hStage', 'w', sp === null ? -1 : Math.round(sp * 100) / 100, (el, v) => {
@@ -1383,7 +1398,7 @@ export class UI {
     btns.innerHTML = '';
     for (const a of actions) {
       const b = document.createElement('button');
-      b.className = 'btn ' + (a.primary ? 'primary' : 'ghost');
+      b.className = 'btn ' + (a.primary ? 'primary' : 'ghost') + (a.cls ? ' ' + a.cls : '');
       b.textContent = a.label;
       b.onclick = () => {
         if (!a.keep) this.hide('results');

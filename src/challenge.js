@@ -1,0 +1,67 @@
+// Challenge links: a stage won, or a Daily score, sent to a friend as a link. The link holds all of it, so
+// nothing is stored anywhere:
+//   ?ch=E1.0.192.merope&by=Alin            a stage: its id, the difficulty (0-2), the time in whole seconds, the hero
+//   ?ch=DAILY.20261206.12340.merope&by=Alin  a Daily: its day (UTC), the score, the hero
+// Opening one plays it at once (main.js startChallenge), with the time or score to beat on screen.
+import { MISSIONS, HEROES } from './data.js';
+
+// (util.js's two formatters, kept here so this file needs only data.js and can be checked in node)
+const fmtInt = (n) => Math.floor(+n || 0).toLocaleString('en-US');
+const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// only the journey's own stages: no modes, stars, special or hidden stages, and no suns' or moons' trials
+export const challengeable = (id) => {
+  const M = MISSIONS[id];
+  return !!M && !!M.obj && !M.mode && !M.inStar && !M.special && !M.trial && !M.hidden && !M.lum;
+};
+
+// a name as it may show in a link and on screen: letters, digits, spaces and . _ ' - (16 at most)
+const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const heroName = (id) => (HEROES[id] ? HEROES[id].name : 'a hero');
+const DIFF = ['', 'Hard', 'Nightmare'];
+
+// the challenge in this address, or null (anything that does not check out is ignored)
+export function readChallenge(params) {
+  const raw = params.get('ch');
+  if (!raw) return null;
+  const [id, a, b, hero] = String(raw).split('.');
+  const by = cleanName(params.get('by')) || 'A friend';
+  const h = HEROES[hero] ? hero : '';
+  if (id === 'DAILY') {
+    if (!/^\d{8}$/.test(a || '')) return null;
+    const score = Math.floor(Number(b));
+    if (!(score > 0 && score < 1e8)) return null;
+    return { daily: true, id: 'DAILY', day: `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6)}`, score, hero: h, by };
+  }
+  if (!challengeable(id)) return null;
+  const diff = Math.floor(Number(a)), time = Math.floor(Number(b));
+  if (!(diff >= 0 && diff <= 2) || !(time > 0 && time < 36000)) return null;
+  return { id, diff, time, hero: h, by };
+}
+
+// the address that plays it, and the line sent with it
+export function challengeLink(c) {
+  const ch = c.daily ? `DAILY.${String(c.day).replace(/-/g, '')}.${Math.floor(c.score)}.${c.hero || ''}` : `${c.id}.${c.diff || 0}.${Math.floor(c.time)}.${c.hero || ''}`;
+  return `https://play.thelightworkers.co.uk/?ch=${ch}&by=${encodeURIComponent(cleanName(c.by) || 'A friend')}`;
+}
+export function challengeText(c) {
+  if (c.daily) return `I scored ${fmtInt(c.score)} on today's Domeworlds Daily as ${heroName(c.hero)}. Can you beat it? ⚔`;
+  const M = MISSIONS[c.id], d = DIFF[c.diff || 0];
+  return `I cleared ${M ? M.name : 'a stage'}${d ? ' on ' + d : ''} in ${fmtTime(c.time)} as ${heroName(c.hero)}. Can you beat it? ⚔`;
+}
+
+// how the run went against the challenge: {beat, badge}, or null for a Daily that has ended (nothing to beat).
+// A tie does not beat it. (Names are cleaned to plain letters, so the badge is safe to show as it is.)
+export function challengeOutcome(C, r) {
+  if (!C || C.stale) return null;
+  const who = C.by.toUpperCase();
+  if (C.daily) {
+    const d = Math.floor(r.score || 0) - C.score;
+    if (d > 0) return { beat: true, badge: `⚔ YOU BEAT ${who} BY ${fmtInt(d)} POINTS` };
+    return { beat: false, badge: d === 0 ? `⚔ A TIE WITH ${who}` : `⚔ ${who} WINS BY ${fmtInt(-d)} POINTS` };
+  }
+  if (!r.won) return { beat: false, badge: `⚔ ${who}'S ${fmtTime(C.time)} STANDS` };
+  const d = C.time - Math.floor(r.time || 0);
+  if (d > 0) return { beat: true, badge: `⚔ YOU BEAT ${who} BY ${fmtTime(d)}` };
+  return { beat: false, badge: d === 0 ? `⚔ A TIE WITH ${who} AT ${fmtTime(C.time)}` : `⚔ ${who} WINS BY ${fmtTime(-d)}` };
+}

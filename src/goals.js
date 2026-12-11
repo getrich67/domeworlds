@@ -7,7 +7,8 @@ import { masteryOf } from './power.js';
 
 // lifetime tallies kept in the save (sums, and best-in-one-run marks)
 export const LIFE = ['kills', 'runs', 'wins', 'bosses', 'elites', 'evolutions', 'chests', 'dashes', 'ults', 'arms', 'synergies',
-  'time', 'crystals', 'rubies', 'vault', 'rushWins', 'hard', 'nightmare', 'maxCombo', 'maxLevel', 'maxKills', 'godModes'];
+  'time', 'crystals', 'rubies', 'vault', 'rushWins', 'hard', 'nightmare', 'maxCombo', 'maxLevel', 'maxKills', 'godModes',
+  'chWins']; // (chWins: friends' challenges beaten, counted in main.js)
 
 // how far along a goal is
 export function value(g, S) {

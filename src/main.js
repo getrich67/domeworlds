@@ -28,6 +28,7 @@ import { playEnding } from './ending.js';
 import { Rooms } from './rooms.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 import { installTexFix } from './texfix.js';
+import { readChallenge, challengeLink, challengeText, challengeOutcome, challengeable } from './challenge.js';
 // (on Apple's WebKit: canvas textures lose the colour speckle of Safari's gradient dither: texfix.js)
 installTexFix();
 
@@ -42,6 +43,17 @@ if (LINK) {
     u.searchParams.delete('stage');
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
   } catch (e) { /* (an address that cannot be changed: the link still opens) */ }
+}
+// a friend's challenge (?ch=...&by=..., see challenge.js): read once and taken off the address the same way;
+// it plays at once (startChallenge). (A portal's game opens no links of ours.)
+const CH = PORTAL ? null : readChallenge(params);
+if (params.has('ch') || params.has('by')) {
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete('ch');
+    u.searchParams.delete('by');
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  } catch (e) { /* (the challenge still opens) */ }
 }
 // on a game portal (see portal.js) the page hides what leads out of the game (style.css: body.portal)
 if (PORTAL) document.body.classList.add('portal', 'portal-' + PORTAL);
@@ -210,7 +222,10 @@ class App {
     if (!this.save.seenIntro && !this.save.runs) this.save.newsSeen = NEWS[0].n;
     // (a new player from a planet link plays the same first battle, on that planet's own ground)
     const linkTheme = this.linkTheme();
-    if (!this.save.seenIntro && !skip) this.startMission('E1', linkTheme ? { surge: true, def: { ...MISSIONS.E1, theme: linkTheme } } : { surge: true });
+    // (a friend's challenge: its stage or Daily at once, for a new player too; their first map comes after it)
+    if (CH) Tel.ev('chopen');
+    if (CH && !skip && this.startChallenge(CH)) this.bootPending = true;
+    else if (!this.save.seenIntro && !skip) this.startMission('E1', linkTheme ? { surge: true, def: { ...MISSIONS.E1, theme: linkTheme } } : { surge: true });
     // (a returning player's planet link: that planet's level, straight away)
     else if (!skip && this.link && this.linkPlay()) this.bootPending = true;
     else this.goOverworld(true);
@@ -763,8 +778,9 @@ class App {
     if (this.mission) this.mission.dispose();
     this.ui.hideOverworld();
     this.selMission = id;
-    // (a trial: one free run with a hero not yet unlocked)
-    const hero = opts.trialHero && HEROES[opts.trialHero] ? opts.trialHero : this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra';
+    // (a trial: one free run with a hero not yet unlocked; a challenge on a stage not reached yet: the
+    // challenger's hero, lent for the run)
+    const hero = opts.trialHero && HEROES[opts.trialHero] ? opts.trialHero : opts.lendHero && HEROES[opts.lendHero] ? opts.lendHero : this.save.heroes.includes(this.save.hero) ? this.save.hero : 'lyra';
     this.mode = 'mission';
     this.paused = false;
     this.resultsShown = false;
@@ -842,6 +858,48 @@ class App {
       const H = HEROES[opts.trialHero];
       setTimeout(() => this.mission === run && this.ui.banner(`TRIAL · ${H.name.toUpperCase()}`, 'One free run: it counts for crystals only', 3), opts.surge ? 9000 : 1800);
     }
+    if (opts.challenge) {
+      const C = opts.challenge;
+      const sub = C.stale ? 'That Daily has ended: set a score on today’s and send it back'
+        : (C.daily ? `Beat ${fmtInt(C.score)} points` : `Beat ${fmtTime(C.time)}`) + (C.locked ? ' · a stage further on: crystals only' : '');
+      setTimeout(() => this.mission === run && this.ui.banner(`⚔ ${C.by.toUpperCase()}’S CHALLENGE`, sub, 3.2), 1800);
+    }
+  }
+
+  // A friend's challenge (challenge.js): its Daily (today's, if theirs has ended), or its stage at the same
+  // difficulty. A stage not reached yet is played once as a challenge: crystals only, with the challenger's
+  // hero lent for the run. A stage that is open is a normal run of it (your own hero, everything counts).
+  startChallenge(c) {
+    const S = this.save;
+    Tel.ev('chplay');
+    if (c.daily) {
+      this.startMission('DAILY', { challenge: c.day === utcDay() ? { ...c } : { ...c, stale: true } });
+      return true;
+    }
+    const M = MISSIONS[c.id];
+    if (!M) return false;
+    openWorlds(S.stars);
+    const open = stageOpen(M, S.stars);
+    const opts = { challenge: { ...c, locked: !open }, diff: c.diff || 0, asc: 0 };
+    if (!open && c.hero) opts.lendHero = c.hero;
+    this.startMission(c.id, opts);
+    return true;
+  }
+  // a challenge link for a run of this player's (Send it back, Challenge a friend, the Daily's Share)
+  sendChallenge(c) {
+    Tel.ev('chsend');
+    const C = { ...c, by: this.boardName() };
+    this.shareText(challengeText(C), challengeLink(C), 'Challenge link copied: send it to a friend');
+  }
+  // a message to share: the phone's share sheet, else copied
+  shareText(text, url, copied = 'Copied: paste it anywhere') {
+    if (navigator.share && this.isMobile) {
+      navigator.share(url ? { text, url } : { text }).catch(() => {});
+      return;
+    }
+    const done = () => this.ui.toast(copied, 2.5);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url ? text + '\n' + url : text).then(done, () => this.ui.toast('Could not copy', 2));
+    else this.ui.toast('Could not copy', 2);
   }
 
   // from the world map: cinematic dive, then start
@@ -1067,6 +1125,7 @@ class App {
   }
 
   finishMission(r) {
+    if (this.mission && this.mission.opts.challenge && this.mission.opts.challenge.locked) return this.finishChallengeRun(r);
     if (this.mission && this.mission.opts.trialHero) return this.finishTrial(r);
     if (this.mission && this.mission.opts.preview) return this.finishPreview(r);
     this.resultsShown = true;
@@ -1158,6 +1217,14 @@ class App {
     }
     // seven days in a row on the Daily pays rubies (every seventh day of the streak)
     if (daily && daily.streak % 7 === 0) claim('streak:' + daily.day.slice(2).replace(/-/g, ''), RUBY.streak7);
+    // a friend's challenge: beaten or not (the first one beaten each day pays a ruby; goals count them)
+    const ch = this.mission && this.mission.opts.challenge;
+    const chOut = challengeOutcome(ch, r);
+    if (chOut && chOut.beat) {
+      S.life.chWins = (S.life.chWins || 0) + 1;
+      claim('ch:' + utcDay(), RUBY.chWin);
+      Tel.ev('chwin');
+    }
     // daily quests: what this run counts toward today's three (each pays rubies, all three a bonus)
     const quests = Quests.addRun(S, r, M);
     rub += quests.rubies;
@@ -1186,8 +1253,10 @@ class App {
     const starNext = M.inStar && STAR[M.inStar] ? STAR[M.inStar].missions[STAR[M.inStar].missions.indexOf(r.id) + 1] : undefined;
     const next = M.inStar ? starNext : MISSIONS[r.id].trial || MISSIONS[r.id].hidden || MISSIONS[r.id].special || M.mode ? undefined : order[order.indexOf(r.id) + 1];
     let actions = [];
+    // (a challenge played again keeps its time or score to beat)
+    const again = ch && !ch.stale ? () => this.startChallenge(ch) : () => this.startMission(r.id);
     if (daily) actions = [
-      { label: 'Play again', primary: true, fn: () => this.startMission('DAILY') },
+      { label: 'Play again', primary: true, fn: again },
       { label: '🏆 Board', keep: true, fn: () => this.ui.openBoard(daily.day) },
       { label: 'Share', keep: true, fn: () => this.shareDaily(r) },
       { label: 'World map', fn: () => this.goOverworld() },
@@ -1214,7 +1283,12 @@ class App {
       if (r.won && !next) actions.push({ label: mapLabel, primary: !(r.asc && r.asc < ASC_MAX), fn: () => this.goOverworld() });
       // (a lost stage: the next try is stronger, and the button says so)
       const falls = !r.won && !r.asc ? (S.fallen || {})[r.id] || 0 : 0;
-      actions.push({ label: r.won ? 'Replay' : falls ? 'Try again · stronger ✦' : 'Try again', primary: !r.won, fn: () => this.startMission(r.id) });
+      actions.push({ label: r.won ? 'Replay' : falls ? 'Try again · stronger ✦' : 'Try again', primary: !r.won, fn: again });
+      // a win to send to a friend: their link plays this stage, at this difficulty, against this time
+      if (r.won && !PORTAL && !r.asc && challengeable(r.id)) {
+        const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero };
+        actions.splice(1, 0, { label: chOut && chOut.beat ? '⚔ Send it back' : '⚔ Challenge a friend', keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
+      }
       // (and when the crystals already cover an Ark upgrade, the way to it)
       if (!r.won) {
         const ark = S.ark || {};
@@ -1287,6 +1361,7 @@ class App {
       tip: (r.mods || []).map((k) => DAILY_MODS[k].icon + ' ' + DAILY_MODS[k].name).join('   ') + (daily.best > r.score ? `   · today's best ${fmtInt(daily.best)}` : ''),
     } : undefined;
     if (r.ending) badges.unshift(`◐ ${ENDINGS[r.ending.kind].name.toUpperCase()}${r.ending.first ? '' : ' · AGAIN'} · ENDINGS ${r.ending.seen}/3`);
+    if (chOut) badges.unshift(chOut.badge);
     const results = () => this.showHaul(() => {
       this.afterResults(r, actions, unlocked, firstClear, opts);
       if (daily) this.submitDaily(r);
@@ -1376,15 +1451,12 @@ class App {
     const lines = [`Domeworlds Daily · ${r.day}`, mods, `Score ${fmtInt(r.score)} · ⏱ ${fmtTime(r.time)} · ${fmtInt(r.kills)} foes · ${r.bossKills} ${r.bossKills === 1 ? 'guardian' : 'guardians'}`];
     if (r.rank) lines.push((r.best > r.score ? "Today's best: " : "") + `#${r.rank} of ${r.n} today`);
     if (this.save.dailyStreak > 1) lines.push(`🔥 ${this.save.dailyStreak}-day streak`);
-    // (on a portal, no address of ours in it: a portal's games link nowhere else)
-    const url = PORTAL ? '' : 'https://play.thelightworkers.co.uk/', text = lines.join('\n');
-    if (navigator.share && this.isMobile) {
-      navigator.share(url ? { text, url } : { text }).catch(() => {});
-      return;
-    }
-    const done = () => this.ui.toast('Copied: paste it anywhere', 2.5);
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + '\n' + url).then(done, () => this.ui.toast('Could not copy', 2));
-    else this.ui.toast('Could not copy', 2);
+    // the link is a challenge: it opens today's Daily with this score to beat (on a portal, no address of
+    // ours in it: a portal's games link nowhere else)
+    if (PORTAL) return this.shareText(lines.join('\n'), '');
+    Tel.ev('chsend');
+    lines.push('Can you beat it? ⚔');
+    this.shareText(lines.join('\n'), challengeLink({ daily: true, day: r.day || utcDay(), score: r.score, hero: r.hero, by: this.boardName() }));
   }
 
   afterResults(r, actions, unlocked, firstClear, opts) {
@@ -1543,6 +1615,43 @@ class App {
     return true;
   }
   // a preview run's end: its crystals, and how to open that world
+  // a challenge on a stage not reached yet (startChallenge): crystals only, no stars and no progress, and how
+  // it went against the friend's time. A new player's journey starts after it.
+  finishChallengeRun(r) {
+    this.resultsShown = true;
+    this.paused = true;
+    const S = this.save, C = this.mission.opts.challenge;
+    S.runs++;
+    S.crystals += r.crystals;
+    if (r.won) Tel.ev('win');
+    const out = challengeOutcome(C, r);
+    const badges = [out.badge];
+    if (out.beat) {
+      S.life.chWins = (S.life.chWins || 0) + 1;
+      Tel.ev('chwin');
+      const key = 'ch:' + utcDay();
+      if (!S.rubyClaims.includes(key)) {
+        S.rubyClaims.push(key);
+        S.rubies += RUBY.chWin;
+        S.life.rubies = (S.life.rubies || 0) + RUBY.chWin;
+        badges.push(`+${RUBY.chWin} ♦ ${RUBY.chWin === 1 ? 'RUBY' : 'RUBIES'}`);
+      }
+      for (const g of Goals.check(S).slice(0, 3)) badges.push('✓ ' + g.name.toUpperCase());
+    }
+    badges.push('CHALLENGE · CRYSTALS ONLY');
+    S.lastSeen = Date.now();
+    Save.save();
+    const actions = [];
+    if (out.beat) actions.push({ label: '⚔ Send it back', primary: true, keep: true, cls: 'ch', fn: () => this.sendChallenge({ id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero }) });
+    actions.push({ label: 'Try again', primary: !out.beat, fn: () => this.startChallenge(C) });
+    // (a new player's first battle was this challenge: the journey's own first battle next)
+    if (!S.seenIntro) actions.push({ label: 'Start your journey', fn: () => this.startMission('E1', { surge: true }) });
+    else actions.push({ label: 'World map', fn: () => this.goOverworld() });
+    r.badges = badges;
+    const opts = { title: out.beat ? 'CHALLENGE WON' : 'CHALLENGE', cls: r.won ? 'win' : 'lose', sub: `${C.by}’s challenge · ${MISSIONS[r.id].name}`, noStars: true,
+      tip: 'This stage is further along your journey, so for now it counts for crystals only.' };
+    this.showHaul(() => this.ui.showResults(r, actions, opts));
+  }
   finishPreview(r) {
     this.resultsShown = true;
     this.paused = true;

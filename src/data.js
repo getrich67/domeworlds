@@ -261,6 +261,7 @@ export const RUBY = {
   nightmare: 20, // first clear on Nightmare
   rushFirst: 15, // first Boss Rush won
   streak7: 15, // every seventh day of a Daily streak
+  chWin: 1, // the day's first friend's challenge beaten (challenge.js)
   worldStar: 10, // every stage of a world won: its star's gift, once (with worldStarBlue blue rubies)
   worldStarBlue: 1,
   eliteDrop: 0.04, // chance a golden elite drops one
@@ -615,6 +616,7 @@ export const GOALS = [
   G('vault5', 'Vault Raider', 'Run the Crystal Vault 5 times', 'vault', 5, { rubies: 6 }),
   G('rush1', 'Gauntlet', 'Win the Boss Rush', 'rushWins', 1, { crystals: 300 }),
   G('rush5', 'Titan Hunter', 'Win the Boss Rush 5 times', 'rushWins', 5, { costume: 'oru_prism', rubies: 15 }),
+  G('chWin1', 'Called Out', 'Beat a friend’s challenge', 'chWins', 1, { rubies: 5 }),
   // the long haul
   G('kills2000', 'Purifier', 'Defeat 2,000 foes', 'kills', 2000, { rubies: 5 }),
   G('kills10000', 'Lightbringer', 'Defeat 10,000 foes', 'kills', 10000, { rubies: 15 }),
@@ -4358,6 +4360,9 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 62, day: '2026-12-06', items: [
+    { icon: '⚔', go: 'goals:chWin1', text: '<b>Challenge your friends.</b> Win a stage and tap <b>⚔ Challenge a friend</b>: they get a link that drops them straight into that stage, at the same difficulty, with your time to beat on screen. The Daily’s Share does the same with your score. A friend who hasn’t reached that stage yet still plays it, with your hero lent to them. Beat a challenge and send it back: the first one you beat each day pays a ruby.' },
+  ] },
   { n: 59, day: '2026-12-06', items: [
     { icon: '✦', go: 'hero:torin', text: '<b>New hero: Torin, the Flame-Tender.</b> Free Antares and the last keeper of its ark furnaces comes out of the Ash Shelters. His fire burns hotter the longer he goes unhurt, up to white heat, and a hit cools it by half. His ultimate, The Last Flare: a flare of the dying star bursts out of him, hotter the hotter his fire.' },
   ] },
