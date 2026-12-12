@@ -26,7 +26,9 @@ export const NIGHT = {
 };
 
 const NIGHT_COL = { bg: 0x050a18, fog: 0x0b1428 };
-const DAWN = { bg: 0xe89a72, fog: 0xc98a70, hemiSky: 0xffe2c4, hemiGround: 0x5a4650, hemiK: 1.5, sun: 0xffd0a0, sunK: 1.45 };
+// the dawn: sky, fog and light turn warm; the ground is lifted and tinted gold (ground: its colour's multiplier, in linear
+// light) and a sunrise wash lies over it, strongest toward the top of the screen where the sun comes up (darkMat uDawn)
+const DAWN = { bg: 0xe89a72, fog: 0xc98a70, hemiSky: 0xffe2c4, hemiGround: 0x7a5a40, hemiK: 1.5, sun: 0xffd0a0, sunK: 1.45, ground: [1.35, 1.12, 0.82] };
 
 export class LongNight {
   constructor(m) {
@@ -133,9 +135,9 @@ export class LongNight {
     // beyond it with a frost-white rim, and a pool of warmth round every fire that burns
     this.darkMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uD: { value: this.D }, uTime: { value: 0 }, uGone: { value: 0 }, uF: { value: this.fires.map(() => new THREE.Vector3(0, 0, 0)) }, uPool: { value: this.o.pool } },
+      uniforms: { uD: { value: this.D }, uTime: { value: 0 }, uGone: { value: 0 }, uDawn: { value: 0 }, uF: { value: this.fires.map(() => new THREE.Vector3(0, 0, 0)) }, uPool: { value: this.o.pool } },
       vertexShader: 'varying vec2 vXZ; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vXZ = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float uD; uniform float uTime; uniform float uGone; uniform vec3 uF[${this.fires.length}]; uniform float uPool; varying vec2 vXZ;
+      fragmentShader: `uniform float uD; uniform float uTime; uniform float uGone; uniform float uDawn; uniform vec3 uF[${this.fires.length}]; uniform float uPool; varying vec2 vXZ;
         void main(){
           float r = length(vXZ), ang = atan(vXZ.y, vXZ.x);
           float wob = sin(ang * 7.0 + uTime * 0.6) * 0.6 + sin(ang * 13.0 - uTime * 0.9) * 0.3;
@@ -149,6 +151,10 @@ export class LongNight {
           float warm = pool * 0.03;
           vec3 col = mix(vec3(1.0, 0.42, 0.12), vec3(0.004, 0.008, 0.03), clamp(dark / max(dark + warm, 0.001), 0.0, 1.0)) + vec3(0.35, 0.6, 1.0) * rim * 0.7;
           float a = max(max(dark * 0.8, warm), rim * 0.5) * (1.0 - uGone);
+          // the sunrise: a gold light over the ground, strongest toward the far side (the top of the screen)
+          float sun = uDawn * (0.07 + 0.11 * smoothstep(30.0, -45.0, vXZ.y)) * (1.0 - smoothstep(46.0, 54.0, r));
+          col = mix(col, vec3(1.0, 0.66, 0.3), sun / max(a + sun, 0.001));
+          a = a + sun * (1.0 - a);
           gl_FragColor = vec4(col, a);
         }`,
     });
@@ -172,10 +178,13 @@ export class LongNight {
       bg: new THREE.Color(sc.background), fog: new THREE.Color(sc.fog.color),
       hemiSky: m.hemi.color.clone(), hemiGround: m.hemi.groundColor.clone(), hemiK: m.hemi.intensity,
       sun: m.sun.color.clone(), sunK: m.sun.intensity,
+      ground: m.arena && m.arena.ground ? m.arena.ground.material.color.clone() : null,
     };
   }
 
   dispose() {
+    // (the ground's own colour back, in case the arena outlives the stage)
+    if (this.night && this.night.ground && this.m.arena && this.m.arena.ground) this.m.arena.ground.material.color.copy(this.night.ground);
     for (const g of this.groups) {
       this.m.scene.remove(g);
       g.traverse((o) => {
@@ -321,6 +330,8 @@ export class LongNight {
     const k = clamp(D.t / 6, 0, 1), e = k * k * (3 - 2 * k);
     this.D = Math.max(this.D, 33 + e * 40);
     this.darkMat.uniforms.uGone.value = e;
+    this.darkMat.uniforms.uDawn.value = e;
+    if (N.ground) m.arena.ground.material.color.copy(N.ground).lerp(new THREE.Color(...DAWN.ground), e);
     sc.background.copy(N.bg).lerp(new THREE.Color(DAWN.bg), e);
     sc.fog.color.copy(N.fog).lerp(new THREE.Color(DAWN.fog), e);
     m.hemi.color.copy(N.hemiSky).lerp(new THREE.Color(DAWN.hemiSky), e);
