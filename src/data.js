@@ -4916,14 +4916,15 @@ function evOffset() {
 }
 if (typeof location !== 'undefined') evOffset(); // (read before main.js tidies the address)
 export const evNow = () => Date.now() + evOffset();
-// A test copy (the same hosts as ?evday) can start every battle with a weapon it is trying: ?try=harp (kept for the tab)
+// A local test copy (this computer or the LAN, never a pages.dev build: those reach the live rooms) can start every
+// battle with a weapon it is trying: ?try=harp (kept for the tab)
 let tryW;
 export function tryWeapon() {
   if (tryW !== undefined) return tryW;
   tryW = null;
   try {
     const h = location.hostname;
-    if (h === 'localhost' || h === '127.0.0.1' || /^192\.168\./.test(h) || /^[a-z0-9-]+\.domeworlds\.pages\.dev$/.test(h)) {
+    if (h === 'localhost' || h === '127.0.0.1' || /^192\.168\./.test(h)) {
       const q = new URLSearchParams(location.search).get('try');
       if (q) sessionStorage.setItem('dw.try', q);
       const w = q || sessionStorage.getItem('dw.try') || '';
