@@ -18,8 +18,8 @@ export const NIGHT = {
   dMax: 33,
   push: 8, // each fire lit pushes the dark back this far
   pool: 5.5, // a lit fire's pool of warmth
-  shrink: (t) => 0.2 + t * 0.0012, // how fast the dark comes on (it quickens)
-  loseD: 4, // the dark has reached the heart of the circle
+  shrink: (t) => 0.17 + t * 0.0005, // how fast the dark comes on (it quickens a little)
+  dMin: 12, // it never comes past the stone circle: the stones hold (it is pressure, not a clock)
   cold: 0.05, // of the hero's health each second, out in the dark
   stones: 15, // the sarsens of the circle
   stoneR: 9.6,
@@ -184,11 +184,12 @@ export class LongNight {
     }
   }
 
-  // out in the dark: past its edge, and not in a lit fire's warmth
+  // out in the dark: past its edge, and not in the warmth of a fire that burns or is awake (so the
+  // circle of the fire being lit is always safe from the cold, wherever the dark has come)
   inDark(x, z) {
     if (this.dawn) return false;
     if (Math.hypot(x, z) < this.D) return false;
-    return !this.fires.some((F) => F.lit && Math.hypot(x - F.x, z - F.z) < this.o.pool * 0.8);
+    return !this.fires.some((F) => (F.lit || F.awake) && Math.hypot(x - F.x, z - F.z) < this.o.pool * 0.8);
   }
 
   awakeFire() {
@@ -199,7 +200,7 @@ export class LongNight {
     const m = this.m, P = m.player, o = this.o;
     const play = m.phase === 'play';
     // the dark comes on (until the dawn)
-    if (play && !this.dawn) this.D = Math.max(0, this.D - o.shrink(m.t) * dt);
+    if (play && !this.dawn) this.D = Math.max(o.dMin, this.D - o.shrink(m.t) * dt);
     // the fires wake one at a time
     for (const F of this.fires) {
       if (!F.awake && F.wakeAt != null && m.t >= F.wakeAt && play) {
@@ -270,7 +271,7 @@ export class LongNight {
     const U = this.darkMat.uniforms;
     U.uD.value = this.D;
     U.uTime.value = t;
-    this.fires.forEach((F, i) => U.uF.value[i].set(F.x, F.z, F.lit ? 1 : 0));
+    this.fires.forEach((F, i) => U.uF.value[i].set(F.x, F.z, F.lit ? 1 : F.awake ? 0.85 : 0));
     // the arrow toward the fire that is awake
     const far = A && Math.hypot(A.x - P.x, A.z - P.z);
     this.arrow.visible = !!A && far > 5 && play && !P.dead;
@@ -334,31 +335,30 @@ export class LongNight {
     }
   }
 
-  // the balance bot: back into the light when the cold has it; to the fire that is awake unless foes
-  // are close (then the usual steering)
+  // the balance bot, as a player would: to the fire that is awake and hold its circle (the usual
+  // kiting only inside it, or when the hero is low); back into the light when the cold has it
   botSteer(mv) {
     const m = this.m, P = m.player;
+    const A = this.awakeFire();
+    if (A) {
+      const d = Math.hypot(A.x - P.x, A.z - P.z);
+      const low = m.hp < m.stats.maxHp * 0.3;
+      if (d < this.o.fireR * 0.55 || (low && m.query(P.x, P.z, 1.8).length)) return false;
+      mv.x = (A.x - P.x) / d;
+      mv.z = (A.z - P.z) / d;
+      return true;
+    }
     if (this.inDark(P.x, P.z)) {
       const r = Math.hypot(P.x, P.z) || 1;
       mv.x = -P.x / r;
       mv.z = -P.z / r;
       return true;
     }
-    const A = this.awakeFire();
-    if (!A) return false;
-    const d = Math.hypot(A.x - P.x, A.z - P.z);
-    if (d < this.o.fireR * 0.6) return false; // (in the circle: fight from there)
-    if (m.query(P.x, P.z, 2.4).length) return false;
-    mv.x = (A.x - P.x) / d;
-    mv.z = (A.z - P.z) / d;
-    return true;
+    return false;
   }
 
-  check() {
-    const m = this.m;
-    if (m.phase !== 'play' || this.dawn) return;
-    if (this.D <= this.o.loseD) m.lose('The long night swallowed the stones');
-  }
+  // (no end of its own: the stage is won when the guardian falls, lost when the hero's light goes out)
+  check() {}
 
   text() {
     if (this.dawn) return this.dawn.boss ? 'FINISH IT   ' + this.m.parText() : 'THE SUN RETURNS';
@@ -387,7 +387,6 @@ export class LongNight {
   }
 
   recapText() {
-    if (this.D <= this.o.loseD) return `The dark closed in with ${this.lit} of ${this.fires.length} sun-fires lit. Light them faster: each one pushes it back.`;
     const cold = this.m.lastHit && this.m.lastHit.by === 'The cold of the long night';
     return cold ? `The cold took you out in the dark, with ${this.lit} of ${this.fires.length} sun-fires lit. Keep to the firelight.` : `Your light went out with ${this.lit} of ${this.fires.length} sun-fires lit.`;
   }

@@ -1667,8 +1667,8 @@ export const MISSIONS = {
   NIGHT: {
     id: 'NIGHT', world: 'earth', num: 0, tier: 3, mode: 'event', name: 'The Longest Night', theme: 'midwinter', hpMul: 1.2, requires: 'E1',
     brief: 'Midwinter at the old stones. The Draco ride the longest night to put out the dome\u2019s sun. Light the five sun-fires and bring back the dawn.',
-    obj: { type: 'longnight', par: [200, 260], boss: 'warlord', bossName: 'THE NIGHT RIDER', bossSub: 'He rode in on the dark. Send him back into it.' },
-    goal: 'Light the five sun-fires round the stones before the dark closes in, then face what rode the night \u00b7 \u2605\u2605\u2605 under 3:20',
+    obj: { type: 'longnight', par: [170, 230], boss: 'warlord', bossName: 'THE NIGHT RIDER', bossSub: 'He rode in on the dark. Send him back into it.' },
+    goal: 'Light the five sun-fires round the stones before the dark closes in, then face what rode the night \u00b7 \u2605\u2605\u2605 under 2:50',
     elites: ['scaleling', 'brute'],
     waves: [
       { t: 0, rate: 1.3, mix: { scaleling: 0.75, drone: 0.25 } },
