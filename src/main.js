@@ -23,13 +23,13 @@ import { labDef } from './lab.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
 import { LOGIN_GIFTS } from './data.js';
-import { MISSIONS, HEROES, DIFFS, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf, eventOf, eventState } from './data.js';
+import { MISSIONS, HEROES, DIFFS, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf, eventOf, eventState, leftText } from './data.js';
 import * as Store from './store.js';
 import { playEnding } from './ending.js';
 import { Rooms } from './rooms.js';
 import { fmtNum, fmtInt, fmtTime } from './util.js';
 import { installTexFix } from './texfix.js';
-import { readChallenge, challengeLink, challengeText, challengeOutcome, challengeable } from './challenge.js';
+import { readChallenge, challengeLink, challengeText, challengeOutcome, challengeable, dawnOf, dawnGift } from './challenge.js';
 import { drawChallengeCard } from './chcard.js';
 // (on Apple's WebKit: canvas textures lose the colour speckle of Safari's gradient dither: texfix.js)
 installTexFix();
@@ -920,6 +920,14 @@ class App {
   // hero lent for the run. A stage that is open is a normal run of it (your own hero, everything counts).
   startChallenge(c) {
     const S = this.save;
+    // (an event's stage before its days: not yet; the game opens as usual, and says when)
+    const EV = c.daily ? null : dawnOf(c.id);
+    if (EV && eventState(EV).soon) {
+      // (said on the map once it settles, after a new player's welcome gift; a first visit's first battle is left alone)
+      const say = () => this.mode === 'overworld' && this.ui.toast(`☀ <b>${MISSIONS[c.id].name}</b> opens ${EV.fromText} · in ${leftText(eventState(EV).left)}`, 5);
+      setTimeout(() => (this.welcomedNow ? setTimeout(say, 6500) : say()), 1500);
+      return false;
+    }
     Tel.ev('chplay');
     if (c.daily) {
       this.startMission('DAILY', { challenge: c.day === utcDay() ? { ...c } : { ...c, stale: true } });
@@ -950,7 +958,8 @@ class App {
     const C = { ...c, by: this.boardName() }, key = challengeLink(C) + (c.mods ? '.' + c.mods.join('') : '');
     if (this._card && this._card.key === key) return this._card;
     const card = (this._card = { key, file: null });
-    drawChallengeCard(C, CLIP_V).then((b) => { if (b) card.file = new File([b], 'domeworlds-challenge.jpg', { type: 'image/jpeg' }); }, () => {});
+    const name = !c.daily && dawnOf(c.id) ? 'domeworlds-dawn.jpg' : 'domeworlds-challenge.jpg';
+    drawChallengeCard(C, CLIP_V).then((b) => { if (b) card.file = new File([b], name, { type: 'image/jpeg' }); }, () => {});
     return card;
   }
   // a computer's way to the picture: saved as a file
@@ -1377,7 +1386,8 @@ class App {
       // a win to send to a friend: their link plays this stage, at this difficulty, against this time
       if (r.won && !PORTAL && !r.asc && challengeable(r.id)) {
         const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero, pace: r.pace };
-        actions.splice(1, 0, { label: chOut && chOut.beat ? '⚔ Send it back' : '⚔ Challenge a friend', keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
+        // (an event's stage: the dawn brought back, shared)
+        actions.splice(1, 0, { label: chOut && chOut.beat ? (dawnOf(r.id) ? '☀' : '⚔') + ' Send it back' : dawnOf(r.id) ? '☀ Share your dawn' : '⚔ Challenge a friend', keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
         this.prepCard(send);
         if (!this.isMobile) actions.splice(2, 0, { label: '🖼 Save picture', keep: true, fn: () => this.saveCard(send) });
       }
@@ -1754,15 +1764,17 @@ class App {
     Save.save();
     const actions = [];
     const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero, pace: r.pace };
-    if (out.beat) actions.push({ label: '⚔ Send it back', primary: true, keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
+    if (out.beat) actions.push({ label: (dawnOf(r.id) ? '☀' : '⚔') + ' Send it back', primary: true, keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
     if (out.beat) { this.prepCard(send); if (!this.isMobile) actions.push({ label: '🖼 Save picture', keep: true, fn: () => this.saveCard(send) }); }
     actions.push({ label: 'Try again', primary: !out.beat, fn: () => this.startChallenge(C) });
     // (a new player's first battle was this challenge: the journey's own first battle next)
     if (!S.seenIntro) actions.push({ label: 'Start your journey', fn: () => this.startMission('E1', { surge: true }) });
     else actions.push({ label: 'World map', fn: () => this.goOverworld() });
     r.badges = badges;
+    // (an event's stage not open yet: the stage before it opens it, and while the event is on, its reward is there to win)
+    const EV = dawnOf(r.id), RQ = EV && MISSIONS[MISSIONS[r.id].requires], gift = EV ? dawnGift(EV) : '';
     const opts = { title: out.beat ? 'CHALLENGE WON' : 'CHALLENGE', cls: r.won ? 'win' : 'lose', sub: `${C.by}’s challenge · ${MISSIONS[r.id].name}`, noStars: true,
-      tip: C.early ? `You have not opened ${DIFFS[C.diff].name} on this stage yet, so for now it counts for crystals only.` : 'This stage is further along your journey, so for now it counts for crystals only.' };
+      tip: RQ && !C.early ? `Win ${RQ.name} to open ${MISSIONS[r.id].name} for yourself${gift ? `, then win it by ${EV.toText} for ${gift}` : ''}.` : C.early ? `You have not opened ${DIFFS[C.diff].name} on this stage yet, so for now it counts for crystals only.` : 'This stage is further along your journey, so for now it counts for crystals only.' };
     this.showHaul(() => this.ui.showResults(r, actions, opts));
   }
   finishPreview(r) {

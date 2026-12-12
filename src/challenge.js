@@ -5,18 +5,27 @@
 //   &sp=31.58..92.120.141.170               a stage's pace (seconds; mission.js trackPace): the stage's quarters,
 //                                          meeting its last guardian, and that guardian's health quarters (blank: not there)
 // Opening one plays it at once (main.js startChallenge), with the time or score to beat on screen.
-import { MISSIONS, HEROES } from './data.js';
+import { MISSIONS, HEROES, COSTUMES, eventOf, eventState } from './data.js';
 
 // (util.js's two formatters, kept here so this file needs only data.js and can be checked in node)
 const fmtInt = (n) => Math.floor(+n || 0).toLocaleString('en-US');
 const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
-// only the journey's own stages: no modes, stars, special or hidden stages, no suns' or moons' trials, and no
-// Watch stages (those open with the Sealwatch link)
+// only the journey's own stages and an event's stage (its dawn, shared: see dawnOf): no other modes, no stars,
+// special or hidden stages, no suns' or moons' trials, and no Watch stages (those open with the Sealwatch link)
 export const challengeable = (id) => {
   const M = MISSIONS[id];
-  return !!M && !!M.obj && !M.mode && !M.inStar && !M.special && !M.trial && !M.hidden && !M.lum && !M.watch;
+  return !!M && !!M.obj && (!M.mode || M.mode === 'event') && !M.inStar && !M.special && !M.trial && !M.hidden && !M.lum && !M.watch;
 };
+// an event's stage (the Longest Night): its event, so its link is shared as a dawn brought back, not a plain challenge
+export const dawnOf = (id) => (MISSIONS[id] && MISSIONS[id].mode === 'event' ? eventOf(id) : null);
+// the event's reward while it can still be won: "Sunel’s Midwinter Sun" (dawnGift), "Win Sunel’s Midwinter Sun by
+// Wed 23 Dec" (dawnPrize); '' before and after the event's days
+export function dawnGift(E) {
+  const C = E && COSTUMES[E.costume];
+  return C && eventState(E).on ? `${heroName(C.hero)}’s ${C.name}` : '';
+}
+export const dawnPrize = (E) => (dawnGift(E) ? `Win ${dawnGift(E)} by ${E.toText}` : '');
 
 // a name as it may show in a link and on screen: letters, digits, spaces and . _ ' - (16 at most)
 export const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
@@ -70,7 +79,8 @@ export function challengeLink(c) {
 }
 export function challengeText(c) {
   if (c.daily) return `I scored ${fmtInt(c.score)} on today's Domeworlds Daily as ${heroName(c.hero)}. Can you beat it? ⚔`;
-  const M = MISSIONS[c.id], d = DIFF[c.diff || 0];
+  const M = MISSIONS[c.id], d = DIFF[c.diff || 0], E = dawnOf(c.id);
+  if (E) { const p = dawnPrize(E); return `I brought back the dawn in ${M.name} in ${fmtTime(c.time)} as ${heroName(c.hero)}. Can you beat it? ☀${p ? ' ' + p + '.' : ''}`; }
   return `I cleared ${M ? M.name : 'a stage'}${d ? ' on ' + d : ''} in ${fmtTime(c.time)} as ${heroName(c.hero)}. Can you beat it? ⚔`;
 }
 
