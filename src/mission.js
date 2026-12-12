@@ -2197,7 +2197,7 @@ export class Mission {
     if (!this.strings.length) return;
     this.src = 'harp';
     const B = this.boss, L = this.strings;
-    let near = null, g = -1;
+    let near = null, g = -1, head = null;
     for (let i = 0; i < L.length; i++) {
       const s = L[i];
       s.t += dt;
@@ -2209,6 +2209,7 @@ export class Mission {
       }
       if (s.g !== g) {
         g = s.g;
+        head = s;
         let j = i;
         while (j + 1 < L.length && L[j + 1].g === g) j++;
         const b = L[j];
@@ -2235,9 +2236,14 @@ export class Mission {
       if (B && B.active && !B.dead) {
         const rx = B.x - s.x, rz = B.z - s.z, along = rx * s.tx + rz * s.tz, across = rx * s.nx + rz * s.nz;
         if (Math.abs(along) <= half + B.r * 0.5 && Math.abs(across) <= w + B.r) {
-          if (end) this.hitBoss(s.sing);
-          else if ((s.cutB || -9) + STR_EVERY <= this.clock) {
-            s.cutB = this.clock;
+          if (end) {
+            if (!head.singB) {
+              head.singB = 1;
+              this.hitBoss(s.sing);
+            }
+          } else if ((head.cutB || -9) + STR_EVERY <= this.clock) {
+            // (a boss is wide enough to touch every string of a harp at once: it is cut once a harp)
+            head.cutB = this.clock;
             this.hitBoss(s.dmg);
             s.amp = 1;
           }
