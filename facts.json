@@ -151,6 +151,12 @@
       "kind": "endless"
     },
     {
+      "id": "NIGHT",
+      "name": "The Longest Night",
+      "world": "earth",
+      "kind": "stage"
+    },
+    {
       "id": "ES",
       "name": "Trial of the Sun",
       "world": "earth",
@@ -1197,6 +1203,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-06T21:04:16.941Z",
-  "version": "e394dc7553"
+  "updated": "2026-12-12T01:20:27.420Z",
+  "version": "28cc85e6b9"
 }
