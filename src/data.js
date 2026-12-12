@@ -4916,6 +4916,23 @@ function evOffset() {
 }
 if (typeof location !== 'undefined') evOffset(); // (read before main.js tidies the address)
 export const evNow = () => Date.now() + evOffset();
+// A test copy (the same hosts as ?evday) can start every battle with a weapon it is trying: ?try=harp (kept for the tab)
+let tryW;
+export function tryWeapon() {
+  if (tryW !== undefined) return tryW;
+  tryW = null;
+  try {
+    const h = location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || /^192\.168\./.test(h) || /^[a-z0-9-]+\.domeworlds\.pages\.dev$/.test(h)) {
+      const q = new URLSearchParams(location.search).get('try');
+      if (q) sessionStorage.setItem('dw.try', q);
+      const w = q || sessionStorage.getItem('dw.try') || '';
+      if (WEAPONS[w]) tryW = w;
+    }
+  } catch (e) {}
+  return tryW;
+}
+if (typeof location !== 'undefined') tryWeapon(); // (read before main.js tidies the address)
 // where an event stands: soon, on or over, and the time until it opens or ends (left)
 export function eventState(E, t = evNow()) {
   const start = Date.parse(E.from + 'T00:00:00Z'), end = Date.parse(E.to + 'T00:00:00Z') + 86400000;

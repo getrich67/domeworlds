@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rankLookOpen } from './data.js';
+import { rankLookOpen, tryWeapon } from './data.js';
 import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, armsPool, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
@@ -7951,6 +7951,9 @@ export class Mission {
 
   // the Ark's Head Start (blue rubies): the hero's first weapon starts one level up
   headStart() {
+    // (a test copy trying a weapon: ?try=harp, data.js tryWeapon)
+    const T = tryWeapon();
+    if (T && !this.weapons[T]) this.weapons[T] = 1;
     const A = this.app.save.astral;
     if (!A || !A.head) return;
     const first = Object.keys(this.heroDef.start)[0];
