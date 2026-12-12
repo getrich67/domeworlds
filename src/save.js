@@ -233,7 +233,9 @@ export function sanitize(d) {
   f.goalsInit = d.goalsInit ? 1 : 0;
   const ids = (a, re) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && re.test(x)))] : []);
   f.costumes = ids(d.costumes, /^[a-z0-9_]{1,24}$/);
-  f.rubyClaims = ids(d.rubyClaims, /^[a-z]{1,8}:[A-Z0-9]{1,8}$/);
+  // (every key main.js and worldmap.js claim: 'welcome', 'perfect:E1', 'asc:E1:3', 'ch:2026-12-12'; the older pattern
+  // dropped the first and the last two on every load, so their rubies were paid again)
+  f.rubyClaims = ids(d.rubyClaims, /^(welcome|[a-z]{1,8}:[A-Z0-9]{1,8}(:\d{1,2})?|ch:\d{4}-\d\d-\d\d)$/);
   f.costume = {};
   if (d.costume && typeof d.costume === 'object' && !Array.isArray(d.costume)) {
     for (const [h, c] of Object.entries(d.costume)) if (HEROES[h] && typeof c === 'string' && f.costumes.includes(c)) f.costume[h] = c;
