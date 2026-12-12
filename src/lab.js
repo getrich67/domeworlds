@@ -15,6 +15,10 @@ import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import { TAU, wbarsMarkup } from './util.js';
 
 const RING = 7, RESPAWN = 1.2, WINDOW = 3, READY = 1.5;
+// The twelve trials before Harp Strings (2026-12-12). The bonus for winning every trial is paid once, ever: a ruby claim
+// 'lab:ALL' marks it. Players who had already won these twelve were paid then, and are marked at their next trial ('lab:SEEN'
+// says that look was taken), so a trial added later does not pay the bonus again.
+const FIRST_TRIALS = ['bolt', 'halo', 'pulse', 'arc', 'spire', 'spear', 'chakram', 'meteor', 'frost', 'mine', 'wisp', 'gravity'];
 const fmt = (v) => Math.round(v).toLocaleString('en-GB');
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -194,10 +198,18 @@ class WeaponLab {
     if (won) {
       S.labWins = S.labWins || [];
       if (!S.labWins.includes(T.id)) {
+        const C = S.rubyClaims;
+        if (!C.includes('lab:SEEN')) {
+          C.push('lab:SEEN');
+          if (FIRST_TRIALS.every((k) => S.labWins.includes(k)) && !C.includes('lab:ALL')) C.push('lab:ALL');
+        }
         first = true;
         S.labWins.push(T.id);
         pay = TRIAL_PAY.each;
-        if (Object.keys(LAB_TRIALS).every((k) => S.labWins.includes(k))) pay += TRIAL_PAY.all;
+        if (!C.includes('lab:ALL') && Object.keys(LAB_TRIALS).every((k) => S.labWins.includes(k))) {
+          C.push('lab:ALL');
+          pay += TRIAL_PAY.all;
+        }
         S.rubies += pay;
         if (app.saveNow) app.saveNow();
       }

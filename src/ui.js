@@ -68,6 +68,12 @@ const press = (el, fn) => {
   el.onclick = (e) => e.detail === 0 && act();
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+// a weapon a stage's first win opens (a stage goal pays it), said on the stage while it is still shut: '✦ Opens ♪ Harp Strings'
+const stageWeapon = (mid, S) => {
+  const g = GOALS.find((x) => x.k === 'mission' && x.m === mid && x.reward && x.reward.weapon);
+  const W = g && WEAPONS[g.reward.weapon];
+  return W && !S.weaponsOpen.includes(g.reward.weapon) ? W : null;
+};
 // the heroes' battle clips (media/heroes/<id>.mp4 and .jpg): raise this when they are recorded again
 export const CLIP_V = 6; // (6: all fifteen re-recorded in their remade looks, 2026-12-06)
 // a text field the player types into: its keys stay in it (the game's own keys, such as P to pause
@@ -2021,7 +2027,7 @@ export class UI {
         const st = S.stars[mid] || 0;
         return `<button class="mrow ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
           <span class="mnum">${M.num}</span>
-          <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear ' + MISSIONS[M.requires].name + ' first'}</small></span>
+          <span class="minfo"><b>${M.name}</b><small>${open ? M.goal : 'Clear ' + MISSIONS[M.requires].name + ' first'}${(() => { const W = stageWeapon(mid, S); return W ? ` <i style="color:${W.color};font-style:normal">✦ Opens ${W.icon} ${W.name}</i>` : ''; })()}</small></span>
           <span class="mstars">${open ? stars(st) : '🔒'}${S.asc[mid] ? `<i class="ascb" title="Ascension ${S.asc[mid]} won">A${S.asc[mid]}</i>` : ''}</span></button>`;
       }).join('');
       // (another world's card starts with the hero row folded)
@@ -3915,7 +3921,7 @@ export class UI {
     // (two small badges on top, NEXT and the first win's gift; under them the title and a short line)
     const line = (next, name, sub, gift) => `<button class="nextline" data-next="${next}"><span class="ntop"><small class="nbadge">NEXT</small>${gift ? `<i class="ngift" title="A lasting gift for the first win">✦ ${gift}</i>` : ''}</span><b>${name}</b><span class="nsub">${sub}</span><em>›</em></button>`;
     const m = this.nextStage(w);
-    if (m) return MISSIONS[m].lum || MISSIONS[m].trial ? line('m:' + m, MISSIONS[m].name, 'Shard: ' + MISSIONS[m].shard) : line('m:' + m, MISSIONS[m].name, MISSIONS[m].goal, MISSIONS[m].gift && giftLine(MISSIONS[m].gift));
+    if (m) return MISSIONS[m].lum || MISSIONS[m].trial ? line('m:' + m, MISSIONS[m].name, 'Shard: ' + MISSIONS[m].shard) : line('m:' + m, MISSIONS[m].name, MISSIONS[m].goal, stageWeapon(m, S) ? `${stageWeapon(m, S).icon} ${stageWeapon(m, S).name}` : MISSIONS[m].gift && giftLine(MISSIONS[m].gift));
     const ST = STAR[w.id];
     if (ST && ST.missions.some((m) => !won(m)) && (worldStagesWon(w.id, S.stars) || stageOpen(MISSIONS[ST.missions[0]], S.stars))) {
       return line('star', `Enter the Star of ${starOfName(w)}`, 'Three trials inside, and a choice');
