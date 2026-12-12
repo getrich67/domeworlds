@@ -2140,6 +2140,11 @@ export class UI {
         else cs.push(k);
         this.openWorld(id);
       }));
+      if ($('owEvBoard')) {
+        const key = app.selMission + ':0';
+        $('owEvBoard').onclick = () => this.openBoard(undefined, 'fast', key);
+        this.fillEvTop(key);
+      }
       if ($('owBoard')) $('owBoard').onclick = () => {
         this.keepNick();
         this.openBoard();
@@ -2337,6 +2342,7 @@ export class UI {
       if (M.mode === 'event') {
         const E = eventOf(mid), st = E && eventState(E), won = S.rubyClaims.includes('event:' + mid), got = E && S.rubyClaims.includes(E.claim);
         const C = E && COSTUMES[E.costume], can = open && !(st && st.soon);
+        if (can && E && mid === app.selMission) card = this.eventCardHTML(E, st);
         const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
           : st && st.soon ? `${E.name}: opens ${E.fromText} · in ${leftText(st.left)}`
           : st && st.on ? (got ? `Won ✓ ${C.name} is yours · ends in ${leftText(st.left)}` : `Win by ${E.toText} for ${HEROES[C.hero].name}’s ${C.name} · ends in ${leftText(st.left)}`)
@@ -2364,6 +2370,33 @@ export class UI {
     // (the Weapon Lab: training dummies and every weapon to try, in this world's arena: lab.js)
     const lab = `<button class="mrow mode lab" id="owLab"><span class="mnum">⚗</span><span class="minfo"><b>Weapon Lab</b><small>Try every weapon on training dummies · weapon trials</small></span><span class="mstars">${(S.labWins || []).length}/${Object.keys(LAB_TRIALS).length} trials</span></button>`;
     return `<div class="label">Challenges</div><div class="missions modes">${arena}${room}${lab}${rows}</div>${card}`;
+  }
+
+  // an event's stage, chosen: its board of fastest dawns (the top three, filled in once the board answers)
+  eventCardHTML(E, st) {
+    return `<div class="dailycard evcard">
+      <p class="dinfo">☀ <b>Fastest dawns</b> · ${st.on ? `the quickest wins in runs begun ${E.fromText} to ${E.toText} · closes in ${leftText(st.left)}` : `${esc(E.name)}’s final times`}</p>
+      <div class="blist evtop" id="evTop">${this.evTopCache ? this.evTopCache.html : ''}</div>
+      <div class="drow2"><button class="btn ghost" id="owEvBoard">🏆 Fastest dawns</button></div>
+    </div>`;
+  }
+  // (the board answers at most once a minute here: the sheet is drawn again at every tap)
+  async fillEvTop(key) {
+    const C = this.evTopCache;
+    if (!Tel.API || (C && C.key === key && Date.now() - C.at < 60000) || this.evTopBusy === key) return;
+    this.evTopBusy = key;
+    const data = await Tel.clears(key);
+    this.evTopBusy = null;
+    if (!data || data.error) return;
+    const html = data.top.length ? data.top.slice(0, 3).map((x, i) => `<div class="brow"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${HEROES[x.hero] ? HEROES[x.hero].name : ''}</span><strong>${fmtTime(x.time)}</strong></div>`).join('')
+      + (data.n > 3 ? `<small class="evn">${data.n} players brought back the dawn</small>` : '') : '<small class="evn">Nobody yet: be the first to bring back the dawn</small>';
+    this.evTopCache = { key, at: Date.now(), html };
+    if ($('evTop')) $('evTop').innerHTML = html;
+  }
+  // an event's stage has a board once its days have begun
+  evBoardOpen(mid) {
+    const M = MISSIONS[mid], E = M && M.mode === 'event' && eventOf(mid);
+    return !!E && !eventState(E).soon;
   }
 
   // Endless: the curses to choose (each makes it harder and pays more)
@@ -2411,7 +2444,7 @@ export class UI {
     if (stage) this.boardStage = stage;
     if (!this.boardStage) {
       const sm = MISSIONS[app.selMission];
-      this.boardStage = (sm && !sm.mode ? app.selMission : 'E1') + ':' + (app.selDiff || 0);
+      this.boardStage = (sm && (!sm.mode || this.evBoardOpen(app.selMission)) ? app.selMission : 'E1') + ':' + (app.selDiff || 0);
     }
     const body = $('boardBody');
     // (the name bar sits over every tab: the boards show players by the names they choose)
@@ -2438,12 +2471,16 @@ export class UI {
     }
     if (tab === 'fast') {
       const [mid, dv] = this.boardStage.split(':');
-      const stages = Object.keys(MISSIONS).filter((k) => !MISSIONS[k].mode && (!MISSIONS[k].requires || (S.stars[MISSIONS[k].requires] || 0) > 0 || S.stars[k] > 0));
-      const pick = `<div class="bpick"><select id="bStage">${stages.map((k) => `<option value="${k}" ${k === mid ? 'selected' : ''}>${esc(MISSIONS[k].name)}</option>`).join('')}</select>
-        <div class="bdiff">${DIFFS.map((d, i) => `<button class="btab ${String(i) === dv ? 'on' : ''}" data-d="${i}">${d.name}</button>`).join('')}</div></div>`;
+      // (an event's stage has a board of its own once its days begin: the wins in runs begun in them, on Normal)
+      const stages = Object.keys(MISSIONS).filter((k) => (!MISSIONS[k].mode || this.evBoardOpen(k)) && (!MISSIONS[k].requires || (S.stars[MISSIONS[k].requires] || 0) > 0 || S.stars[k] > 0));
+      const EV = MISSIONS[mid] && MISSIONS[mid].mode === 'event' ? eventOf(mid) : null, evSt = EV && eventState(EV);
+      if (EV && evSt.soon) return this.openBoard(day, 'fast', 'E1:0'); // (no board before its days)
+      const pick = `<div class="bpick"><select id="bStage">${stages.map((k) => `<option value="${k}" ${k === mid ? 'selected' : ''}>${MISSIONS[k].mode === 'event' ? '☀ ' : ''}${esc(MISSIONS[k].name)}</option>`).join('')}</select>
+        ${EV ? '' : `<div class="bdiff">${DIFFS.map((d, i) => `<button class="btab ${String(i) === dv ? 'on' : ''}" data-d="${i}">${d.name}</button>`).join('')}</div>`}</div>`
+        + (EV ? `<p class="muted">☀ ${esc(EV.name)} · wins in runs begun ${EV.fromText} to ${EV.toText} · ${evSt.on ? 'closes in ' + leftText(evSt.left) : 'its final times'}</p>` : '');
       const wireFast = () => {
         wire();
-        $('bStage').onchange = (e) => this.openBoard(day, 'fast', e.target.value + ':' + dv);
+        $('bStage').onchange = (e) => this.openBoard(day, 'fast', e.target.value + ':' + (MISSIONS[e.target.value].mode === 'event' ? 0 : dv));
         body.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => this.openBoard(day, 'fast', mid + ':' + b.dataset.d)));
       };
       body.innerHTML = tabs + pick + '<p class="muted">Loading…</p>';
@@ -2458,7 +2495,8 @@ export class UI {
         const H = HEROES[x.hero];
         return `<div class="brow ${x.name === myName ? 'me' : ''}"><em>${i + 1}</em><b>${esc(x.name)}</b><span>${H ? `<i class="hdot" style="background:${H.color}"></i>${H.name}` : ''}</span><strong>${fmtTime(x.time)}</strong></div>`;
       }).join('');
-      body.innerHTML = tabs + pick + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${data.n} ${data.n === 1 ? 'player has' : 'players have'} won it · win it faster to climb</p>` : this.emptyNote('Nobody has won it on this difficulty yet.', 'Win it first'));
+      const foot = EV ? `${data.n} ${data.n === 1 ? 'player' : 'players'} brought back the dawn${evSt.on ? ' · win it faster to climb' : ''}` : `${data.n} ${data.n === 1 ? 'player has' : 'players have'} won it · win it faster to climb`;
+      body.innerHTML = tabs + pick + (data.top.length ? `<div class="blist">${rows}</div><p class="muted">${foot}</p>` : EV ? (evSt.on ? this.emptyNote('Nobody has brought back the dawn yet.', 'Be the first') : '<p class="muted">Nobody brought back the dawn in those days.</p>') : this.emptyNote('Nobody has won it on this difficulty yet.', 'Win it first'));
       return wireFast();
     }
     const D = dailyDef(day);

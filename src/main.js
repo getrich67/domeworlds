@@ -1228,6 +1228,8 @@ class App {
     if (r.won && M.trial) Tel.ev('lumwin');
     // the Daily Challenge: today's best, the streak, and about one crystal per 40 points
     const daily = M.mode === 'daily' ? this.dailyResult(r) : null;
+    // an event's stage won in a run begun in its days: its time goes on the event's board (the stage's own, kept as the event ends)
+    const evBoard = r.won && M.mode === 'event' && !!(this.mission && this.mission.opts.eventOn);
     if (daily) r.crystals += Math.floor(r.score / 40);
     // Endless: the curses pay more, and the longest hold-out is kept
     const endless = M.mode === 'endless' ? { bonus: curseBonus(r.curses), prev: (S.best && S.best.endless) || 0 } : null;
@@ -1376,7 +1378,7 @@ class App {
       this.prepStage(next);
     }
     if (!daily && !endless) {
-      if (r.won && !M.mode) actions.push({ label: '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
+      if (r.won && (!M.mode || evBoard)) actions.push({ label: evBoard ? '🏆 Fastest dawns' : '🏆 Fastest', keep: true, fn: () => this.ui.openBoard(undefined, 'fast', r.id + ':' + (r.diff || 0)) });
       // (a star's trial goes back into the star)
       const mapLabel = M.inStar ? '✦ The star' : 'World map';
       if (r.won && !next) actions.push({ label: mapLabel, primary: !(r.asc && r.asc < ASC_MAX), fn: () => this.goOverworld() });
@@ -1471,7 +1473,7 @@ class App {
     const results = () => this.showHaul(() => {
       this.afterResults(r, actions, unlocked, firstClear, opts);
       if (daily) this.submitDaily(r);
-      else if (r.won && !M.mode) this.submitClear(r);
+      else if (r.won && (!M.mode || evBoard)) this.submitClear(r);
     });
     // the end of the road: the ending plays first, then the run's haul and results
     if (r.ending) playEnding(this, r.ending, results);
