@@ -2,6 +2,8 @@
 // nothing is stored anywhere:
 //   ?ch=E1.0.192.merope&by=Alin            a stage: its id, the difficulty (0-2), the time in whole seconds, the hero
 //   ?ch=DAILY.20261206.12340.merope&by=Alin  a Daily: its day (UTC), the score, the hero
+//   &sp=31.58..92.120.141.170               a stage's pace (seconds; mission.js trackPace): the stage's quarters,
+//                                          meeting its last guardian, and that guardian's health quarters (blank: not there)
 // Opening one plays it at once (main.js startChallenge), with the time or score to beat on screen.
 import { MISSIONS, HEROES } from './data.js';
 
@@ -37,13 +39,34 @@ export function readChallenge(params) {
   if (!challengeable(id)) return null;
   const diff = Math.floor(Number(a)), time = Math.floor(Number(b));
   if (!(diff >= 0 && diff <= 2) || !(time > 0 && time < 36000)) return null;
-  return { id, diff, time, hero: h, by };
+  const pace = readPace(params.get('sp'), time);
+  return pace ? { id, diff, time, hero: h, by, pace } : { id, diff, time, hero: h, by };
 }
+
+// a pace from a link: up to 7 seconds (or blanks), none past the run's own time; anything else is no pace at all
+function readPace(raw, time) {
+  if (!raw || raw.length > 60) return null;
+  const out = [];
+  const parts = String(raw).split('.').slice(0, 7);
+  for (let k = 0; k < parts.length; k++) {
+    if (parts[k] === '') continue;
+    const v = Number(parts[k]);
+    if (!/^\d+$/.test(parts[k]) || v > time) return null;
+    out[k] = v;
+  }
+  return out.some((v) => v != null) ? out : null;
+}
+const paceParam = (p) => {
+  if (!Array.isArray(p) || !p.some((v) => v != null)) return '';
+  const a = Array.from({ length: Math.min(7, p.length) }, (_, k) => (p[k] == null ? '' : String(Math.max(0, Math.round(p[k])))));
+  while (a.length && a[a.length - 1] === '') a.pop();
+  return a.length ? '&sp=' + a.join('.') : '';
+};
 
 // the address that plays it, and the line sent with it
 export function challengeLink(c) {
   const ch = c.daily ? `DAILY.${String(c.day).replace(/-/g, '')}.${Math.floor(c.score)}.${c.hero || ''}` : `${c.id}.${c.diff || 0}.${Math.floor(c.time)}.${c.hero || ''}`;
-  return `https://play.thelightworkers.co.uk/?ch=${ch}&by=${encodeURIComponent(cleanName(c.by) || 'A friend')}`;
+  return `https://play.thelightworkers.co.uk/?ch=${ch}&by=${encodeURIComponent(cleanName(c.by) || 'A friend')}${c.daily ? '' : paceParam(c.pace)}`;
 }
 export function challengeText(c) {
   if (c.daily) return `I scored ${fmtInt(c.score)} on today's Domeworlds Daily as ${heroName(c.hero)}. Can you beat it? ⚔`;

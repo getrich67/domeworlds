@@ -292,6 +292,7 @@ export class Mission {
     this.spawnAcc = 0;
     this.eventIdx = 0;
     this.boss = null;
+    this.pace = []; // (a challenge's pace: see trackPace)
     this.beacon = null;
     this.shake = 0; // camera "trauma": 0 calm … 1+ violent
     this.camZoom = 1;
@@ -1177,6 +1178,7 @@ export class Mission {
       if (this.room) this.roomTick(dt);
       this.director(dt);
       this.checkObjective();
+      this.trackPace();
       if (this.vault) this.vault.update(dt);
       // 45 s in the thick of it without a single hit: untouchable (again after the next hit)
       if (this.t - (this.hurtAt || 0) >= 45 && this.kills - (this.untouchKills || 0) >= 60 && !this.untouchDone) {
@@ -6603,6 +6605,40 @@ export class Mission {
 
   // how far through the stage the hero is (0 to 1), whatever the stage asks: shown as a thin bar
   // under the objective. null while a boss's own health bar is up (or the stage has no measure).
+  // A challenge's pace: the second this run reached each quarter of the stage (0-2: 25, 50, 75%), met its last
+  // guardian (3), and brought that guardian down to each quarter of its health (4-6: 75, 50, 25%). Sent with a
+  // challenge link (challenge.js), so a friend's run can say how far ahead or behind it is at each one, and show on
+  // the guardian's bar where the challenger had it at the same moment. (A stage whose measure is the clock itself,
+  // a survival or the wait for a guardian, has no stage quarters: everyone reaches them at the same second.)
+  trackPace() {
+    const P = this.pace, o = this.def.obj;
+    const hit = (k) => {
+      P[k] = Math.round(this.t);
+      const C = this.opts.challenge;
+      if (C && C.pace && C.pace[k] != null && !(k === 3 && this.paceTimed)) this.app.ui.paceSplit(this.t - C.pace[k], C);
+    };
+    if (this.paceTimed === undefined) this.paceTimed = !this.special && ['survive', 'defend', 'boss', 'endless'].includes(o.type);
+    if (!this.paceTimed && P[2] == null) {
+      const sp = this.stageProgress();
+      if (sp !== null) for (let k = 0; k < 3; k++) if (P[k] == null && sp >= (k + 1) / 4) hit(k);
+    }
+    const B = this.boss;
+    if (!this.paceBoss && B && !B.mini) { this.paceBoss = B; if (P[3] == null) hit(3); } // (the first last-guardian only)
+    const F = this.paceBoss;
+    if (F && F.max > 0) for (let k = 0; k < 3; k++) if (P[4 + k] == null && F.hp / F.max <= 0.75 - 0.25 * k) hit(4 + k);
+  }
+  // where the challenger had the last guardian's health at this moment of the run (0 to 1), or null: from their
+  // pace, a straight line between their quarters (full until they met it, none once they had won)
+  paceBossAt() {
+    const C = this.opts.challenge, p = C && C.pace;
+    if (!p || p[3] == null || !this.paceBoss) return null;
+    const pts = [[p[3], 1], [p[4], 0.75], [p[5], 0.5], [p[6], 0.25], [C.time, 0]].filter((q) => q[0] != null);
+    const t = this.t;
+    if (t <= pts[0][0]) return 1;
+    for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [t0, f0] = pts[i - 1], [t1, f1] = pts[i]; return t1 > t0 ? f0 + ((f1 - f0) * (t - t0)) / (t1 - t0) : f1; }
+    return 0;
+  }
+
   stageProgress() {
     const o = this.def.obj, B = this.boss;
     if (this.phase === 'intro' || (B && B.active && !B.dead)) return null;
@@ -7031,7 +7067,7 @@ export class Mission {
       ];
       this.done = {
         fled: !!this.fled,
-        id: this.id, won, stars, kills: this.kills, level: this.level, time: this.t,
+        id: this.id, won, stars, kills: this.kills, level: this.level, time: this.t, pace: this.pace.slice(0, 7),
         crystals: this.crystalsGot + (won ? (20 + stars * 10) * this.diff.cry : 4), found: this.crystalsGot, diff: this.diffIdx,
         rubies: this.rubiesGot,
         godMode: !!this.godMode, bossKills: this.bossKills, eliteKills: this.eliteKills, dashes: this.dashes, ults: this.ultsUsed, arms: this.armsTaken, synCount: this.syn.size,

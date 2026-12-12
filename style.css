@@ -1575,6 +1575,8 @@ details.pfold[open] summary { margin-bottom: 6px; }
 /* a friend's challenge: their time (or Daily score) and yours, under the goal */
 .chline { margin: 3px auto 0; width: max-content; max-width: 92vw; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: #ffe2a0; background: rgba(40, 26, 4, 0.45); box-shadow: 0 0 0 1px rgba(255, 210, 122, 0.35) inset; text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chline.over { color: #ffb0a8; background: rgba(60, 10, 8, 0.5); box-shadow: 0 0 0 1px rgba(255, 120, 110, 0.45) inset; }
+.bar.boss > .pace { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #ffd27a; box-shadow: 0 0 0 1px rgba(40, 26, 4, 0.85), 0 0 6px rgba(255, 210, 122, 0.9); z-index: 1; }
+.bar.boss > .pace.hidden { display: none; }
 .chline.ahead { color: #fff6d8; box-shadow: 0 0 0 1px rgba(255, 210, 122, 0.8) inset, 0 0 12px rgba(255, 210, 122, 0.35); }
 /* the results' challenge button: gold, so it is found */
 .btn.ch:not(.primary) { color: #ffd27a; border-color: rgba(255, 210, 122, 0.55); background: rgba(255, 210, 122, 0.08); }

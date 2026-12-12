@@ -49,11 +49,12 @@ if (LINK) {
 // a friend's challenge (?ch=...&by=..., see challenge.js): read once and taken off the address the same way;
 // it plays at once (startChallenge). (A portal's game opens no links of ours.)
 const CH = PORTAL ? null : readChallenge(params);
-if (params.has('ch') || params.has('by')) {
+if (params.has('ch') || params.has('by') || params.has('sp')) {
   try {
     const u = new URL(location.href);
     u.searchParams.delete('ch');
     u.searchParams.delete('by');
+    u.searchParams.delete('sp');
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
   } catch (e) { /* (the challenge still opens) */ }
 }
@@ -1361,7 +1362,7 @@ class App {
       actions.push({ label: r.won ? 'Replay' : falls ? 'Try again · stronger ✦' : 'Try again', primary: !r.won, fn: again });
       // a win to send to a friend: their link plays this stage, at this difficulty, against this time
       if (r.won && !PORTAL && !r.asc && challengeable(r.id)) {
-        const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero };
+        const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero, pace: r.pace };
         actions.splice(1, 0, { label: chOut && chOut.beat ? '⚔ Send it back' : '⚔ Challenge a friend', keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
         this.prepCard(send);
         if (!this.isMobile) actions.splice(2, 0, { label: '🖼 Save picture', keep: true, fn: () => this.saveCard(send) });
@@ -1734,7 +1735,7 @@ class App {
     S.lastSeen = Date.now();
     Save.save();
     const actions = [];
-    const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero };
+    const send = { id: r.id, diff: r.diff || 0, time: Math.floor(r.time), hero: r.hero, pace: r.pace };
     if (out.beat) actions.push({ label: '⚔ Send it back', primary: true, keep: true, cls: 'ch', fn: () => this.sendChallenge(send) });
     if (out.beat) { this.prepCard(send); if (!this.isMobile) actions.push({ label: '🖼 Save picture', keep: true, fn: () => this.saveCard(send) }); }
     actions.push({ label: 'Try again', primary: !out.beat, fn: () => this.startChallenge(C) });

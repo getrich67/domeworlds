@@ -113,7 +113,7 @@ export class UI {
           <div class="combo hidden" id="hCombo"><b id="hComboN">0</b><small>COMBO</small></div>
           <div class="objline"><i class="ringtimer hidden" id="hStage"></i><span class="obj" id="hObj"></span></div>
           <div class="chline hidden" id="hCh"></div>
-          <div class="bar wide boss hidden" id="hBoss"><i></i><em class="ph p1"></em><em class="ph p2"></em><span id="hBossName">BOSS</span></div>
+          <div class="bar wide boss hidden" id="hBoss"><i></i><em class="ph p1"></em><em class="ph p2"></em><b class="pace hidden" id="hBossPace"></b><span id="hBossName">BOSS</span></div>
           <div class="bar wide beacon hidden" id="hBeacon"><i></i><span>BEACON</span></div>
           <div class="kit" id="hKit"></div>
           <div class="hpowers" id="hPowers"></div>
@@ -697,8 +697,11 @@ export class UI {
     const C = m.opts && m.opts.challenge;
     if (C && !C.stale) {
       const mine = C.daily ? m.score() : m.t;
-      this.set('hCh', 't', C.daily ? `⚔ ${C.by} ${fmtInt(C.score)} · you ${fmtInt(mine)}` : `⚔ ${C.by} ${fmtTime(C.time)} · you ${fmtTime(Math.floor(mine))}`, (el, v) => (el.textContent = v));
-      this.set('hCh', 'c', C.daily ? (mine > C.score ? 'ahead' : '') : Math.floor(mine) >= C.time ? 'over' : '', (el, v) => {
+      // (a split from the challenger's pace, for a few seconds after each of their marks: ahead, level or behind)
+      const sp = !C.daily && this._pace && this._pace.m === m && now < this._pace.until ? this._pace.d : null;
+      const split = sp === null ? '' : Math.abs(sp) < 1 ? `⚔ Level with ${C.by}` : `⚔ ${fmtTime(Math.abs(sp))} ${sp < 0 ? 'ahead of' : 'behind'} ${C.by}`;
+      this.set('hCh', 't', split || (C.daily ? `⚔ ${C.by} ${fmtInt(C.score)} · you ${fmtInt(mine)}` : `⚔ ${C.by} ${fmtTime(C.time)} · you ${fmtTime(Math.floor(mine))}`), (el, v) => (el.textContent = v));
+      this.set('hCh', 'c', split ? (sp <= -1 ? 'ahead' : sp >= 1 ? 'over' : '') : C.daily ? (mine > C.score ? 'ahead' : '') : Math.floor(mine) >= C.time ? 'over' : '', (el, v) => {
         el.classList.toggle('over', v === 'over');
         el.classList.toggle('ahead', v === 'ahead');
       });
@@ -747,6 +750,9 @@ export class UI {
       this.set('hBoss', 'phased', !B.mini, (el, v) => el.classList.toggle('phased', v));
       this.set('hBoss', 'ph', B.phaseN || 1, (el, v) => (el.dataset.ph = v));
       this.set('hBoss', 'w', Math.round((B.hp / B.max) * 200) / 200, (el, v) => (el.querySelector('i').style.transform = `scaleX(${v})`));
+      // (a challenge: a gold line where the challenger had this guardian's health at the same moment)
+      const pf = B === m.paceBoss && m.paceBossAt ? m.paceBossAt() : null;
+      this.set('hBossPace', 'x', pf === null ? -1 : Math.round(pf * 200) / 2, (el, v) => { el.classList.toggle('hidden', v < 0); if (v >= 0) el.style.left = v + '%'; });
     }
     if (m.beacon) this.set('hBeacon', 'w', Math.round((m.beacon.hp / m.beacon.max) * 200) / 200, (el, v) => (el.querySelector('i').style.transform = `scaleX(${v})`));
     const kit = Object.entries(m.weapons).map(([id, l]) => `${id}${l}`).join() + '|' + Object.entries(m.passives).map(([id, l]) => `${id}${l}`).join();
@@ -852,6 +858,11 @@ export class UI {
   }
   // fn, from `after` ms on, once no banner or controls card is up (a challenge's banner stays up to 5 s: the
   // controls card and the move hint went up over it). Given up after 12 s.
+  // a challenge's split at one of the challenger's marks (mission.js trackPace): d seconds behind (or ahead, below 0)
+  paceSplit(d, C) {
+    this._pace = { d, m: this.app.mission, until: performance.now() + 4500 };
+    this._hudAt = 0; // (shown on the next update)
+  }
   whenFree(fn, after = 0) {
     const t0 = performance.now() + after;
     const go = () => (this.topBusy() && performance.now() - t0 < 12000 ? setTimeout(go, 250) : fn());
