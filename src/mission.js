@@ -3656,10 +3656,14 @@ export class Mission {
         z *= (ARENA_R - 3) / rr;
       }
     }
-    this.pickups.push({ kind: 'power', id, x, z, t: 0, mag: false, sp: 0 });
+    const pk = { kind: 'power', id, x, z, t: 0, mag: false, sp: 0 };
+    this.pickups.push(pk);
     const U = POWERUPS[id];
     this.rings.spawn(x, z, 2.4, new THREE.Color(U.color).getHex(), 0.6);
-    this.app.ui.toast(`${why ? why + ' · ' : ''}<b style="color:${U.color}">${U.icon} ${U.name}</b> appeared, grab it!`, 2.4);
+    // (its line waits while a banner or the controls card is up, and is let go once the power is taken or fading:
+    // over a new player's controls card it hid the card's words, 2026-12-12)
+    const line = `${why ? why + ' · ' : ''}<b style="color:${U.color}">${U.icon} ${U.name}</b> appeared, grab it!`;
+    this.app.ui.whenFree(() => this.app.mission === this && !pk.done && pk.t < 9 && this.app.ui.toast(line, 2.4));
   }
 
   activatePower(id) {
