@@ -154,7 +154,7 @@
       "id": "NIGHT",
       "name": "The Longest Night",
       "world": "earth",
-      "kind": "stage"
+      "kind": "event"
     },
     {
       "id": "ES",
@@ -1203,6 +1203,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-12T01:20:27.420Z",
-  "version": "28cc85e6b9"
+  "updated": "2026-12-12T11:09:53.493Z",
+  "version": "b64aec696d"
 }
