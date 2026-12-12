@@ -35,6 +35,7 @@ function kind(m) {
   if (m.mode === 'rush') return 'challenge';
   if (m.mode === 'daily') return 'daily';
   if (m.mode === 'endless') return 'endless';
+  if (m.mode === 'event') return 'event'; // (a few days' stage, such as the Solstice's: not one of a world's stages)
   return 'stage';
 }
 

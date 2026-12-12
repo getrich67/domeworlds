@@ -1,5 +1,5 @@
 import { weaponBars, LOGIN_GIFTS, arenaRank, LAB_TRIALS, RANK_LOOKS, rankLookOpen, ARENA_RANKS, arenaWeek } from './data.js';
-import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine } from './data.js';
+import { RUBY, RUBY_WAYS, COSTUMES, GOALS, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, NEWS, QUEST_ALL, ASCENSION, ASC_MAX, ascRuby, STAR, starGift, worldStagesWon, COSMOS, DENSITY, giftLine, EVENTS, eventOf, eventState, eventShown, leftText } from './data.js';
 import { FIRE_STYLES, FIRE_ORDER, fireStyleOf } from './firefx.js';
 import * as Quests from './quests.js';
 import * as Tel from './telemetry.js';
@@ -2332,13 +2332,19 @@ export class UI {
           <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
           <span class="mstars">${!open ? '🔒' : best ? fmtTime(best) : '∞'}</span></button>`;
       }
+      // an event's stage (data.js EVENTS): shut before its days, its reward and a countdown during them, and after them
+      // a stage like the others (won: 'event:<id>' in the claims; won in the days: the event's own claim)
       if (M.mode === 'event') {
-        const best = S.stars[mid] || 0;
-        const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first' : best ? 'Won · the dawn came' : 'Light the five sun-fires before the dark closes in';
-        return `<button class="mrow mode event ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+        const E = eventOf(mid), st = E && eventState(E), won = S.rubyClaims.includes('event:' + mid), got = E && S.rubyClaims.includes(E.claim);
+        const C = E && COSTUMES[E.costume], can = open && !(st && st.soon);
+        const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
+          : st && st.soon ? `${E.name}: opens ${E.fromText} · in ${leftText(st.left)}`
+          : st && st.on ? (got ? `Won ✓ ${C.name} is yours · ends in ${leftText(st.left)}` : `Win by ${E.toText} for ${HEROES[C.hero].name}’s ${C.name} · ends in ${leftText(st.left)}`)
+          : won ? 'Won · the dawn came' : 'Light the five sun-fires and bring back the dawn';
+        return `<button class="mrow mode event ${can ? '' : 'locked'} ${st && st.on && !got ? 'hot' : ''} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${can ? '' : 'disabled'}>
           <span class="mnum">☀</span>
           <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
-          <span class="mstars">${!open ? '🔒' : best ? '★'.repeat(best) : 'NEW'}</span></button>`;
+          <span class="mstars">${!can ? '🔒' : won ? '✓' : 'NEW'}</span></button>`;
       }
       const vault = M.mode === 'vault', won = S.rubyClaims.includes('rush:RUSH');
       const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
@@ -2574,7 +2580,8 @@ export class UI {
     if (tab === 'today') return this.openQuests();
     if (tab === 'coll') return this.openCollection();
     $('goalsTitle').textContent = 'GOALS';
-    const rows = GOALS.map((g) => {
+    const shownGoals = GOALS.filter((g) => eventShown(g, S.goals.includes(g.id)));
+    const rows = shownGoals.map((g) => {
       const v = Goals.value(g, S), n = g.n || 1, done = S.goals.includes(g.id);
       return { g, v: Math.min(v, n), n, done, k: done ? 2 : v / n };
     });
@@ -2586,7 +2593,7 @@ export class UI {
         <small>${r.g.desc}</small>
         ${r.done ? '' : `<div class="gbar"><i style="width:${Math.round((r.v / r.n) * 100)}%"></i></div><small class="gnum">${fmtNum(Math.floor(r.v))} / ${fmtNum(r.n)}</small>`}
       </div>`;
-    $('goalsBody').innerHTML = `${this.goalTabs('goals')}<p class="muted">${done.length} of ${GOALS.length} done · goals pay crystals and rubies, and open new weapons</p>
+    $('goalsBody').innerHTML = `${this.goalTabs('goals')}<p class="muted">${done.length} of ${shownGoals.length} done · goals pay crystals and rubies, and open new weapons</p>
       ${first.length ? `<div class="label">New</div><div class="glist">${first.map(row).join('')}</div><div class="label">All goals</div>` : ''}
       <div class="glist">${open.map(row).join('')}</div>
       ${done.length ? `<div class="label">Done</div><div class="glist">${done.map(row).join('')}</div>` : ''}`;
@@ -2746,7 +2753,7 @@ export class UI {
       : stage ? `<button class="btn primary" id="hpTry">▶ Try ${esc(H.name)} · ${esc(MISSIONS[stage].name)}</button>`
       : `<button class="btn ghost" disabled>Pick a stage on a world to try ${esc(H.name)}</button>`;
     // the looks: the first, then each costume
-    const looks = [['', { name: 'First look', color: H.color }], ...Object.entries(COSTUMES).filter(([, c]) => c.hero === id)];
+    const looks = [['', { name: 'First look', color: H.color }], ...Object.entries(COSTUMES).filter(([k, c]) => c.hero === id && eventShown(c, S.costumes.includes(k)))];
     const buyBtn = have || !H.price ? '' : `<button class="btn ${can ? 'primary' : 'ghost'}" id="hpBuy" ${can ? '' : 'disabled'}>${can ? `Unlock now · ♦${H.price}` : `♦${H.price} to unlock · you have ♦${fmtNum(S.rubies)}`}</button>`;
     $('heroPBody').innerHTML = `
       <button class="icon-btn x" id="hpClose" aria-label="Close">✕</button>
@@ -2863,8 +2870,9 @@ export class UI {
       const how = !have && c.goal ? ' · won by the goal "' + (GOALS.find((g) => g.id === c.goal) || {}).name + '"' : '';
       return `<div class="srow costume" style="--c:${c.color}"><i class="sdot"></i><div><b>${c.name}</b><small>${HEROES[c.hero].name} · ${c.power}${how}</small></div><button class="btn ghost small sview" data-view="${c.hero}:${id}" aria-label="See ${esc(c.name)} in 3D">View</button>${btn}</div>`;
     };
-    const newCos = Object.entries(COSTUMES).filter(([id]) => focus.has(id)).map(cosRow).join('');
-    const costumes = Object.entries(COSTUMES).filter(([id]) => !focus.has(id)).map(cosRow).join('');
+    const cosShown = Object.entries(COSTUMES).filter(([id, c]) => eventShown(c, S.costumes.includes(id)));
+    const newCos = cosShown.filter(([id]) => focus.has(id)).map(cosRow).join('');
+    const costumes = cosShown.filter(([id]) => !focus.has(id)).map(cosRow).join('');
     // the looks the Arena's ranks unlock, for every hero (data.js RANK_LOOKS)
     const looks = Object.entries(RANK_LOOKS).map(([id, L]) => {
       const open = rankLookOpen(S, id), worn = S.rankLook === id, need = L.marks ? 'Watch' : ARENA_RANKS[L.rank].name;
@@ -3153,7 +3161,7 @@ export class UI {
       tile('★ ' + stars, perfect ? 'Stars · ' + perfect + ' perfect' : 'Stars'),
       tile(freed, 'Worlds freed', '/ ' + worlds),
       tile(S.heroes.length, 'Heroes', '/ ' + Object.keys(HEROES).length),
-      tile(S.goals.length, 'Goals', '/ ' + GOALS.length),
+      tile(S.goals.length, 'Goals', '/ ' + GOALS.filter((g) => eventShown(g, S.goals.includes(g.id))).length),
       tile(fmtNum(L.kills || 0), 'Foes defeated'),
       tile(fmtNum(L.bosses || 0), 'Bosses broken'),
       tile(hrs ? `${hrs}h ${mins}m` : `${mins}m`, 'Time played'),
@@ -3830,7 +3838,16 @@ export class UI {
     const hero = H
       ? card('thero', 'hero:' + H.id, 'Next: ' + esc(H.name), fill(r / H.price), r >= H.price ? 'Ready to take' : `<b class="ic-rub">♦</b> ${fmtNum(r)} / ${H.price}`, 'The next hero your rubies can bring: ' + esc(H.name), ` style="--c:${H.color}"`)
       : '';
-    return `<div class="today">${streak}${quest}${hero}</div>`;
+    // an event to come or on (data.js EVENTS): one line across the card, with its countdown (a tap: its stage)
+    const ev = Object.values(EVENTS).map((E) => ({ E, st: eventState(E) })).find((x) => !x.st.over);
+    let evLine = '';
+    if (ev) {
+      const { E, st } = ev, got = S.rubyClaims.includes(E.claim), C = COSTUMES[E.costume], name = MISSIONS[E.mission].name;
+      // (short, for a phone's width: the stage's name is on its row)
+      const what = st.soon ? `Opens ${E.fromText} on ${WORLDS.find((w) => w.id === MISSIONS[E.mission].world).name}` : got ? `${C.name} is yours ✓` : `Win ${HEROES[C.hero].name}’s ${C.name}`;
+      evLine = `<button class="tevent ${st.on ? (got ? 'done' : 'on') : 'soon'}" data-today="event:${E.mission}" title="${esc(E.name)}: ${esc(name)}, ${E.fromText} to ${E.toText}"><b>☀ ${esc(E.name)}</b><span>${what}</span><em>${st.soon ? 'in' : 'ends in'} ${leftText(st.left)}</em></button>`;
+    }
+    return `<div class="today">${evLine}${streak}${quest}${hero}</div>`;
   }
 
   bindToday(sheet) {
@@ -3844,12 +3861,20 @@ export class UI {
         this.openWorld('earth');
         this.sheetMini(false, true);
       } else if (k.startsWith('hero:')) this.openHeroPreview(k.slice(5));
+      else if (k.startsWith('event:')) {
+        // (its stage picked on its world's card; before its days the card shows when it opens)
+        const mid = k.slice(6), E = eventOf(mid);
+        if (E && !eventState(E).soon && (app.save.stars[MISSIONS[mid].requires] || 0) > 0) app.selMission = mid;
+        this.openWorld(MISSIONS[mid].world);
+        this.sheetMini(false, true);
+      }
     }));
   }
 
   nextHTML(w) {
     const S = this.app.save, won = (m) => (S.stars[m] || 0) > 0;
-    const line = (next, name, sub, gift) => `<button class="nextline" data-next="${next}"><small>NEXT</small><div><b>${name}</b><span>${sub}</span></div>${gift ? `<i class="ngift" title="A lasting gift for the first win">✦ ${gift}</i>` : ''}<em>›</em></button>`;
+    // (two small badges on top, NEXT and the first win's gift; under them the title and a short line)
+    const line = (next, name, sub, gift) => `<button class="nextline" data-next="${next}"><span class="ntop"><small class="nbadge">NEXT</small>${gift ? `<i class="ngift" title="A lasting gift for the first win">✦ ${gift}</i>` : ''}</span><b>${name}</b><span class="nsub">${sub}</span><em>›</em></button>`;
     const m = this.nextStage(w);
     if (m) return MISSIONS[m].lum || MISSIONS[m].trial ? line('m:' + m, MISSIONS[m].name, 'Shard: ' + MISSIONS[m].shard) : line('m:' + m, MISSIONS[m].name, MISSIONS[m].goal, MISSIONS[m].gift && giftLine(MISSIONS[m].gift));
     const ST = STAR[w.id];

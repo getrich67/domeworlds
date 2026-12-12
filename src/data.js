@@ -471,6 +471,12 @@ export const COSTUMES = {
     hero: 'aurel', name: 'Crown of the Eclipse', color: '#d0b8ff', price: 360, power: '+12% ultimate charge', pow: { ult: 0.12 },
     pal: { suit: 0xece4ff, suit2: 0xc8b8f0, gold: 0xb9a2ff, boot: 0x5a4a8a, glow: 0xd0b8ff, gglow: 0xffe6ff }, extra: 'crown',
   },
+  // the Solstice's (won only by winning The Longest Night from 19 to 23 December 2026: EVENTS below). Never sold;
+  // once the Solstice is over it is shown only to those who have it
+  aurel_midwinter: {
+    hero: 'aurel', name: 'Midwinter Sun', color: '#ffd890', price: 0, goal: 'solstice26', event: 'solstice', power: '+10% health', pow: { hp: 0.1 },
+    pal: { suit: 0xf4f8ff, suit2: 0xbcd6f2, gold: 0xffd27a, boot: 0x2c3e66, glow: 0xffd890, gglow: 0xeaf4ff }, extra: 'crown',
+  },
   ysra_ember: {
     hero: 'ysra', name: 'Emberheart', color: '#ff6a40', price: 220, power: '+8% damage', pow: { dmg: 0.08 },
     pal: { suit: 0xc8382a, suit2: 0x8a1e1a, gold: 0xffd27a, armor: 0xffb030, hair: 0xffe0a0, boot: 0x3a1010, glow: 0xff7040, gglow: 0xffd27a, emis: 0x3a0a06, memis: 0x2a0a08 },
@@ -633,6 +639,9 @@ export const GOALS = [
   G('lyraStar', 'Vega Remembered', 'Win all three stages inside the Star of Lyra', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['HS1', 'HS2', 'HS3'] }),
   G('singingStrings', 'Between the Strings', 'Win The Singing Strings, the trial under Lyra’s sky', 'mission', 1, { rubies: 20 }, { m: 'HSN' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
+  // the Solstice's: met by a win of The Longest Night begun in the event's days (main.js claims 'event:SOL26'); once
+  // the Solstice is over it is shown only to those who met it (eventShown)
+  G('solstice26', 'The Sun Returns', 'Win The Longest Night during the Solstice, 19 to 23 December', 'claim', 1, { costume: 'aurel_midwinter', rubies: 30 }, { c: 'event:SOL26', event: 'solstice' }),
   G('torinM5', 'The Fire Never Out', 'Reach Mastery 5 with Torin', 'mastery', 5, { costume: 'torin_ember', rubies: 15 }, { h: 'torin' }),
   G('antaresSecrets', 'The Brood Undone', 'Free the Ash Shelters, break the Slag King, escape the Dark Hold and solve the Last Ember', 'cleared', 4, { rubies: 30 }, { ms: ['GR', 'GL', 'GP'], sv: ['antares:lastember'] }),
   G('antaresStar', 'The Giant Remembered', 'Win all three stages inside the Star of Antares', 'cleared', 3, { rubies: 30 }, { u: 'star stage', ms: ['GS1', 'GS2', 'GS3'] }),
@@ -4421,6 +4430,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 63, day: '2026-12-12', items: [
+    { icon: '☀', go: 'world:earth', text: '<b>The Solstice: Sat 19 to Wed 23 December.</b> Midwinter at the old stones on Earth. The dark closes in, five sun-fires wake one by one, and when the last is lit the Sun returns, with the Night Rider behind it. Find <b>The Longest Night</b> on Earth’s card.' },
+    { icon: '✦', go: 'costumes:aurel_midwinter', text: '<b>Midwinter Sun, for Sunel.</b> Win The Longest Night in those five days for his winter costume (snow white and pale gold, a crown of light, +10% health) and 30 ♦. Not travelling with Sunel yet? It waits for him. The stage stays after the Solstice; the costume does not come back.' },
+  ] },
   { n: 62, day: '2026-12-11', items: [
     { icon: '⚔', go: 'goals:chWin1', text: '<b>Challenge your friends.</b> Win a stage and tap <b>⚔ Challenge a friend</b>: they get a link that drops them straight into that stage, at the same difficulty, with your time to beat on screen. The Daily’s Share does the same with your score. A friend who hasn’t reached that stage yet still plays it, with your hero lent to them. Beat a challenge and send it back: the first one you beat each day pays a ruby.' },
   ] },
@@ -4861,6 +4874,49 @@ export const DAILY_MODS = {
 export const dailyScore = (kills, time, bosses) => Math.floor(kills) + Math.floor(time) * 3 + bosses * 250;
 // the day the Daily Challenge runs on: UTC, the same moment for everyone
 export const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+
+// Events: a few days with their own stage, and a reward won only in those days (UTC days, both counted). The stage
+// stays after; the reward goes (its costume and goal are then shown only to those who have them: eventShown). A run
+// begun in the days counts, however late it ends (main.js startMission marks it). A test copy (localhost, the LAN,
+// a branch preview) can pretend another time with ?evday=2026-12-20 or ?evday=2026-12-23T23:59Z (kept for the
+// tab); play.* and domeworlds.pages.dev never can.
+export const EVENTS = {
+  solstice: {
+    id: 'solstice', name: 'The Solstice', from: '2026-12-19', to: '2026-12-23', fromText: 'Sat 19 Dec', toText: 'Wed 23 Dec',
+    mission: 'NIGHT', claim: 'event:SOL26', costume: 'aurel_midwinter', goal: 'solstice26',
+  },
+};
+let evShift = null;
+function evOffset() {
+  if (evShift !== null) return evShift;
+  evShift = 0;
+  try {
+    const h = location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || /^192\.168\./.test(h) || /^[a-z0-9-]+\.domeworlds\.pages\.dev$/.test(h)) {
+      const q = new URLSearchParams(location.search).get('evday');
+      if (q) sessionStorage.setItem('dw.evday', q);
+      const d = q || sessionStorage.getItem('dw.evday') || '';
+      const t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T12:00:00Z') : /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?Z?$/.test(d) ? Date.parse(d.endsWith('Z') ? d : d + 'Z') : NaN;
+      if (t) evShift = t - Date.now();
+    }
+  } catch (e) {}
+  return evShift;
+}
+if (typeof location !== 'undefined') evOffset(); // (read before main.js tidies the address)
+export const evNow = () => Date.now() + evOffset();
+// where an event stands: soon, on or over, and the time until it opens or ends (left)
+export function eventState(E, t = evNow()) {
+  const start = Date.parse(E.from + 'T00:00:00Z'), end = Date.parse(E.to + 'T00:00:00Z') + 86400000;
+  return { soon: t < start, on: t >= start && t < end, over: t >= end, left: t < start ? start - t : t < end ? end - t : 0 };
+}
+export const eventOf = (mid) => Object.values(EVENTS).find((E) => E.mission === mid) || null;
+// an event's costume or goal: shown while the event is to come or on, and after it only to those who have it
+export const eventShown = (x, have) => !x.event || have || !eventState(EVENTS[x.event]).over;
+// a time left, short: '4d 3h', '5h 12m', '12m'
+export function leftText(ms) {
+  const m = Math.max(1, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+}
 
 // a small seeded random number generator (the same numbers for the same date)
 export function seeded(str) {

@@ -1274,6 +1274,12 @@ body:not(.touch) .ult::before, body:not(.touch) .dashbtn::before, body:not(.touc
 .mrow.mode.daily .mnum { color: #fff3c4; background: radial-gradient(circle, rgba(255, 201, 77, 0.38), rgba(255, 201, 77, 0.06)); text-shadow: 0 0 8px #ffc94d; }
 .mrow.mode.daily.sel { border-color: #ffc94d; background: rgba(255, 201, 77, 0.08); }
 .mrow.mode.daily .mstars { color: #ffd27a; font-weight: 900; font-size: 11px; letter-spacing: 0.08em; }
+/* an event's stage (ui.js modesHTML): a winter sun; hot while its reward can still be won */
+.mrow.mode.event .mnum { color: #fff1cf; background: radial-gradient(circle, rgba(255, 196, 110, 0.4), rgba(140, 170, 255, 0.08)); text-shadow: 0 0 8px #ffb860; }
+.mrow.mode.event.sel { border-color: #ffc480; background: rgba(255, 196, 110, 0.08); }
+.mrow.mode.event.hot { border-color: rgba(255, 184, 96, 0.55); }
+.mrow.mode.event.hot small { color: #ffd6a8; }
+.mrow.mode.event .mstars { color: #ffd27a; font-weight: 900; font-size: 11px; letter-spacing: 0.08em; }
 .dailycard { margin-top: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255, 201, 77, 0.3); background: linear-gradient(180deg, rgba(255, 201, 77, 0.08), rgba(255, 201, 77, 0.02)); text-align: left; }
 .dmods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dmods > div { display: flex; gap: 8px; align-items: flex-start; }
@@ -1718,14 +1724,15 @@ button.lchip:active { transform: scale(0.96); }
 @media (max-aspect-ratio: 1/1) { .rise::before { background: rgba(2, 6, 16, 0.92); } .rise { padding-top: calc(var(--safe-t) + 26vh); } }
 
 /* a world's card: one Next line at the top; on a phone, who holds it, its facts and its sky fold into About */
-.nextline { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 210, 122, 0.45); background: linear-gradient(90deg, rgba(255, 210, 122, 0.15), rgba(255, 210, 122, 0.03)); color: #fff; text-align: left; font: inherit; cursor: pointer; }
-.nextline small { font-size: 10px; font-weight: 800; letter-spacing: 0.28em; color: #ffd27a; }
-.nextline div { min-width: 0; flex: 1; }
-.nextline b { display: block; font-size: 14px; letter-spacing: 0.02em; }
+/* (a row of small badges on top, NEXT and the gift; the title and a short line under it; the arrow at the right) */
+.nextline { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'top top' 'title go' 'sub go'; align-items: center; gap: 2px 10px; width: 100%; margin: 4px 0 10px; padding: 8px 12px 9px; border-radius: 12px; border: 1px solid rgba(255, 210, 122, 0.45); background: linear-gradient(90deg, rgba(255, 210, 122, 0.15), rgba(255, 210, 122, 0.03)); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.nextline .ntop { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-bottom: 4px; }
+.nextline .nbadge { flex: none; font-size: 8.5px; font-weight: 800; letter-spacing: 0.2em; line-height: 1; padding: 3px 6px 3px 7px; border-radius: 999px; color: #2a1a04; background: linear-gradient(90deg, #ffe2a0, #ffc95e); }
+.nextline b { grid-area: title; display: block; min-width: 0; font-size: 14px; line-height: 1.2; letter-spacing: 0.01em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* (the goal wraps onto a second line: beside a gift chip, "Survive 2:30, then free the Bound
    Sentinel" was cut short) */
-.nextline span { display: block; font-size: 12px; line-height: 1.3; color: #cfe0ff; opacity: 0.85; }
-.nextline em { font-style: normal; color: #ffd27a; font-size: 20px; line-height: 1; }
+.nextline .nsub { grid-area: sub; display: block; min-width: 0; font-size: 11px; line-height: 1.3; color: #b6c8e6; }
+.nextline em { grid-area: go; font-style: normal; color: #ffd27a; font-size: 20px; line-height: 1; }
 details.about { margin: 10px 0; border: 1px solid rgba(111, 231, 255, 0.22); border-radius: 12px; background: rgba(10, 20, 44, 0.5); }
 details.about > summary { list-style: none; cursor: pointer; padding: 8px 12px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 9px; min-width: 0; } /* (the title on top, its notes under it as plain coloured text) */
 details.about > summary::-webkit-details-marker { display: none; }
@@ -1745,7 +1752,7 @@ details.about > :last-child { margin-bottom: 10px; }
 @media (min-aspect-ratio: 1001/1000) { #owSheet details.about { display: none; } }
 /* (gradient text is clipped to its box: room below for the tails of g, p and y) */
 .owtitle h1 { padding-bottom: 0.12em; }
-.nextline .ngift { font-style: normal; font-size: 11px; font-weight: 700; color: #ffe7a0; white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: rgba(255, 210, 122, 0.14); }
+.nextline .ngift { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; font-size: 9.5px; font-weight: 700; line-height: 1; color: #ffe7a0; white-space: nowrap; padding: 3px 7px; border-radius: 999px; border: 1px solid rgba(255, 210, 122, 0.3); background: rgba(255, 210, 122, 0.12); }
 
 /* hero mastery and the "your power" card */
 .mlv { font-style: normal; font-size: 11px; font-weight: 800; color: #ffe7a0; padding: 1px 7px; border-radius: 999px; background: rgba(255, 210, 122, 0.14); vertical-align: middle; letter-spacing: 0.04em; }
@@ -2065,6 +2072,15 @@ details.about > :last-child { margin-bottom: 10px; }
 #ui .tday.done .tbar em { background: linear-gradient(90deg, #6fe0a0, #3fc488); }
 #ui .thero { border-color: color-mix(in srgb, var(--c) 40%, transparent); background: linear-gradient(165deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(255, 255, 255, 0.025)); }
 #ui .thero .tbar em { background: linear-gradient(90deg, #ff6b8b, #ff3d6e); }
+/* an event to come or on (ui.js todayHTML): one line across the three cards, with its countdown */
+#ui .tevent { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: 11px; color: #fff; text-align: left; font-size: 10.5px; line-height: 1.15;
+  border: 1px solid rgba(255, 196, 110, 0.5); background: linear-gradient(100deg, rgba(255, 170, 80, 0.24), rgba(110, 140, 255, 0.1)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+#ui .tevent b { flex: none; font-weight: 600; letter-spacing: 0.04em; color: #ffe2b0; white-space: nowrap; }
+#ui .tevent span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #f2e8da; }
+#ui .tevent em { flex: none; font-style: normal; font-size: 9.5px; color: #ffcf9e; white-space: nowrap; }
+#ui .tevent.soon { border-color: rgba(160, 180, 255, 0.4); background: linear-gradient(100deg, rgba(110, 140, 255, 0.18), rgba(255, 170, 80, 0.08)); }
+#ui .tevent.soon em { color: #c4d2ff; }
+#ui .tevent.done { border-color: rgba(120, 230, 170, 0.3); background: linear-gradient(100deg, rgba(120, 230, 170, 0.1), rgba(255, 255, 255, 0.02)); }
 @media (max-width: 420px) {
   #ui .tday { gap: 4px; padding: 6px 7px; font-size: 10px; }
   #ui .tday small { font-size: 8.5px; }
@@ -2317,7 +2333,7 @@ details.about > :last-child { margin-bottom: 10px; }
 .muted, .sheet-head p, .sheet .req small, .sheet .teaser span { font-size: 11.5px; line-height: 1.38; }
 .small { font-size: 11px; }
 .gsec p, .linkcard p, details.about .alore { font-size: 12px; line-height: 1.42; }
-.nextline span, .fact span, .sheet .fact span, .ruler p, .hpdesc, .hprows div { font-size: 11.5px; line-height: 1.38; }
+.fact span, .sheet .fact span, .ruler p, .hpdesc, .hprows div { font-size: 11.5px; line-height: 1.38; }
 .hpstat { font-size: 11px; }
 /* (the world's own state, freed or held, a step bigger than the notes beside it) */
 details.about > summary small i.free, details.about > summary small i.held { font-size: 12px; font-weight: 700; }

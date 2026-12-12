@@ -23,7 +23,7 @@ import { labDef } from './lab.js';
 import * as Tel from './telemetry.js';
 import { PORTAL } from './portal.js';
 import { LOGIN_GIFTS } from './data.js';
-import { MISSIONS, HEROES, DIFFS, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf } from './data.js';
+import { MISSIONS, HEROES, DIFFS, ARK, ASTRAL, THEMES, WORLDS, LIBERATED_BY, RUBY, openWorlds, WEAPONS, COSTUMES, DAILY_MODS, dailyDef, utcDay, CURSES, curseBonus, endlessDef, stageOpen, NEWS, QUEST_ALL, ASC_MAX, ascRuby, STAR, starGift, giftLine, ENDINGS, endingOf, eventOf, eventState } from './data.js';
 import * as Store from './store.js';
 import { playEnding } from './ending.js';
 import { Rooms } from './rooms.js';
@@ -839,6 +839,11 @@ class App {
     }
     // Ascension: a stage already won, played at the level chosen on its card (always on Normal)
     if (opts.asc === undefined && !MISSIONS[id].mode && !opts.trialHero) opts.asc = Math.min((this.selAsc || {})[id] || 0, this.ascOpen(id));
+    // an event's stage: whether the run begins in the event's days (then a win counts for its reward, however late it ends)
+    if (MISSIONS[id].mode === 'event') {
+      const E = eventOf(id);
+      opts.eventOn = !!(E && eventState(E).on);
+    }
     if (opts.asc) {
       opts.diff = 0;
       Tel.ev('asc'); // (counted: players who play an Ascension)
@@ -983,6 +988,9 @@ class App {
   }
 
   launchMission(id) {
+    // (an event's stage before its days: not yet, whatever led here)
+    const E = MISSIONS[id] && MISSIONS[id].mode === 'event' ? eventOf(id) : null;
+    if (E && eventState(E).soon) return this.ui.toast(`<b>${MISSIONS[id].name}</b> opens ${E.fromText}`, 3);
     if (this.overworld && !this.overworld.launching) this.overworld.launch(id, () => this.startMission(id));
     else if (!this.overworld) this.startMission(id);
   }
@@ -1278,6 +1286,12 @@ class App {
     if (r.won && !M.mode && r.diff === 1) claim('hard:' + r.id, RUBY.hard);
     if (r.won && !M.mode && r.diff === 2) claim('night:' + r.id, RUBY.nightmare);
     if (r.won && M.mode === 'rush') claim('rush:RUSH', RUBY.rushFirst);
+    // an event's stage: won (its row says so), and won in a run begun in the event's days (its goal pays the reward)
+    if (r.won && M.mode === 'event') {
+      claim('event:' + r.id, 0);
+      const E = eventOf(r.id);
+      if (E && this.mission.opts.eventOn) claim(E.claim, 0);
+    }
     // Ascension: the highest level won on the stage rises; the first win at each level pays rubies
     let ascUp = 0;
     if (r.won && !M.mode && r.asc) {
@@ -1411,7 +1425,11 @@ class App {
     const newW = goalsDone.filter((g) => g.reward.weapon).map((g) => WEAPONS[g.reward.weapon].name.toUpperCase());
     if (newW.length === 1) badges.push('NEW WEAPON: ' + newW[0]);
     else if (newW.length) badges.push(`${newW.length} NEW WEAPONS: ${newW[0]} +${newW.length - 1}`);
-    for (const g of goalsDone) if (g.reward.costume) badges.push('NEW COSTUME: ' + COSTUMES[g.reward.costume].name.toUpperCase());
+    // (a costume for a hero not yet with the player: kept for them)
+    for (const g of goalsDone) if (g.reward.costume) {
+      const C = COSTUMES[g.reward.costume];
+      badges.push('NEW COSTUME: ' + C.name.toUpperCase() + (S.heroes.includes(C.hero) ? '' : ' · KEPT FOR ' + HEROES[C.hero].name.toUpperCase()));
+    }
     S.best = S.best || {};
     if ((r.combo || 0) > (S.best.combo || 0)) {
       if (S.best.combo) badges.push('NEW BEST COMBO');

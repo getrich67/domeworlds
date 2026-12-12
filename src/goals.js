@@ -23,6 +23,7 @@ export function value(g, S) {
     case 'stars': return Object.entries(S.stars).filter(([id]) => journey(id)).reduce((a, [, v]) => a + v, 0);
     case 'perfects': return Object.entries(S.stars).filter(([id, v]) => journey(id) && v === 3).length;
     case 'mission': return (S.stars[g.m] || 0) > 0 ? 1 : 0;
+    case 'claim': return S.rubyClaims.includes(g.c) ? 1 : 0; // (a reward key in the save: an event won in its days)
     case 'found': return S.found.length;
     case 'solved': return S.solved.length;
     case 'heroes': return S.heroes.length;
