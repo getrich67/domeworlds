@@ -160,6 +160,9 @@ const MEND_KILL = 0.5, MEND_PER_S = 4, FIRST_HEAL = 0.33, FIRST_R = 12, FIRST_DM
 const KINDLE_RATE = 1.5, KINDLE_MAX = 30, KINDLE_KEEP = 0.5, LFLARE_R = 13, LFLARE_DMG = 80, LFLARE_BOSS = 62;
 const CHORD_NOTES = 6, CHORD_R = 9, CHORD_DMG = 38, CHORD_SLOW = 1.5;
 const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN_SONG = 0xffd8a0;
+// Harp Strings (the weapon): the gap between strings side by side, a string's half-width as it cuts and as it sings,
+// how long it takes to stretch out, how far it throws a foe back, its colour
+const STR_GAP = 0.85, STR_W = 0.22, STR_SING_W = 0.6, STR_GROW = 0.14, STR_PUSH = 1.6, STR_C = 0xe8d0ff, STR_Y = 0.55;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -641,6 +644,15 @@ export class Mission {
     }
     this.wellB = add(new Batch(new THREE.RingGeometry(0.15, 1, 48, 1).rotateX(-Math.PI / 2), addMat(0x9a6aff, 1.1, 0.3), 6));
     this.wellRimB = add(new Batch(new THREE.TorusGeometry(1, 0.06, 6, 48).rotateX(Math.PI / 2), addMat(0xd8b8ff, 2, 1), 6));
+    // Harp Strings: a bright solid string (solid, so it reads on a pale floor too) with a dark line under it on the
+    // ground; the lilac blur of a string that shakes when it cuts (a long diamond: wide in the middle, still at the
+    // ends, as a plucked string looks); gold pegs on little posts at its ends, and a gold frame joining a harp's ends
+    this.strings = [];
+    this.strB = add(new Batch(new THREE.BoxGeometry(1, 0.075, 0.075), new THREE.MeshBasicMaterial({ color: 0xffffff }), 40, true));
+    this.strBlurB = add(new Batch(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), 40, true));
+    this.strShadeB = add(new Batch(new THREE.BoxGeometry(1, 0.01, 0.2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }), 40));
+    this.strPegB = add(new Batch(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: glow(0xffc870, 1.6) }), 80));
+    this.strGoldB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xc9953a, emissive: 0x4a3010 }), 120));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1098,6 +1110,7 @@ export class Mission {
       crit: this.base.crit ?? 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
+      dur: 1 + 0.12 * (p.sustain || 0), // (Sustain: strings, spires and wells last longer)
       // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
       armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1) * (this.vaultArmor || 1) * (1 - 0.04 * ((this.app.save.astral && this.app.save.astral.armor) || 0)),
       xp: (1 + 0.12 * (p.wisdom || 0)) * (this.base.xp ?? 1), // (the Star of Saturn's gift: power.js)
@@ -1892,6 +1905,7 @@ export class Mission {
     // (some of a star's trials are played without weapons: silent)
     if (P.dead || this.phase === 'won' || this.silent) {
       for (const m of this.haloMeshes) m.visible = false;
+      this.strings.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -1971,7 +1985,7 @@ export class Mission {
       if (this.timers.spire <= 0) {
         this.timers.spire = s.cd * cdm;
         const mine = this.spires.filter((x) => !x.temp).length;
-        if (mine < s.max) this.placeSpire(P.x + rand(-1.2, 1.2), P.z + rand(-1.2, 1.2), s.life, s.rate, s.dmg, false);
+        if (mine < s.max) this.placeSpire(P.x + rand(-1.2, 1.2), P.z + rand(-1.2, 1.2), s.life * this.stats.dur, s.rate, s.dmg, false);
       }
     }
     const area = this.stats.area, echo = this.stats.echo;
@@ -2095,12 +2109,36 @@ export class Mission {
                 best = e;
               }
             }
-            this.wells.push({ x: best.x, z: best.z, r: s.r * area, pull: s.pull, dmg: s.dmg, tick: s.tick, t: 0, life: s.life, tickT: 0 });
+            this.wells.push({ x: best.x, z: best.z, r: s.r * area, pull: s.pull, dmg: s.dmg, tick: s.tick, t: 0, life: s.life * this.stats.dur, tickT: 0 });
           }
           this.app.sfx.play('vortex');
         } else this.timers.gravity = 0.3;
       }
     }
+    // Harp Strings: strings laid across the way the thickest crowd near comes (or the boss, alone in a duel)
+    if (W.harp) {
+      const s = WEAPONS.harp.stats(W.harp);
+      this.timers.harp = (this.timers.harp ?? 0.8) - dt;
+      if (this.timers.harp <= 0) {
+        const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < 12 * 12);
+        const B = this.boss;
+        let tgt = null;
+        if (near.length) {
+          let bc = -1;
+          for (let k = 0; k < 6; k++) {
+            const e = near[Math.floor(Math.random() * near.length)], c = this.query(e.x, e.z, 3).length;
+            if (c > bc) {
+              bc = c;
+              tgt = e;
+            }
+          }
+        } else if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < 14 * 14) tgt = B;
+        if (tgt) {
+          this.timers.harp = s.cd * cdm;
+          this.layHarp(P.x, P.z, tgt.x, tgt.z, s);
+        } else this.timers.harp = 0.3;
+      }
+    } else if (this.strings.length) this.strings.length = 0;
     this.updateArms(dt, cdm);
   }
 
@@ -2129,6 +2167,125 @@ export class Mission {
     // (Alien tech: a laser twice as wide)
     b.m.scale.set(width * (this.fire === 'alien' ? 0.6 : 0.34), 1, Math.max(0.1, len - 1.1));
     this.particles.burst(x + dx * 1.2, 1, z + dz * 1.2, col || 0xfff0a0, 6, 4, 0.1, 0.3, 1);
+  }
+
+  // Harp Strings: n strings side by side across the way from the hero to (tx, tz), stacked along that way around
+  // (tx, tz) (the nearest at least a step and a half out), each fixed where it falls until it fades
+  layHarp(px, pz, tx, tz, s) {
+    const dx = tx - px, dz = tz - pz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    // (across the crowd itself, so they fall cutting; the rest of the swarm must walk through them to reach the hero)
+    const c = clamp(d, 2.2, 8), gap = STR_GAP, n = s.n;
+    const o0 = Math.max(1.5, c - ((n - 1) * gap) / 2);
+    const len = s.len * this.stats.area, life = s.life * this.stats.dur, g = (this.harpSeq = (this.harpSeq || 0) + 1);
+    for (let i = 0; i < n; i++) {
+      const o = o0 + i * gap;
+      this.strings.push({ id: g * 16 + i, g, k: i, x: px + ux * o, z: pz + uz * o, nx: ux, nz: uz, tx: -uz, tz: ux, len, t: 0, life, dmg: s.dmg, sing: s.sing, amp: 0 });
+    }
+    this.app.sfx.play('pluck', n > 3 ? 7 : 0);
+  }
+  // the strings: a foe that crosses one is cut and thrown back a step (once a string each 0.5 s; the next string
+  // of a harp may cut it at once); at the end a string that sings strikes all along itself once more
+  updateStrings(dt) {
+    if (!this.strings.length) return;
+    this.src = 'harp';
+    const B = this.boss, W2 = STR_W;
+    for (const s of this.strings) {
+      s.t += dt;
+      s.amp *= Math.exp(-7 * dt);
+      const half = (s.len * Math.min(1, s.t / STR_GROW)) / 2;
+      const end = s.t >= s.life;
+      if (end && !s.sing) {
+        s.done = true;
+        continue;
+      }
+      const w = end ? STR_SING_W : W2;
+      for (const e of this.query(s.x, s.z, half + 1.2).slice()) {
+        if (e.dead || e.under) continue;
+        const rx = e.x - s.x, rz = e.z - s.z, along = rx * s.tx + rz * s.tz, across = rx * s.nx + rz * s.nz;
+        if (Math.abs(along) > half || Math.abs(across) > w + e.r) continue;
+        const side = across >= 0 ? 1 : -1;
+        if (end) {
+          if (s.sing) this.hit(e, s.sing, s.nx * side * 2, s.nz * side * 2);
+          continue;
+        }
+        if ((e.harpS === s.id ? (e.harpT || 0) + 0.5 : (e.harpT || 0) + 0.1) > this.clock) continue;
+        e.harpS = s.id;
+        e.harpT = this.clock;
+        this.hit(e, s.dmg, s.nx * side * STR_PUSH, s.nz * side * STR_PUSH);
+        s.amp = 1;
+        if (Math.random() < 0.5) this.particles.burst(s.x + s.tx * along, 0.55, s.z + s.tz * along, STR_C, 3, 2.5, 0.07, 0.3, 1);
+        this.app.sfx.play('pluck', s.k);
+      }
+      if (B && B.active && !B.dead) {
+        const rx = B.x - s.x, rz = B.z - s.z, along = rx * s.tx + rz * s.tz, across = rx * s.nx + rz * s.nz;
+        if (Math.abs(along) <= half + B.r * 0.5 && Math.abs(across) <= w + B.r) {
+          if (end) {
+            if (s.sing) this.hitBoss(s.sing);
+          } else if ((B.harpT || 0) + 0.4 <= this.clock) {
+            B.harpT = this.clock;
+            this.hitBoss(s.dmg);
+            s.amp = 1;
+          }
+        }
+      }
+      if (end) {
+        s.done = true;
+        if (s.sing) {
+          for (let i = -2; i <= 2; i++) this.particles.burst(s.x + s.tx * half * i * 0.45, 0.55, s.z + s.tz * half * i * 0.45, STR_C, 3, 3, 0.08, 0.4, 1.2);
+          if (s.k === 0) this.app.sfx.play('pluck', 7);
+        }
+      }
+    }
+    this.strings = this.strings.filter((s) => !s.done);
+    this.src = null;
+  }
+
+  drawStrings() {
+    const S = this.strB, U = this.strBlurB, D = this.strShadeB, Pg = this.strPegB, G = this.strGoldB, t = this.clock;
+    S.begin();
+    U.begin();
+    D.begin();
+    Pg.begin();
+    G.begin();
+    let prev = null;
+    for (const s of this.strings) {
+      // it stretches out from its middle, then thins away in its last quarter second
+      const L = s.len * Math.min(1, s.t / STR_GROW), f = clamp((s.life - s.t) / 0.25, 0, 1);
+      const ry = Math.atan2(-s.tz, s.tx), y = STR_Y;
+      // (a cut shakes it: the bright line jumps side to side, the blur swells and fades)
+      const off = Math.sin(t * 57 + s.id) * 0.09 * s.amp, x = s.x + s.nx * off, z = s.z + s.nz * off;
+      const i = S.push(x, y, z, ry, L, f, f);
+      // (cream-lilac, kept under white so its colour shows; brighter while it shakes)
+      const k = 1.2 + 1.1 * s.amp;
+      S.color(i, 1.0 * k, 0.86 * k, 1.08 * k);
+      // (a soft lilac haze round it at rest, which swells when it cuts)
+      const a = 0.16 + 0.4 * s.amp;
+      const j = U.push(s.x, y, s.z, ry, L, a, a);
+      const c = (0.3 + 0.7 * s.amp) * f;
+      U.color(j, 0.85 * c, 0.6 * c, 1.0 * c);
+      D.push(s.x, 0.03, s.z, ry, L, 1, f);
+      // the pegs on their posts at both ends
+      const hx = s.tx * L * 0.5, hz = s.tz * L * 0.5;
+      for (const sg of [-1, 1]) {
+        const px = s.x + hx * sg, pz = s.z + hz * sg;
+        Pg.push(px, y + 0.06, pz, t * 2 + s.id, f);
+        G.push(px, y * 0.5, pz, ry, 0.07, y, 0.07);
+      }
+      // a harp: the gold frame from this string's ends to the one before (the neck above, the pillar below)
+      if (prev && prev.g === s.g && f > 0.5) {
+        const Lp = prev.len * Math.min(1, prev.t / STR_GROW), ra = Math.atan2(s.nx, s.nz);
+        for (const sg of [-1, 1]) {
+          const ax = prev.x + prev.tx * Lp * 0.5 * sg, az = prev.z + prev.tz * Lp * 0.5 * sg, bx = s.x + hx * sg, bz = s.z + hz * sg;
+          G.push((ax + bx) / 2, y + 0.06, (az + bz) / 2, ra, 0.06, 0.06, Math.hypot(bx - ax, bz - az));
+        }
+      }
+      prev = s;
+    }
+    S.end();
+    U.end();
+    D.end();
+    Pg.end();
+    G.end();
   }
 
   // enemy lobs, acid puddles, meteor strikes, chakrams, spear beams
@@ -2288,6 +2445,7 @@ export class Mission {
       }
     }
     this.wells = this.wells.filter((g) => !g.done);
+    this.updateStrings(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -7347,6 +7505,7 @@ export class Mission {
     }
     this.wellB.end();
     this.wellRimB.end();
+    this.drawStrings();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

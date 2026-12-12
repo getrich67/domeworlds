@@ -963,10 +963,11 @@ export class UI {
       mine: [['max', 'Mines'], ['dmg', 'Damage'], ['r', 'Blast'], ['cd', 'Every', (v) => v, 's']],
       wisp: [['n', 'Wisps'], ['dmg', 'Damage'], ['cd', 'Every', (v) => v, 's']],
       gravity: [['n', 'Wells'], ['r', 'Radius'], ['dmg', 'Burst'], ['cd', 'Every', (v) => v, 's']],
+      harp: [['n', 'Strings'], ['dmg', 'Damage'], ['sing', 'Song'], ['cd', 'Every', (v) => v, 's'], ['len', 'Length']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
-      amplify: ['Area', 12, '%'], aegis: ['Damage taken', 8, '%', '−'], wisdom: ['Light gained', 12, '%'],
+      amplify: ['Area', 12, '%'], aegis: ['Damage taken', 8, '%', '−'], wisdom: ['Light gained', 12, '%'], sustain: ['Lasting', 12, '%'],
     };
     if (c.kind === 'p') {
       const lvB = c.level - (c.gain || 1);

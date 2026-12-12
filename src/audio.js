@@ -286,7 +286,7 @@ export class Sfx {
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
-    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30 }[name] || 0;
+    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90 }[name] || 0;
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
@@ -312,6 +312,17 @@ export class Sfx {
       case 'burst': this.noise(0.5, 0.2, 8000, 400); [523, 784, 1047, 1568].forEach((f, i) => this.tone('triangle', f, 0, 0.4, 0.06, 0.05 + i * 0.04)); break;
       case 'evolve': [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone('triangle', f, 0, 0.35, 0.07, i * 0.06)); this.noise(1, 0.08, 9000, 500); break;
       case 'vortex': this.tone('sine', 200, 1600, 0.8, 0.1); this.noise(0.8, 0.08, 400, 6000); break;
+      // Harp Strings: a soft harp note, a step of the pentatonic scale for each string of a harp (7: the chord of a
+      // harp strung or a string singing)
+      case 'pluck': {
+        if (n >= 7) [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f * 0.998, 0.6, 0.03, i * 0.03));
+        else {
+          const f = [523, 587, 659, 784, 880, 1047, 1175][n % 7];
+          this.tone('triangle', f, f * 0.996, 0.45, 0.035);
+          this.tone('sine', f * 2, 0, 0.2, 0.01);
+        }
+        break;
+      }
       case 'crystal': this.tone('sine', 1568, 0, 0.12, 0.06); this.tone('sine', 2093, 0, 0.18, 0.05, 0.06); break;
       case 'heal': this.tone('sine', 660, 990, 0.25, 0.07); break;
       case 'zap': this.noise(0.12, 0.08, 6000, 1200); this.tone('sawtooth', 1800, 400, 0.1, 0.02); break;

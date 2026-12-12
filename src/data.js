@@ -767,13 +767,14 @@ export const WEAPON_BARS = {
   mine: [[159,5.9],[159,5.9],[185,6.4],[238,7.6],[312,7.6],[583,9.6]],
   wisp: [[11,0.7],[22,1.6],[34,1.6],[54,2.5],[91,4],[204,9.3]],
   gravity: [[99,15.9],[115,15.9],[181,18.3],[211,21.8],[342,35.2],[490,47.3]],
+  harp: [[80,9.3],[149,16.9],[204,17.2],[237,20.3],[344,26.1],[670,39.5]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13 }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2 }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -889,6 +890,16 @@ export const WEAPONS = {
       ? { n: 2, r: 5.6, pull: 9, dmg: 110, tick: 8, cd: 3.4, life: 2.2 }
       : { n: l >= 5 ? 2 : 1, r: [3.4, 4.0, 4.0, 4.2, 4.4][l - 1], pull: [4, 5.5, 5.5, 6, 6.5][l - 1], dmg: [40, 44, 66, 70, 74][l - 1], tick: [2, 2, 3, 3, 4][l - 1], cd: [6, 6, 5.6, 4.4, 4.2][l - 1], life: 1.6 }),
   },
+  // for holding a line (Lyra): strings laid across the way the crowd comes, fixed where they fall; a foe that crosses
+  // one is cut and thrown back a step, so the hero can lead the swarm through them. Several fall side by side, as a harp.
+  harp: {
+    name: 'Harp Strings', icon: '♪', color: '#e4c8ff', max: 5,
+    desc: ['Strings of light fall across the swarm’s way; every foe that crosses one is cut.', '+1 string.', '+40% damage, longer strings.', '+1 string.', 'Strung more often, and each string sings as it fades.'],
+    evo: { with: 'sustain', name: 'Harp of Vega', icon: '♫', desc: 'Seven long strings of Vega’s harp hold the line and sing as they fade.' },
+    stats: (l) => (l >= 6
+      ? { n: 7, dmg: 16, len: 10, life: 4.5, cd: 2.0, sing: 30 }
+      : { n: [1, 2, 2, 3, 3][l - 1], dmg: [8, 8, 11, 11, 12][l - 1], len: [6, 6, 7.5, 7.5, 8][l - 1], life: [3, 3, 3.2, 3.2, 3.6][l - 1], cd: [2.8, 2.8, 2.7, 2.7, 2.0][l - 1], sing: l >= 5 ? 18 : 0 }),
+  },
 };
 
 // Synergies: two weapons that work together. Owning both switches on an extra effect.
@@ -917,6 +928,7 @@ export const PASSIVES = {
   echo: { name: 'Echo', icon: '≋', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc and star per level.' },
   aegis: { name: 'Aegis', icon: '⛨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
   wisdom: { name: 'Wisdom', icon: '✧', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
+  sustain: { name: 'Sustain', icon: '∞', color: '#d9c4ff', max: 5, desc: 'Strings, spires and wells last 12% longer.' },
 };
 
 export const ENEMIES = {
