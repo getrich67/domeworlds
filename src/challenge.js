@@ -56,9 +56,9 @@ function readPace(raw, time) {
   }
   return out.some((v) => v != null) ? out : null;
 }
-const paceParam = (p) => {
+const paceParam = (p, time) => {
   if (!Array.isArray(p) || !p.some((v) => v != null)) return '';
-  const a = Array.from({ length: Math.min(7, p.length) }, (_, k) => (p[k] == null ? '' : String(Math.max(0, Math.round(p[k])))));
+  const a = Array.from({ length: Math.min(7, p.length) }, (_, k) => (p[k] == null ? '' : String(Math.min(time, Math.max(0, Math.floor(p[k]))))));
   while (a.length && a[a.length - 1] === '') a.pop();
   return a.length ? '&sp=' + a.join('.') : '';
 };
@@ -66,7 +66,7 @@ const paceParam = (p) => {
 // the address that plays it, and the line sent with it
 export function challengeLink(c) {
   const ch = c.daily ? `DAILY.${String(c.day).replace(/-/g, '')}.${Math.floor(c.score)}.${c.hero || ''}` : `${c.id}.${c.diff || 0}.${Math.floor(c.time)}.${c.hero || ''}`;
-  return `https://play.thelightworkers.co.uk/?ch=${ch}&by=${encodeURIComponent(cleanName(c.by) || 'A friend')}${c.daily ? '' : paceParam(c.pace)}`;
+  return `https://play.thelightworkers.co.uk/?ch=${ch}&by=${encodeURIComponent(cleanName(c.by) || 'A friend')}${c.daily ? '' : paceParam(c.pace, Math.floor(c.time))}`;
 }
 export function challengeText(c) {
   if (c.daily) return `I scored ${fmtInt(c.score)} on today's Domeworlds Daily as ${heroName(c.hero)}. Can you beat it? ⚔`;

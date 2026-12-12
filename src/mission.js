@@ -6613,7 +6613,7 @@ export class Mission {
   trackPace() {
     const P = this.pace, o = this.def.obj;
     const hit = (k) => {
-      P[k] = Math.round(this.t);
+      P[k] = Math.floor(this.t); // (whole seconds, as the run's own time is sent: never past it)
       const C = this.opts.challenge;
       if (C && C.pace && C.pace[k] != null && !(k === 3 && this.paceTimed)) this.app.ui.paceSplit(this.t - C.pace[k], C);
     };
@@ -6623,8 +6623,17 @@ export class Mission {
       if (sp !== null) for (let k = 0; k < 3; k++) if (P[k] == null && sp >= (k + 1) / 4) hit(k);
     }
     const B = this.boss;
-    if (!this.paceBoss && B && !B.mini) { this.paceBoss = B; if (P[3] == null) hit(3); } // (the first last-guardian only)
+    if (!this.paceBoss && B && !B.mini) {
+      this.paceBoss = B; // (the first last-guardian only)
+      if (P[3] == null) hit(3);
+    }
     const F = this.paceBoss;
+    // the gold line on its bar is the challenger: said once, when the bar first shows
+    if (F && F.active && !this.paceNoted) {
+      this.paceNoted = true;
+      const C = this.opts.challenge;
+      if (C && C.pace && C.pace[3] != null) this.app.ui.paceMsg(`⚔ Gold line: ${C.by}'s pace`, '', true);
+    }
     if (F && F.max > 0) for (let k = 0; k < 3; k++) if (P[4 + k] == null && F.hp / F.max <= 0.75 - 0.25 * k) hit(4 + k);
   }
   // where the challenger had the last guardian's health at this moment of the run (0 to 1), or null: from their

@@ -697,11 +697,10 @@ export class UI {
     const C = m.opts && m.opts.challenge;
     if (C && !C.stale) {
       const mine = C.daily ? m.score() : m.t;
-      // (a split from the challenger's pace, for a few seconds after each of their marks: ahead, level or behind)
-      const sp = !C.daily && this._pace && this._pace.m === m && now < this._pace.until ? this._pace.d : null;
-      const split = sp === null ? '' : Math.abs(sp) < 1 ? `⚔ Level with ${C.by}` : `⚔ ${fmtTime(Math.abs(sp))} ${sp < 0 ? 'ahead of' : 'behind'} ${C.by}`;
-      this.set('hCh', 't', split || (C.daily ? `⚔ ${C.by} ${fmtInt(C.score)} · you ${fmtInt(mine)}` : `⚔ ${C.by} ${fmtTime(C.time)} · you ${fmtTime(Math.floor(mine))}`), (el, v) => (el.textContent = v));
-      this.set('hCh', 'c', split ? (sp <= -1 ? 'ahead' : sp >= 1 ? 'over' : '') : C.daily ? (mine > C.score ? 'ahead' : '') : Math.floor(mine) >= C.time ? 'over' : '', (el, v) => {
+      // (a line from the challenger's pace, for a few seconds of play after each of their marks: see paceMsg)
+      const Q = !C.daily && this._paceQ && this._paceQ.m === m ? this._paceQ.items.find((x) => m.t >= x.start && m.t < x.end) : null;
+      this.set('hCh', 't', Q ? Q.text : C.daily ? `⚔ ${C.by} ${fmtInt(C.score)} · you ${fmtInt(mine)}` : `⚔ ${C.by} ${fmtTime(C.time)} · you ${fmtTime(Math.floor(mine))}`, (el, v) => (el.textContent = v));
+      this.set('hCh', 'c', Q ? Q.cls : C.daily ? (mine > C.score ? 'ahead' : '') : Math.floor(mine) >= C.time ? 'over' : '', (el, v) => {
         el.classList.toggle('over', v === 'over');
         el.classList.toggle('ahead', v === 'ahead');
       });
@@ -856,13 +855,26 @@ export class UI {
     const b = $('banner'), c = $('ctlCard');
     return !!((b && b.classList.contains('on')) || (c && c.classList.contains('on')));
   }
-  // fn, from `after` ms on, once no banner or controls card is up (a challenge's banner stays up to 5 s: the
-  // controls card and the move hint went up over it). Given up after 12 s.
   // a challenge's split at one of the challenger's marks (mission.js trackPace): d seconds behind (or ahead, below 0)
   paceSplit(d, C) {
-    this._pace = { d, m: this.app.mission, until: performance.now() + 4500 };
+    const s = Math.round(Math.abs(d));
+    if (s < 1) this.paceMsg(`⚔ Level with ${C.by}`, '');
+    else this.paceMsg(`⚔ ${fmtTime(s)} ${d < 0 ? 'ahead of' : 'behind'} ${C.by}`, d < 0 ? 'ahead' : 'over');
+  }
+  // a line in place of the challenge's times for 4 s of play (a pause or a level-up card does not use it up). A
+  // split shows at once, over anything waiting; a note waits for the line before it.
+  paceMsg(text, cls, note = false) {
+    const m = this.app.mission;
+    if (!m) return;
+    const items = this._paceQ && this._paceQ.m === m ? this._paceQ.items.filter((x) => x.end > m.t) : [];
+    const start = note && items.length ? items[items.length - 1].end : m.t;
+    if (!note) items.length = 0;
+    items.push({ text, cls, start, end: start + 4 });
+    this._paceQ = { m, items };
     this._hudAt = 0; // (shown on the next update)
   }
+  // fn, from `after` ms on, once no banner or controls card is up (a challenge's banner stays up to 5 s: the
+  // controls card and the move hint went up over it). Given up after 12 s.
   whenFree(fn, after = 0) {
     const t0 = performance.now() + after;
     const go = () => (this.topBusy() && performance.now() - t0 < 12000 ? setTimeout(go, 250) : fn());
