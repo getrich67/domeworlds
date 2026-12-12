@@ -2332,6 +2332,14 @@ export class UI {
           <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
           <span class="mstars">${!open ? '🔒' : best ? fmtTime(best) : '∞'}</span></button>`;
       }
+      if (M.mode === 'event') {
+        const best = S.stars[mid] || 0;
+        const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first' : best ? 'Won · the dawn came' : 'Light the five sun-fires before the dark closes in';
+        return `<button class="mrow mode event ${open ? '' : 'locked'} ${mid === app.selMission ? 'sel' : ''}" data-m="${mid}" ${open ? '' : 'disabled'}>
+          <span class="mnum">☀</span>
+          <span class="minfo"><b>${M.name}</b><small>${note}</small></span>
+          <span class="mstars">${!open ? '🔒' : best ? '★'.repeat(best) : 'NEW'}</span></button>`;
+      }
       const vault = M.mode === 'vault', won = S.rubyClaims.includes('rush:RUSH');
       const note = !open ? 'Clear ' + MISSIONS[M.requires].name + ' first'
         : vault ? (S.vaultDay === day ? 'Today’s ×3 is used · it still pays ×2' : 'Your first run today pays ×3 crystals')

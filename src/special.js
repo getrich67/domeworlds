@@ -14,6 +14,7 @@ import { TAU, clamp, rand, glow, softDot, fmtTime } from './util.js';
 import { makeAstral } from './astral.js';
 import { makePanic } from './panic.js';
 import { makeLab } from './lab.js';
+import { LongNight } from './solstice.js';
 
 export function makeSpecial(m) {
   const t = m.def.obj.type;
@@ -26,6 +27,8 @@ export function makeSpecial(m) {
   if (t === 'panic') return makePanic(m);
   // (the Weapon Lab: training dummies, every weapon to try: lab.js)
   if (t === 'lab') return makeLab(m);
+  // (the Longest Night: midwinter's sun-fires, the dark closing in, the dawn: solstice.js)
+  if (t === 'longnight') return new LongNight(m);
   return null;
 }
 

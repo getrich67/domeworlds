@@ -1045,6 +1045,12 @@ export const THEMES = {
     ground: [0x6e5638, 0xa88a5c], accent: 0x6fe7ff,
     hemi: [0x7088d8, 0x1c140a, 0.8], sun: [0xa8c0ff, 1.1], decor: 'giza', night: true,
   },
+  // midwinter at the old stones (the Longest Night): moonlit snow in mid blues, so heroes and foes read on it
+  midwinter: {
+    sky: 0x050a18, fog: 0x0b1428, fogNear: 30, fogFar: 92,
+    ground: [0x46546e, 0x6a7c98], accent: 0xffb860,
+    hemi: [0xa8c0ec, 0x1c2438, 0.8], sun: [0xb8ccff, 0.75], decor: 'ice',
+  },
   ice: {
     sky: 0x06121e, fog: 0x0f2638, fogNear: 30, fogFar: 92,
     ground: [0x587391, 0x9fb8cc], accent: 0x8ff0ff,
@@ -1655,6 +1661,23 @@ export const MISSIONS = {
     waves: [{ t: 0, rate: 1.2, mix: { scaleling: 1 } }],
     portals: [[[-22, 10], [22, -10]], [[0, -27], [0, 27]]],
     events: [],
+  },
+  // the solstice event (EVENTS): midwinter at the old stones. Light five sun-fires before the dark closes in,
+  // then the dawn and the one who rode the night (solstice.js). Not a journey stage: it pays no stars to a world
+  NIGHT: {
+    id: 'NIGHT', world: 'earth', num: 0, tier: 3, mode: 'event', name: 'The Longest Night', theme: 'midwinter', hpMul: 1.2, requires: 'E1',
+    brief: 'Midwinter at the old stones. The Draco ride the longest night to put out the dome\u2019s sun. Light the five sun-fires and bring back the dawn.',
+    obj: { type: 'longnight', par: [200, 260], boss: 'warlord', bossName: 'THE NIGHT RIDER', bossSub: 'He rode in on the dark. Send him back into it.' },
+    goal: 'Light the five sun-fires round the stones before the dark closes in, then face what rode the night \u00b7 \u2605\u2605\u2605 under 3:20',
+    elites: ['scaleling', 'brute'],
+    waves: [
+      { t: 0, rate: 1.3, mix: { scaleling: 0.75, drone: 0.25 } },
+      { t: 35, rate: 2.1, mix: { scaleling: 0.5, drone: 0.2, guard: 0.15, splitter: 0.15 } },
+      { t: 80, rate: 2.6, mix: { scaleling: 0.4, drone: 0.18, guard: 0.14, splitter: 0.14, brute: 0.14 } },
+      { t: 130, rate: 3.0, mix: { scaleling: 0.36, drone: 0.18, guard: 0.15, splitter: 0.14, brute: 0.1, exploder: 0.07 } },
+    ],
+    portals: [],
+    events: [{ t: 30, type: 'gemrain' }, { t: 70, type: 'ring', enemy: 'scaleling', count: 22 }, { t: 115, type: 'runner' }, { t: 150, type: 'pack', enemy: 'brute', count: 6 }],
   },
   // ---- the luminaries: optional trials, open once their world is free (they do not count toward the Source)
   ES: {
