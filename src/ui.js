@@ -6,7 +6,7 @@ import * as Tel from './telemetry.js';
 import * as Goals from './goals.js';
 import * as Store from './store.js';
 import { HeroView } from './heroview.js';
-import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo, ENDINGS, endingOf } from './data.js';
+import { WEAPONS, PASSIVES, HEROES, MISSIONS, WORLDS, ARK, ASTRAL, RARITY, DIFFS, FACTIONS, LIBERATED_BY, COUNCIL, POWERUPS, AFFIXES, PLACE_INFO, HIDDEN, SKIES, SYNERGIES, ARMS, ENEMIES, BOSSES, stageOpen, lumInfo, ENDINGS, endingOf, partnerWeapon } from './data.js';
 import { gridStats } from './worldmap.js';
 import * as Save from './save.js';
 import { lastingPower, masteryOf, masteryLook, MASTERY } from './power.js';
@@ -970,6 +970,7 @@ export class UI {
       wisp: [['n', 'Wisps'], ['dmg', 'Damage'], ['cd', 'Every', (v) => v, 's']],
       gravity: [['n', 'Wells'], ['r', 'Radius'], ['dmg', 'Burst'], ['cd', 'Every', (v) => v, 's']],
       harp: [['n', 'Strings'], ['dmg', 'Damage'], ['sing', 'Song'], ['cd', 'Every', (v) => v, 's'], ['len', 'Length']],
+      wave: [['n', 'Waves'], ['dmg', 'Damage'], ['arc', 'Width', (v) => v, '°'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's'], ['brk', 'Crash']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
@@ -1023,7 +1024,7 @@ export class UI {
   evoKey(c, m) {
     if (!m) return '';
     if (c.kind === 'p') {
-      const w = Object.keys(WEAPONS).find((id) => WEAPONS[id].evo.with === c.id);
+      const w = partnerWeapon(c.id, m.weapons);
       return w && (m.weapons[w] || 0) >= WEAPONS[w].max && !m.passives[c.id] ? WEAPONS[w].evo.name : '';
     }
     if (c.kind === 'w') {
@@ -1040,7 +1041,7 @@ export class UI {
       return `<div class="evochip" title="Max ${W.name} and own ${P.name}"><span style="--c:${W.color}">${W.icon}</span>+<span class="${has ? '' : 'dim'}" style="--c:${P.color}">${P.icon}</span>→<span class="evo">${W.evo.icon}</span></div>`;
     }
     if (c.kind === 'p') {
-      const id = Object.keys(WEAPONS).find((w) => WEAPONS[w].evo.with === c.id);
+      const id = partnerWeapon(c.id, m && m.weapons);
       const W = WEAPONS[id];
       const has = m && m.weapons[id];
       return `<div class="evochip" title="Partner of ${W.name}"><span class="${has ? '' : 'dim'}" style="--c:${W.color}">${W.icon}</span>+<span style="--c:${PASSIVES[c.id].color}">${PASSIVES[c.id].icon}</span>→<span class="evo">${W.evo.icon}</span></div>`;
@@ -1078,7 +1079,7 @@ export class UI {
       const P = PASSIVES[c.id];
       icon = P.icon; name = P.name; color = P.color; desc = P.desc + (c.gain > 1 ? ' (×2)' : '');
       tag = (c.level - (c.gain || 1) === 0 ? 'NEW' : 'LV ' + c.level);
-      const w = Object.keys(WEAPONS).find((id) => WEAPONS[id].evo.with === c.id);
+      const w = partnerWeapon(c.id, m && m.weapons);
       const owns = m && m.weapons[w];
       hint = `<span class="hint${owns ? ' ok show' : ''}">${WEAPONS[w].name}${owns ? ' ✓' : ''} at max + this → <b>${esc(WEAPONS[w].evo.name)}</b></span>`;
     } else {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rankLookOpen, tryWeapon } from './data.js';
-import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, armsPool, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY } from './data.js';
+import { ENEMIES, WEAPONS, PASSIVES, HEROES, MISSIONS, THEMES, BOSSES, RARITY, DIFFS, xpNeed, POWERUPS, AFFIXES, tierScale, SYNERGIES, ARMS, armsPool, RUBY, LOCKED_WEAPONS, COSTUMES, dailyScore, CURSES, ASCENSION, STAR, starGift, COUNCIL, FACTIONS, LIBERATED_BY, partnerWeapon } from './data.js';
 import * as Models from './models.js';
 import * as Mars from './mars.js';
 import * as Moon from './moon.js';
@@ -165,6 +165,10 @@ const HARP_T = 3.4, HARP_N = 7, HARP_LEN = 22, HARP_W = 1.4, HARP_DMG = 50, ILEN
 const STR_GAP = 0.85, STR_W = 0.22, STR_SING_W = 0.6, STR_GROW = 0.14, STR_PUSH = 1.6, STR_C = 0xe8d0ff, STR_Y = 0.55;
 // (a string cuts the same foe once each STR_EVERY seconds; at most STR_MAX strings at once, as the batches hold)
 const STR_EVERY = 0.5, STR_MAX = 42;
+// Tide Wave: how fast a wave rolls out, the depth of its crest, how far from the hero it rises, how long it takes to rise
+// and to crash, how hard it throws a foe it meets, how much of its pace a heavy foe is carried at, the most waves up at
+// once, and the degrees of arc each piece of a wave spans
+const TW_SPEED = 12, TW_BAND = 0.8, TW_R0 = 0.9, TW_RISE = 0.15, TW_CRASH = 0.35, TW_PUSH = 3, TW_HEAVY = 0.35, TW_MAX = 6, TW_SEG = 10;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -655,6 +659,11 @@ export class Mission {
     this.strShadeB = add(new Batch(new THREE.BoxGeometry(1, 0.01, 0.2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }), 48));
     this.strPegB = add(new Batch(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: glow(0xffc870, 1.6) }), 96));
     this.strGoldB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xc9953a, emissive: 0x4a3010 }), 192));
+    // Tide Wave: each wave is a row of short pieces along its arc, each a deep-blue wall of water (solid, so it reads on
+    // Sirius' pale sand), a brighter band and a white foam crest along its front. (Solid, and the same plain material
+    // as the harp's string: no new shader is built, and no wide see-through sheet to fill on a phone.)
+    this.tideWaves = [];
+    this.twB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 360, true));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1908,6 +1917,7 @@ export class Mission {
     if (P.dead || this.phase === 'won' || this.silent) {
       for (const m of this.haloMeshes) m.visible = false;
       this.strings.length = 0;
+      this.tideWaves.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2141,6 +2151,39 @@ export class Mission {
         } else this.timers.harp = 0.3;
       }
     } else if (this.strings.length) this.strings.length = 0;
+    // Tide Wave: a wave rolls out at the thickest crowd near (or at the boss, alone in a duel); a second wave goes to
+    // another crowd (or, with none, beside the first); the Tide of Sirius rolls out all round
+    if (W.wave) {
+      const s = WEAPONS.wave.stats(W.wave), reach = s.range * area;
+      this.timers.wave = (this.timers.wave ?? 1) - dt;
+      if (this.timers.wave <= 0) {
+        const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < reach * reach);
+        const B = this.boss, bossNear = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (reach + B.r) ** 2;
+        const tg = [];
+        if (s.arc >= 360) {
+          if (near.length || bossNear) tg.push(0);
+        } else if (near.length) {
+          for (let j = 0; j < s.n; j++) {
+            let best = null, bc = -1;
+            for (let k = 0; k < 6; k++) {
+              const e = near[Math.floor(Math.random() * near.length)], a = Math.atan2(e.z - P.z, e.x - P.x);
+              if (tg.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1.2)) continue;
+              const c = this.query(e.x, e.z, 3).length;
+              if (c > bc) {
+                bc = c;
+                best = a;
+              }
+            }
+            tg.push(best ?? tg[0] + s.arc * (Math.PI / 180) * (j % 2 ? 1 : -1));
+          }
+        } else if (bossNear) tg.push(Math.atan2(B.z - P.z, B.x - P.x));
+        if (tg.length) {
+          this.timers.wave = s.cd * cdm;
+          for (const a of tg) this.rollWave(P.x, P.z, a, s);
+          this.app.sfx.play('surf');
+        } else this.timers.wave = 0.3;
+      }
+    } else if (this.tideWaves.length) this.tideWaves.length = 0;
     this.updateArms(dt, cdm);
   }
 
@@ -2190,6 +2233,125 @@ export class Mission {
     }
     this.app.sfx.play('pluck', n > 3 ? 7 : 0);
   }
+  // Tide Wave: a wave rises at (px, pz) and rolls out toward the angle ang (the Tide of Sirius: on every side)
+  rollWave(px, pz, ang, s) {
+    while (this.tideWaves.length >= TW_MAX) this.tideWaves.shift();
+    const full = s.arc >= 360;
+    this.tideWaves.push({
+      id: (this.twSeq = (this.twSeq || 0) + 1), x: px, z: pz, ang, half: (s.arc * Math.PI) / 360, full, segs: Math.max(5, Math.round(s.arc / TW_SEG)),
+      r: TW_R0, r1: s.range * this.stats.area, t: 0, crashT: 0, dmg: s.dmg, brk: s.brk, hit: new Set(), bossHit: false,
+    });
+  }
+  // the waves: each strikes a foe it meets once, and carries it out on its crest (as fast as it rolls; a brute or
+  // an elite only partly; a vent not at all); where it ends it crashes, and a wave that crashes hard strikes once more
+  updateTideWaves(dt) {
+    if (!this.tideWaves.length) return;
+    this.src = 'wave';
+    const B = this.boss;
+    // (inside the wave's arc, given the angle of the line from its origin to a point and how wide the thing there is)
+    const inArc = (w, dx, dz, d, r) => w.full || Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - w.ang), Math.cos(Math.atan2(dz, dx) - w.ang))) <= w.half + r / Math.max(d, 0.5);
+    for (const w of this.tideWaves) {
+      w.t += dt;
+      if (w.crashT) {
+        w.crashT += dt;
+        if (w.crashT >= TW_CRASH) w.done = true;
+        continue;
+      }
+      w.r = Math.min(w.r1, w.r + TW_SPEED * dt);
+      const rIn = w.r - TW_BAND, rOut = w.r + TW_BAND * 0.5;
+      for (const e of this.query(w.x, w.z, rOut + 1.5).slice()) {
+        if (e.dead || e.under) continue;
+        const dx = e.x - w.x, dz = e.z - w.z, d = Math.hypot(dx, dz) || 0.001;
+        if (d < rIn - e.r || d > rOut + e.r || !inArc(w, dx, dz, d, e.r)) continue;
+        const ux = dx / d, uz = dz / d;
+        if (!w.hit.has(e)) {
+          w.hit.add(e);
+          this.hit(e, w.dmg, ux * TW_PUSH, uz * TW_PUSH);
+          if (e.dead) continue;
+        }
+        if (e.fixed) continue;
+        // carried on the crest: kept going out at least as fast as the wave rolls
+        const want = TW_SPEED * (e.type === 'brute' || e.elite ? TW_HEAVY : 1), vr = ((e.vx || 0) + (e.kx || 0)) * ux + ((e.vz || 0) + (e.kz || 0)) * uz;
+        if (vr < want) {
+          e.kx += ux * (want - vr);
+          e.kz += uz * (want - vr);
+        }
+      }
+      if (B && B.active && !B.dead && !w.bossHit) {
+        const dx = B.x - w.x, dz = B.z - w.z, d = Math.hypot(dx, dz) || 0.001;
+        if (d >= rIn - B.r && d <= rOut + B.r && inArc(w, dx, dz, d, B.r)) {
+          // (a boss stands like a rock in it: a wave that crashes hard breaks on the boss itself, there and then)
+          w.bossHit = true;
+          this.hitBoss(w.dmg + w.brk);
+          if (w.brk) this.particles.burst(B.x - (dx / d) * B.r, 0.9, B.z - (dz / d) * B.r, 0xe6f7ff, 8, 5, 0.12, 0.5, 1.5);
+        }
+      }
+      if (w.r >= w.r1) {
+        // it crashes: spray along its crest, and a wave that crashes hard strikes all along it once more
+        w.crashT = 1e-6;
+        const span = w.full ? Math.PI * 2 : w.half * 2, n = Math.max(3, Math.round(w.segs / 2));
+        for (let i = 0; i < n; i++) {
+          const a = (w.full ? 0 : w.ang - w.half) + ((i + 0.5) / n) * span;
+          this.particles.burst(w.x + Math.cos(a) * w.r1, 0.6, w.z + Math.sin(a) * w.r1, 0xe6f7ff, 3, 4, 0.1, 0.4, 1.2);
+        }
+        if (w.brk) {
+          for (const e of this.query(w.x, w.z, w.r1 + 2).slice()) {
+            if (e.dead || e.under) continue;
+            const dx = e.x - w.x, dz = e.z - w.z, d = Math.hypot(dx, dz) || 0.001;
+            if (Math.abs(d - w.r1) > 1.4 + e.r || !inArc(w, dx, dz, d, e.r)) continue;
+            this.hit(e, w.brk, (dx / d) * TW_PUSH * 1.5, (dz / d) * TW_PUSH * 1.5);
+          }
+          if (B && B.active && !B.dead && !w.bossHit) {
+            const dx = B.x - w.x, dz = B.z - w.z, d = Math.hypot(dx, dz) || 0.001;
+            if (Math.abs(d - w.r1) <= 1.4 + B.r && inArc(w, dx, dz, d, B.r)) this.hitBoss(w.brk);
+          }
+          this.app.sfx.play('splash');
+        }
+      }
+    }
+    this.tideWaves = this.tideWaves.filter((w) => !w.done);
+    this.src = null;
+  }
+
+  drawTideWaves() {
+    const Bt = this.twB, t = this.clock;
+    Bt.begin();
+    for (const w of this.tideWaves) {
+      const rise = Math.min(1, w.t / TW_RISE), c = w.crashT ? Math.min(1, w.crashT / TW_CRASH) : 0;
+      const n = w.segs, span = w.full ? Math.PI * 2 : w.half * 2, step = span / n, a0 = (w.full ? 0 : w.ang - w.half) + step / 2;
+      // (as it crashes the foam spills on forward and the water sinks away)
+      const r = w.r + c * 0.9, sn = 2 * Math.sin(step / 2) * 1.06;
+      // (each piece as wide as the arc at its outer edge, so the pieces close up into one wall)
+      const chord = (mid, depth) => Math.max(0.05, (mid + depth / 2) * sn);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + i * step, ca = Math.cos(a), sa = Math.sin(a), ry = Math.atan2(-ca, -sa);
+        // (lower toward the tips of the crescent; a little swell running along it)
+        const e = w.full ? 0 : Math.abs(i - (n - 1) / 2) / ((n - 1) / 2 || 1);
+        const sw = Math.sin(t * 8 + i * 1.7 + w.id), h = (0.62 + 0.1 * sw) * rise * (1 - 0.55 * e * e) * (1 - c);
+        if (h > 0.02) {
+          // the body of the wave, deep blue (its top is what the camera sees), then a brighter band just behind the foam
+          let m = r - 0.45, j = Bt.push(w.x + ca * m, h / 2, w.z + sa * m, ry, chord(m, 0.85), h, 0.85);
+          const g = 1 + 0.08 * sw;
+          Bt.color(j, 0.07 * g, 0.3 * g, 0.74 * g);
+          m = r - 0.02;
+          j = Bt.push(w.x + ca * m, h * 0.53, w.z + sa * m, ry, chord(m, 0.2), h * 1.06, 0.2);
+          Bt.color(j, 0.3, 0.66, 1.0);
+        }
+        // the white foam along its front
+        const fm = r + 0.1 + 0.35 * c, fd = 0.16 + 0.8 * c, fh = Math.max(0.06, h * 1.1) + 0.03;
+        const j = Bt.push(w.x + ca * fm, fh / 2, w.z + sa * fm, ry, chord(fm, fd), fh * (1 - 0.6 * c), fd);
+        const fb = 1.4 * (1 - 0.6 * c);
+        Bt.color(j, fb, fb, fb);
+      }
+      // spray off the crest now and then
+      if (!w.crashT && Math.random() < 0.35) {
+        const a = (w.full ? 0 : w.ang - w.half) + Math.random() * span;
+        this.particles.burst(w.x + Math.cos(a) * r, 0.7, w.z + Math.sin(a) * r, 0xe6f7ff, 1, 2.5, 0.07, 0.3, 1);
+      }
+    }
+    Bt.end();
+  }
+
   // the strings: a foe that touches one is cut and thrown back a step, once a string each STR_EVERY seconds (each
   // string keeps its own count, so a foe that walks through a harp is cut by each string it crosses); at the end a
   // string that sings strikes all along itself once more. One search a harp, from the middle of its strings.
@@ -2465,6 +2627,7 @@ export class Mission {
     }
     this.wells = this.wells.filter((g) => !g.done);
     this.updateStrings(dt);
+    this.updateTideWaves(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -6507,7 +6670,7 @@ export class Mission {
   // partner taken for a maxed weapon says the evolution comes at the next level-up.
   evoTips(kind, id) {
     const app = this.app, T = app.save.tipsDone || (app.save.tipsDone = {});
-    const w = kind === 'w' ? id : Object.keys(WEAPONS).find((k) => WEAPONS[k].evo.with === id);
+    const w = kind === 'w' ? id : partnerWeapon(id, this.weapons);
     if (!w) return;
     const W = WEAPONS[w], P = PASSIVES[W.evo.with], lv = this.weapons[w] || 0, has = (this.passives[W.evo.with] || 0) > 0;
     if (lv >= 6 || this.seenSets.x.has(w)) return;
@@ -7527,6 +7690,7 @@ export class Mission {
     this.wellB.end();
     this.wellRimB.end();
     this.drawStrings();
+    this.drawTideWaves();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

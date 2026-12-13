@@ -770,13 +770,14 @@ export const WEAPON_BARS = {
   wisp: [[11,0.7],[22,1.6],[34,1.6],[54,2.5],[91,4],[204,9.3]],
   gravity: [[99,15.9],[115,15.9],[181,18.3],[211,21.8],[342,35.2],[490,47.3]],
   harp: [[69,8.1],[148,17.1],[178,15.2],[260,22.5],[334,25.4],[686,40.6]],
+  wave: [[52,3.9],[65,4.4],[100,4.6],[118,5.3],[253,11.1],[446,13.9]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2 }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -902,7 +903,26 @@ export const WEAPONS = {
       ? { n: 7, dmg: 16, len: 10, life: 4.5, cd: 2.0, sing: 30 }
       : { n: [1, 2, 2, 3, 3][l - 1], dmg: [8, 8, 11, 11, 12][l - 1], len: [6, 6, 7.5, 7.5, 8][l - 1], life: [3, 3, 3.2, 3.2, 3.6][l - 1], cd: [2.8, 2.8, 2.7, 2.7, 2.0][l - 1], sing: l >= 5 ? 18 : 0 }),
   },
+  // for clearing room (Sirius): a wave of the sea rolls out from the hero at the thickest crowd near; it strikes each foe
+  // it meets once and carries it out on its crest, so the swarm is swept back and the hero has space again
+  wave: {
+    name: 'Tide Wave', icon: '≈', color: '#4aa8ff', max: 5,
+    desc: ['A wave of the sea rolls out at the swarm, striking every foe it meets and sweeping it back.', 'A wider, stronger wave.', '+50% damage, and it rolls farther.', '+1 wave, at another crowd.', 'Rolls more often, and crashes where it ends.'],
+    evo: { with: 'aegis', name: 'Tide of Sirius', icon: '◎', desc: 'The sea rises all round you and rolls out on every side, crashing where it ends.' },
+    stats: (l) => (l >= 6
+      ? { n: 1, arc: 360, dmg: 30, range: 10, cd: 1.9, brk: 46 }
+      : { n: [1, 1, 1, 2, 2][l - 1], arc: [70, 100, 100, 100, 110][l - 1], dmg: [12, 14, 21, 22, 24][l - 1], range: [7, 7, 8.5, 8.5, 9][l - 1], cd: [2.4, 2.4, 2.3, 2.1, 1.7][l - 1], brk: l >= 5 ? 22 : 0 }),
+  },
 };
+
+// the weapon a passive evolves: of the weapons it partners, the one this hero holds highest, else the first
+// (Swift Wind, Light Magnet, Amplify and Aegis each partner two)
+export function partnerWeapon(pid, weapons) {
+  const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
+  let best = ids[0];
+  for (const k of ids) if (((weapons && weapons[k]) || 0) > ((weapons && weapons[best]) || 0)) best = k;
+  return best;
+}
 
 // Synergies: two weapons that work together. Owning both switches on an extra effect.
 export const SYNERGIES = [
