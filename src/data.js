@@ -770,7 +770,7 @@ export const WEAPON_BARS = {
   wisp: [[11,0.7],[22,1.6],[34,1.6],[54,2.5],[91,4],[204,9.3]],
   gravity: [[99,15.9],[115,15.9],[181,18.3],[211,21.8],[342,35.2],[490,47.3]],
   harp: [[69,8.1],[148,17.1],[178,15.2],[260,22.5],[334,25.4],[686,40.6]],
-  wave: [[52,3.9],[65,4.4],[100,4.6],[118,5.3],[253,11.1],[446,13.9]],
+  wave: [[65,5],[78,5.4],[126,5.8],[160,7.4],[200,10],[405,12.2]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
@@ -906,21 +906,25 @@ export const WEAPONS = {
   // for clearing room (Sirius): a wave of the sea rolls out from the hero at the thickest crowd near; it strikes each foe
   // it meets once and carries it out on its crest, so the swarm is swept back and the hero has space again
   wave: {
-    name: 'Tide Wave', icon: '≈', color: '#4aa8ff', max: 5,
+    name: 'Tide Wave', icon: '∿', color: '#4aa8ff', max: 5,
     desc: ['A wave of the sea rolls out at the swarm, striking every foe it meets and sweeping it back.', 'A wider, stronger wave.', '+50% damage, and it rolls farther.', '+1 wave, at another crowd.', 'Rolls more often, and crashes where it ends.'],
     evo: { with: 'aegis', name: 'Tide of Sirius', icon: '◎', desc: 'The sea rises all round you and rolls out on every side, crashing where it ends.' },
     stats: (l) => (l >= 6
-      ? { n: 1, arc: 360, dmg: 30, range: 10, cd: 1.9, brk: 46 }
-      : { n: [1, 1, 1, 2, 2][l - 1], arc: [70, 100, 100, 100, 110][l - 1], dmg: [12, 14, 21, 22, 24][l - 1], range: [7, 7, 8.5, 8.5, 9][l - 1], cd: [2.4, 2.4, 2.3, 2.1, 1.7][l - 1], brk: l >= 5 ? 22 : 0 }),
+      ? { arc: 360, dmg: 30, range: 10, cd: 1.9, brk: 46 } // (one ring: no count of waves, so its card shows no 2 → 1)
+      : { n: [1, 1, 1, 2, 2][l - 1], arc: [70, 100, 100, 100, 100][l - 1], dmg: [12, 14, 21, 22, 22][l - 1], range: [7, 7, 8.5, 8.5, 9][l - 1], cd: [2.4, 2.4, 2.3, 2.1, 1.8][l - 1], brk: l >= 5 ? 16 : 0 }),
   },
 };
 
-// the weapon a passive evolves: of the weapons it partners, the one this hero holds highest, else the first
-// (Swift Wind, Light Magnet, Amplify and Aegis each partner two)
+// the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
+// else the first (Swift Wind, Light Magnet, Amplify and Aegis each partner two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
+  const lv = (k) => {
+    const l = (weapons && weapons[k]) || 0;
+    return l >= 6 ? -1 : l;
+  };
   let best = ids[0];
-  for (const k of ids) if (((weapons && weapons[k]) || 0) > ((weapons && weapons[best]) || 0)) best = k;
+  for (const k of ids) if (lv(k) > lv(best)) best = k;
   return best;
 }
 

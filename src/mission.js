@@ -167,8 +167,10 @@ const STR_GAP = 0.85, STR_W = 0.22, STR_SING_W = 0.6, STR_GROW = 0.14, STR_PUSH 
 const STR_EVERY = 0.5, STR_MAX = 42;
 // Tide Wave: how fast a wave rolls out, the depth of its crest, how far from the hero it rises, how long it takes to rise
 // and to crash, how hard it throws a foe it meets, how much of its pace a heavy foe is carried at, the most waves up at
-// once, and the degrees of arc each piece of a wave spans
+// once (TW_MAX full rings of 36 pieces, 3 parts each, fit the batch), and the degrees of arc each piece of a wave spans
 const TW_SPEED = 12, TW_BAND = 0.8, TW_R0 = 0.9, TW_RISE = 0.15, TW_CRASH = 0.35, TW_PUSH = 3, TW_HEAVY = 0.35, TW_MAX = 6, TW_SEG = 10;
+// (how far a wave carries a foe it meets: a shove, not a sweep to its end, so the hero's other weapons still find them)
+const TW_CARRY = 2.5;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -663,7 +665,7 @@ export class Mission {
     // Sirius' pale sand), a brighter band and a white foam crest along its front. (Solid, and the same plain material
     // as the harp's string: no new shader is built, and no wide see-through sheet to fill on a phone.)
     this.tideWaves = [];
-    this.twB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 360, true));
+    this.twB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 660, true));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -2239,11 +2241,11 @@ export class Mission {
     const full = s.arc >= 360;
     this.tideWaves.push({
       id: (this.twSeq = (this.twSeq || 0) + 1), x: px, z: pz, ang, half: (s.arc * Math.PI) / 360, full, segs: Math.max(5, Math.round(s.arc / TW_SEG)),
-      r: TW_R0, r1: s.range * this.stats.area, t: 0, crashT: 0, dmg: s.dmg, brk: s.brk, hit: new Set(), bossHit: false,
+      r: TW_R0, r1: s.range * this.stats.area, t: 0, crashT: 0, dmg: s.dmg, brk: s.brk, hit: new Map(), bossHit: false,
     });
   }
-  // the waves: each strikes a foe it meets once, and carries it out on its crest (as fast as it rolls; a brute or
-  // an elite only partly; a vent not at all); where it ends it crashes, and a wave that crashes hard strikes once more
+  // the waves: each strikes a foe it meets once, and carries it a few steps out on its crest (as fast as it rolls; a
+  // brute or an elite only partly; a vent not at all); where it ends it crashes, and a wave that crashes hard strikes once more
   updateTideWaves(dt) {
     if (!this.tideWaves.length) return;
     this.src = 'wave';
@@ -2264,13 +2266,14 @@ export class Mission {
         const dx = e.x - w.x, dz = e.z - w.z, d = Math.hypot(dx, dz) || 0.001;
         if (d < rIn - e.r || d > rOut + e.r || !inArc(w, dx, dz, d, e.r)) continue;
         const ux = dx / d, uz = dz / d;
-        if (!w.hit.has(e)) {
-          w.hit.add(e);
+        const r0 = w.hit.get(e);
+        if (r0 === undefined) {
+          w.hit.set(e, w.r);
           this.hit(e, w.dmg, ux * TW_PUSH, uz * TW_PUSH);
           if (e.dead) continue;
-        }
+        } else if (w.r - r0 > TW_CARRY) continue;
         if (e.fixed) continue;
-        // carried on the crest: kept going out at least as fast as the wave rolls
+        // carried on the crest for a few steps: kept going out at least as fast as the wave rolls
         const want = TW_SPEED * (e.type === 'brute' || e.elite ? TW_HEAVY : 1), vr = ((e.vx || 0) + (e.kx || 0)) * ux + ((e.vz || 0) + (e.kz || 0)) * uz;
         if (vr < want) {
           e.kx += ux * (want - vr);
