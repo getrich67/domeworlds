@@ -246,7 +246,7 @@ export function arenaRank(pts) {
 export const TRIAL_S = 10;
 // (measured: a bot standing still, walking to the dummies, and running round their ring, 10 s each,
 // with no Ark upgrades; each count is about 85% of the bot's best, so a player has to find the way)
-export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 } };
+export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 } };
 export const TRIAL_PAY = { each: 3, all: 15 };
 
 export const RUBY = {
@@ -540,7 +540,7 @@ export const COSTUMES = {
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
-export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp'];
+export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave'];
 
 // Goals: k = what is counted (lifetime tallies, or best in one run), n = how many
 const G = (id, name, desc, k, n, reward, extra = {}) => ({ id, name, desc, k, n, reward, ...extra });
@@ -640,6 +640,8 @@ export const GOALS = [
   G('singingStrings', 'Between the Strings', 'Win The Singing Strings, the trial under Lyra’s sky', 'mission', 1, { rubies: 20 }, { m: 'HSN' }),
   // (the first weapon of a world: won where the harp’s strings were anchored; a player who won there already has it at once)
   G('harpStrings', 'Mend the Strings', 'Win The Broken Strings, under the Elder Arches of Lyra', 'mission', 1, { weapon: 'harp' }, { m: 'H2' }),
+  // (Sirius' weapon: won where the Tidebreaker stopped the tide; a player who won there already has it at once)
+  G('tideWave', 'Break the Tidebreaker', 'Win The Drowned Docks, on the drained seabed of Sirius', 'mission', 1, { weapon: 'wave' }, { m: 'T2' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
   // the Solstice's: met by a win of The Longest Night begun in the event's days (main.js claims 'event:SOL26'); once
   // the Solstice is over it is shown only to those who met it (eventShown)
@@ -4468,6 +4470,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 65, day: '2026-12-13', items: [
+    { icon: '∿', go: 'goals:tideWave', text: '<b>A new weapon: Tide Wave.</b> A wave of the sea rolls out at the thickest crowd near you, striking every foe it meets and shoving it back. At its peak two waves roll out together and crash where they end. Win The Drowned Docks on Sirius to carry it.' },
+    { icon: '◎', go: 'goals:tideWave', text: '<b>Tide Wave evolves with Aegis.</b> Take Aegis with Tide Wave at its peak and it becomes the <b>Tide of Sirius</b>: the sea rises all round you and rolls out on every side, crashing where it ends.' },
+  ] },
   { n: 64, day: '2026-12-12', items: [
     { icon: '♪', go: 'goals:harpStrings', text: '<b>A new weapon: Harp Strings.</b> Strings of light fall across the swarm, side by side as a harp, and stay where they fall: every foe that crosses one is cut and thrown back. Lead the swarm through them. At its peak each string sings as it fades. Win The Broken Strings on Lyra to carry it.' },
     { icon: '∞', go: 'goals:harpStrings', text: '<b>A new passive: Sustain.</b> Strings, spires and wells last longer. Take it with Harp Strings at its peak and they become the <b>Harp of Vega</b>: seven long strings that hold the line.' },
