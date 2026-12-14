@@ -246,7 +246,7 @@ export function arenaRank(pts) {
 export const TRIAL_S = 10;
 // (measured: a bot standing still, walking to the dummies, and running round their ring, 10 s each,
 // with no Ark upgrades; each count is about 85% of the bot's best, so a player has to find the way)
-export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 }, comet: { n: 17 }, bloom: { n: 16 }, crown: { n: 12 } };
+export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 }, comet: { n: 17 }, bloom: { n: 16 }, crown: { n: 12 }, rings: { n: 13 }, warpgate: { n: 8 }, rogue: { n: 12 } };
 export const TRIAL_PAY = { each: 3, all: 15 };
 
 export const RUBY = {
@@ -540,7 +540,7 @@ export const COSTUMES = {
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
-export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism', 'comet', 'bloom', 'crown'];
+export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism', 'comet', 'bloom', 'crown', 'rings', 'warpgate', 'rogue'];
 
 // Goals: k = what is counted (lifetime tallies, or best in one run), n = how many
 const G = (id, name, desc, k, n, reward, extra = {}) => ({ id, name, desc, k, n, reward, ...extra });
@@ -649,6 +649,10 @@ export const GOALS = [
   G('cometTail', 'Out of the Furnace', 'Win The Brood Furnace, in the cooling slag of Antares', 'mission', 1, { weapon: 'comet' }, { m: 'G2' }),
   G('feverBloom', 'Turn the Fever', 'Win The Fevered Wards, in the healing temple of Arcturus', 'mission', 1, { weapon: 'bloom' }, { m: 'A2' }),
   G('coldCrown', 'Silence the Spires', 'Win The Spire of Scales, in the city round Draco’s throne', 'mission', 1, { weapon: 'crown' }, { m: 'D2' }),
+  // (Saturn's, Orion's and Nibiru's weapons: each won at the world's second stage, as above)
+  G('saturnRings', 'Ground the Fleet', 'Win Titan, under the orange haze of Saturn’s great moon', 'mission', 1, { weapon: 'rings' }, { m: 'S2' }),
+  G('starGate', 'Shut the Gates', 'Win The Three Gates, on the Syndicate’s trade road in Orion', 'mission', 1, { weapon: 'warpgate' }, { m: 'O2' }),
+  G('roguePlanet', 'Close the Rift', 'Win The Rift Gate, at the black iron keystones of Nibiru', 'mission', 1, { weapon: 'rogue' }, { m: 'N2' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
   // the Solstice's: met by a win of The Longest Night begun in the event's days (main.js claims 'event:SOL26'); once
   // the Solstice is over it is shown only to those who met it (eventShown)
@@ -4563,6 +4567,13 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 68, day: '2026-12-14', items: [
+    { icon: '♄', go: 'goals:saturnRings', text: '<b>A new weapon: Saturn’s Rings.</b> A wide band of ice and rock turns round you and grinds down every foe caught in it; only the gap in the ring lets them through. Win Titan on Saturn to carry it.' },
+    { icon: '⌾', go: 'goals:starGate', text: '<b>A new weapon: Star-Gate.</b> A gate opens under the crowd near you. Foes that step in are thrown out of a second gate into another crowd, or behind the boss, hurting every foe where they land. Win The Three Gates in Orion to carry it.' },
+    { icon: '◑', go: 'goals:roguePlanet', text: '<b>A new weapon: Rogue Planet.</b> A heavy planet whips past you, then swings far out through the thickest crowd, or the boss, crushing and hurling every foe it meets. Win The Rift Gate on Nibiru to carry it.' },
+    { icon: '⬤', go: 'goals:roguePlanet', text: '<b>A new passive: Mass.</b> Hit bosses, elites and brutes 15% harder a level. It is offered once you carry the Rogue Planet.' },
+    { icon: '⦿', go: 'goals:saturnRings,starGate,roguePlanet', text: '<b>Three new evolutions.</b> Saturn’s Rings with Vital Light becomes <b>Shepherd Moons</b>, Star-Gate with Wisdom becomes <b>Belt of Orion</b>, and Rogue Planet with Mass becomes <b>The Destroyer</b>.' },
+  ] },
   { n: 67, day: '2026-12-14', items: [
     { icon: '➵', go: 'goals:cometTail', text: '<b>A new weapon: Comet Tail.</b> A comet’s tail streams behind you as you run and burns on the ground a moment, setting alight every foe that crosses it. Win The Brood Furnace on Antares to carry it.' },
     { icon: '❀', go: 'goals:feverBloom', text: '<b>A new weapon: Fever Bloom.</b> Flowers of fever bloom under the swarm. A foe they touch burns until it falls, and then the fever jumps to the foes beside it. Win The Fevered Wards on Arcturus to carry it.' },

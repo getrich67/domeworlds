@@ -3046,7 +3046,7 @@ export class Mission {
       if (g.t > g.life || g.t < g.next) continue;
       for (const e of this.query(g.x, g.z, g.r + 1).slice()) {
         if (g.used >= g.cap || g.t < g.next) break;
-        if (e.dead || e.under || e.fixed || !e.speed || e.guardOf || e.runner || (e.gateT || 0) > this.clock) continue;
+        if (e.dead || e.under || e.fixed || (!e.speed && !e.lab) || e.guardOf || e.runner || (e.gateT || 0) > this.clock) continue;
         if (dist2(e.x, e.z, g.x, g.z) > (g.r + e.r * 0.5) ** 2) continue;
         e.gateT = this.clock + GT_AGAIN;
         g.used++;
