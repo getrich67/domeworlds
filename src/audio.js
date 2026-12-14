@@ -286,7 +286,7 @@ export class Sfx {
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
-    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140, grind: 160, moon: 150 }[name] || 0;
+    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140, grind: 160, moon: 150, gateopen: 300, gatethrow: 110 }[name] || 0;
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
@@ -335,6 +335,9 @@ export class Sfx {
       case 'bloom': this.tone('sine', 520, 780, 0.32, 0.03); this.tone('triangle', 780, 1040, 0.26, 0.018, 0.06); break;
       // (the fever jumping on: a small bright rise)
       case 'spread': this.tone('sine', 330, 660, 0.12, 0.018); break;
+      // (a star-gate opening: a rising shimmer; a foe thrown through: a falling whoosh and a soft crack)
+      case 'gateopen': this.tone('sine', 300, 900, 0.3, 0.04); this.tone('triangle', 600, 1500, 0.25, 0.02); break;
+      case 'gatethrow': this.tone('sine', 900, 200, 0.18, 0.05); this.noise(0.1, 0.03, 2000, 600); break;
       // (Saturn's Rings grinding a foe: a dry rumble of rock; a shepherd moon striking: a deep stony thump)
       case 'grind': this.noise(0.12, 0.03, 900, 300); this.tone('sawtooth', 90, 60, 0.1, 0.01); break;
       case 'moon': this.tone('sine', 160, 70, 0.22, 0.05); this.noise(0.15, 0.03, 1200, 400); break;

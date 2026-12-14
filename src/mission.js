@@ -197,6 +197,12 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // Saturn's Rings (Saturn): a foe in a ring is ground each SR_TICK s (a boss each SR_BOSS_TICK s) and nudged out at
 // SR_PUSH; the rocks float SR_Y high, one each SR_CHUNK units round the ring (at most SR_ROCKS a ring, with SR_DUST
 // flecks of dust a rock between them); the second ring turns SR_OUTER as far out; a shepherd moon strikes a foe each SR_MOON_CD s; the moons' mending is at most SR_HEAL a second
+// Star-Gate (Orion): gates open over a crowd within GT_REACH of the hero (on screen); an exit sits within GT_EXIT_R of
+// the hero, GT_APART or more from its entry and GT_SAFE or more from the hero, inside the arena and clear of rocks and pods, or behind a boss within GT_BOSS_R; a foe
+// is thrown once each GT_AGAIN s, landing within GT_LAND of the exit; its landing hurts foes within GT_SPLASH by
+// GT_SPLASH_K of the gate's damage, a boss by GT_BOSS_K at most each GT_BOSS_GAP s; a gate takes a foe each GT_GULP s
+// (so the swarm streams through), and a spent gate fades in GT_FADE s; at most GT_MAX gates at once
+const GT_REACH = 9, GT_EXIT_R = 12, GT_APART = 6, GT_SAFE = 5, GT_BOSS_R = 16, GT_AGAIN = 1.5, GT_LAND = 1.2, GT_SPLASH = 1.8, GT_SPLASH_K = 0.6, GT_BOSS_K = 0.9, GT_BOSS_GAP = 0.35, GT_FADE = 0.35, GT_GULP = 0.1, GT_MAX = 12;
 const SR_TICK = 0.4, SR_BOSS_TICK = 0.3, SR_PUSH = 0.6, SR_Y = 0.8, SR_CHUNK = 0.5, SR_ROCKS = 80, SR_DUST = 2, SR_OUTER = 1.45, SR_MOON_CD = 0.45, SR_HEAL = 3;
 // (a fixed hash of n, 0 to 1: each rock keeps its own place, size and colour in the band)
 const satHash = (n) => {
@@ -725,6 +731,13 @@ export class Mission {
     // octahedron drawn out along z: the crown's, those in flight, and the ice round each foe held), the crown's circlet
     // Saturn's Rings: how far the rings have turned, the moons' mending to spend; the rocks and the moons (lit, the
     // swarm's own material: no new shader)
+    // Star-Gate: the open gates; their rims (lit, as the rings' rocks: no new shader), the stars riding them and the
+    // star road between each pair (as the crown's ice), and the swirl inside (as the bloom's glow)
+    this.gates = [];
+    const gtGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
+    this.gateRimB = add(new Batch(gtGeo(new THREE.TorusGeometry(1, 0.05, 6, 40).rotateX(Math.PI / 2)), new THREE.MeshLambertMaterial({ vertexColors: true }), GT_MAX * 2, true));
+    this.gateStarB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), GT_MAX * 20, true));
+    this.gateGlowB = add(new Batch(new THREE.RingGeometry(0.9, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), GT_MAX * 6, true));
     this.satSpin = 0;
     this.satHeal = 0;
     const satGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
@@ -1997,6 +2010,7 @@ export class Mission {
       this.blooms.length = 0;
       this.bloomStop();
       this.crownShots.length = 0;
+      this.gates.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2410,6 +2424,18 @@ export class Mission {
       if (hits) this.app.sfx.play('grind');
       this.src = null;
     }
+    // Star-Gate: every cd s, gates open under the thickest crowd near the hero, each tied to an exit in another crowd
+    if (W.warpgate) {
+      const s = WEAPONS.warpgate.stats(W.warpgate);
+      this.timers.warpgate = (this.timers.warpgate ?? 1.2) - dt;
+      if (this.timers.warpgate <= 0) {
+        const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < GT_REACH * GT_REACH);
+        if (near.length) {
+          this.timers.warpgate = s.cd * cdm;
+          this.openGates(P, near, s);
+        } else this.timers.warpgate = 0.4;
+      }
+    } else if (this.gates.length) this.gates.length = 0;
     this.updateArms(dt, cdm);
   }
 
@@ -2785,6 +2811,190 @@ export class Mission {
       if (j >= 0) Bf.color(j, 1.3, 0.5, 0.1);
     }
     Bf.end();
+    Bg.end();
+  }
+
+  // Star-Gate: n gates side by side across the thickest of a few crowds near the hero (a belt: three in a line, a
+  // little bent), each tied to an exit spread the same way round one spot (gateExit)
+  openGates(P, near, s) {
+    let best = near[0], bc = -1;
+    for (let k = 0; k < 8; k++) {
+      const e = near[Math.floor(Math.random() * near.length)], c = this.query(e.x, e.z, 3).length;
+      if (c > bc) {
+        bc = c;
+        best = e;
+      }
+    }
+    const r = s.r * this.stats.area, life = s.life * this.stats.dur, X = this.gateExit(P, best, s);
+    const dx = best.x - P.x, dz = best.z - P.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    while (this.gates.length + s.n > GT_MAX) this.gates.shift();
+    for (let i = 0; i < s.n; i++) {
+      const o = (i - (s.n - 1) / 2) * r * 2.1, bend = s.belt ? Math.abs(o) * 0.15 : 0;
+      const g = this.gateClamp(best.x - uz * o - ux * bend, best.z + ux * o - uz * bend, P, false);
+      const x = this.gateClamp(X.x - uz * o * 0.7, X.z + ux * o * 0.7, P, !X.boss);
+      this.gates.push({ x: g.x, z: g.z, ex: x.x, ez: x.z, r, t: 0, life, cap: s.cap, used: 0, next: 0.15, dmg: s.dmg, flash: 0, k: Math.random() * TAU });
+    }
+    this.app.sfx.play('gateopen');
+  }
+  // where a gate's foes come out: behind the boss when one is near; (Belt) else on the strongest foe near; else the
+  // thickest crowd well away from the entry and the hero; else off to one side of the hero, away from the entry
+  gateExit(P, src, s) {
+    const B = this.boss;
+    if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < GT_BOSS_R * GT_BOSS_R) {
+      const dx = B.x - P.x, dz = B.z - P.z, d = Math.hypot(dx, dz) || 1, o = B.r + 0.8;
+      return { x: B.x + (dx / d) * o, z: B.z + (dz / d) * o, boss: true };
+    }
+    const far = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, src.x, src.z) > GT_APART * GT_APART && dist2(e.x, e.z, P.x, P.z) > GT_SAFE * GT_SAFE && dist2(e.x, e.z, P.x, P.z) < GT_EXIT_R * GT_EXIT_R);
+    let best = null, bc = -1;
+    if (s.belt) for (const e of far) if ((e.elite || e.maxHp > 300) && e.hp > bc) {
+      bc = e.hp;
+      best = e;
+    }
+    if (!best) for (let k = 0; k < 8 && far.length; k++) {
+      const e = far[Math.floor(Math.random() * far.length)], c = this.query(e.x, e.z, 3).length;
+      if (c > bc) {
+        bc = c;
+        best = e;
+      }
+    }
+    if (best) return { x: best.x, z: best.z };
+    const a = Math.atan2(src.x - P.x, src.z - P.z) + (Math.random() < 0.5 ? 1.9 : -1.9);
+    return { x: P.x + Math.sin(a) * 8, z: P.z + Math.cos(a) * 8 };
+  }
+  // a gate's place: inside the arena, out of the rocks, (an exit) off the pods and GT_SAFE or more from the hero
+  gateClamp(x, z, P, exit) {
+    const rr = Math.hypot(x, z), lim = ARENA_R - 3;
+    if (rr > lim) {
+      x *= lim / rr;
+      z *= lim / rr;
+    }
+    for (const ob of this.obstacles) {
+      const dx = x - ob.x, dz = z - ob.z, d = Math.hypot(dx, dz) || 1;
+      if (d < ob.r + 1) {
+        x = ob.x + (dx / d) * (ob.r + 1);
+        z = ob.z + (dz / d) * (ob.r + 1);
+      }
+    }
+    if (exit) {
+      for (const p of (this.special && this.special.pods) || []) {
+        const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1;
+        if (d < 4) {
+          x = p.x + (dx / d) * 4;
+          z = p.z + (dz / d) * 4;
+        }
+      }
+      const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) || 1;
+      if (d < GT_SAFE) {
+        x = P.x + (dx / d) * GT_SAFE;
+        z = P.z + (dz / d) * GT_SAFE;
+      }
+    }
+    return { x, z };
+  }
+  // the open gates: a foe that steps in (not one fixed to its post, a pod's guard, a runner or one below ground) is
+  // thrown through, until the gate has taken cap; a spent gate fades
+  updateGates(dt) {
+    if (!this.gates.length) return;
+    this.src = 'warpgate';
+    let thrown = 0;
+    for (const g of this.gates) {
+      g.t += dt;
+      g.flash = Math.max(0, g.flash - dt * 4);
+      if (g.t > g.life || g.t < g.next) continue;
+      for (const e of this.query(g.x, g.z, g.r + 1).slice()) {
+        if (g.used >= g.cap || g.t < g.next) break;
+        if (e.dead || e.under || e.fixed || e.guardOf || e.runner || (e.gateT || 0) > this.clock) continue;
+        if (dist2(e.x, e.z, g.x, g.z) > (g.r + e.r * 0.5) ** 2) continue;
+        e.gateT = this.clock + GT_AGAIN;
+        g.used++;
+        g.next = g.t + GT_GULP;
+        thrown++;
+        this.throwThrough(e, g);
+      }
+      if (g.used >= g.cap) g.life = Math.min(g.life, g.t);
+    }
+    this.gates = this.gates.filter((g) => g.t < g.life + GT_FADE);
+    if (thrown) this.app.sfx.play('gatethrow');
+    this.src = null;
+  }
+  // one foe through a gate: out of the exit (a Lab dummy stays on its post), hurt, and its landing hurts all around it
+  throwThrough(e, g) {
+    const P = this.player, a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * GT_LAND;
+    let x = g.ex + Math.sin(a) * rr, z = g.ez + Math.cos(a) * rr;
+    // (the hero may have walked up to the exit: never drop a foe at their feet)
+    const hx = x - P.x, hz = z - P.z, hd = Math.hypot(hx, hz) || 1;
+    if (hd < GT_SAFE - 1.5) {
+      x = P.x + (hx / hd) * (GT_SAFE - 1.5);
+      z = P.z + (hz / hd) * (GT_SAFE - 1.5);
+    }
+    this.particles.burst(e.x, 0.6, e.z, 0x8fa2ff, 6, 3, 0.1, 0.35, 1);
+    if (!e.lab) {
+      e.x = x;
+      e.z = z;
+      e.vx = e.vz = 0;
+      e.kx = e.kz = 0;
+    } else {
+      x = e.x;
+      z = e.z;
+    }
+    this.hit(e, g.dmg, Math.sin(a) * 3, Math.cos(a) * 3);
+    for (const o of this.query(x, z, GT_SPLASH + 0.6).slice()) {
+      if (o === e || o.dead || o.under || dist2(o.x, o.z, x, z) > (GT_SPLASH + o.r) ** 2) continue;
+      const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
+      this.hit(o, g.dmg * GT_SPLASH_K, (dx / d) * 2, (dz / d) * 2);
+    }
+    const B = this.boss;
+    if (B && B.active && !B.dead && (B.gateT || 0) <= this.clock && dist2(B.x, B.z, x, z) < (GT_SPLASH + B.r) ** 2) {
+      B.gateT = this.clock + GT_BOSS_GAP;
+      this.hitBoss(g.dmg * GT_BOSS_K);
+    }
+    this.particles.burst(x, 0.9, z, 0xfff2d0, 8, 4, 0.12, 0.4, 1);
+    g.flash = 1;
+  }
+  // the gates: a violet rim with seven stars turning on it and a swirl falling in (the entry), a white-gold rim with
+  // the swirl rising out (the exit), and a road of stars arcing from each entry to its exit
+  drawGates() {
+    const Br = this.gateRimB, Bs = this.gateStarB, Bg = this.gateGlowB;
+    Br.begin();
+    Bs.begin();
+    Bg.begin();
+    for (const g of this.gates) {
+      const grow = Math.min(1, g.t / 0.25), fade = g.t > g.life ? Math.max(0, 1 - (g.t - g.life) / GT_FADE) : 1, o = grow * fade, pulse = 1 + g.flash * 0.15;
+      if (o <= 0.01) continue;
+      const ends = [[g.x, g.z, g.r * o * pulse, 1], [g.ex, g.ez, (GT_LAND + 0.5) * o * pulse, -1]];
+      for (const [x, z, R, dir] of ends) {
+        const j = Br.push(x, 0.12, z, 0, R, 1, R);
+        if (j >= 0) {
+          if (dir > 0) Br.color(j, 0.55, 0.5, 1.35);
+          else Br.color(j, 1.35, 1.05, 0.55);
+        }
+        for (let i = 0; i < 7; i++) {
+          const a = g.k + dir * g.t * 1.8 + (i / 7) * TAU, q = Bs.push(x + Math.sin(a) * R, 0.3 + 0.08 * Math.sin(g.t * 6 + i), z + Math.cos(a) * R, a, 1, 1.6, 1);
+          if (q >= 0) {
+            if (dir > 0) Bs.color(q, 0.7, 0.7, 1.0);
+            else Bs.color(q, 1.0, 0.9, 0.6);
+          }
+        }
+        for (let i = 0; i < 3; i++) {
+          let f = (g.t * 1.1 + i / 3) % 1;
+          if (dir > 0) f = 1 - f;
+          const sc = R * (0.15 + 0.85 * f), w = (1 - Math.abs(f - 0.5) * 2) * o;
+          const q = Bg.push(x, 0.08 + i * 0.01, z, 0, sc);
+          if (q >= 0) {
+            if (dir > 0) Bg.color(q, 0.22 * w, 0.2 * w, 0.6 * w);
+            else Bg.color(q, 0.6 * w, 0.45 * w, 0.2 * w);
+          }
+        }
+      }
+      // (the road: specks flowing from the entry, up and over, down into the exit)
+      const dx = g.ex - g.x, dz = g.ez - g.z, h = 1 + Math.hypot(dx, dz) * 0.08;
+      for (let i = 0; i < 6; i++) {
+        const f = (i / 6 + g.t * 0.9) % 1, q = Bs.push(g.x + dx * f, 0.4 + h * 4 * f * (1 - f), g.z + dz * f, f * 9, 0.45 * o, 0.45 * o, 0.45 * o);
+        if (q >= 0) Bs.color(q, 0.6 + 0.4 * f, 0.65 + 0.3 * f, 1.0 - 0.3 * f);
+      }
+    }
+    Br.end();
+    Bs.end();
     Bg.end();
   }
 
@@ -3379,6 +3589,7 @@ export class Mission {
     this.updateComet(dt);
     this.updateBloom(dt);
     this.updateCrown(dt);
+    this.updateGates(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -8457,6 +8668,7 @@ export class Mission {
     this.drawBloom();
     this.drawCrown();
     this.drawRings();
+    this.drawGates();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

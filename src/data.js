@@ -785,13 +785,14 @@ export const WEAPON_BARS = {
   bloom: [[58,26.6],[72,26.7],[113,26.2],[126,25.5],[231,23.9],[390,24.7]],
   crown: [[160,8.5],[207,10.6],[271,9.7],[277,9.9],[306,10.8],[463,12.7]],
   rings: [[92,14.5],[122,18.6],[163,17.2],[229,24.3],[265,25.1],[440,23.3]],
+  warpgate: [[124,3.9],[169,5.3],[217,4.8],[336,7.5],[393,8.9],[460,9.8]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2 }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9 }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -981,10 +982,22 @@ export const WEAPONS = {
       ? { n: 2, dmg: 15, r: 3.9, w: 1.5, gap: 0.6, spd: 1.3, moons: 2, mdmg: 40 }
       : { n: [1, 1, 1, 2, 2][l - 1], dmg: [6, 6, 9, 9, 10][l - 1], r: [3.4, 3.5, 3.5, 3.5, 3.6][l - 1], w: [0.8, 1.25, 1.25, 1.25, 1.35][l - 1], gap: [1.2, 1.2, 1.2, 1.2, 0.75][l - 1], spd: [0.8, 0.8, 0.8, 0.8, 1.2][l - 1] }),
   },
+  // the star-gates of Orion: every cd s, n gates (r wide, open life s) open under the thickest crowd near the hero, each
+  // tied to an exit in another crowd (behind the boss when one is near); a foe that steps in (at most cap a gate) is
+  // thrown out of the exit, taking dmg, and its landing hurts every foe around it. Belt of Orion (with Wisdom): three
+  // gates in a line, their exits opening on the strongest foe near
+  warpgate: {
+    name: 'Star-Gate', icon: '⌾', color: '#8fa2ff', max: 5,
+    desc: ['A star-gate opens under the crowd. Foes that step in are thrown out of a second gate in another crowd, hurting every foe where they land.', 'Wider gates that take more foes.', '+50% damage.', 'Two gates open at once.', 'The gates open sooner and stay open longer.'],
+    evo: { with: 'wisdom', name: 'Belt of Orion', icon: '⛬', desc: 'Three gates open in a line, and they throw the swarm out on top of the strongest foe near you.' },
+    stats: (l) => (l >= 6
+      ? { n: 3, dmg: 70, r: 2.1, cap: 8, cd: 2.6, life: 3.0, belt: true }
+      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [40, 40, 60, 60, 60][l - 1], r: [1.5, 1.8, 1.8, 1.8, 1.9][l - 1], cap: [6, 8, 8, 8, 8][l - 1], cd: [3.4, 3.4, 3.4, 3.4, 2.8][l - 1], life: [2.2, 2.2, 2.2, 2.2, 2.8][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (each passive but Wisdom partners two)
+// else the first (each passive partners two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {

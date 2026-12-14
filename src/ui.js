@@ -976,6 +976,7 @@ export class UI {
       bloom: [['n', 'Flowers'], ['dps', 'Fever', (v) => v, '/s'], ['r', 'Radius'], ['jumps', 'Jumps'], ['cd', 'Every', (v) => v, 's']],
       crown: [['n', 'Shards'], ['dmg', 'Damage'], ['freeze', 'Freeze', (v) => v, 's'], ['regrow', 'Regrow', (v) => v, 's'], ['range', 'Reach']],
       rings: [['n', 'Rings'], ['dmg', 'Damage'], ['w', 'Width'], ['gap', 'Gap', (v) => Math.round(v * 57.3), '°'], ['spd', 'Turn']],
+      warpgate: [['n', 'Gates'], ['dmg', 'Damage'], ['cap', 'Takes'], ['r', 'Size'], ['cd', 'Every', (v) => v, 's'], ['life', 'Open', (v) => v, 's']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
