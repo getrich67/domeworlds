@@ -792,13 +792,14 @@ export const WEAPON_BARS = {
   warpgate: [[124,3.9],[169,5.3],[217,4.8],[336,7.5],[393,8.9],[460,9.8]],
   rogue: [[29,0.9],[43,1.2],[65,1.2],[125,2.9],[163,3.9],[315,5.3]],
   devil: [[169,18.3],[181,19.6],[226,16.9],[320,24.1],[352,24.6],[493,30.6]],
+  lunar: [[122,16.3],[144,19.1],[200,17.1],[256,22.1],[287,22.4],[378,19.8]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6, devil: 7 + s.r }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6, devil: 7 + s.r, lunar: 5 + s.r }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -1023,6 +1024,17 @@ export const WEAPONS = {
     stats: (l) => (l >= 6
       ? { n: 3, dmg: 15, r: 2.3, cap: 9, life: 7, spd: 4.4, storm: true }
       : { n: [1, 1, 1, 2, 2][l - 1], dmg: [8, 8, 12, 12, 13][l - 1], r: [1.7, 2, 2, 2, 2.2][l - 1], cap: [5, 7, 7, 7, 7][l - 1], life: [5, 5, 5, 5, 7][l - 1], spd: [3.2, 3.2, 3.2, 3.2, 4.2][l - 1] }),
+  },
+  // the moon's shadow (the Moon): a pale moon drifts over the thickest crowd near the hero; every foe in its shadow (r wide)
+  // is stung (dmg, twice a second) and takes vuln times the damage from the hero's other weapons while it stays in it;
+  // n moons. The New Moon (with Focus): two dark moons, and the foes in their shadow are slowed too (slow)
+  lunar: {
+    name: 'Moon Shadow', icon: '☾', color: '#a7b0dc', max: 5,
+    desc: ['A pale moon drifts over the thickest crowd near you. Foes in its shadow are hurt, and take 25% more damage from your other weapons.', 'A wider shadow.', '+50% damage, and foes in the shadow take 30% more.', 'A second moon.', 'A wider, darker shadow: foes in it are hurt more, and take 35% more.'],
+    evo: { with: 'focus', name: 'New Moon', icon: '●', desc: 'Two dark new moons: foes in their shadow are slowed and take 50% more from your other weapons.' },
+    stats: (l) => (l >= 6
+      ? { n: 2, dmg: 18, r: 3.3, vuln: 1.5, slow: true }
+      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [7, 7, 11, 11, 12][l - 1], r: [2.2, 2.6, 2.6, 2.6, 2.9][l - 1], vuln: [1.25, 1.25, 1.3, 1.3, 1.35][l - 1] }),
   },
 };
 

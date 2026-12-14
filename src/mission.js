@@ -210,6 +210,12 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // a foe it holds rides round it DD_HOLD s at DD_SPIN radians a second, then is flung at DD_FLING and hurt by DD_FLING_K of
 // the sting (not caught again for DD_AGAIN s); the Great Dust Storm's flung foe hurts the foes within DD_LAND of where it
 // lands; a devil gone, the next rises DD_REST s later; DD_RINGS rings make its funnel, DD_DUST motes whirl round it
+// Moon Shadow (the Moon): a moon looks for the thickest crowd within LS_LOOK of the hero (away from the other moons; the
+// boss when no crowd is near) each LS_AIM s and drifts there at LS_SPD; it stings each foe in its shadow every LS_TICK s
+// (a boss by LS_BOSS_K of it) and marks it LS_MARK s: a marked foe takes its vuln times the damage of the hero's other
+// weapons (with the Eclipse power, the larger of the two, not both); the New Moon slows them by LS_SLOW; the moon floats
+// LS_Y up, LS_DOTS motes of moonlight drift in each shadow
+const LS_LOOK = 10, LS_AIM = 0.8, LS_SPD = 4.5, LS_TICK = 0.5, LS_BOSS_K = 0.8, LS_MARK = 0.6, LS_SLOW = 0.4, LS_Y = 2.6, LS_MAX = 3, LS_DOTS = 16;
 const DD_LOOK = 7, DD_LEASH = 10, DD_POD = 6, DD_TICK = 0.35, DD_BOSS_K = 0.8, DD_HOLD = 1.6, DD_SPIN = 5, DD_FLING = 9, DD_FLING_K = 1.5, DD_AGAIN = 1, DD_LAND = 1.6, DD_REST = 0.6, DD_MAX = 4, DD_RINGS = 7, DD_DUST = 24;
 const RG_ECC = 0.65, RG_LOOK = 12, RG_TURN = 0.7, RG_AGAIN = 0.5, RG_KNOCK = 9, RG_BOSS_K = 0.7, RG_BOSS_GAP = 0.45, RG_SLAM = 3.2, RG_DOTS = 28;
 const GT_REACH = 9, GT_EXIT_R = 12, GT_APART = 6, GT_SAFE = 5, GT_BOSS_R = 16, GT_AGAIN = 1.5, GT_LAND = 1.2, GT_SPLASH = 1.8, GT_SPLASH_K = 0.6, GT_BOSS_K = 0.9, GT_BOSS_GAP = 0.35, GT_FADE = 0.35, GT_GULP = 0.1, GT_MAX = 12;
@@ -750,6 +756,10 @@ export class Mission {
     // Dust Devil: the devils (each: where it is, where it heads, its life, the foes it holds); their funnels (rings of
     // dust, see-through as the planets' glow: no new shader), the dust whirling round them, and the shadow on the ground (as the planets' glow)
     this.devils = [];
+    // Moon Shadow: the moons (each: where it is, where it drifts to); the moons themselves (mottled, lit as the rogue
+    // planets: no new shader), their shadows on the ground (see-through, as the dust devils' rings), the pale rim of each
+    // shadow and the halo round each moon (as the planets' glow), and the motes of moonlight
+    this.moons = [];
     const ddGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     this.devilRingB = add(new Batch(ddGeo(new THREE.TorusGeometry(1, 0.08, 5, 28).rotateX(Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false }), DD_MAX * DD_RINGS, true));
     this.devilDustB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), DD_MAX * DD_DUST, true));
@@ -768,6 +778,10 @@ export class Mission {
     this.rogueBandB = add(new Batch(rgGeo(new THREE.TorusGeometry(1.3, 0.05, 6, 48).rotateX(Math.PI / 2), false), new THREE.MeshLambertMaterial({ vertexColors: true }), 2, true));
     this.rogueGlowB = add(new Batch(new THREE.RingGeometry(0.3, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), 2, true));
     this.rogueDotB = add(new Batch(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), RG_DOTS, true));
+    this.lunarMoonB = add(new Batch(rgGeo(new THREE.IcosahedronGeometry(1, 2), true), new THREE.MeshLambertMaterial({ vertexColors: true }), LS_MAX, true));
+    this.lunarDiscB = add(new Batch(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), LS_MAX, true));
+    this.lunarRimB = add(new Batch(new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), LS_MAX * 2, true));
+    this.lunarDotB = add(new Batch(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), LS_MAX * LS_DOTS, true));
     const gtGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     this.gateRimB = add(new Batch(gtGeo(new THREE.TorusGeometry(1, 0.05, 6, 40).rotateX(Math.PI / 2)), new THREE.MeshLambertMaterial({ vertexColors: true }), GT_MAX * 2, true));
     this.gateStarB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), GT_MAX * 20, true));
@@ -2047,6 +2061,7 @@ export class Mission {
       this.crownShots.length = 0;
       this.gates.length = 0;
       if (this.devils.length) this.devilsEnd();
+      this.moons.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2540,6 +2555,16 @@ export class Mission {
         } else this.timers.devil = 0.3;
       }
     } else if (this.devils.length) this.devilsEnd();
+    // Moon Shadow: n moons over the swarm (updateMoons drifts them and casts the shadow)
+    if (W.lunar) {
+      const s = WEAPONS.lunar.stats(W.lunar);
+      while (this.moons.length < s.n) {
+        const a = Math.random() * TAU;
+        this.moons.push({ x: P.x + Math.cos(a) * 3, z: P.z + Math.sin(a) * 3, tx: P.x, tz: P.z, aimT: 0, tickT: 0.2, t: 0 });
+        this.app.sfx.play('lunar');
+      }
+      if (this.moons.length > s.n) this.moons.length = s.n;
+    } else if (this.moons.length) this.moons.length = 0;
     this.updateArms(dt, cdm);
   }
 
@@ -2918,6 +2943,111 @@ export class Mission {
     Bg.end();
   }
 
+  // Moon Shadow: the moons drift over the thickest crowds near the hero; each sting marks the foes in the shadow
+  updateMoons(dt) {
+    if (!this.moons.length) return;
+    const W = this.weapons.lunar, P = this.player, B = this.boss;
+    if (!W) return void (this.moons.length = 0);
+    const s = WEAPONS.lunar.stats(W), r = s.r * this.stats.area;
+    this.src = 'lunar';
+    let stung = 0;
+    for (const o of this.moons) {
+      o.t += dt;
+      o.aimT -= dt;
+      if (o.aimT <= 0) {
+        o.aimT = LS_AIM;
+        const near = this.query(P.x, P.z, LS_LOOK).slice();
+        let best = null, bc = -1;
+        for (let k = 0; k < 8 && near.length; k++) {
+          const e = near[Math.floor(Math.random() * near.length)];
+          if (e.dead || e.under) continue;
+          let c = this.query(e.x, e.z, r).length;
+          for (const q of this.moons) if (q !== o && (dist2(q.tx, q.tz, e.x, e.z) < r * r * 3 || dist2(q.x, q.z, e.x, e.z) < r * r * 3)) c *= 0.15;
+          if (c > bc) {
+            bc = c;
+            best = e;
+          }
+        }
+        if (!best && B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (LS_LOOK + 4) ** 2) best = B;
+        o.tx = best ? best.x : P.x;
+        o.tz = best ? best.z : P.z;
+      }
+      const dx = o.tx - o.x, dz = o.tz - o.z, dl = Math.hypot(dx, dz);
+      if (dl > 0.05) {
+        const step = Math.min(dl, LS_SPD * dt * Math.min(1, dl / 1.5 + 0.3));
+        o.x += (dx / dl) * step;
+        o.z += (dz / dl) * step;
+      }
+      // (two moons never lie on one another: they push apart)
+      for (const q of this.moons) {
+        if (q === o) continue;
+        const px = o.x - q.x, pz = o.z - q.z, pd = Math.hypot(px, pz) || 0.01;
+        if (pd < r * 1.6) {
+          o.x += (px / pd) * LS_SPD * dt;
+          o.z += (pz / pd) * LS_SPD * dt;
+        }
+      }
+      const q = this.gateClamp(o.x, o.z, P, false);
+      o.x = q.x;
+      o.z = q.z;
+      // the shadow: every foe in it stung and marked (the New Moon: slowed); the boss too
+      o.tickT -= dt;
+      if (o.tickT <= 0) {
+        o.tickT = LS_TICK;
+        for (const e of this.query(o.x, o.z, r + 0.6).slice()) {
+          if (e.dead || e.under || dist2(e.x, e.z, o.x, o.z) > (r + e.r) ** 2) continue;
+          e.lunarT = this.clock + LS_MARK;
+          e.lunarV = s.vuln;
+          if (s.slow && e.speed) {
+            e.frozen = Math.max(e.frozen || 0, LS_MARK);
+            e.slow = Math.max(e.slow || 0, LS_SLOW);
+          }
+          this.hit(e, s.dmg, 0, 0);
+          stung++;
+        }
+        if (B && B.active && !B.dead && dist2(B.x, B.z, o.x, o.z) < (r + B.r) ** 2) {
+          B.lunarT = this.clock + LS_MARK;
+          B.lunarV = s.vuln;
+          this.hitBoss(s.dmg * LS_BOSS_K);
+          stung++;
+        }
+      }
+    }
+    if (stung) this.app.sfx.play('lunar');
+    this.src = null;
+  }
+  // the moons: each a pale, mottled moon floating over its shadow, with a soft halo; the shadow a dark round on the
+  // ground with a cold pale rim, motes of moonlight rising slowly in it (the New Moon: dark moons, a blue-black shadow)
+  drawMoons() {
+    const Bm = this.lunarMoonB, Bs = this.lunarDiscB, Br = this.lunarRimB, Bd = this.lunarDotB, W = this.weapons.lunar;
+    Bm.begin();
+    Bs.begin();
+    Br.begin();
+    Bd.begin();
+    if (W && this.moons.length && !this.player.dead && !this.silent) {
+      const s = WEAPONS.lunar.stats(W), r = s.r * this.stats.area, nm = !!s.slow;
+      for (let i = 0; i < this.moons.length; i++) {
+        const o = this.moons[i], g = Math.min(1, o.t * 2), R = r * g, y = LS_Y + Math.sin(this.clock * 1.2 + i * 2) * 0.15;
+        let j = Bm.push(o.x, y, o.z, this.clock * 0.2 + i, 0.42, 0.42, 0.42, 0.3, 0);
+        if (j >= 0) Bm.color(j, nm ? 0.32 : 1.15, nm ? 0.3 : 1.15, nm ? 0.42 : 1.25);
+        j = Br.push(o.x, y - 0.05, o.z, 0, 0.75, 0.75, 0.75, 1.15, 0);
+        if (j >= 0) Br.color(j, nm ? 0.3 : 0.35, nm ? 0.28 : 0.38, nm ? 0.55 : 0.5);
+        j = Bs.push(o.x, 0.04, o.z, 0, R);
+        if (j >= 0) Bs.color(j, nm ? 0.02 : 0.04, nm ? 0.01 : 0.04, nm ? 0.08 : 0.1);
+        j = Br.push(o.x, 0.06, o.z, 0, R * 1.02);
+        if (j >= 0) Br.color(j, nm ? 0.25 : 0.32, nm ? 0.3 : 0.36, nm ? 0.6 : 0.55);
+        for (let k = 0; k < LS_DOTS; k++) {
+          const f = (k * 0.618 + o.t * 0.25) % 1, a = k * 2.4 + i, rr = R * Math.sqrt((k * 0.37) % 1) * 0.92;
+          j = Bd.push(o.x + Math.cos(a) * rr, 0.1 + f * 1.6, o.z + Math.sin(a) * rr, a);
+          if (j >= 0) Bd.color(j, 0.55 * (1 - f), 0.6 * (1 - f), 0.85 * (1 - f));
+        }
+      }
+    }
+    Bm.end();
+    Bs.end();
+    Br.end();
+    Bd.end();
+  }
   // Dust Devil: the thickest crowd within DD_LOOK of (x, z), away from the other devils (a few foes sampled; the boss
   // when it is near and no crowd is)
   devilTarget(x, z, self) {
@@ -3938,6 +4068,7 @@ export class Mission {
     this.updateCrown(dt);
     this.updateGates(dt);
     this.updateDevils(dt);
+    this.updateMoons(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -6004,6 +6135,12 @@ export class Mission {
     if (this.markT > 0 && this.marked === e) d *= MARK_MUL; // Rigel's Hunter's Mark
     if (this.twist && this.twist.dmgMul) d *= this.twist.dmgMul(); // (a light's own twist: in a fallen shard's light, say)
     if (this.stats.mass > 1 && !e.fixed && (e.elite || e.r >= 0.8)) d *= this.stats.mass; // (Mass: elites and brutes, not vents)
+    // (Moon Shadow: a foe in the moon's shadow takes more from the other weapons; with the Eclipse power, the larger only)
+    let lunarK = 1;
+    if ((e.lunarT || 0) > this.clock && this.src !== 'lunar') {
+      lunarK = this.eclipseT > 0 ? Math.max(1, e.lunarV / ECLIPSE_VULN) : e.lunarV;
+      d *= lunarK;
+    }
     if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
@@ -6018,7 +6155,9 @@ export class Mission {
       }
     }
     e.hp -= d;
-    this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + Math.min(d, e.hp + d);
+    const dealt = Math.min(d, e.hp + d), lx = lunarK > 1 ? dealt * (1 - 1 / lunarK) : 0;
+    this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + dealt - lx;
+    if (lx) this.dmgBy.lunar = (this.dmgBy.lunar || 0) + lx;
     e.flash = 0.08;
     e.sq = 1;
     if (e.runner && e.dropCd <= 0 && this.phase === 'play') {
@@ -7622,11 +7761,15 @@ export class Mission {
     }
     const crit = Math.random() < this.critChance();
     // once its armour is broken the exposed core takes extra damage
-    const d = dmg * this.stats.dmg * (this.stats.mass || 1) * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
+    // (Moon Shadow: a boss in the moon's shadow takes more from the other weapons; with the Eclipse power, the larger only)
+    const lunarK = (B.lunarT || 0) > this.clock && this.src !== 'lunar' ? (this.eclipseT > 0 ? Math.max(1, B.lunarV / ECLIPSE_VULN) : B.lunarV) : 1;
+    const d = dmg * this.stats.dmg * (this.stats.mass || 1) * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1) * lunarK;
     B.hp -= d;
     // (a raid: the blow counts toward the room's shared boss, as a share of this phone's own)
     if (this.room && this.room.mode === 'raid' && !B.mini) this.roomDmg += (d / B.max) * (this.room.bossMax || 6000) / Math.max(1, this.roomPlayers || 1);
-    this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + d;
+    const lx = lunarK > 1 ? d * (1 - 1 / lunarK) : 0;
+    this.dmgBy[this.src || 'other'] = (this.dmgBy[this.src || 'other'] || 0) + d - lx;
+    if (lx) this.dmgBy.lunar = (this.dmgBy.lunar || 0) + lx;
     B.flash = 0.06;
     if (crit) this.crits++;
     this.floater(B.x, B.y + (B.flying ? 1.5 : 3.5), B.z, d, crit);
@@ -9022,6 +9165,7 @@ export class Mission {
     this.drawGates();
     this.drawRogue();
     this.drawDevils();
+    this.drawMoons();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
