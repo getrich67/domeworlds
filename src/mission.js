@@ -171,6 +171,15 @@ const STR_EVERY = 0.5, STR_MAX = 42;
 const TW_SPEED = 12, TW_BAND = 0.8, TW_R0 = 0.9, TW_RISE = 0.15, TW_CRASH = 0.35, TW_PUSH = 3, TW_HEAVY = 0.35, TW_MAX = 6, TW_SEG = 10;
 // (how far a wave carries a foe it meets: a shove, not a sweep to its end, so the hero's other weapons still find them)
 const TW_CARRY = 2.5;
+// Prism Beam: the crystal hovers PR_Y over the hero and its rays slope down to the ground at their far end; a fan's rays
+// PR_SPREAD apart; a ray pushes a foe it cuts PR_PUSH; the rays' width (solid core, glow) and how long they take to
+// open and to close; the seven colours of the spectrum (a fan of n rays takes them evenly, red to violet)
+const PR_Y = 3.0, PR_END_Y = 0.35, PR_SPREAD = (13 * Math.PI) / 180, PR_PUSH = 1.2, PR_W = 0.085, PR_GLOW_W = 0.3, PR_GROW = 0.07, PR_FADE = 0.12;
+// (a boss is wide: three of Seven Sisters' rays can cross it in one sweep, and Focus makes the sweeps come faster; at most
+// PR_BOSS_RAYS of them cut it a sweep, so the evolution strikes a boss about as hard as the other evolutions do)
+const PR_BOSS_RAYS = 2;
+const PR_COLS = [[1, 0.22, 0.28], [1, 0.58, 0.12], [1, 0.95, 0.25], [0.3, 1, 0.42], [0.22, 0.62, 1], [0.45, 0.32, 1], [0.86, 0.32, 1]];
+const PR_HEX = [0xff4050, 0xff9a20, 0xfff040, 0x50ff70, 0x40a0ff, 0x7050ff, 0xdc50ff];
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -666,6 +675,12 @@ export class Mission {
     // as the harp's string: no new shader is built, and no wide see-through sheet to fill on a phone.)
     this.tideWaves = [];
     this.twB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 660, true));
+    // Prism Beam: a crystal turning over the hero, and its rays: a bright solid core in its colour (solid, so it reads on a
+    // pale floor) inside a soft glow (the same plain and see-through materials as the harp's: no new shader is built)
+    this.prismCast = null;
+    this.prismB = add(new Batch(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2, true));
+    this.rayB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 16, true));
+    this.rayGlowB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }), 24, true));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1920,6 +1935,7 @@ export class Mission {
       for (const m of this.haloMeshes) m.visible = false;
       this.strings.length = 0;
       this.tideWaves.length = 0;
+      this.prismCast = null;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2186,6 +2202,32 @@ export class Mission {
         } else this.timers.wave = 0.3;
       }
     } else if (this.tideWaves.length) this.tideWaves.length = 0;
+    // Prism Beam: the prism sweeps its fan across the thickest crowd near, one way and back the next time; with a boss in
+    // reach every other sweep goes to the boss (every one, with no crowd); Seven Sisters turns its seven rays all round
+    if (W.prism) {
+      const s = WEAPONS.prism.stats(W.prism), reach = s.range * area;
+      this.timers.prism = (this.timers.prism ?? 0.8) - dt;
+      if (this.timers.prism <= 0 && !this.prismCast) {
+        const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < reach * reach);
+        const B = this.boss, bossNear = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (reach + B.r) ** 2;
+        let a = null;
+        if (bossNear && (!near.length || (this.prismBoss = !this.prismBoss))) a = Math.atan2(B.x - P.x, B.z - P.z);
+        else if (near.length) {
+          let bc = -1;
+          for (let k = 0; k < 6; k++) {
+            const e = near[Math.floor(Math.random() * near.length)], c = this.query(e.x, e.z, 3).length;
+            if (c > bc) {
+              bc = c;
+              a = Math.atan2(e.x - P.x, e.z - P.z);
+            }
+          }
+        }
+        if (a !== null) {
+          this.timers.prism = s.cd * cdm;
+          this.castPrism(a, s, reach);
+        } else this.timers.prism = 0.3;
+      }
+    } else if (this.prismCast) this.prismCast = null;
     this.updateArms(dt, cdm);
   }
 
@@ -2353,6 +2395,91 @@ export class Mission {
       }
     }
     Bt.end();
+  }
+
+  // Prism Beam: a sweep begins, aimed at the angle a (as a beam's: x = sin, z = cos), one way and the next time back
+  castPrism(a, s, reach) {
+    const full = s.n >= 7, n = s.n, cols = [];
+    this.prismDir = -(this.prismDir || 1);
+    for (let i = 0; i < n; i++) cols.push(full ? i : Math.round((i * 6) / Math.max(1, n - 1)));
+    this.prismCast = {
+      a, dir: this.prismDir, sweep: (s.sweep * Math.PI) / 180, spread: full ? (Math.PI * 2) / n : PR_SPREAD, n, full, t: 0, dur: s.dur, dmg: s.dmg,
+      range: reach, cols, hit: cols.map(() => new Set()), bossHit: cols.map(() => false),
+    };
+    this.app.sfx.play('prism');
+  }
+  // the angle of ray i at time t of a sweep (a fan's middle eases from one side of the sweep to the other; the seven
+  // rays all round turn evenly)
+  prismAng(c, i, t) {
+    const u = clamp(t / c.dur, 0, 1), k = c.full ? u : u * u * (3 - 2 * u);
+    return c.a + c.dir * c.sweep * (k - 0.5) + (i - (c.n - 1) / 2) * c.spread;
+  }
+  // the rays: each cuts each foe it crosses once a sweep (all it swept over since the last frame, so a fast ray misses no one)
+  updatePrism(dt) {
+    const c = this.prismCast;
+    if (!c) return;
+    this.src = 'prism';
+    const P = this.player, B = this.boss, t0 = Math.min(c.t, c.dur);
+    c.t += dt;
+    const t1 = Math.min(c.t, c.dur), near = this.query(P.x, P.z, c.range + 1.5).slice();
+    for (let i = 0; i < c.n; i++) {
+      const a0 = this.prismAng(c, i, t0), a1 = this.prismAng(c, i, t1), mid = (a0 + a1) / 2, half = Math.abs(a1 - a0) / 2;
+      const set = c.hit[i];
+      const swept = (x, z, r) => {
+        const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
+        if (d > c.range + r || d < 0.2) return false;
+        const fa = Math.atan2(dx, dz);
+        return Math.abs(Math.atan2(Math.sin(fa - mid), Math.cos(fa - mid))) <= half + (r + PR_W * 2) / Math.max(d, 0.5);
+      };
+      for (const e of near) {
+        if (e.dead || e.under || set.has(e) || !swept(e.x, e.z, e.r)) continue;
+        set.add(e);
+        const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+        this.hit(e, c.dmg, (dx / d) * PR_PUSH, (dz / d) * PR_PUSH);
+        this.particles.burst(e.x, 0.9, e.z, PR_HEX[c.cols[i]], 2, 3, 0.08, 0.3, 1);
+      }
+      if (B && B.active && !B.dead && !c.bossHit[i] && !(c.full && c.bossN >= PR_BOSS_RAYS) && swept(B.x, B.z, B.r)) {
+        c.bossHit[i] = true;
+        c.bossN = (c.bossN || 0) + 1;
+        this.hitBoss(c.dmg);
+      }
+    }
+    if (c.t >= c.dur + PR_FADE) this.prismCast = null;
+    this.src = null;
+  }
+
+  drawPrism() {
+    const P = this.player, Bp = this.prismB, Br = this.rayB, Bg = this.rayGlowB, c = this.prismCast, t = this.clock;
+    Bp.begin();
+    Br.begin();
+    Bg.begin();
+    if (this.weapons.prism && !P.dead && !this.silent) {
+      // the crystal turning over the hero (fast while it sweeps), a white heart in a soft violet glow
+      const py = PR_Y + Math.sin(t * 2.2) * 0.12, sp = c ? 9 : 1.6, k = c ? 1.7 : 1.25;
+      let j = Bp.push(P.x, py, P.z, t * sp, 1, 1.35, 1);
+      Bp.color(j, 0.92 * k, 0.9 * k, k);
+      j = Bg.push(P.x, py, P.z, -t * sp * 0.7, 0.75, 0.75, 0.75, 0.6, 0.4);
+      Bg.color(j, 0.5, 0.45, 0.8);
+      if (c) {
+        // (the rays open quickly, and close as the sweep ends)
+        const tt = Math.min(c.t, c.dur), w = Math.min(1, c.t / PR_GROW) * (c.t > c.dur ? Math.max(0, 1 - (c.t - c.dur) / PR_FADE) : 1);
+        const L = c.range, drop = py - PR_END_Y, len = Math.hypot(L, drop), rx = Math.atan2(drop, L), my = (py + PR_END_Y) / 2;
+        for (let i = 0; i < c.n; i++) {
+          const a = this.prismAng(c, i, tt), dx = Math.sin(a), dz = Math.cos(a), col = PR_COLS[c.cols[i]];
+          const mx = P.x + (dx * L) / 2, mz = P.z + (dz * L) / 2;
+          // each ray slopes from the crystal down to the ground at its far end: a bright core, a glow round it
+          j = Br.push(mx, my, mz, a, PR_W * w, PR_W * w, len, rx);
+          Br.color(j, 0.35 + col[0] * 1.2, 0.35 + col[1] * 1.2, 0.35 + col[2] * 1.2);
+          j = Bg.push(mx, my, mz, a, PR_GLOW_W * w, PR_GLOW_W * 0.5 * w, len, rx);
+          Bg.color(j, col[0] * 0.9, col[1] * 0.9, col[2] * 0.9);
+          // (a spark where it meets the ground)
+          if (w > 0.5 && Math.random() < 0.3) this.particles.burst(P.x + dx * L, PR_END_Y, P.z + dz * L, PR_HEX[c.cols[i]], 1, 2.5, 0.07, 0.25, 1);
+        }
+      }
+    }
+    Bp.end();
+    Br.end();
+    Bg.end();
   }
 
   // the strings: a foe that touches one is cut and thrown back a step, once a string each STR_EVERY seconds (each
@@ -2631,6 +2758,7 @@ export class Mission {
     this.wells = this.wells.filter((g) => !g.done);
     this.updateStrings(dt);
     this.updateTideWaves(dt);
+    this.updatePrism(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -7694,6 +7822,7 @@ export class Mission {
     this.wellRimB.end();
     this.drawStrings();
     this.drawTideWaves();
+    this.drawPrism();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

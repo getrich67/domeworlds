@@ -773,13 +773,14 @@ export const WEAPON_BARS = {
   gravity: [[99,15.9],[115,15.9],[181,18.3],[211,21.8],[342,35.2],[490,47.3]],
   harp: [[69,8.1],[148,17.1],[178,15.2],[260,22.5],[334,25.4],[686,40.6]],
   wave: [[65,5],[78,5.4],[126,5.8],[160,7.4],[200,10],[405,12.2]],
+  prism: [[71,7.4],[106,9.9],[179,11.6],[203,12.2],[276,16.4],[503,23.9]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -915,10 +916,20 @@ export const WEAPONS = {
       ? { arc: 360, dmg: 30, range: 10, cd: 1.9, brk: 46 } // (one ring: no count of waves, so its card shows no 2 → 1)
       : { n: [1, 1, 1, 2, 2][l - 1], arc: [70, 100, 100, 100, 100][l - 1], dmg: [12, 14, 21, 22, 22][l - 1], range: [7, 7, 8.5, 8.5, 9][l - 1], cd: [2.4, 2.4, 2.3, 2.1, 1.8][l - 1], brk: l >= 5 ? 16 : 0 }),
   },
+  // the light the False Light could not bend (Pleiades): a prism hovers over the hero and sweeps a fan of rays, each its
+  // own colour of the spectrum, across the thickest crowd near; each ray cuts each foe it crosses once a sweep
+  prism: {
+    name: 'Prism Beam', icon: '◬', color: '#c9a8ff', max: 5,
+    desc: ['A prism of light hovers over you and sweeps a fan of coloured rays across the swarm, cutting every foe they cross.', '+1 ray.', '+50% damage.', 'A wider sweep, and the rays reach farther.', '+1 ray, and it sweeps more often.'],
+    evo: { with: 'focus', name: 'Seven Sisters', icon: '❈', desc: 'The seven rays of the Pleiades turn all round you, cutting through the swarm on every side.' },
+    stats: (l) => (l >= 6
+      ? { n: 7, dmg: 22, sweep: 103, range: 9.5, cd: 1.7, dur: 0.9 }
+      : { n: [2, 3, 3, 3, 4][l - 1], dmg: [9, 10, 15, 16, 17][l - 1], sweep: [60, 60, 70, 90, 100][l - 1], range: [7, 7, 7.5, 8.5, 8.5][l - 1], cd: [2.2, 2.2, 2.1, 2.0, 1.8][l - 1], dur: [0.55, 0.55, 0.6, 0.7, 0.75][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (Swift Wind, Light Magnet, Amplify and Aegis each partner two)
+// else the first (Swift Wind, Light Magnet, Amplify, Aegis and Focus each partner two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {

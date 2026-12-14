@@ -971,6 +971,7 @@ export class UI {
       gravity: [['n', 'Wells'], ['r', 'Radius'], ['dmg', 'Burst'], ['cd', 'Every', (v) => v, 's']],
       harp: [['n', 'Strings'], ['dmg', 'Damage'], ['sing', 'Song'], ['cd', 'Every', (v) => v, 's'], ['len', 'Length']],
       wave: [['n', 'Waves'], ['dmg', 'Damage'], ['arc', 'Width', (v) => v, '°'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's'], ['brk', 'Crash']],
+      prism: [['n', 'Rays'], ['dmg', 'Damage'], ['sweep', 'Sweep', (v) => v, '°'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
