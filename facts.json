@@ -1165,7 +1165,7 @@
       "legendary": true
     }
   ],
-  "weapons": 14,
+  "weapons": 15,
   "domes": [
     "the Crimson Reach",
     "the Violet Deep",
@@ -1203,6 +1203,6 @@
       "status": "live"
     }
   ],
-  "updated": "2026-12-13T19:45:27.379Z",
-  "version": "e5e0c528b7"
+  "updated": "2026-12-14T14:06:29.135Z",
+  "version": "fde7f8ec82"
 }
