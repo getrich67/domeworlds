@@ -246,7 +246,7 @@ export function arenaRank(pts) {
 export const TRIAL_S = 10;
 // (measured: a bot standing still, walking to the dummies, and running round their ring, 10 s each,
 // with no Ark upgrades; each count is about 85% of the bot's best, so a player has to find the way)
-export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 } };
+export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 }, comet: { n: 17 }, bloom: { n: 16 }, crown: { n: 12 } };
 export const TRIAL_PAY = { each: 3, all: 15 };
 
 export const RUBY = {
@@ -540,7 +540,7 @@ export const COSTUMES = {
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
-export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism'];
+export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism', 'comet', 'bloom', 'crown'];
 
 // Goals: k = what is counted (lifetime tallies, or best in one run), n = how many
 const G = (id, name, desc, k, n, reward, extra = {}) => ({ id, name, desc, k, n, reward, ...extra });
@@ -644,6 +644,11 @@ export const GOALS = [
   G('tideWave', 'Break the Tidebreaker', 'Win The Drowned Docks, on the drained seabed of Sirius', 'mission', 1, { weapon: 'wave' }, { m: 'T2' }),
   // (the Pleiades' weapon: won where the mirrors that bent the light are broken; a player who won there already has it at once)
   G('prismBeam', 'Break the Mirrors', 'Win The Mirror Spires, in the Pleiades', 'mission', 1, { weapon: 'prism' }, { m: 'P2' }),
+  // (Antares', Arcturus' and Draco's weapons: each won at the world's second stage, where its story turns; a player who
+  // won there already has it at once)
+  G('cometTail', 'Out of the Furnace', 'Win The Brood Furnace, in the cooling slag of Antares', 'mission', 1, { weapon: 'comet' }, { m: 'G2' }),
+  G('feverBloom', 'Turn the Fever', 'Win The Fevered Wards, in the healing temple of Arcturus', 'mission', 1, { weapon: 'bloom' }, { m: 'A2' }),
+  G('coldCrown', 'Silence the Spires', 'Win The Spire of Scales, in the city round Draco’s throne', 'mission', 1, { weapon: 'crown' }, { m: 'D2' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
   // the Solstice's: met by a win of The Longest Night begun in the event's days (main.js claims 'event:SOL26'); once
   // the Solstice is over it is shown only to those who met it (eventShown)
@@ -4518,6 +4523,12 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 67, day: '2026-12-14', items: [
+    { icon: '➵', go: 'goals:cometTail', text: '<b>A new weapon: Comet Tail.</b> A comet’s tail streams behind you as you run and burns on the ground a moment, setting alight every foe that crosses it. Win The Brood Furnace on Antares to carry it.' },
+    { icon: '❀', go: 'goals:feverBloom', text: '<b>A new weapon: Fever Bloom.</b> Flowers of fever bloom under the swarm. A foe they touch burns until it falls, and then the fever jumps to the foes beside it. Win The Fevered Wards on Arcturus to carry it.' },
+    { icon: '♔', go: 'goals:coldCrown', text: '<b>A new weapon: Cold Crown.</b> A crown of ice shards turns over your head. Each shard flies at the strongest foe near and freezes it where it stands, and a boss feels it most. Win The Spire of Scales on Draco to carry it.' },
+    { icon: '✵', go: 'goals:cometTail,feverBloom,coldCrown', text: '<b>Three new evolutions.</b> Comet Tail with Sustain becomes <b>Red Giant</b>, Fever Bloom with Echo becomes <b>Fever Dream</b>, and Cold Crown with Might becomes <b>The Cold Throne</b>.' },
+  ] },
   { n: 66, day: '2026-12-14', items: [
     { icon: '◬', go: 'goals:prismBeam', text: '<b>A new weapon: Prism Beam.</b> A crystal of light hovers over you and sweeps a fan of rays, red to violet, across the thickest crowd near. Each ray cuts every foe it crosses, and with a boss near every other sweep turns to the boss. Win The Mirror Spires in the Pleiades to carry it.' },
     { icon: '❈', go: 'goals:prismBeam', text: '<b>Prism Beam evolves with Focus.</b> Take Focus with Prism Beam at its peak and it becomes <b>Seven Sisters</b>: seven rays of the Pleiades turning all round you.' },
