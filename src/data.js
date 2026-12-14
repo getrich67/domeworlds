@@ -777,13 +777,14 @@ export const WEAPON_BARS = {
   wave: [[65,5],[78,5.4],[126,5.8],[160,7.4],[200,10],[405,12.2]],
   prism: [[71,7.4],[106,9.9],[179,11.6],[203,12.2],[276,16.4],[503,23.9]],
   comet: [[103,27.6],[122,28],[163,25.3],[197,27.1],[270,28.1],[545,26.8]],
+  bloom: [[58,26.6],[72,26.7],[113,26.2],[126,25.5],[231,23.9],[390,24.7]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -939,10 +940,21 @@ export const WEAPONS = {
       ? { dps: 40, life: 3.2, w: 1.35, burn: 3, flare: 0.9, fdmg: 55 }
       : { dps: [9, 10, 15, 17, 23][l - 1], life: [1.6, 2.0, 2.0, 2.0, 2.6][l - 1], w: [0.9, 0.9, 0.9, 1.1, 1.2][l - 1], burn: [2, 2, 2, 2.6, 2.6][l - 1] }),
   },
+  // the fever of the Fevered Light (Arcturus): flowers of fever bloom under the swarm; a foe they touch burns with fever
+  // (dps a second) until it falls, and then the fever jumps to the spread foes beside it (jumps: how many times over; a
+  // boss is fevered dur seconds at a time)
+  bloom: {
+    name: 'Fever Bloom', icon: '❀', color: '#ffae5a', max: 5,
+    desc: ['Flowers of fever bloom under the swarm. A foe they touch burns with fever until it falls, and then the fever jumps to the foes beside it.', '+1 flower.', '+50% fever damage.', 'Wider flowers, and the fever jumps once more.', '+1 flower, a hotter fever, and they bloom more often.'],
+    evo: { with: 'echo', name: 'Fever Dream', icon: '❁', desc: 'The fever runs wild: it jumps from foe to foe without end, and a new flower blooms wherever a fevered foe falls.' },
+    stats: (l) => (l >= 6
+      ? { n: 5, dps: 30, r: 2.4, dur: 3, cd: 1.6, jumps: 9, spread: 3, range: 10, seed: true }
+      : { n: [1, 2, 2, 2, 3][l - 1], dps: [4, 5, 8, 9, 18][l - 1], r: [1.6, 1.6, 1.6, 2.0, 2.0][l - 1], dur: 3, cd: [2.8, 2.8, 2.6, 2.5, 2.2][l - 1], jumps: [1, 1, 1, 2, 2][l - 1], spread: [1, 1, 2, 2, 2][l - 1], range: 8 }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (Swift Wind, Light Magnet, Amplify, Aegis, Focus and Sustain each partner two)
+// else the first (Swift Wind, Light Magnet, Amplify, Aegis, Focus, Sustain and Echo each partner two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {
@@ -977,7 +989,7 @@ export const PASSIVES = {
   focus: { name: 'Focus', icon: '◷', color: '#8fd0ff', max: 5, desc: 'Weapons recharge 8% faster.' },
   might: { name: 'Might', icon: '✹', color: '#ff9d6f', max: 5, desc: '+12% damage.' },
   amplify: { name: 'Amplify', icon: '◉', color: '#ffe08a', max: 5, desc: '+12% weapon area.' },
-  echo: { name: 'Echo', icon: '≋', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc and star per level.' },
+  echo: { name: 'Echo', icon: '≋', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc, star and flower per level.' },
   aegis: { name: 'Aegis', icon: '⛨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
   wisdom: { name: 'Wisdom', icon: '✧', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
   sustain: { name: 'Sustain', icon: '∞', color: '#d9c4ff', max: 5, desc: 'Strings, spires, wells and comet tails last 12% longer.' },

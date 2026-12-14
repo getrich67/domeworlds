@@ -973,6 +973,7 @@ export class UI {
       wave: [['n', 'Waves'], ['dmg', 'Damage'], ['arc', 'Width', (v) => v, '°'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's'], ['brk', 'Crash']],
       prism: [['n', 'Rays'], ['dmg', 'Damage'], ['sweep', 'Sweep', (v) => v, '°'], ['range', 'Reach'], ['cd', 'Every', (v) => v, 's']],
       comet: [['dps', 'Burn', (v) => v, '/s'], ['life', 'Tail', (v) => v, 's'], ['w', 'Width'], ['burn', 'Burns', (v) => v, 's']],
+      bloom: [['n', 'Flowers'], ['dps', 'Fever', (v) => v, '/s'], ['r', 'Radius'], ['jumps', 'Jumps'], ['cd', 'Every', (v) => v, 's']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
@@ -981,7 +982,7 @@ export class UI {
     if (c.kind === 'p') {
       const lvB = c.level - (c.gain || 1);
       if (c.id === 'echo') {
-        return [`Projectiles <s>+${lvB}</s> → <b>+${c.level}</b>`, 'Bolts, lances, discs, stars'];
+        return [`Projectiles <s>+${lvB}</s> → <b>+${c.level}</b>`, 'Bolts, lances, discs, stars, flowers'];
       }
       const [name, per, unit, sign = '+'] = P[c.id];
       return [`${name} <s>${sign}${lvB * per}${unit}</s> → <b>${sign}${c.level * per}${unit}</b>`];

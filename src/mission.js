@@ -185,6 +185,12 @@ const PR_HEX = [0xff4050, 0xff9a20, 0xfff040, 0x50ff70, 0x40a0ff, 0x7050ff, 0xdc
 // ground, and a foe that touches one catches fire, hurt each CT_TICK seconds while it burns. The pieces look for foes
 // each CT_SCAN seconds; at most CT_MAX pieces. The Red Giant's flares burst CT_FLARE_R wide (and Amplify).
 const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1, CT_FLARE_R = 2.2;
+// Fever Bloom (Arcturus): a flower opens (BL_OPEN s) under a crowd and lasts BL_LIFE s; it fevers the foes on it as it
+// opens, and any that step on it after (it looks each BL_SCAN s). A fevered foe is hurt each BL_TICK s till it falls; then the
+// fever jumps to the foes nearest it (within BL_JUMP_R) not yet fevered, as many as the weapon spreads to (and in the
+// Fever Dream a flower opens where it fell), and a petal flies BL_FLY s to each. At most BL_MAX flowers, BL_SEEDS falls waiting.
+const BL_OPEN = 0.3, BL_LIFE = 1.4, BL_SCAN = 0.15, BL_TICK = 0.5, BL_JUMP_R = 3.5, BL_FLY = 0.3, BL_MAX = 16, BL_SEEDS = 40;
+const BL_BOSS_MIN = 9; // (a boss burns with at least this fever a second: the low levels hardly touched one)
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -692,6 +698,15 @@ export class Mission {
     this.cometBoss = null;
     this.cometB = add(new Batch(new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX + 120, true));
     this.cometGlowB = add(new Batch(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX, true));
+    // Fever Bloom: the flowers, the fevered foes, the falls waiting to spread, the petals flying, the boss's own fever;
+    // petals (a flattened egg from its base out along z), a ring of glow round each flower and under each fevered foe
+    this.blooms = [];
+    this.bloomSick = [];
+    this.bloomSeeds = [];
+    this.bloomFlights = [];
+    this.bloomBoss = null;
+    this.petalB = add(new Batch(new THREE.SphereGeometry(0.5, 8, 6).scale(0.42, 0.14, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }), BL_MAX * 7 + 60, true));
+    this.bloomGlowB = add(new Batch(new THREE.RingGeometry(0.84, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), BL_MAX + 260, true));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1949,6 +1964,8 @@ export class Mission {
       this.prismCast = null;
       this.cometTail.length = 0;
       this.cometStop();
+      this.blooms.length = 0;
+      this.bloomStop();
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2265,6 +2282,28 @@ export class Mission {
     } else if (this.cometTail.length || this.cometBurn.length) {
       this.cometTail.length = 0;
       this.cometStop();
+    }
+    // Fever Bloom: flowers open under the crowd near (one under a boss in reach), spread apart; Echo adds a flower
+    if (W.bloom) {
+      const s = WEAPONS.bloom.stats(W.bloom), reach = s.range * area, r = s.r * area, n = s.n + this.stats.echo;
+      this.timers.bloom = (this.timers.bloom ?? 0.6) - dt;
+      if (this.timers.bloom <= 0) {
+        const near = this.enemies.filter((e) => !e.dead && !e.under && dist2(e.x, e.z, P.x, P.z) < reach * reach);
+        const B = this.boss, spots = [];
+        if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (reach + B.r) ** 2) spots.push([B.x, B.z]);
+        for (let k = 0; k < 12 && spots.length < n && near.length; k++) {
+          const e = near[Math.floor(Math.random() * near.length)];
+          if (spots.every(([x, z]) => dist2(x, z, e.x, e.z) > r * r * 1.4)) spots.push([e.x, e.z]);
+        }
+        if (spots.length) {
+          this.timers.bloom = s.cd * cdm;
+          for (const [x, z] of spots) this.sowBloom(x, z, s, r);
+          this.app.sfx.play('bloom');
+        } else this.timers.bloom = 0.3;
+      }
+    } else if (this.blooms.length || this.bloomSick.length) {
+      this.blooms.length = 0;
+      this.bloomStop();
     }
     this.updateArms(dt, cdm);
   }
@@ -2644,6 +2683,140 @@ export class Mission {
     Bg.end();
   }
 
+  // Fever Bloom: a flower opens at x, z
+  sowBloom(x, z, s, r) {
+    if (this.blooms.length >= BL_MAX) this.blooms.shift();
+    this.blooms.push({ x, z, t: 0, life: BL_LIFE, r, dps: s.dps, dur: s.dur, g: s.jumps, ph: Math.random() * TAU, open: false });
+  }
+  // a foe takes the fever: hurt at once, then each BL_TICK s until it falls (a fever does not wear off); g: how many more
+  // times its fever may jump on
+  bloomInfect(e, dps, dur, g) {
+    if (!(e.bfT > 0)) {
+      this.bloomSick.push(e);
+      e.bfK = 0;
+      e.bfG = g;
+      e.bfT = 1;
+    } else e.bfG = Math.max(e.bfG || 0, g);
+    e.bfD = Math.max(e.bfD || 0, dps);
+  }
+  bloomInfectBoss(dps, dur) {
+    const c = this.bloomBoss || (this.bloomBoss = { t: 0, k: 0, d: 0 });
+    c.t = Math.max(c.t, dur);
+    c.d = Math.max(c.d, dps);
+  }
+  // a fevered foe fell (from kill: nothing is searched here, the shared search may be in use; updateBloom spreads it)
+  bloomFell(e) {
+    if (this.bloomSeeds.length < BL_SEEDS && (e.bfG > 0 || WEAPONS.bloom.stats(this.weapons.bloom).seed)) this.bloomSeeds.push({ x: e.x, z: e.z, d: e.bfD, g: e.bfG || 0 });
+  }
+  // (every fever gone: the weapon is gone, or the hero)
+  bloomStop() {
+    for (const e of this.bloomSick) e.bfT = e.bfD = 0;
+    this.bloomSick.length = 0;
+    this.bloomSeeds.length = 0;
+    this.bloomFlights.length = 0;
+    this.bloomBoss = null;
+  }
+  // the flowers fever what is on them; the fever jumps from the fallen; the fevered are hurt
+  updateBloom(dt) {
+    if (!this.blooms.length && !this.bloomSick.length && !this.bloomSeeds.length && !this.bloomFlights.length && !this.bloomBoss) return;
+    this.src = 'bloom';
+    const B = this.boss, bossOn = B && B.active && !B.dead;
+    this.bloomScan = (this.bloomScan || 0) - dt;
+    const scan = this.bloomScan <= 0;
+    if (scan) this.bloomScan = BL_SCAN;
+    for (const f of this.blooms) {
+      f.t += dt;
+      if (f.t < BL_OPEN || (f.open && !scan)) continue;
+      f.open = true;
+      // (taking the fever hurts nothing yet, so the shared search can be walked as it is)
+      for (const e of this.query(f.x, f.z, f.r + 1)) {
+        if (e.dead || e.under || dist2(e.x, e.z, f.x, f.z) > (f.r + e.r) ** 2) continue;
+        this.bloomInfect(e, f.dps, f.dur, f.g);
+      }
+      if (bossOn && dist2(B.x, B.z, f.x, f.z) < (f.r + B.r) ** 2) this.bloomInfectBoss(f.dps, f.dur);
+    }
+    if (this.blooms.some((f) => f.t >= f.life)) this.blooms = this.blooms.filter((f) => f.t < f.life);
+    if (this.bloomSeeds.length) {
+      const S = this.weapons.bloom ? WEAPONS.bloom.stats(this.weapons.bloom) : null, nJ = S ? S.spread : 1;
+      for (const sd of this.bloomSeeds.splice(0)) {
+        if (sd.g > 0) {
+          const near = this.query(sd.x, sd.z, BL_JUMP_R).filter((e) => !e.dead && !e.under && !(e.bfT > 0));
+          near.sort((p, q) => dist2(p.x, p.z, sd.x, sd.z) - dist2(q.x, q.z, sd.x, sd.z));
+          for (let i = 0; i < near.length && i < nJ; i++) {
+            this.bloomInfect(near[i], sd.d, 0, sd.g - 1);
+            this.bloomFlights.push({ x: sd.x, z: sd.z, e: near[i], t: 0 });
+          }
+          if (near.length) this.app.sfx.play('spread');
+        }
+        if (S && S.seed && this.blooms.length < BL_MAX) this.sowBloom(sd.x, sd.z, S, S.r * this.stats.area * 0.6);
+      }
+    }
+    for (const F of this.bloomFlights) F.t += dt;
+    if (this.bloomFlights.some((F) => F.t >= BL_FLY)) this.bloomFlights = this.bloomFlights.filter((F) => F.t < BL_FLY);
+    let gone = false;
+    for (const e of this.bloomSick) {
+      if (e.dead || !(e.bfT > 0)) {
+        gone = true;
+        continue;
+      }
+      e.bfK -= dt;
+      if (e.bfK <= 0) {
+        e.bfK += BL_TICK;
+        this.hit(e, e.bfD * BL_TICK, 0, 0);
+        if (Math.random() < (this.bloomSick.length > 40 ? 0.2 : 0.6)) this.particles.burst(e.x, 1.1, e.z, 0xffc04a, 1, 1, 0.08, 0.5, 2);
+      }
+    }
+    if (gone) this.bloomSick = this.bloomSick.filter((e) => !e.dead && e.bfT > 0);
+    const c = this.bloomBoss;
+    if (c) {
+      if (!bossOn) this.bloomBoss = null;
+      else {
+        c.t -= dt;
+        c.k -= dt;
+        if (c.k <= 0) {
+          c.k += BL_TICK;
+          this.hitBoss(Math.max(c.d, BL_BOSS_MIN) * BL_TICK);
+        }
+        if (c.t <= 0) this.bloomBoss = null;
+      }
+    }
+    this.src = null;
+  }
+
+  // the flowers: six petals, orange and red, that open out flat from a bud and breathe, a bright heart, a warm ring on the
+  // ground; a ring under each fevered foe; and a petal flying to each foe the fever jumps to
+  drawBloom() {
+    const Bp = this.petalB, Bg = this.bloomGlowB, t = this.clock;
+    Bp.begin();
+    Bg.begin();
+    for (const f of this.blooms) {
+      const o = easeOut(Math.min(1, f.t / BL_OPEN)), k = Math.max(0, Math.min(1, (f.life - f.t) / 0.35)), L = f.r * 0.62 * (0.4 + 0.6 * o) * k;
+      if (L < 0.02) continue;
+      for (let i = 0; i < 6; i++) {
+        const a = f.ph + (i / 6) * TAU + t * 0.5, rx = lerp(-1.25, -0.18, o) + Math.sin(t * 4 + f.ph + i) * 0.07;
+        const j = Bp.push(f.x, 0.12, f.z, a, L, L, L, rx);
+        if (j >= 0) Bp.color(j, 1, i % 2 ? 0.25 : 0.55, i % 2 ? 0.12 : 0.1);
+      }
+      let j = Bp.push(f.x, 0.25, f.z, t * 2, L * 0.45, L * 0.9, L * 0.45, -Math.PI / 2);
+      if (j >= 0) Bp.color(j, 1.6, 1.2, 0.4);
+      j = Bg.push(f.x, 0.05, f.z, t * 0.3, f.r * o * k, 1, f.r * o * k);
+      if (j >= 0) Bg.color(j, 0.9 * k, 0.4 * k, 0.08 * k);
+    }
+    // (a fevered foe: a warm ring at its feet, beating)
+    for (const e of this.bloomSick) {
+      if (e.dead) continue;
+      const r = (e.r || 0.5) * 1.3 * (1 + Math.sin(t * 6 + (e.phase || 0)) * 0.08), j = Bg.push(e.x, 0.06, e.z, 0, r, 1, r);
+      if (j >= 0) Bg.color(j, 0.85, 0.42, 0.1);
+    }
+    for (const F of this.bloomFlights) {
+      const u = F.t / BL_FLY, x = lerp(F.x, F.e.x, u), z = lerp(F.z, F.e.z, u), y = 0.6 + Math.sin(u * Math.PI) * 1.4;
+      const j = Bp.push(x, y, z, t * 9, 0.32, 0.32, 0.32, t * 7);
+      if (j >= 0) Bp.color(j, 1.6, 1.1, 0.3);
+    }
+    Bp.end();
+    Bg.end();
+  }
+
   // the strings: a foe that touches one is cut and thrown back a step, once a string each STR_EVERY seconds (each
   // string keeps its own count, so a foe that walks through a harp is cut by each string it crosses); at the end a
   // string that sings strikes all along itself once more. One search a harp, from the middle of its strings.
@@ -2922,6 +3095,7 @@ export class Mission {
     this.updateTideWaves(dt);
     this.updatePrism(dt);
     this.updateComet(dt);
+    this.updateBloom(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -5042,6 +5216,8 @@ export class Mission {
     this.note('e', e.type);
     if (FIXED[e.type] && this.phase === 'play') this.ventSealed(e);
     if (this.def.fever && this.phase === 'play' && !e.fixed && !e.fevered && !e.elite && !e.runner && !e.guardOf && Math.random() < this.def.fever.chance) this.feverRise(e);
+    // (a foe that falls in a Fever Bloom's fever passes it on: see updateBloom)
+    if (e.bfT > 0 && this.phase === 'play' && this.weapons.bloom) this.bloomFell(e);
     if (e.affix && e.affix.includes('splitting') && this.phase === 'play') for (let i = 0; i < 6; i++) this.spawn('swarmer', e.x + rand(-1, 1), e.z + rand(-1, 1));
     if (e.elite && drops && this.phase === 'play') this.spawnPower(this.choosePower()[0], '', e.x, e.z);
     const E = ENEMIES[e.type];
@@ -7817,6 +7993,9 @@ export class Mission {
       } else if (e.cbT > 0 && !(e.flash > 0)) {
         const f = 1.25 + Math.sin(this.clock * 14 + e.phase) * 0.2;
         T.body.color(i, f * 1.6, f * 0.62, f * 0.3); // on fire from a Comet Tail: flickering orange
+      } else if (e.bfT > 0 && !(e.flash > 0)) {
+        const f = 1.2 + Math.sin(this.clock * 5 + e.phase) * 0.15;
+        T.body.color(i, f * 1.5, f * 1.25, f * 0.35); // in a Fever Bloom's fever: a slow gold pulse
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];
@@ -7990,6 +8169,7 @@ export class Mission {
     this.drawTideWaves();
     this.drawPrism();
     this.drawComet();
+    this.drawBloom();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
