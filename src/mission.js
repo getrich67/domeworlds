@@ -3134,8 +3134,8 @@ export class Mission {
           j = Bf.push(f.x, y, f.z, turn + k * 1.05, k === 0 ? l : w, k === 1 ? l : w, k === 2 ? l : w, turn * 0.7 + k, 0.4 * k);
           if (j >= 0) Bf.color(j, hot ? 1.25 : 1.15, hot ? 0.42 : 0.72, hot ? 0.08 : 0.12);
         }
-        j = Bg.push(f.x, 0.06, f.z, 0, hr * 1.3);
-        if (j >= 0) Bg.color(j, hot ? 0.3 : 0.22, hot ? 0.1 : 0.15, 0.02);
+        j = Bg.push(f.x, 0.06, f.z, 0, hr * 1.05);
+        if (j >= 0) Bg.color(j, hot ? 0.16 : 0.12, hot ? 0.05 : 0.08, 0.01);
         for (let k = 1; k <= FL_LINKS; k++) {
           const t = k / (FL_LINKS + 1), sag = Math.sin(t * Math.PI) * 0.25;
           j = Bl.push(P.x + (f.x - P.x) * t, 1 + (y - 1) * t - sag, P.z + (f.z - P.z) * t, t * 3 + i);

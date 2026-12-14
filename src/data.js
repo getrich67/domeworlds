@@ -794,7 +794,7 @@ export const WEAPON_BARS = {
   devil: [[169,18.3],[181,19.6],[226,16.9],[320,24.1],[352,24.6],[493,30.6]],
   lunar: [[123,16.4],[139,18.9],[203,17.1],[264,22.3],[305,23.9],[370,19.8]],
   sburst: [[76,4.1],[84,5.1],[123,4.5],[231,8.7],[256,10.7],[366,14.4]],
-  flail: [[120,5.5],[131,6.3],[184,6.3],[314,10.8],[376,9.9],[518,12]],
+  flail: [[114,6.3],[133,6.7],[163,6.3],[273,10.9],[328,10.4],[477,13.1]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
@@ -1056,11 +1056,11 @@ export const WEAPONS = {
   // each on its own chain. Venus Ascendant (with Might): bigger, burning stars, and a hard blow sends out a shockwave
   flail: {
     name: 'Star Flail', icon: '♀', color: '#ffcf6a', max: 5,
-    desc: ['A heavy star on a chain swings round you and trails behind as you run. Turn sharply to whip it through the swarm: the faster it flies, the harder it hits.', 'A bigger star.', '+50% damage.', 'A second star on its own chain.', 'A longer chain, swung faster and harder.'],
+    desc: ['A heavy star on a chain swings round you, always against the way you turn, so a sharp turn whips it back through the swarm. The faster it flies, the harder it hits.', 'A bigger star.', '+50% damage.', 'A second star on its own chain.', 'A longer chain, swung faster and harder.'],
     evo: { with: 'might', name: 'Venus Ascendant', icon: '✧', desc: 'Bigger, burning stars, and every hard blow sends out a shockwave.' },
     stats: (l) => (l >= 6
-      ? { n: 2, dmg: 40, hr: 1, len: 3.8, spin: 3.6, shock: 25 }
-      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [16, 16, 24, 24, 27][l - 1], hr: [0.6, 0.8, 0.8, 0.8, 0.8][l - 1], len: [3, 3, 3, 3, 3.6][l - 1], spin: [3, 3, 3, 3, 3.4][l - 1] }),
+      ? { n: 2, dmg: 34, hr: 1, len: 3.8, spin: 3.6, shock: 22 }
+      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [14, 14, 21, 21, 23][l - 1], hr: [0.6, 0.8, 0.8, 0.8, 0.8][l - 1], len: [3, 3, 3, 3, 3.6][l - 1], spin: [3, 3, 3, 3, 3.4][l - 1] }),
   },
 };
 
