@@ -205,7 +205,7 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // Rogue Planet (Nibiru): the orbit's eccentricity RG_ECC; its far end turns toward the thickest crowd within RG_LOOK at
 // RG_TURN radians a second; a foe is crushed at most each RG_AGAIN s and hurled at RG_KNOCK, a boss hit by RG_BOSS_K of
 // it at most each RG_BOSS_GAP s; The Destroyer's slam reaches RG_SLAM; RG_DOTS faint dots mark the orbit's path
-const RG_ECC = 0.6, RG_LOOK = 12, RG_TURN = 0.7, RG_AGAIN = 0.5, RG_KNOCK = 9, RG_BOSS_K = 0.7, RG_BOSS_GAP = 0.45, RG_SLAM = 3.2, RG_DOTS = 28;
+const RG_ECC = 0.65, RG_LOOK = 12, RG_TURN = 0.7, RG_AGAIN = 0.5, RG_KNOCK = 9, RG_BOSS_K = 0.7, RG_BOSS_GAP = 0.45, RG_SLAM = 3.2, RG_DOTS = 28;
 const GT_REACH = 9, GT_EXIT_R = 12, GT_APART = 6, GT_SAFE = 5, GT_BOSS_R = 16, GT_AGAIN = 1.5, GT_LAND = 1.2, GT_SPLASH = 1.8, GT_SPLASH_K = 0.6, GT_BOSS_K = 0.9, GT_BOSS_GAP = 0.35, GT_FADE = 0.35, GT_GULP = 0.1, GT_MAX = 12;
 const SR_TICK = 0.4, SR_BOSS_TICK = 0.3, SR_PUSH = 0.6, SR_Y = 0.8, SR_CHUNK = 0.5, SR_ROCKS = 80, SR_DUST = 2, SR_OUTER = 1.45, SR_MOON_CD = 0.45, SR_HEAL = 3;
 // (a fixed hash of n, 0 to 1: each rock keeps its own place, size and colour in the band)
@@ -3019,7 +3019,7 @@ export class Mission {
       }
     }
     if (exit) {
-      for (const p of (this.special && this.special.pods) || []) {
+      for (const p of (this.twists && this.twists.pods) || []) {
         const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1;
         if (d < 4) {
           x = p.x + (dx / d) * 4;
@@ -3034,7 +3034,7 @@ export class Mission {
     }
     return { x, z };
   }
-  // the open gates: a foe that steps in (not one fixed to its post, a pod's guard, a runner or one below ground) is
+  // the open gates: a foe that steps in (not one fixed to its post or rooted, a pod's guard, a runner or one below ground) is
   // thrown through, until the gate has taken cap; a spent gate fades
   updateGates(dt) {
     if (!this.gates.length) return;
@@ -3046,7 +3046,7 @@ export class Mission {
       if (g.t > g.life || g.t < g.next) continue;
       for (const e of this.query(g.x, g.z, g.r + 1).slice()) {
         if (g.used >= g.cap || g.t < g.next) break;
-        if (e.dead || e.under || e.fixed || e.guardOf || e.runner || (e.gateT || 0) > this.clock) continue;
+        if (e.dead || e.under || e.fixed || !e.speed || e.guardOf || e.runner || (e.gateT || 0) > this.clock) continue;
         if (dist2(e.x, e.z, g.x, g.z) > (g.r + e.r * 0.5) ** 2) continue;
         e.gateT = this.clock + GT_AGAIN;
         g.used++;
@@ -5798,7 +5798,7 @@ export class Mission {
     if (e.faded) d *= 0.5; // a Remnant shade in its fade
     if (this.markT > 0 && this.marked === e) d *= MARK_MUL; // Rigel's Hunter's Mark
     if (this.twist && this.twist.dmgMul) d *= this.twist.dmgMul(); // (a light's own twist: in a fallen shard's light, say)
-    if (this.stats.mass > 1 && (e.elite || e.r >= 0.8)) d *= this.stats.mass; // (Mass: elites and brutes)
+    if (this.stats.mass > 1 && !e.fixed && (e.elite || e.r >= 0.8)) d *= this.stats.mass; // (Mass: elites and brutes, not vents)
     if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
