@@ -784,13 +784,14 @@ export const WEAPON_BARS = {
   comet: [[103,27.6],[122,28],[163,25.3],[197,27.1],[270,28.1],[545,26.8]],
   bloom: [[58,26.6],[72,26.7],[113,26.2],[126,25.5],[231,23.9],[390,24.7]],
   crown: [[160,8.5],[207,10.6],[271,9.7],[277,9.9],[306,10.8],[463,12.7]],
+  rings: [[92,14.5],[122,18.6],[163,17.2],[229,24.3],[265,25.1],[440,23.3]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2 }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -968,10 +969,22 @@ export const WEAPONS = {
       ? { n: 6, dmg: 50, freeze: 1.4, regrow: 1.1, range: 11, shatter: true }
       : { n: [2, 3, 3, 3, 4][l - 1], dmg: [28, 28, 42, 42, 42][l - 1], freeze: [0.8, 0.8, 0.8, 1.1, 1.1][l - 1], regrow: [1.6, 1.6, 1.5, 1.3, 1.3][l - 1], range: [9, 9, 9, 9, 10.5][l - 1] }),
   },
+  // the rings of Saturn: a wide band of ice and rock (r out, w wide) turns round the hero at spd; every foe in the band
+  // is ground down (dmg each SR_TICK s, nudged outward), save where the ring's gap (gap radians) passes; n rings (the
+  // second turns outside the first, the other way). Shepherd Moons (with Vital Light): two moons ride the outer ring and
+  // strike hard (mdmg), and a foe the rings grind down mends the hero a little (at most SR_HEAL a second)
+  rings: {
+    name: 'Saturn’s Rings', icon: '♄', color: '#e8d9b0', max: 5,
+    desc: ['A wide ring of ice and rock turns around you. Every foe caught in it is ground down; only the gap in the ring lets them through.', 'A wider ring.', '+50% damage.', 'A second ring turns outside the first.', 'Heavier, faster rings, and the gap narrows.'],
+    evo: { with: 'vital', name: 'Shepherd Moons', icon: '⦿', desc: 'Two moons ride the rings and strike hard, and every foe the rings grind down mends you a little.' },
+    stats: (l) => (l >= 6
+      ? { n: 2, dmg: 15, r: 3.9, w: 1.5, gap: 0.6, spd: 1.3, moons: 2, mdmg: 40 }
+      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [6, 6, 9, 9, 10][l - 1], r: [3.4, 3.5, 3.5, 3.5, 3.6][l - 1], w: [0.8, 1.25, 1.25, 1.25, 1.35][l - 1], gap: [1.2, 1.2, 1.2, 1.2, 0.75][l - 1], spd: [0.8, 0.8, 0.8, 0.8, 1.2][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (each passive but Vital Light and Wisdom partners two)
+// else the first (each passive but Wisdom partners two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {

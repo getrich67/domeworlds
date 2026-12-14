@@ -194,6 +194,15 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // within CR_SPLASH (CR_SPLASH_K of the blow); the Cold Throne's shatter reaches CR_SHATTER, freezing them too. A shard
 // goes at the boss at most each CR_BOSS_GAP s (the others at the crowd), and strikes it for CR_BOSS_K of its blow (every
 // shard on the boss hurt it far more than any other weapon could)
+// Saturn's Rings (Saturn): a foe in a ring is ground each SR_TICK s (a boss each SR_BOSS_TICK s) and nudged out at
+// SR_PUSH; the rocks float SR_Y high, one each SR_CHUNK units round the ring (at most SR_ROCKS a ring, with SR_DUST
+// flecks of dust a rock between them); the second ring turns SR_OUTER as far out; a shepherd moon strikes a foe each SR_MOON_CD s; the moons' mending is at most SR_HEAL a second
+const SR_TICK = 0.4, SR_BOSS_TICK = 0.3, SR_PUSH = 0.6, SR_Y = 0.8, SR_CHUNK = 0.5, SR_ROCKS = 80, SR_DUST = 2, SR_OUTER = 1.45, SR_MOON_CD = 0.45, SR_HEAL = 3;
+// (a fixed hash of n, 0 to 1: each rock keeps its own place, size and colour in the band)
+const satHash = (n) => {
+  const x = Math.sin(n) * 43758.5453;
+  return x - Math.floor(x);
+};
 const CR_RING = 0.95, CR_Y = 3.1, CR_GAP = 0.15, CR_SPEED = 24, CR_SPLASH = 1.7, CR_SPLASH_K = 0.6, CR_SHATTER = 2.4, CR_BOSS_GAP = 0.6, CR_BOSS_K = 0.7;
 const BL_OPEN = 0.3, BL_LIFE = 1.4, BL_SCAN = 0.15, BL_TICK = 0.5, BL_JUMP_R = 3.5, BL_FLY = 0.3, BL_MAX = 16, BL_SEEDS = 40;
 const BL_BOSS_MIN = 9; // (a boss burns with at least this fever a second: the low levels hardly touched one)
@@ -714,6 +723,13 @@ export class Mission {
     this.petalB = add(new Batch(new THREE.SphereGeometry(0.5, 8, 6).scale(0.42, 0.14, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }), BL_MAX * 7 + 60, true));
     // Cold Crown: each shard's growth (0 to 1; 1 ready), the shards flying, the foes held in ice; the shards (an
     // octahedron drawn out along z: the crown's, those in flight, and the ice round each foe held), the crown's circlet
+    // Saturn's Rings: how far the rings have turned, the moons' mending to spend; the rocks and the moons (lit, the
+    // swarm's own material: no new shader)
+    this.satSpin = 0;
+    this.satHeal = 0;
+    const satGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
+    this.satRockB = add(new Batch(satGeo(new THREE.IcosahedronGeometry(0.2, 0)), new THREE.MeshLambertMaterial({ vertexColors: true }), SR_ROCKS * 2 * (1 + SR_DUST), true));
+    this.satMoonB = add(new Batch(satGeo(new THREE.SphereGeometry(0.42, 14, 10)), new THREE.MeshLambertMaterial({ vertexColors: true }), 2, true));
     this.crown = [];
     this.crownShots = [];
     this.crownIcy = [];
@@ -2343,6 +2359,57 @@ export class Mission {
       this.crown.length = 0;
       this.crownShots.length = 0;
     }
+    // Saturn's Rings: the rings turn; a foe in one (and not in its gap) is ground down each SR_TICK s, the boss too
+    if (W.rings) {
+      const s = WEAPONS.rings.stats(W.rings), B = this.boss;
+      this.satSpin += dt * s.spd;
+      if (s.moons) this.satHeal = Math.min(SR_HEAL, this.satHeal + SR_HEAL * dt);
+      this.src = 'rings';
+      let hits = 0;
+      for (let k = 0; k < s.n; k++) {
+        const R = this.satR(s, k), hw = this.satHW(s, k), g0 = this.satGap(k);
+        for (const e of this.query(P.x, P.z, R + hw + 1.2).slice()) {
+          if (e.dead || e.under || (e.satT || 0) > this.clock) continue;
+          const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+          if (Math.abs(d - R) > hw + e.r * 0.6 || this.satInGap(Math.atan2(dx, dz), g0, s.gap)) continue;
+          e.satT = this.clock + SR_TICK;
+          this.hit(e, s.dmg, (dx / d) * SR_PUSH, (dz / d) * SR_PUSH);
+          hits++;
+          // (Shepherd Moons: a foe ground down mends the hero, a little)
+          if (s.moons && e.dead && this.satHeal >= 1) {
+            this.satHeal -= 1;
+            this.hp = Math.min(this.stats.maxHp, this.hp + 1);
+          }
+          if (Math.random() < 0.25) this.particles.burst(e.x, 0.8, e.z, 0xd8cdb0, 2, 2, 0.08, 0.3, 1);
+        }
+        if (B && B.active && !B.dead && (B.satT || 0) <= this.clock) {
+          const dx = B.x - P.x, dz = B.z - P.z;
+          if (Math.abs(Math.hypot(dx, dz) - R) < hw + B.r && !this.satInGap(Math.atan2(dx, dz), g0, s.gap)) {
+            B.satT = this.clock + SR_BOSS_TICK;
+            this.hitBoss(s.dmg);
+            hits++;
+          }
+        }
+      }
+      // the shepherd moons ride the outer ring, striking what they meet
+      for (let i = 0; i < (s.moons || 0); i++) {
+        const R = this.satR(s, 0), a = this.satSpin * 1.6 + i * Math.PI, mx = P.x + Math.sin(a) * R, mz = P.z + Math.cos(a) * R;
+        for (const e of this.query(mx, mz, 1.6).slice()) {
+          if (e.dead || e.under || (e.moonT || 0) > this.clock || dist2(e.x, e.z, mx, mz) > (e.r + 0.55) ** 2) continue;
+          e.moonT = this.clock + SR_MOON_CD;
+          const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+          this.hit(e, s.mdmg, (dx / d) * 2.5, (dz / d) * 2.5);
+          this.app.sfx.play('moon');
+        }
+        if (B && B.active && !B.dead && (B.moonT || 0) <= this.clock && dist2(B.x, B.z, mx, mz) < (B.r + 0.5) ** 2) {
+          B.moonT = this.clock + SR_MOON_CD;
+          this.hitBoss(s.mdmg);
+          this.app.sfx.play('moon');
+        }
+      }
+      if (hits) this.app.sfx.play('grind');
+      this.src = null;
+    }
     this.updateArms(dt, cdm);
   }
 
@@ -2719,6 +2786,62 @@ export class Mission {
     }
     Bf.end();
     Bg.end();
+  }
+
+  // Saturn's Rings: ring k's radius and half its width (the second ring, outside, a little narrower), where its gap is
+  // (the second turns the other way), and whether an angle a falls in a gap of gap radians round g0
+  satR(s, k) {
+    return s.r * this.stats.area * (k ? SR_OUTER : 1);
+  }
+  satHW(s, k) {
+    return s.w * this.stats.area * 0.5 * (k ? 0.85 : 1);
+  }
+  satGap(k) {
+    return k ? 2 - this.satSpin * 0.8 : this.satSpin;
+  }
+  satInGap(a, g0, gap) {
+    let d = (a - g0) % TAU;
+    if (d > Math.PI) d -= TAU;
+    else if (d < -Math.PI) d += TAU;
+    return Math.abs(d) < gap / 2;
+  }
+  // the rings: rocks and ice floating round the hero at knee height, each keeping its own place, size and colour in
+  // the band, none in the gap; the shepherd moons riding the outer ring
+  drawRings() {
+    const Br = this.satRockB, Bm = this.satMoonB, P = this.player, W = this.weapons.rings;
+    Br.begin();
+    Bm.begin();
+    if (W && !P.dead && !this.silent) {
+      const s = WEAPONS.rings.stats(W), big = s.moons ? 1.2 : 1;
+      for (let k = 0; k < s.n; k++) {
+        const R = this.satR(s, k), hw = this.satHW(s, k), g0 = this.satGap(k), n = Math.min(SR_ROCKS, Math.round((TAU * R) / SR_CHUNK));
+        for (let i = 0; i < n; i++) {
+          const h1 = satHash(i * 12.99 + k * 78.2), h2 = satHash(i * 39.35 + k * 11.1), h3 = satHash(i * 7.77 + k * 5.3);
+          const a = g0 + s.gap / 2 + ((i + h2 * 0.6) / n) * (TAU - s.gap), rr = R + (h1 - 0.5) * 1.7 * hw, sc = (0.55 + h3 * 1.0) * big;
+          const j = Br.push(P.x + Math.sin(a) * rr, SR_Y + (h2 - 0.5) * 0.4, P.z + Math.cos(a) * rr, a + h2 * 6, sc, sc * (0.55 + h1 * 0.5), sc * (0.8 + h2 * 0.5), h3 * 3, h1 * 3);
+          // (pale gold, cream ice and sandy rock: Saturn's own colours)
+          if (j >= 0) {
+            if (h3 < 0.4) Br.color(j, 1.25, 0.98, 0.6);
+            else if (h3 < 0.75) Br.color(j, 1.15, 1.05, 0.82);
+            else Br.color(j, 1.05, 0.7, 0.4);
+          }
+          // (and flecks of dust between the rocks, so the ring reads as one band)
+          for (let f = 0; f < SR_DUST; f++) {
+            const g1 = satHash(i * 3.1 + f * 17.7 + k * 2.9), g2 = satHash(i * 5.3 + f * 9.1 + k * 4.4);
+            const af = a + ((f + 1) / (SR_DUST + 1)) * ((TAU - s.gap) / n), rf = R + (g1 - 0.5) * 1.9 * hw, sf = (0.22 + g2 * 0.18) * big;
+            const q = Br.push(P.x + Math.sin(af) * rf, SR_Y + (g2 - 0.5) * 0.25, P.z + Math.cos(af) * rf, g1 * 6, sf, sf, sf);
+            if (q >= 0) Br.color(q, 1.25, 0.95, 0.6);
+          }
+        }
+      }
+      for (let i = 0; i < (s.moons || 0); i++) {
+        const R = this.satR(s, 0), a = this.satSpin * 1.6 + i * Math.PI;
+        const j = Bm.push(P.x + Math.sin(a) * R, SR_Y + 0.15, P.z + Math.cos(a) * R, a * 2, 1);
+        if (j >= 0) Bm.color(j, i ? 1.0 : 0.95, i ? 0.95 : 0.85, i ? 0.85 : 0.7);
+      }
+    }
+    Br.end();
+    Bm.end();
   }
 
   // Cold Crown: the foe a shard flies at (the boss in reach first, when bossOk; then an elite or golden runner, then a
@@ -8333,6 +8456,7 @@ export class Mission {
     this.drawComet();
     this.drawBloom();
     this.drawCrown();
+    this.drawRings();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

@@ -975,6 +975,7 @@ export class UI {
       comet: [['dps', 'Burn', (v) => v, '/s'], ['life', 'Tail', (v) => v, 's'], ['w', 'Width'], ['burn', 'Burns', (v) => v, 's']],
       bloom: [['n', 'Flowers'], ['dps', 'Fever', (v) => v, '/s'], ['r', 'Radius'], ['jumps', 'Jumps'], ['cd', 'Every', (v) => v, 's']],
       crown: [['n', 'Shards'], ['dmg', 'Damage'], ['freeze', 'Freeze', (v) => v, 's'], ['regrow', 'Regrow', (v) => v, 's'], ['range', 'Reach']],
+      rings: [['n', 'Rings'], ['dmg', 'Damage'], ['w', 'Width'], ['gap', 'Gap', (v) => Math.round(v * 57.3), '°'], ['spd', 'Turn']],
     };
     const P = {
       swift: ['Speed', 8, '%'], vital: ['Max health', 20, ''], magnet: ['Pickup range', 35, '%'], focus: ['Recharge', 8, '%'], might: ['Damage', 12, '%'],
