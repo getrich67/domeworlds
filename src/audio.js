@@ -286,7 +286,7 @@ export class Sfx {
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
-    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200 }[name] || 0;
+    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140 }[name] || 0;
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
@@ -327,6 +327,10 @@ export class Sfx {
       case 'surf': this.noise(0.55, 0.11, 400, 2400); this.tone('sine', 150, 80, 0.45, 0.05); break;
       // (a glassy chord rising through the sweep: three notes a breath apart, and a shimmer)
       case 'prism': this.tone('sine', 880, 1320, 0.32, 0.035); this.tone('sine', 1100, 1650, 0.3, 0.03, 0.05); this.tone('triangle', 1320, 1980, 0.28, 0.025, 0.1); this.noise(0.22, 0.025, 6000, 9000); break;
+      // (a soft roar of flame catching: a breath of noise falling low)
+      case 'comet': this.noise(0.22, 0.045, 2200, 500); this.tone('sawtooth', 180, 90, 0.18, 0.012); break;
+      // (a flare bursting from the tail: a low thump and a hiss)
+      case 'cflare': this.tone('sine', 140, 55, 0.3, 0.07); this.noise(0.35, 0.06, 3000, 700); break;
       case 'splash': this.noise(0.4, 0.1, 5000, 600); this.tone('triangle', 900, 300, 0.18, 0.02); break;
       case 'crystal': this.tone('sine', 1568, 0, 0.12, 0.06); this.tone('sine', 2093, 0, 0.18, 0.05, 0.06); break;
       case 'heal': this.tone('sine', 660, 990, 0.25, 0.07); break;

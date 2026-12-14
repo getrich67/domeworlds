@@ -776,13 +776,14 @@ export const WEAPON_BARS = {
   harp: [[69,8.1],[148,17.1],[178,15.2],[260,22.5],[334,25.4],[686,40.6]],
   wave: [[65,5],[78,5.4],[126,5.8],[160,7.4],[200,10],[405,12.2]],
   prism: [[71,7.4],[106,9.9],[179,11.6],[203,12.2],[276,16.4],[503,23.9]],
+  comet: [[103,27.6],[122,28],[163,25.3],[197,27.1],[270,28.1],[545,26.8]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -928,10 +929,20 @@ export const WEAPONS = {
       ? { n: 7, dmg: 22, sweep: 103, range: 9.5, cd: 1.7, dur: 0.9 }
       : { n: [2, 3, 3, 3, 4][l - 1], dmg: [9, 10, 15, 16, 17][l - 1], sweep: [60, 60, 70, 90, 100][l - 1], range: [7, 7, 7.5, 8.5, 8.5][l - 1], cd: [2.2, 2.2, 2.1, 2.0, 1.8][l - 1], dur: [0.55, 0.55, 0.6, 0.7, 0.75][l - 1] }),
   },
+  // the fire of the Dying Giant (Antares): a comet's tail streams behind the hero as they run and burns on the ground a
+  // moment; a foe that touches it catches fire and burns (dps a second) for burn seconds
+  comet: {
+    name: 'Comet Tail', icon: '➵', color: '#ff8a4a', max: 5,
+    desc: ['A comet\'s tail streams behind you as you run and burns on the ground a moment. Foes that cross it catch fire.', 'The tail burns longer.', '+50% burn damage.', 'A wider tail, and foes burn longer.', 'A hotter, longer tail.'],
+    evo: { with: 'sustain', name: 'Red Giant', icon: '✵', desc: 'The tail of a dying star: it burns longer, and flares burst all along it, setting every foe near on fire.' },
+    stats: (l) => (l >= 6
+      ? { dps: 40, life: 3.2, w: 1.35, burn: 3, flare: 0.9, fdmg: 55 }
+      : { dps: [9, 10, 15, 17, 23][l - 1], life: [1.6, 2.0, 2.0, 2.0, 2.6][l - 1], w: [0.9, 0.9, 0.9, 1.1, 1.2][l - 1], burn: [2, 2, 2, 2.6, 2.6][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (Swift Wind, Light Magnet, Amplify, Aegis and Focus each partner two)
+// else the first (Swift Wind, Light Magnet, Amplify, Aegis, Focus and Sustain each partner two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {
@@ -969,7 +980,7 @@ export const PASSIVES = {
   echo: { name: 'Echo', icon: '≋', color: '#c9b6ff', max: 2, desc: '+1 bolt, lance, disc and star per level.' },
   aegis: { name: 'Aegis', icon: '⛨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
   wisdom: { name: 'Wisdom', icon: '✧', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
-  sustain: { name: 'Sustain', icon: '∞', color: '#d9c4ff', max: 5, desc: 'Strings, spires and wells last 12% longer.' },
+  sustain: { name: 'Sustain', icon: '∞', color: '#d9c4ff', max: 5, desc: 'Strings, spires, wells and comet tails last 12% longer.' },
 };
 
 export const ENEMIES = {

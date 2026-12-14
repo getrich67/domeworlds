@@ -180,6 +180,11 @@ const PR_Y = 3.0, PR_END_Y = 0.35, PR_SPREAD = (13 * Math.PI) / 180, PR_PUSH = 1
 const PR_BOSS_RAYS = 2;
 const PR_COLS = [[1, 0.22, 0.28], [1, 0.58, 0.12], [1, 0.95, 0.25], [0.3, 1, 0.42], [0.22, 0.62, 1], [0.45, 0.32, 1], [0.86, 0.32, 1]];
 const PR_HEX = [0xff4050, 0xff9a20, 0xfff040, 0x50ff70, 0x40a0ff, 0x7050ff, 0xdc50ff];
+// Comet Tail (Antares): the tail is laid at the hero's feet as they run, a piece each CT_STEP units (or each CT_STILL
+// seconds standing still, so a hero who stops stands in a little fire of their own); each piece burns its life on the
+// ground, and a foe that touches one catches fire, hurt each CT_TICK seconds while it burns. The pieces look for foes
+// each CT_SCAN seconds; at most CT_MAX pieces. The Red Giant's flares burst CT_FLARE_R wide (and Amplify).
+const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1, CT_FLARE_R = 2.2;
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
 const WARM_T = 5, WARM_HEAL = 0.02, WARM_R = 20, WARM_DMG = 42, WARM_WAVES = [0.4, 1.6, 2.8], YSRA_WARM = 0xff9a4a;
 const WHIRL_EVERY = 9, WHIRL_T = 3, WHIRL_R = 7, WHIRL_PULL = 6, WHIRL_REACH = 14, WHIRL_DMG = 32;
@@ -681,6 +686,12 @@ export class Mission {
     this.prismB = add(new Batch(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2, true));
     this.rayB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 16, true));
     this.rayGlowB = add(new Batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }), 24, true));
+    // Comet Tail: the pieces of the tail, the foes burning, the boss's own burn; flames and their glow on the ground
+    this.cometTail = [];
+    this.cometBurn = [];
+    this.cometBoss = null;
+    this.cometB = add(new Batch(new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX + 120, true));
+    this.cometGlowB = add(new Batch(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX, true));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1138,7 +1149,7 @@ export class Mission {
       crit: this.base.crit ?? 0.08,
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
-      dur: 1 + 0.12 * (p.sustain || 0), // (Sustain: strings, spires and wells last longer)
+      dur: 1 + 0.12 * (p.sustain || 0), // (Sustain: strings, spires, wells and comet tails last longer)
       // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
       armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1) * (this.vaultArmor || 1) * (1 - 0.04 * ((this.app.save.astral && this.app.save.astral.armor) || 0)),
       xp: (1 + 0.12 * (p.wisdom || 0)) * (this.base.xp ?? 1), // (the Star of Saturn's gift: power.js)
@@ -1936,6 +1947,8 @@ export class Mission {
       this.strings.length = 0;
       this.tideWaves.length = 0;
       this.prismCast = null;
+      this.cometTail.length = 0;
+      this.cometStop();
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2228,6 +2241,31 @@ export class Mission {
         } else this.timers.prism = 0.3;
       }
     } else if (this.prismCast) this.prismCast = null;
+    // Comet Tail: a piece of the tail is laid at the hero's feet each CT_STEP units they run (each CT_STILL seconds
+    // standing still); with the Red Giant two flares burst from the tail every so often
+    if (W.comet) {
+      const s = WEAPONS.comet.stats(W.comet), L = this.cometLast;
+      this.cometStill = (this.cometStill || 0) + dt;
+      if (!L || dist2(L.x, L.z, P.x, P.z) >= CT_STEP * CT_STEP || this.cometStill >= CT_STILL) {
+        this.cometLast = { x: P.x, z: P.z };
+        this.cometStill = 0;
+        if (this.cometTail.length >= CT_MAX) this.cometTail.shift();
+        this.cometTail.push({ x: P.x, z: P.z, t: 0, life: s.life * this.stats.dur, r: s.w * area, dps: s.dps, burn: s.burn, ph: Math.random() * TAU, sz: 0.6 + Math.random() * 0.5, ox: rand(-0.35, 0.35), oz: rand(-0.35, 0.35) });
+      }
+      if (s.flare) {
+        this.timers.comet = (this.timers.comet ?? s.flare) - dt;
+        if (this.timers.comet <= 0 && this.cometTail.length > 3) {
+          this.timers.comet = s.flare * cdm;
+          for (let k = 0; k < 2; k++) {
+            const p = this.cometTail[Math.floor(Math.random() * (this.cometTail.length - 2))];
+            this.cometFlare(p.x, p.z, s);
+          }
+        }
+      }
+    } else if (this.cometTail.length || this.cometBurn.length) {
+      this.cometTail.length = 0;
+      this.cometStop();
+    }
     this.updateArms(dt, cdm);
   }
 
@@ -2479,6 +2517,130 @@ export class Mission {
     }
     Bp.end();
     Br.end();
+    Bg.end();
+  }
+
+  // Comet Tail: a foe catches fire (hurt at once, then each CT_TICK seconds), or burns on longer if it already burns
+  cometIgnite(e, dps, burn) {
+    if (!(e.cbT > 0)) {
+      this.cometBurn.push(e);
+      e.cbK = 0;
+      this.app.sfx.play('comet');
+    }
+    e.cbT = Math.max(e.cbT || 0, burn);
+    e.cbD = Math.max(e.cbD || 0, dps);
+  }
+  cometIgniteBoss(dps, burn) {
+    const c = this.cometBoss || (this.cometBoss = { t: 0, k: 0, d: 0 });
+    c.t = Math.max(c.t, burn);
+    c.d = Math.max(c.d, dps);
+  }
+  // (every fire out: the weapon is gone, or the hero)
+  cometStop() {
+    for (const e of this.cometBurn) e.cbT = e.cbD = 0;
+    this.cometBurn.length = 0;
+    this.cometBoss = null;
+  }
+  // how far a piece of the tail has flared up, or burned down (0 to 1)
+  cometK(p) {
+    return Math.min(1, p.t / 0.12) * Math.min(1, (p.life - p.t) / (p.life * 0.35));
+  }
+  // the Red Giant: a flare bursts from the tail, hurting every foe near at once and setting it on fire (a boss: fire only)
+  cometFlare(x, z, s) {
+    const R = CT_FLARE_R * this.stats.area, B = this.boss, src = this.src;
+    this.src = 'comet';
+    for (const e of this.query(x, z, R + 1).slice()) {
+      if (e.dead || e.under || dist2(e.x, e.z, x, z) > (R + e.r) ** 2) continue;
+      this.cometIgnite(e, s.dps, s.burn);
+      const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
+      this.hit(e, s.fdmg, (dx / d) * 3, (dz / d) * 3);
+    }
+    // (a boss only catches fire: it is too big for the blast to hurt)
+    if (B && B.active && !B.dead && dist2(B.x, B.z, x, z) < (R + B.r) ** 2) this.cometIgniteBoss(s.dps, s.burn);
+    this.rings.spawn(x, z, R, 0xff8a3a, 0.4);
+    this.particles.burst(x, 0.6, z, 0xffb050, 14, 7, 0.14, 0.45, 4);
+    this.app.sfx.play('cflare');
+    this.src = src;
+  }
+  // the tail burns down; each CT_SCAN seconds each piece sets alight the foes on it (and the boss); the burning burn
+  updateComet(dt) {
+    if (!this.cometTail.length && !this.cometBurn.length && !this.cometBoss) return;
+    this.src = 'comet';
+    const T = this.cometTail, B = this.boss, bossOn = B && B.active && !B.dead;
+    for (const p of T) p.t += dt;
+    while (T.length && T[0].t >= T[0].life) T.shift();
+    this.cometScan = (this.cometScan || 0) - dt;
+    if (this.cometScan <= 0) {
+      this.cometScan = CT_SCAN;
+      for (const p of T) {
+        const r = p.r * this.cometK(p);
+        if (r < 0.2) continue;
+        // (catching fire hurts nothing yet, so the shared search can be walked as it is)
+        for (const e of this.query(p.x, p.z, r + 1)) {
+          if (e.dead || e.under || dist2(e.x, e.z, p.x, p.z) > (r + e.r) ** 2) continue;
+          this.cometIgnite(e, p.dps, p.burn);
+        }
+        if (bossOn && dist2(B.x, B.z, p.x, p.z) < (r + B.r) ** 2) this.cometIgniteBoss(p.dps, p.burn);
+      }
+    }
+    let gone = false;
+    for (const e of this.cometBurn) {
+      if (e.dead || !(e.cbT > 0)) {
+        gone = true;
+        continue;
+      }
+      e.cbT -= dt;
+      e.cbK -= dt;
+      if (e.cbK <= 0) {
+        e.cbK += CT_TICK;
+        this.hit(e, e.cbD * CT_TICK, 0, 0);
+        if (Math.random() < 0.5) this.particles.burst(e.x, 1.1, e.z, 0xff7a30, 1, 1.2, 0.09, 0.4, 2.5);
+      }
+      if (e.cbT <= 0) {
+        e.cbD = 0;
+        gone = true;
+      }
+    }
+    if (gone) this.cometBurn = this.cometBurn.filter((e) => !e.dead && e.cbT > 0);
+    const c = this.cometBoss;
+    if (c) {
+      if (!bossOn) this.cometBoss = null;
+      else {
+        c.t -= dt;
+        c.k -= dt;
+        if (c.k <= 0) {
+          c.k += CT_TICK;
+          this.hitBoss(c.d * CT_TICK);
+        }
+        if (c.t <= 0) this.cometBoss = null;
+      }
+    }
+    this.src = null;
+  }
+
+  // the tail: tongues of flame on the ground, orange where they are young and deep red as they burn down, a glow under
+  // each and embers rising; and a flame licking up round each foe on fire (the tint alone is lost on a green body)
+  drawComet() {
+    const Bf = this.cometB, Bg = this.cometGlowB, t = this.clock;
+    Bf.begin();
+    Bg.begin();
+    for (const p of this.cometTail) {
+      const k = this.cometK(p), u = p.t / p.life;
+      if (k <= 0.02) continue;
+      const fl = 1 + Math.sin(t * 17 + p.ph) * 0.25 + Math.sin(t * 29 + p.ph * 2) * 0.12, r = p.r * k;
+      let j = Bf.push(p.x + p.ox * r, 0, p.z + p.oz * r, p.ph + t * 2, r * 0.32 * p.sz, r * (1.0 - u * 0.45) * fl * p.sz, r * 0.32 * p.sz, Math.sin(t * 6 + p.ph) * 0.25);
+      if (j >= 0) Bf.color(j, (1.05 - 0.45 * u) * k, (0.42 - 0.32 * u) * k, (0.08 - 0.06 * u) * k);
+      j = Bg.push(p.x, 0.06, p.z, 0, r * 0.95, 1, r * 0.95);
+      if (j >= 0) Bg.color(j, 0.24 * k, 0.065 * k * (1 - u * 0.6), 0.015 * k);
+      if (Math.random() < 0.03) this.particles.burst(p.x + rand(-r, r) * 0.5, 0.3, p.z + rand(-r, r) * 0.5, 0xff9a40, 1, 0.8, 0.08, 0.6, 3);
+    }
+    for (const e of this.cometBurn) {
+      if (e.dead || !(e.cbT > 0)) continue;
+      const fl = 1 + Math.sin(t * 19 + e.phase) * 0.25, r = e.r || 0.5;
+      const j = Bf.push(e.x, 0.1, e.z, t * 3 + e.phase, r * 1.0, r * 2.6 * fl, r * 1.0);
+      if (j >= 0) Bf.color(j, 1.3, 0.5, 0.1);
+    }
+    Bf.end();
     Bg.end();
   }
 
@@ -2759,6 +2921,7 @@ export class Mission {
     this.updateStrings(dt);
     this.updateTideWaves(dt);
     this.updatePrism(dt);
+    this.updateComet(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -6725,8 +6888,8 @@ export class Mission {
       if (exclude.has('p' + id)) continue;
       const l = this.passives[id] || 0;
       if (l >= PASSIVES[id].max || this.banished.has('p' + id) || (!l && pCount >= 4)) continue;
-      // (Sustain only once something lasts: strings, spires or wells)
-      if (id === 'sustain' && !l && !(this.weapons.harp || this.weapons.spire || this.weapons.gravity)) continue;
+      // (Sustain only once something lasts: strings, spires, wells or a comet's tail)
+      if (id === 'sustain' && !l && !(this.weapons.harp || this.weapons.spire || this.weapons.gravity || this.weapons.comet)) continue;
       // passives that unlock an evolution for an owned weapon are offered more often
       const helps = Object.keys(this.weapons).some((w) => WEAPONS[w].evo.with === id && this.weapons[w] >= 3);
       pool.push({ kind: 'p', id, cur: l, w: helps && !l ? 1.6 : 0.8 });
@@ -7651,6 +7814,9 @@ export class Mission {
       } else if (e.fevered && !(e.flash > 0)) {
         const f = 1.35 + Math.sin(this.clock * 6 + e.phase) * 0.25;
         T.body.color(i, f * 1.45, f * 0.38, f * 0.85); // risen in the fever: hot magenta, pulsing
+      } else if (e.cbT > 0 && !(e.flash > 0)) {
+        const f = 1.25 + Math.sin(this.clock * 14 + e.phase) * 0.2;
+        T.body.color(i, f * 1.6, f * 0.62, f * 0.3); // on fire from a Comet Tail: flickering orange
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];
@@ -7823,6 +7989,7 @@ export class Mission {
     this.drawStrings();
     this.drawTideWaves();
     this.drawPrism();
+    this.drawComet();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
