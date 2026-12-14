@@ -189,6 +189,12 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // opens, and any that step on it after (it looks each BL_SCAN s). A fevered foe is hurt each BL_TICK s till it falls; then the
 // fever jumps to the foes nearest it (within BL_JUMP_R) not yet fevered, as many as the weapon spreads to (and in the
 // Fever Dream a flower opens where it fell), and a petal flies BL_FLY s to each. At most BL_MAX flowers, BL_SEEDS falls waiting.
+// Cold Crown (Draco): the shards turn over the hero's head (CR_RING out, CR_Y high); a shard grown back flies (CR_GAP s
+// after the last) at CR_SPEED, homing on its foe; it strikes and holds the foe still, and its splinters hurt the foes
+// within CR_SPLASH (CR_SPLASH_K of the blow); the Cold Throne's shatter reaches CR_SHATTER, freezing them too. A shard
+// goes at the boss at most each CR_BOSS_GAP s (the others at the crowd), and strikes it for CR_BOSS_K of its blow (every
+// shard on the boss hurt it far more than any other weapon could)
+const CR_RING = 0.95, CR_Y = 3.1, CR_GAP = 0.15, CR_SPEED = 24, CR_SPLASH = 1.7, CR_SPLASH_K = 0.6, CR_SHATTER = 2.4, CR_BOSS_GAP = 0.6, CR_BOSS_K = 0.7;
 const BL_OPEN = 0.3, BL_LIFE = 1.4, BL_SCAN = 0.15, BL_TICK = 0.5, BL_JUMP_R = 3.5, BL_FLY = 0.3, BL_MAX = 16, BL_SEEDS = 40;
 const BL_BOSS_MIN = 9; // (a boss burns with at least this fever a second: the low levels hardly touched one)
 const EMBER_STEP = 1.4, EMBER_LIFE = 3.2, EMBER_R = 1.05, EMBER_TICK = 0.5, EMBER_DMG = 9, EMBER_MAX = 18;
@@ -696,8 +702,8 @@ export class Mission {
     this.cometTail = [];
     this.cometBurn = [];
     this.cometBoss = null;
-    this.cometB = add(new Batch(new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX + 120, true));
-    this.cometGlowB = add(new Batch(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX, true));
+    this.tailB = add(new Batch(new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX + 120, true));
+    this.tailGlowB = add(new Batch(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), CT_MAX, true));
     // Fever Bloom: the flowers, the fevered foes, the falls waiting to spread, the petals flying, the boss's own fever;
     // petals (a flattened egg from its base out along z), a ring of glow round each flower and under each fevered foe
     this.blooms = [];
@@ -706,6 +712,14 @@ export class Mission {
     this.bloomFlights = [];
     this.bloomBoss = null;
     this.petalB = add(new Batch(new THREE.SphereGeometry(0.5, 8, 6).scale(0.42, 0.14, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }), BL_MAX * 7 + 60, true));
+    // Cold Crown: each shard's growth (0 to 1; 1 ready), the shards flying, the foes held in ice; the shards (an
+    // octahedron drawn out along z: the crown's, those in flight, and the ice round each foe held), the crown's circlet
+    this.crown = [];
+    this.crownShots = [];
+    this.crownIcy = [];
+    this.crownGap = 0;
+    this.iceB = add(new Batch(new THREE.OctahedronGeometry(0.2, 0).scale(0.55, 0.55, 2), new THREE.MeshBasicMaterial({ color: 0xffffff }), 220, true));
+    this.circletB = add(new Batch(new THREE.RingGeometry(0.88, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }), 1, true));
     this.bloomGlowB = add(new Batch(new THREE.RingGeometry(0.84, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), BL_MAX + 260, true));
     // fire breath: a flickering cone from the mouth (tip) to the far end
     this.fireMat = new THREE.ShaderMaterial({
@@ -1966,6 +1980,7 @@ export class Mission {
       this.cometStop();
       this.blooms.length = 0;
       this.bloomStop();
+      this.crownShots.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2304,6 +2319,29 @@ export class Mission {
     } else if (this.blooms.length || this.bloomSick.length) {
       this.blooms.length = 0;
       this.bloomStop();
+    }
+    // Cold Crown: the shards grow back one by one; a grown one flies at the best foe in reach, CR_GAP s after the last
+    if (W.crown) {
+      const s = WEAPONS.crown.stats(W.crown), C = this.crown;
+      while (C.length < s.n) C.push(0);
+      for (let i = 0; i < C.length; i++) if (C[i] < 1) C[i] = Math.min(1, C[i] + dt / (s.regrow * cdm));
+      this.crownGap -= dt;
+      this.crownBossT = (this.crownBossT || 0) - dt;
+      const i = this.crownGap <= 0 ? C.indexOf(1) : -1;
+      if (i >= 0) {
+        const tg = this.crownTarget(P, s.range * area, this.crownBossT <= 0);
+        if (tg) {
+          C[i] = 0;
+          this.crownGap = CR_GAP;
+          if (tg.boss) this.crownBossT = CR_BOSS_GAP;
+          const a = this.clock * 1.2 + (i / C.length) * TAU;
+          this.crownShots.push({ x: P.x + Math.sin(a) * CR_RING, y: CR_Y, z: P.z + Math.cos(a) * CR_RING, e: tg.e, boss: !!tg.boss, tx: tg.x, tz: tg.z, dmg: s.dmg, freeze: s.freeze, shatter: !!s.shatter, t: 0, dx: 0, dy: 0, dz: 1 });
+          this.app.sfx.play('crown');
+        } else this.crownGap = 0.2;
+      }
+    } else if (this.crown.length || this.crownShots.length) {
+      this.crown.length = 0;
+      this.crownShots.length = 0;
     }
     this.updateArms(dt, cdm);
   }
@@ -2660,7 +2698,7 @@ export class Mission {
   // the tail: tongues of flame on the ground, orange where they are young and deep red as they burn down, a glow under
   // each and embers rising; and a flame licking up round each foe on fire (the tint alone is lost on a green body)
   drawComet() {
-    const Bf = this.cometB, Bg = this.cometGlowB, t = this.clock;
+    const Bf = this.tailB, Bg = this.tailGlowB, t = this.clock;
     Bf.begin();
     Bg.begin();
     for (const p of this.cometTail) {
@@ -2680,6 +2718,127 @@ export class Mission {
       if (j >= 0) Bf.color(j, 1.3, 0.5, 0.1);
     }
     Bf.end();
+    Bg.end();
+  }
+
+  // Cold Crown: the foe a shard flies at (the boss in reach first, when bossOk; then an elite or golden runner, then a
+  // brute, the nearer the better; a foe already held waits its turn), or null
+  crownTarget(P, reach, bossOk) {
+    const B = this.boss;
+    if (bossOk && B && B.active && !B.dead && !(B.guard > 0) && dist2(B.x, B.z, P.x, P.z) < (reach + B.r) ** 2) return { boss: true, x: B.x, z: B.z };
+    let best = null, bs = -Infinity;
+    for (const e of this.query(P.x, P.z, reach)) {
+      if (e.dead || e.under) continue;
+      const d2 = dist2(e.x, e.z, P.x, P.z);
+      if (d2 > reach * reach) continue;
+      const sc = (e.elite || e.runner ? 3 : e.type === 'brute' ? 2 : 1) - (e.heldT > 0.2 ? 1.5 : 0) - d2 / (reach * reach);
+      if (sc > bs) {
+        bs = sc;
+        best = e;
+      }
+    }
+    return best && { e: best, x: best.x, z: best.z };
+  }
+  // the shards fly, homing on their foe (on to where it fell, if it fell first), and strike
+  updateCrown(dt) {
+    if (!this.crownShots.length) return;
+    this.src = 'crown';
+    const B = this.boss;
+    for (const c of this.crownShots) {
+      c.t += dt;
+      if (c.boss) {
+        if (B && B.active && !B.dead) {
+          c.tx = B.x;
+          c.tz = B.z;
+        }
+      } else if (c.e && !c.e.dead) {
+        c.tx = c.e.x;
+        c.tz = c.e.z;
+      }
+      const ty = c.boss ? 1.6 : 0.8, dx = c.tx - c.x, dy = ty - c.y, dz = c.tz - c.z, d = Math.hypot(dx, dy, dz) || 1, step = CR_SPEED * dt;
+      c.dx = dx / d;
+      c.dy = dy / d;
+      c.dz = dz / d;
+      const near = c.boss ? (B ? B.r * 0.8 : 0.5) : c.e ? c.e.r * 0.6 + 0.2 : 0.3;
+      if (d <= step + near || c.t > 1.5) {
+        c.done = true;
+        this.crownStrike(c);
+      } else {
+        c.x += c.dx * step;
+        c.y += c.dy * step;
+        c.z += c.dz * step;
+      }
+    }
+    if (this.crownShots.some((c) => c.done)) this.crownShots = this.crownShots.filter((c) => !c.done);
+    this.src = null;
+  }
+  // a shard strikes: its foe is hurt and held still (a boss only hurt), and the splinters hurt the foes beside it (the
+  // Cold Throne: it shatters, and freezes them too)
+  crownStrike(c) {
+    const B = this.boss, x = c.tx, z = c.tz;
+    if (c.boss) {
+      if (B && B.active && !B.dead) this.hitBoss(c.dmg * CR_BOSS_K);
+    } else if (c.e && !c.e.dead) {
+      this.crownFreeze(c.e, c.freeze);
+      this.hit(c.e, c.dmg, c.dx * 2, c.dz * 2);
+    }
+    const R = (c.shatter ? CR_SHATTER : CR_SPLASH) * this.stats.area, k = c.shatter ? 0.6 : CR_SPLASH_K;
+    for (const e of this.query(x, z, R + 1).slice()) {
+      if (e === c.e || e.dead || e.under || dist2(e.x, e.z, x, z) > (R + e.r) ** 2) continue;
+      if (c.shatter) this.crownFreeze(e, c.freeze * 0.6);
+      this.hit(e, c.dmg * k, 0, 0);
+    }
+    this.particles.burst(x, 1, z, 0xbff4ff, c.shatter ? 16 : 7, c.shatter ? 7 : 4, 0.12, 0.4, 2);
+    this.rings.spawn(x, z, R, 0x9fe8ff, c.shatter ? 0.4 : 0.25);
+    this.app.sfx.play(c.shatter ? 'shatter' : 'icehit');
+  }
+  // a foe held in the ice (not a vent: it never moves anyway)
+  crownFreeze(e, t) {
+    if (e.fixed) return;
+    e.heldT = Math.max(e.heldT || 0, t);
+    if (!e.icy) {
+      e.icy = true;
+      this.crownIcy.push(e);
+    }
+  }
+
+  // the crown: its shards turning over the hero's head on a thin circlet of light, leaning out like a crown's points (dim
+  // while they grow back); the shards in flight, pointing the way they fly; spikes of ice round each foe held
+  drawCrown() {
+    const Bs = this.iceB, Bg = this.circletB, P = this.player, t = this.clock, C = this.crown;
+    Bs.begin();
+    Bg.begin();
+    if (this.weapons.crown && C.length && !P.dead && !this.silent) {
+      const big = this.weapons.crown >= 6 ? 1.35 : 1;
+      for (let i = 0; i < C.length; i++) {
+        const a = t * 1.2 + (i / C.length) * TAU, g = C[i], s = (0.35 + 0.65 * g) * 1.6 * big;
+        const j = Bs.push(P.x + Math.sin(a) * CR_RING, CR_Y + Math.sin(t * 3 + i) * 0.08, P.z + Math.cos(a) * CR_RING, a, s, s, s * 1.6, -Math.PI / 2 + 1.0);
+        if (j >= 0) Bs.color(j, g >= 1 ? 0.55 : 0.25, g >= 1 ? 0.88 : 0.42, g >= 1 ? 1 : 0.6);
+      }
+      const j = Bg.push(P.x, CR_Y - 0.2, P.z, 0, CR_RING * 1.05, 1, CR_RING * 1.05);
+      if (j >= 0) Bg.color(j, 0.35, 0.7, 1);
+    }
+    for (const c of this.crownShots) {
+      const j = Bs.push(c.x, c.y, c.z, Math.atan2(c.dx, c.dz), 1.7, 1.7, 2.1, -Math.asin(clamp(c.dy, -1, 1)));
+      if (j >= 0) Bs.color(j, 0.65, 0.92, 1);
+      if (Math.random() < 0.5) this.particles.burst(c.x, c.y, c.z, 0xcff6ff, 1, 0.5, 0.07, 0.25, 0);
+    }
+    let gone = false;
+    for (const e of this.crownIcy) {
+      if (e.dead || !(e.heldT > 0)) {
+        e.icy = false;
+        gone = true;
+        continue;
+      }
+      // (three spikes of ice jutting up round its feet, leaning out)
+      const r = e.r || 0.5, s = 1.3 + r * 1.2;
+      for (let k = 0; k < 3; k++) {
+        const a = (e.phase || 0) + (k / 3) * TAU, j = Bs.push(e.x + Math.sin(a) * r * 0.7, 0.15, e.z + Math.cos(a) * r * 0.7, a, s, s, s, -Math.PI / 2 + 0.45);
+        if (j >= 0) Bs.color(j, 0.5, 0.82, 1);
+      }
+    }
+    if (gone) this.crownIcy = this.crownIcy.filter((e) => e.icy);
+    Bs.end();
     Bg.end();
   }
 
@@ -3096,6 +3255,7 @@ export class Mission {
     this.updatePrism(dt);
     this.updateComet(dt);
     this.updateBloom(dt);
+    this.updateCrown(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -7996,6 +8156,8 @@ export class Mission {
       } else if (e.bfT > 0 && !(e.flash > 0)) {
         const f = 1.2 + Math.sin(this.clock * 5 + e.phase) * 0.15;
         T.body.color(i, f * 1.5, f * 1.25, f * 0.35); // in a Fever Bloom's fever: a slow gold pulse
+      } else if (e.icy && e.heldT > 0 && !(e.flash > 0)) {
+        T.body.color(i, 1.25, 1.7, 2.3); // held in the Cold Crown's ice: pale and cold
       } else {
         const f = e.flash > 0 ? 4 : 1;
         const tn = this.tints[e.type];
@@ -8170,6 +8332,7 @@ export class Mission {
     this.drawPrism();
     this.drawComet();
     this.drawBloom();
+    this.drawCrown();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

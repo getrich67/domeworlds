@@ -286,7 +286,7 @@ export class Sfx {
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
-    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110 }[name] || 0;
+    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140 }[name] || 0;
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
@@ -335,6 +335,10 @@ export class Sfx {
       case 'bloom': this.tone('sine', 520, 780, 0.32, 0.03); this.tone('triangle', 780, 1040, 0.26, 0.018, 0.06); break;
       // (the fever jumping on: a small bright rise)
       case 'spread': this.tone('sine', 330, 660, 0.12, 0.018); break;
+      // (a shard leaving the crown: a thin glassy whistle; striking: a cold ring; the Cold Throne's shatter: glass bursting)
+      case 'crown': this.tone('triangle', 1400, 2200, 0.12, 0.02); this.noise(0.08, 0.018, 8000, 4000); break;
+      case 'icehit': this.tone('sine', 1800, 900, 0.15, 0.028); this.noise(0.12, 0.035, 6000, 2500); break;
+      case 'shatter': this.noise(0.3, 0.06, 9000, 2000); this.tone('triangle', 2400, 600, 0.25, 0.028); this.tone('sine', 1600, 3200, 0.2, 0.014, 0.04); break;
       case 'splash': this.noise(0.4, 0.1, 5000, 600); this.tone('triangle', 900, 300, 0.18, 0.02); break;
       case 'crystal': this.tone('sine', 1568, 0, 0.12, 0.06); this.tone('sine', 2093, 0, 0.18, 0.05, 0.06); break;
       case 'heal': this.tone('sine', 660, 990, 0.25, 0.07); break;

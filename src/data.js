@@ -778,13 +778,14 @@ export const WEAPON_BARS = {
   prism: [[71,7.4],[106,9.9],[179,11.6],[203,12.2],[276,16.4],[503,23.9]],
   comet: [[103,27.6],[122,28],[163,25.3],[197,27.1],[270,28.1],[545,26.8]],
   bloom: [[58,26.6],[72,26.7],[113,26.2],[126,25.5],[231,23.9],[390,24.7]],
+  crown: [[150,8.4],[220,11.4],[256,9],[270,9.5],[313,10.8],[481,13.3]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -951,10 +952,21 @@ export const WEAPONS = {
       ? { n: 5, dps: 30, r: 2.4, dur: 3, cd: 1.6, jumps: 9, spread: 3, range: 10, seed: true }
       : { n: [1, 2, 2, 2, 3][l - 1], dps: [4, 5, 8, 9, 18][l - 1], r: [1.6, 1.6, 1.6, 2.0, 2.0][l - 1], dur: 3, cd: [2.8, 2.8, 2.6, 2.5, 2.2][l - 1], jumps: [1, 1, 1, 2, 2][l - 1], spread: [1, 1, 2, 2, 2][l - 1], range: 8 }),
   },
+  // the ice of the Cold Throne (Draco): a crown of ice shards turns over the hero's head; each shard grown back flies at a
+  // foe (the boss first, then the strongest, then the nearest), strikes it and holds it frozen still (freeze seconds),
+  // and its splinters hurt the foes beside it; a shard grows back in regrow seconds
+  crown: {
+    name: 'Cold Crown', icon: '♔', color: '#9fe8ff', max: 5,
+    desc: ['A crown of ice shards turns over your head. Each shard flies at a foe, the strongest first, and freezes it where it stands.', '+1 shard.', '+50% damage.', 'The shards grow back faster, and freeze longer.', '+1 shard, and they reach farther.'],
+    evo: { with: 'might', name: 'The Cold Throne', icon: '❅', desc: 'Six great shards crown you, and each one shatters as it strikes, freezing every foe around it.' },
+    stats: (l) => (l >= 6
+      ? { n: 6, dmg: 50, freeze: 1.4, regrow: 1.1, range: 11, shatter: true }
+      : { n: [2, 3, 3, 3, 4][l - 1], dmg: [26, 28, 40, 42, 42][l - 1], freeze: [0.8, 0.8, 0.8, 1.1, 1.1][l - 1], regrow: [1.6, 1.6, 1.5, 1.3, 1.3][l - 1], range: [9, 9, 9, 9, 10.5][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (Swift Wind, Light Magnet, Amplify, Aegis, Focus, Sustain and Echo each partner two)
+// else the first (each passive but Vital Light and Wisdom partners two)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {
