@@ -786,13 +786,14 @@ export const WEAPON_BARS = {
   crown: [[160,8.5],[207,10.6],[271,9.7],[277,9.9],[306,10.8],[463,12.7]],
   rings: [[92,14.5],[122,18.6],[163,17.2],[229,24.3],[265,25.1],[440,23.3]],
   warpgate: [[124,3.9],[169,5.3],[217,4.8],[336,7.5],[393,8.9],[460,9.8]],
+  rogue: [[35,1.0],[62,1.7],[93,1.7],[138,3.2],[162,3.7],[306,5.2]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9 }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6 }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -994,10 +995,22 @@ export const WEAPONS = {
       ? { n: 3, dmg: 70, r: 2.1, cap: 8, cd: 2.6, life: 3.0, belt: true }
       : { n: [1, 1, 1, 2, 2][l - 1], dmg: [40, 40, 60, 60, 60][l - 1], r: [1.5, 1.8, 1.8, 1.8, 1.9][l - 1], cap: [6, 8, 8, 8, 8][l - 1], cd: [3.4, 3.4, 3.4, 3.4, 2.8][l - 1], life: [2.2, 2.2, 2.2, 2.2, 2.8][l - 1] }),
   },
+  // the rogue planet (Nibiru): a heavy planet (pr wide) swings round the hero on a long ellipse (a its half-length, the
+  // hero at the near end's focus), whipping close and fast, then out slow into the swarm, once each per s; the far end
+  // turns toward the thickest crowd; a foe it meets is crushed (dmg) and hurled; n planets, half an orbit apart. The
+  // Destroyer (with Mass): bigger, burning planets that slam the ground at the far end of every swing (slam)
+  rogue: {
+    name: 'Rogue Planet', icon: '◑', color: '#c98a6a', max: 5,
+    desc: ['A rogue planet swings round you on a long, slow orbit, out toward the thickest crowd, crushing and hurling every foe it meets.', 'A bigger planet.', '+50% damage.', 'A second planet follows, half an orbit behind.', 'A longer, faster orbit.'],
+    evo: { with: 'mass', name: 'The Destroyer', icon: '✪', desc: 'Bigger, burning planets that slam the ground at the far end of every swing.' },
+    stats: (l) => (l >= 6
+      ? { n: 2, dmg: 80, pr: 1.5, a: 7.4, per: 2.7, slam: 60 }
+      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [34, 34, 51, 51, 51][l - 1], pr: [0.8, 1.1, 1.1, 1.1, 1.1][l - 1], a: [6, 6, 6, 6, 7.2][l - 1], per: [3.4, 3.4, 3.4, 3.4, 2.8][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (each passive partners two)
+// else the first (each passive partners two, but Mass one)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {
@@ -1036,6 +1049,7 @@ export const PASSIVES = {
   aegis: { name: 'Aegis', icon: '⛨', color: '#9fd8ff', max: 5, desc: 'Take 8% less damage.' },
   wisdom: { name: 'Wisdom', icon: '✧', color: '#b8ffb0', max: 5, desc: '+12% light (XP) gained.' },
   sustain: { name: 'Sustain', icon: '∞', color: '#d9c4ff', max: 5, desc: 'Strings, spires, wells and comet tails last 12% longer.' },
+  mass: { name: 'Mass', icon: '⬤', color: '#c9a48f', max: 5, desc: 'Hit bosses, elites and brutes 15% harder.' },
 };
 
 export const ENEMIES = {

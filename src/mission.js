@@ -202,6 +202,10 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // is thrown once each GT_AGAIN s, landing within GT_LAND of the exit; its landing hurts foes within GT_SPLASH by
 // GT_SPLASH_K of the gate's damage, a boss by GT_BOSS_K at most each GT_BOSS_GAP s; a gate takes a foe each GT_GULP s
 // (so the swarm streams through), and a spent gate fades in GT_FADE s; at most GT_MAX gates at once
+// Rogue Planet (Nibiru): the orbit's eccentricity RG_ECC; its far end turns toward the thickest crowd within RG_LOOK at
+// RG_TURN radians a second; a foe is crushed at most each RG_AGAIN s and hurled at RG_KNOCK, a boss hit by RG_BOSS_K of
+// it at most each RG_BOSS_GAP s; The Destroyer's slam reaches RG_SLAM; RG_DOTS faint dots mark the orbit's path
+const RG_ECC = 0.6, RG_LOOK = 12, RG_TURN = 0.7, RG_AGAIN = 0.5, RG_KNOCK = 9, RG_BOSS_K = 0.7, RG_BOSS_GAP = 0.45, RG_SLAM = 3.2, RG_DOTS = 28;
 const GT_REACH = 9, GT_EXIT_R = 12, GT_APART = 6, GT_SAFE = 5, GT_BOSS_R = 16, GT_AGAIN = 1.5, GT_LAND = 1.2, GT_SPLASH = 1.8, GT_SPLASH_K = 0.6, GT_BOSS_K = 0.9, GT_BOSS_GAP = 0.35, GT_FADE = 0.35, GT_GULP = 0.1, GT_MAX = 12;
 const SR_TICK = 0.4, SR_BOSS_TICK = 0.3, SR_PUSH = 0.6, SR_Y = 0.8, SR_CHUNK = 0.5, SR_ROCKS = 80, SR_DUST = 2, SR_OUTER = 1.45, SR_MOON_CD = 0.45, SR_HEAL = 3;
 // (a fixed hash of n, 0 to 1: each rock keeps its own place, size and colour in the band)
@@ -734,6 +738,23 @@ export class Mission {
     // Star-Gate: the open gates; their rims (lit, as the rings' rocks: no new shader), the stars riding them and the
     // star road between each pair (as the crown's ice), and the swirl inside (as the bloom's glow)
     this.gates = [];
+    // Rogue Planet: how far round the orbit (the mean anomaly), the orbit's far end and where it turns to, each planet's
+    // last place; the planets (faceted iron, mottled face by face; lit as the swarm: no new shader), their burning bands,
+    // the glow under them and the dots of the path
+    this.rogueM = 0;
+    this.rogueAx = 0;
+    this.rogueLook = 0;
+    this.rogueAxT = 0;
+    this.rogueLast = [];
+    const rgGeo = (g, mottle) => {
+      const n = g.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = mottle ? 0.6 + 0.55 * satHash(Math.floor(i / 3) * 3.7 + 1) : 1;
+      return g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    };
+    this.rogueB = add(new Batch(rgGeo(new THREE.IcosahedronGeometry(1, 2), true), new THREE.MeshLambertMaterial({ vertexColors: true }), 2, true));
+    this.rogueBandB = add(new Batch(rgGeo(new THREE.TorusGeometry(1.3, 0.05, 6, 48).rotateX(Math.PI / 2), false), new THREE.MeshLambertMaterial({ vertexColors: true }), 2, true));
+    this.rogueGlowB = add(new Batch(new THREE.RingGeometry(0.3, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), 2, true));
+    this.rogueDotB = add(new Batch(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), RG_DOTS, true));
     const gtGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     this.gateRimB = add(new Batch(gtGeo(new THREE.TorusGeometry(1, 0.05, 6, 40).rotateX(Math.PI / 2)), new THREE.MeshLambertMaterial({ vertexColors: true }), GT_MAX * 2, true));
     this.gateStarB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), GT_MAX * 20, true));
@@ -1208,6 +1229,7 @@ export class Mission {
       area: (1 + 0.12 * (p.amplify || 0)) * (1 + (this.cpow.area || 0)),
       echo: p.echo || 0,
       dur: 1 + 0.12 * (p.sustain || 0), // (Sustain: strings, spires, wells and comet tails last longer)
+      mass: 1 + 0.15 * (p.mass || 0), // (Mass: bosses, elites and brutes take more)
       // (the Astral Vault's armour, and the Ark's Star Armour bought with blue rubies)
       armor: (1 - 0.08 * (p.aegis || 0)) * (this.trait === 'sunforged' ? 0.85 : 1) * (this.vaultArmor || 1) * (1 - 0.04 * ((this.app.save.astral && this.app.save.astral.armor) || 0)),
       xp: (1 + 0.12 * (p.wisdom || 0)) * (this.base.xp ?? 1), // (the Star of Saturn's gift: power.js)
@@ -2436,6 +2458,59 @@ export class Mission {
         } else this.timers.warpgate = 0.4;
       }
     } else if (this.gates.length) this.gates.length = 0;
+    // Rogue Planet: the planets swing round the hero on a long ellipse whose far end turns toward the thickest crowd
+    if (W.rogue) {
+      const s = WEAPONS.rogue.stats(W.rogue), B = this.boss, pr = s.pr * area;
+      this.rogueAxT -= dt;
+      if (this.rogueAxT <= 0) {
+        this.rogueAxT = 0.8;
+        const near = this.query(P.x, P.z, RG_LOOK).slice();
+        let best = null, bc = -1;
+        for (let k = 0; k < 8 && near.length; k++) {
+          const e = near[Math.floor(Math.random() * near.length)], c = this.query(e.x, e.z, 3).length;
+          if (c > bc) {
+            bc = c;
+            best = e;
+          }
+        }
+        // (a boss near draws the orbit to it before any crowd)
+        if (B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < (RG_LOOK + 4) ** 2) best = B;
+        if (best) this.rogueLook = this.rogueAim(s, best.x - P.x, best.z - P.z);
+      }
+      const dA = ((((this.rogueLook - this.rogueAx) % TAU) + TAU + Math.PI) % TAU) - Math.PI;
+      this.rogueAx += clamp(dA, -RG_TURN * dt, RG_TURN * dt);
+      this.rogueM += (TAU / s.per) * dt;
+      this.src = 'rogue';
+      let crushed = 0;
+      for (let i = 0; i < s.n; i++) {
+        const q = this.roguePos(s, i), L = this.rogueLast[i] || (this.rogueLast[i] = { x: q.x, z: q.z, E: q.E });
+        const vx = q.x - L.x, vz = q.z - L.z, vl = Math.hypot(vx, vz) || 1;
+        for (const e of this.query(q.x, q.z, pr + 1.2).slice()) {
+          if (e.dead || e.under || (e.rogueT || 0) > this.clock || dist2(e.x, e.z, q.x, q.z) > (pr + e.r) ** 2) continue;
+          e.rogueT = this.clock + RG_AGAIN;
+          const dx = e.x - q.x, dz = e.z - q.z, d = Math.hypot(dx, dz) || 1;
+          this.hit(e, s.dmg, ((vx / vl) * 0.6 + (dx / d) * 0.4) * RG_KNOCK, ((vz / vl) * 0.6 + (dz / d) * 0.4) * RG_KNOCK);
+          crushed++;
+          this.particles.burst(e.x, 0.8, e.z, 0xff9a5a, 4, 3, 0.1, 0.35, 1);
+        }
+        if (B && B.active && !B.dead && (B.rogueT || 0) <= this.clock && dist2(B.x, B.z, q.x, q.z) < (pr + B.r) ** 2) {
+          B.rogueT = this.clock + RG_BOSS_GAP;
+          this.hitBoss(s.dmg * RG_BOSS_K);
+          crushed++;
+        }
+        // (whipping past the hero: a rush of air; The Destroyer: a slam at the far end of each swing, and a trail of fire)
+        if (q.E < L.E) this.app.sfx.play('rogue');
+        if (s.slam) {
+          if (L.E < Math.PI && q.E >= Math.PI) this.rogueSlam(q.x, q.z, s);
+          if (Math.random() < 0.5) this.particles.burst(q.x, pr, q.z, 0xff6a2a, 1, 1, 0.14, 0.5, 1);
+        }
+        L.x = q.x;
+        L.z = q.z;
+        L.E = q.E;
+      }
+      if (crushed) this.app.sfx.play('crush');
+      this.src = null;
+    } else if (this.rogueLast.length) this.rogueLast.length = 0;
     this.updateArms(dt, cdm);
   }
 
@@ -2812,6 +2887,74 @@ export class Mission {
     }
     Bf.end();
     Bg.end();
+  }
+
+  // Rogue Planet: where planet i is in its orbit (half an orbit apart; Kepler's own swing: fast near the hero, slow far
+  // out), and the place at eccentric anomaly E along the orbit (E = π is the far end, along the axis)
+  roguePos(s, i) {
+    const M = (this.rogueM + i * Math.PI) % TAU;
+    let E = M + RG_ECC * Math.sin(M);
+    for (let k = 0; k < 4; k++) E -= (E - RG_ECC * Math.sin(E) - M) / (1 - RG_ECC * Math.cos(E));
+    E = ((E % TAU) + TAU) % TAU;
+    const q = this.rogueAt(s, E);
+    q.E = E;
+    return q;
+  }
+  // the far end's direction that lays the orbit's path through a spot (dx, dz) from the hero: straight at it when it is
+  // beyond the far end; else turned by its true anomaly, whichever way turns least
+  rogueAim(s, dx, dz) {
+    const a = s.a * this.stats.area, d = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+    if (d >= a * (1 + RG_ECC)) return ang;
+    const nu = Math.acos(clamp((a * (1 - RG_ECC * RG_ECC) / Math.max(d, 0.1) - 1) / RG_ECC, -1, 1));
+    const t1 = ang - Math.PI + nu, t2 = ang - Math.PI - nu, turn = (t) => Math.abs(((((t - this.rogueAx) % TAU) + TAU + Math.PI) % TAU) - Math.PI);
+    return turn(t1) < turn(t2) ? t1 : t2;
+  }
+  rogueAt(s, E) {
+    const P = this.player, a = s.a * this.stats.area, b = a * Math.sqrt(1 - RG_ECC * RG_ECC), ux = Math.sin(this.rogueAx), uz = Math.cos(this.rogueAx);
+    const X = a * (Math.cos(E) - RG_ECC), Y = b * Math.sin(E);
+    return { x: P.x - X * ux + Y * uz, z: P.z - X * uz - Y * ux };
+  }
+  // The Destroyer: the planet slams the ground at the far end of its swing, throwing back all around it
+  rogueSlam(x, z, s) {
+    const R = RG_SLAM * this.stats.area, B = this.boss;
+    for (const e of this.query(x, z, R + 0.6).slice()) {
+      if (e.dead || e.under || dist2(e.x, e.z, x, z) > (R + e.r) ** 2) continue;
+      const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
+      this.hit(e, s.slam, (dx / d) * 5, (dz / d) * 5);
+    }
+    if (B && B.active && !B.dead && dist2(B.x, B.z, x, z) < (R + B.r) ** 2) this.hitBoss(s.slam * RG_BOSS_K);
+    this.rings.spawn(x, z, R, 0xff6a30, 0.45);
+    this.particles.burst(x, 0.5, z, 0xff7a3a, 18, 6, 0.14, 0.5, 2);
+    this.app.sfx.play('rogueslam');
+  }
+  // the planets: faceted dark iron turning as they swing, a burning band round each, a glow on the ground below, and
+  // faint dots along the orbit's path (The Destroyer's planets red-hot)
+  drawRogue() {
+    const Bp = this.rogueB, Bb = this.rogueBandB, Bg = this.rogueGlowB, Bd = this.rogueDotB, P = this.player, W = this.weapons.rogue;
+    Bp.begin();
+    Bb.begin();
+    Bg.begin();
+    Bd.begin();
+    if (W && !P.dead && !this.silent) {
+      const s = WEAPONS.rogue.stats(W), pr = s.pr * this.stats.area, hot = !!s.slam;
+      for (let i = 0; i < s.n; i++) {
+        const q = this.roguePos(s, i), y = pr + 0.1;
+        let j = Bp.push(q.x, y, q.z, this.clock * 0.7 + i, pr, pr, pr, 0.4, 0.2);
+        if (j >= 0) Bp.color(j, hot ? 0.62 : 0.4, hot ? 0.3 : 0.36, hot ? 0.22 : 0.42);
+        j = Bb.push(q.x, y, q.z, this.clock * 2.2 + i * 1.3, pr, pr, pr, 0.45, 0.25);
+        if (j >= 0) Bb.color(j, hot ? 2.2 : 1.6, hot ? 0.6 : 0.75, hot ? 0.15 : 0.3);
+        j = Bg.push(q.x, 0.06, q.z, 0, pr * 1.6);
+        if (j >= 0) Bg.color(j, hot ? 0.7 : 0.45, hot ? 0.22 : 0.2, hot ? 0.08 : 0.1);
+      }
+      for (let k = 0; k < RG_DOTS; k++) {
+        const q = this.rogueAt(s, (k / RG_DOTS) * TAU), j = Bd.push(q.x, 0.15, q.z, k);
+        if (j >= 0) Bd.color(j, hot ? 0.55 : 0.4, hot ? 0.2 : 0.22, hot ? 0.1 : 0.14);
+      }
+    }
+    Bp.end();
+    Bb.end();
+    Bg.end();
+    Bd.end();
   }
 
   // Star-Gate: n gates side by side across the thickest of a few crowds near the hero (a belt: three in a line, a
@@ -5655,6 +5798,7 @@ export class Mission {
     if (e.faded) d *= 0.5; // a Remnant shade in its fade
     if (this.markT > 0 && this.marked === e) d *= MARK_MUL; // Rigel's Hunter's Mark
     if (this.twist && this.twist.dmgMul) d *= this.twist.dmgMul(); // (a light's own twist: in a fallen shard's light, say)
+    if (this.stats.mass > 1 && (e.elite || e.r >= 0.8)) d *= this.stats.mass; // (Mass: elites and brutes)
     if (e.fixed) d = Math.min(d, e.maxHp * 0.12); // a vent cannot be one-shot by the ultimate
     e.lastHit = this.clock;
     if (e.shell > 0) {
@@ -7273,7 +7417,7 @@ export class Mission {
     }
     const crit = Math.random() < this.critChance();
     // once its armour is broken the exposed core takes extra damage
-    const d = dmg * this.stats.dmg * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
+    const d = dmg * this.stats.dmg * (this.stats.mass || 1) * (crit ? 2.2 : 1) * (B.broken ? 1.25 : 1) * (this.powers.frenzy > 0 ? 1.8 : 1) * (this.markT > 0 && this.marked === B ? MARK_MUL : 1) * (this.eclipseT > 0 ? ECLIPSE_VULN : 1);
     B.hp -= d;
     // (a raid: the blow counts toward the room's shared boss, as a share of this phone's own)
     if (this.room && this.room.mode === 'raid' && !B.mini) this.roomDmg += (d / B.max) * (this.room.bossMax || 6000) / Math.max(1, this.roomPlayers || 1);
@@ -7560,6 +7704,8 @@ export class Mission {
       if (l >= PASSIVES[id].max || this.banished.has('p' + id) || (!l && pCount >= 4)) continue;
       // (Sustain only once something lasts: strings, spires, wells or a comet's tail)
       if (id === 'sustain' && !l && !(this.weapons.harp || this.weapons.spire || this.weapons.gravity || this.weapons.comet)) continue;
+      // (Mass only once the hero swings a rogue planet: its one partner)
+      if (id === 'mass' && !l && !this.weapons.rogue) continue;
       // passives that unlock an evolution for an owned weapon are offered more often
       const helps = Object.keys(this.weapons).some((w) => WEAPONS[w].evo.with === id && this.weapons[w] >= 3);
       pool.push({ kind: 'p', id, cur: l, w: helps && !l ? 1.6 : 0.8 });
@@ -8669,6 +8815,7 @@ export class Mission {
     this.drawCrown();
     this.drawRings();
     this.drawGates();
+    this.drawRogue();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
