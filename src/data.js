@@ -246,7 +246,7 @@ export function arenaRank(pts) {
 export const TRIAL_S = 10;
 // (measured: a bot standing still, walking to the dummies, and running round their ring, 10 s each,
 // with no Ark upgrades; each count is about 85% of the bot's best, so a player has to find the way)
-export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 } };
+export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 } };
 export const TRIAL_PAY = { each: 3, all: 15 };
 
 export const RUBY = {
@@ -540,7 +540,7 @@ export const COSTUMES = {
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
-export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave'];
+export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism'];
 
 // Goals: k = what is counted (lifetime tallies, or best in one run), n = how many
 const G = (id, name, desc, k, n, reward, extra = {}) => ({ id, name, desc, k, n, reward, ...extra });
@@ -642,6 +642,8 @@ export const GOALS = [
   G('harpStrings', 'Mend the Strings', 'Win The Broken Strings, under the Elder Arches of Lyra', 'mission', 1, { weapon: 'harp' }, { m: 'H2' }),
   // (Sirius' weapon: won where the Tidebreaker stopped the tide; a player who won there already has it at once)
   G('tideWave', 'Break the Tidebreaker', 'Win The Drowned Docks, on the drained seabed of Sirius', 'mission', 1, { weapon: 'wave' }, { m: 'T2' }),
+  // (the Pleiades' weapon: won where the mirrors that bent the light are broken; a player who won there already has it at once)
+  G('prismBeam', 'Break the Mirrors', 'Win The Mirror Spires, in the Pleiades', 'mission', 1, { weapon: 'prism' }, { m: 'P2' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
   // the Solstice's: met by a win of The Longest Night begun in the event's days (main.js claims 'event:SOL26'); once
   // the Solstice is over it is shown only to those who met it (eventShown)
@@ -4481,6 +4483,10 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 66, day: '2026-12-14', items: [
+    { icon: '◬', go: 'goals:prismBeam', text: '<b>A new weapon: Prism Beam.</b> A crystal of light hovers over you and sweeps a fan of rays, red to violet, across the thickest crowd near. Each ray cuts every foe it crosses, and with a boss near every other sweep turns to the boss. Win The Mirror Spires in the Pleiades to carry it.' },
+    { icon: '❈', go: 'goals:prismBeam', text: '<b>Prism Beam evolves with Focus.</b> Take Focus with Prism Beam at its peak and it becomes <b>Seven Sisters</b>: seven rays of the Pleiades turning all round you.' },
+  ] },
   { n: 65, day: '2026-12-13', items: [
     { icon: '∿', go: 'goals:tideWave', text: '<b>A new weapon: Tide Wave.</b> A wave of the sea rolls out at the thickest crowd near you, striking every foe it meets and shoving it back. At its peak two waves roll out together and crash where they end. Win The Drowned Docks on Sirius to carry it.' },
     { icon: '◎', go: 'goals:tideWave', text: '<b>Tide Wave evolves with Aegis.</b> Take Aegis with Tide Wave at its peak and it becomes the <b>Tide of Sirius</b>: the sea rises all round you and rolls out on every side, crashing where it ends.' },
