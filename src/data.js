@@ -246,7 +246,7 @@ export function arenaRank(pts) {
 export const TRIAL_S = 10;
 // (measured: a bot standing still, walking to the dummies, and running round their ring, 10 s each,
 // with no Ark upgrades; each count is about 85% of the bot's best, so a player has to find the way)
-export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 }, comet: { n: 17 }, bloom: { n: 16 }, crown: { n: 12 }, rings: { n: 13 }, warpgate: { n: 8 }, rogue: { n: 12 } };
+export const LAB_TRIALS = { bolt: { n: 18 }, halo: { n: 7 }, pulse: { n: 10 }, arc: { n: 30 }, spire: { n: 22 }, spear: { n: 10 }, chakram: { n: 12 }, meteor: { n: 9 }, frost: { n: 9 }, mine: { n: 4 }, wisp: { n: 19 }, gravity: { n: 4 }, harp: { n: 10 }, wave: { n: 16 }, prism: { n: 10 }, comet: { n: 17 }, bloom: { n: 16 }, crown: { n: 12 }, rings: { n: 13 }, warpgate: { n: 8 }, rogue: { n: 12 }, devil: { n: 10 }, lunar: { n: 8 }, sburst: { n: 18 }, flail: { n: 7 } };
 export const TRIAL_PAY = { each: 3, all: 15 };
 
 export const RUBY = {
@@ -540,7 +540,7 @@ export const COSTUMES = {
 };
 
 // Weapons a new player earns through goals (players who had already played keep them all)
-export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism', 'comet', 'bloom', 'crown', 'rings', 'warpgate', 'rogue'];
+export const LOCKED_WEAPONS = ['mine', 'wisp', 'chakram', 'meteor', 'gravity', 'harp', 'wave', 'prism', 'comet', 'bloom', 'crown', 'rings', 'warpgate', 'rogue', 'devil', 'lunar', 'sburst', 'flail'];
 
 // Goals: k = what is counted (lifetime tallies, or best in one run), n = how many
 const G = (id, name, desc, k, n, reward, extra = {}) => ({ id, name, desc, k, n, reward, ...extra });
@@ -653,6 +653,11 @@ export const GOALS = [
   G('saturnRings', 'Ground the Fleet', 'Win Titan, under the orange haze of Saturn’s great moon', 'mission', 1, { weapon: 'rings' }, { m: 'S2' }),
   G('starGate', 'Shut the Gates', 'Win The Three Gates, on the Syndicate’s trade road in Orion', 'mission', 1, { weapon: 'warpgate' }, { m: 'O2' }),
   G('roguePlanet', 'Close the Rift', 'Win The Rift Gate, at the black iron keystones of Nibiru', 'mission', 1, { weapon: 'rogue' }, { m: 'N2' }),
+  // (the weapons of Mars, the Moon, Venus and Maldek: each won at the world's second stage, as above)
+  G('dustDevil', 'Seal the Vents', 'Win Fire on Olympus, on the slopes of Mars’ great volcano', 'mission', 1, { weapon: 'devil' }, { m: 'M2' }),
+  G('moonShadow', 'Cut the Relays', 'Win The Silent Relays, on the far side of the Moon', 'mission', 1, { weapon: 'lunar' }, { m: 'L2' }),
+  G('starFlail', 'Light the Sentinels', 'Win The Sentinel Towers, in the cloud cities of Venus', 'mission', 1, { weapon: 'flail' }, { m: 'V2' }),
+  G('shardBurst', 'Free the Echoes', 'Win The Echo Fields, where Maldek’s last army fell', 'mission', 1, { weapon: 'sburst' }, { m: 'B2' }),
   G('harpWardrobe', 'Harp and Source Wardrobe', 'Own Vega’s Light, The Travellers’ Night, First Dawn and Crown of the Eclipse', 'costumeSet', 4, { rubies: 25 }, { set: ['ilen_vega', 'ilen_night', 'aurel_dawn', 'aurel_eclipse'] }),
   // the Solstice's: met by a win of The Longest Night begun in the event's days (main.js claims 'event:SOL26'); once
   // the Solstice is over it is shown only to those who met it (eventShown)
@@ -4618,6 +4623,13 @@ export const QUESTS = [
 // go: what "Show me" opens: 'world:<id>', 'hero:<id>' ('hero:' a locked hero), 'boards', 'acct', 'quests'.
 // web: only where the game runs on its own site (a portal has no boards or accounts)
 export const NEWS = [
+  { n: 69, day: '2026-12-14', items: [
+    { icon: '⟲', go: 'goals:dustDevil', text: '<b>A new weapon: Dust Devil.</b> A red whirlwind rises in the thickest crowd near you and wanders through it, whirling the foes it catches round and round, then flinging them out. Win Fire on Olympus on Mars to carry it.' },
+    { icon: '☾', go: 'goals:moonShadow', text: '<b>A new weapon: Moon Shadow.</b> A pale moon drifts over the crowd. Foes in its shadow are hurt, and take more damage from all your other weapons. Win The Silent Relays on the Moon to carry it.' },
+    { icon: '♀', go: 'goals:starFlail', text: '<b>A new weapon: Star Flail.</b> A heavy star on a chain swings round you, always against the way you turn, so a sharp turn whips it back through the swarm. The faster it flies, the harder it hits. Win The Sentinel Towers on Venus to carry it.' },
+    { icon: '✸', go: 'goals:shardBurst', text: '<b>A new weapon: Shard Burst.</b> A shard of Maldek bursts on the nearest foe, and every foe you kill bursts into shards that hit the foes around it. Win The Echo Fields on Maldek to carry it.' },
+    { icon: '✧', go: 'goals:dustDevil,moonShadow,starFlail,shardBurst', text: '<b>Four new evolutions.</b> Dust Devil with Swift Wind becomes <b>Great Dust Storm</b>, Moon Shadow with Focus becomes <b>New Moon</b>, Star Flail with Might becomes <b>Venus Ascendant</b>, and Shard Burst with Mass becomes <b>World Breaker</b>. Mass is now offered with Shard Burst too.' },
+  ] },
   { n: 68, day: '2026-12-14', items: [
     { icon: '♄', go: 'goals:saturnRings', text: '<b>A new weapon: Saturn’s Rings.</b> A wide band of ice and rock turns round you and grinds down every foe caught in it; only the gap in the ring lets them through. Win Titan on Saturn to carry it.' },
     { icon: '⌾', go: 'goals:starGate', text: '<b>A new weapon: Star-Gate.</b> A gate opens under the crowd near you. Foes that step in are thrown out of a second gate into another crowd, or behind the boss, hurting every foe where they land. Win The Three Gates in Orion to carry it.' },
