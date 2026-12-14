@@ -977,6 +977,7 @@ export class UI {
       crown: [['n', 'Shards'], ['dmg', 'Damage'], ['freeze', 'Freeze', (v) => v, 's'], ['regrow', 'Regrow', (v) => v, 's'], ['range', 'Reach']],
       rings: [['n', 'Rings'], ['dmg', 'Damage'], ['w', 'Width'], ['gap', 'Gap', (v) => Math.round(v * 57.3), '°'], ['spd', 'Turn']],
       rogue: [['n', 'Planets'], ['dmg', 'Damage'], ['pr', 'Size'], ['a', 'Orbit'], ['per', 'Swing', (v) => v, 's']],
+      flail: [['n', 'Stars'], ['dmg', 'Damage'], ['hr', 'Size'], ['len', 'Chain'], ['spin', 'Swing']],
       sburst: [['n', 'Shards'], ['seed', 'Shard'], ['dmg', 'Splinter'], ['k', 'Burst'], ['rng', 'Reach']],
       lunar: [['n', 'Moons'], ['dmg', 'Damage'], ['r', 'Shadow'], ['vuln', 'Weakens', (v) => Math.round((v - 1) * 100), '%']],
       devil: [['n', 'Devils'], ['dmg', 'Damage'], ['r', 'Size'], ['cap', 'Holds'], ['life', 'Lasts', (v) => v, 's'], ['spd', 'Speed']],

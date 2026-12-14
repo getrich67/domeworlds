@@ -286,7 +286,7 @@ export class Sfx {
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
-    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140, grind: 160, moon: 150, gateopen: 300, gatethrow: 110, rogue: 600, crush: 120, rogueslam: 300, devil: 900, fling: 140, lunar: 1100, shard: 120, shardburst: 130 }[name] || 0;
+    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140, grind: 160, moon: 150, gateopen: 300, gatethrow: 110, rogue: 600, crush: 120, rogueslam: 300, devil: 900, fling: 140, lunar: 1100, shard: 120, shardburst: 130, whip: 350, flailhit: 90, flailshock: 300 }[name] || 0;
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
@@ -345,6 +345,10 @@ export class Sfx {
       case 'fling': this.noise(0.14, 0.03, 1800, 500); break;
       // (the moon's shadow falling on the swarm: a low, cold hum under a faint high shimmer)
       // (a shard of Maldek loosed: a thin glassy ping; a burst of splinters: a quick broken tinkle)
+      // (the star whipped round fast: a sharp swish; striking a foe: a heavy clang; Venus Ascendant's shockwave: a bright boom)
+      case 'whip': this.noise(0.16, 0.035, 3000, 900); break;
+      case 'flailhit': this.tone('triangle', 420, 260, 0.1, 0.025); this.noise(0.06, 0.03, 1400, 400); break;
+      case 'flailshock': this.tone('sine', 160, 60, 0.35, 0.06); this.tone('triangle', 900, 1400, 0.2, 0.015); break;
       case 'shard': this.tone('triangle', 1700, 2300, 0.08, 0.012); break;
       case 'shardburst': this.tone('triangle', 2600, 1800, 0.06, 0.01); this.tone('triangle', 3100, 2200, 0.05, 0.008, 0.03); this.noise(0.05, 0.012, 6000, 2500); break;
       case 'lunar': this.tone('sine', 110, 98, 0.7, 0.025); this.tone('sine', 1320, 1250, 0.5, 0.006); break;

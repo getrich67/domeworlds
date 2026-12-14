@@ -220,6 +220,16 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // kill waits in a queue of SB_QUEUE, the oldest let go, while SB_MAX shards are in the air); a splinter's kill bursts
 // again with SB_FALL of its damage, SB_GEN bursts deep at most; a shard hits a boss for SB_BOSS_K (a splinter SB_SPLIT_K of that); World Breaker's elites
 // and brutes burst into SB_BIG; a shard touches a foe within SB_HIT of its body
+// Star Flail (Venus): each star is a weight on a rope (the chain) from the hero: the rope only pulls (when the hero runs
+// off, the star is dragged after them, keeping their pace), the star loses FL_DRAG of its speed (beside the hero's) a second, and the hero
+// swings it round (FL_DRIVE, until it goes round them at spin), against the way they turn (once that is past FL_TURN radians
+// a second); a foe it strikes (once each FL_AGAIN s) takes its damage times
+// its speed over FL_VREF (FL_MIN to FL_MAX of it) and is knocked along its way by FL_KNOCK; a boss by FL_BOSS_K at most
+// each FL_BOSS_GAP s; a whip faster than FL_WHIP of FL_VREF sounds; Venus Ascendant's star, striking at FL_HARD of FL_VREF
+// or more, sends out a shockwave FL_SHOCK wide, at most each FL_SHOCK_GAP s; a hero moved further than FL_SNAP in a
+// frame (sent across the field) takes the star along; two stars nearer than their chains push apart at FL_APART; FL_LINKS
+// links make each chain
+const FL_DRAG = 0.6, FL_DRIVE = 14, FL_VREF = 10, FL_MIN = 0.5, FL_MAX = 2, FL_AGAIN = 0.3, FL_KNOCK = 2.5, FL_BOSS_K = 0.6, FL_BOSS_GAP = 0.3, FL_WHIP = 1.4, FL_HARD = 1.3, FL_SHOCK = 1.9, FL_SHOCK_GAP = 0.45, FL_SNAP = 3, FL_LINKS = 9, FL_MAX_N = 2, FL_APART = 12, FL_TURN = 1;
 const SB_REACH = 12, SB_SPD = 18, SB_FALL = 0.6, SB_GEN = 2, SB_MAX = 70, SB_QUEUE = 24, SB_BOSS_K = 0.3, SB_SPLIT_K = 0.4, SB_BIG = 12, SB_HIT = 0.3;
 const LS_LOOK = 10, LS_AIM = 0.8, LS_SPD = 4.5, LS_TICK = 0.5, LS_BOSS_K = 0.8, LS_MARK = 0.6, LS_SLOW = 0.4, LS_Y = 2.6, LS_MAX = 3, LS_DOTS = 16;
 const DD_LOOK = 7, DD_LEASH = 10, DD_POD = 6, DD_TICK = 0.35, DD_BOSS_K = 0.8, DD_HOLD = 1.6, DD_SPIN = 5, DD_FLING = 9, DD_FLING_K = 1.5, DD_AGAIN = 1, DD_LAND = 1.6, DD_REST = 0.6, DD_MAX = 4, DD_RINGS = 7, DD_DUST = 24;
@@ -762,6 +772,7 @@ export class Mission {
     // Dust Devil: the devils (each: where it is, where it heads, its life, the foes it holds); their funnels (rings of
     // dust, see-through as the planets' glow: no new shader), the dust whirling round them, and the shadow on the ground (as the planets' glow)
     this.devils = [];
+    const ddGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     // Moon Shadow: the moons (each: where it is, where it drifts to); the moons themselves (mottled, lit as the rogue
     // planets: no new shader), their shadows on the ground (see-through, as the dust devils' rings), the pale rim of each
     // shadow and the halo round each moon (as the planets' glow), and the motes of moonlight
@@ -771,8 +782,13 @@ export class Mission {
     this.shards = [];
     this.sbQueue = [];
     this.sbGen = 0;
+    // Star Flail: the stars (each: where, how fast); the chains' links (as the planets' dots), the stars themselves (three
+    // long crossed points each, lit as the planets: no new shader) and the glow under each (as the planets' glow)
+    this.flails = [];
+    this.flailB = add(new Batch(ddGeo(new THREE.OctahedronGeometry(1, 0)), new THREE.MeshLambertMaterial({ vertexColors: true }), FL_MAX_N * 3, true));
+    this.flailLinkB = add(new Batch(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), FL_MAX_N * FL_LINKS, true));
+    this.flailGlowB = add(new Batch(new THREE.RingGeometry(0.3, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), FL_MAX_N, true));
     this.shardB = add(new Batch(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), (SB_MAX + 8) * 2, true));
-    const ddGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     this.devilRingB = add(new Batch(ddGeo(new THREE.TorusGeometry(1, 0.08, 5, 28).rotateX(Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false }), DD_MAX * DD_RINGS, true));
     this.devilDustB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), DD_MAX * DD_DUST, true));
     this.devilGlowB = add(new Batch(new THREE.RingGeometry(0.3, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), DD_MAX, true));
@@ -2076,6 +2092,7 @@ export class Mission {
       this.moons.length = 0;
       this.shards.length = 0;
       this.sbQueue.length = 0;
+      this.flails.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2600,6 +2617,15 @@ export class Mission {
       this.shards.length = 0;
       this.sbQueue.length = 0;
     }
+    // Star Flail: n stars on their chains (updateFlails swings them); a new one hangs opposite the first
+    if (W.flail) {
+      const s = WEAPONS.flail.stats(W.flail), L = s.len * this.stats.area;
+      while (this.flails.length < s.n) {
+        const f0 = this.flails[0], a = f0 ? Math.atan2(f0.z - P.z, f0.x - P.x) + Math.PI : Math.random() * TAU;
+        this.flails.push({ x: P.x + Math.cos(a) * L, z: P.z + Math.sin(a) * L, vx: -Math.sin(a) * s.spin * L, vz: Math.cos(a) * s.spin * L, shockT: 0, whip: false });
+      }
+      if (this.flails.length > s.n) this.flails.length = s.n;
+    } else if (this.flails.length) this.flails.length = 0;
     this.updateArms(dt, cdm);
   }
 
@@ -2978,6 +3004,149 @@ export class Mission {
     Bg.end();
   }
 
+  // Star Flail: the stars swing on their chains (two half steps a frame: the rope holds at any frame rate), and strike
+  updateFlails(dt) {
+    const P = this.player, W = this.weapons.flail;
+    const hvx = this.flailPx === undefined ? 0 : (P.x - this.flailPx) / Math.max(dt, 1e-3), hvz = this.flailPz === undefined ? 0 : (P.z - this.flailPz) / Math.max(dt, 1e-3);
+    const jumped = this.flailPx !== undefined && dist2(P.x, P.z, this.flailPx, this.flailPz) > FL_SNAP * FL_SNAP;
+    this.flailPx = P.x;
+    this.flailPz = P.z;
+    // (which way the hero is turning, smoothed: the star is swung the other way, so a hero running round in circles still
+    // sweeps it all round them, and every sharp turn whips it back)
+    const hs = Math.hypot(hvx, hvz);
+    if (hs > 1 && !jumped) {
+      if (this.flailHx !== undefined) {
+        const turn = (this.flailHx * hvz - this.flailHz * hvx) / (hs * (Math.hypot(this.flailHx, this.flailHz) || 1));
+        this.flailTurn = (this.flailTurn || 0) + (clamp(turn, -1, 1) / Math.max(dt, 1e-3) - (this.flailTurn || 0)) * Math.min(1, dt * 3);
+      }
+      this.flailHx = hvx;
+      this.flailHz = hvz;
+    }
+    if ((this.flailTurn || 0) > FL_TURN) this.flailDir = -1;
+    else if ((this.flailTurn || 0) < -FL_TURN) this.flailDir = 1;
+    const dir = this.flailDir || 1;
+    if (!W || !this.flails.length) return;
+    const s = WEAPONS.flail.stats(W), L = s.len * this.stats.area, hr = s.hr * this.stats.area, B = this.boss, vt0 = s.spin * L;
+    this.src = 'flail';
+    let struck = 0;
+    for (const f of this.flails) {
+      // (the hero sent across the field: the star comes with them, hanging where it was)
+      if (jumped) {
+        const a = Math.atan2(f.z - (P.z - hvz * dt), f.x - (P.x - hvx * dt));
+        f.x = P.x + Math.cos(a) * L;
+        f.z = P.z + Math.sin(a) * L;
+        f.vx = -Math.sin(a) * vt0;
+        f.vz = Math.cos(a) * vt0;
+      }
+      const h = dt / 2, ux = jumped ? 0 : hvx, uz = jumped ? 0 : hvz;
+      for (let k = 0; k < 2; k++) {
+        let rx = f.x - P.x, rz = f.z - P.z, d = Math.hypot(rx, rz) || 0.01;
+        // the hero's swing: round and round, at spin at the least
+        const tx = (-rz / d) * dir, tz = (rx / d) * dir, vt = (f.vx - ux) * tx + (f.vz - uz) * tz;
+        if (vt < vt0) {
+          f.vx += tx * FL_DRIVE * h;
+          f.vz += tz * FL_DRIVE * h;
+        }
+        // (it slows against the hero's own pace, so a running hero carries the swing along)
+        const drag = Math.min(1, FL_DRAG * h);
+        f.vx -= (f.vx - ux) * drag;
+        f.vz -= (f.vz - uz) * drag;
+        f.x += f.vx * h;
+        f.z += f.vz * h;
+        // the chain: held at its length (pulling only), and the star keeps no speed away from the hero beyond theirs
+        rx = f.x - P.x;
+        rz = f.z - P.z;
+        d = Math.hypot(rx, rz) || 0.01;
+        if (d > L) {
+          const nx = rx / d, nz = rz / d;
+          f.x = P.x + nx * L;
+          f.z = P.z + nz * L;
+          const vr = (f.vx - ux) * nx + (f.vz - uz) * nz;
+          if (vr > 0) {
+            f.vx -= nx * vr;
+            f.vz -= nz * vr;
+          }
+        }
+      }
+      // (two stars keep apart: the second is pushed round, away from the first, until they swing opposite)
+      for (const g of this.flails) {
+        if (g === f) continue;
+        const gx = f.x - g.x, gz = f.z - g.z, gd = Math.hypot(gx, gz) || 0.01;
+        if (gd < L * 1.6) {
+          const rx = f.x - P.x, rz = f.z - P.z, rd = Math.hypot(rx, rz) || 0.01, tx = -rz / rd, tz = rx / rd, side = gx * tx + gz * tz >= 0 ? 1 : -1;
+          f.vx += tx * side * FL_APART * dt;
+          f.vz += tz * side * FL_APART * dt;
+        }
+      }
+      // strikes: the faster the star flies, the harder (a whip sounds; Venus Ascendant's hard blow sends out a shockwave)
+      const sp = Math.hypot(f.vx, f.vz), kk = clamp(sp / FL_VREF, FL_MIN, FL_MAX), ux2 = f.vx / (sp || 1), uz2 = f.vz / (sp || 1);
+      const whip = sp > FL_VREF * FL_WHIP;
+      if (whip && !f.whip) this.app.sfx.play('whip');
+      f.whip = whip;
+      let hard = false;
+      for (const e of this.query(f.x, f.z, hr + 1.2).slice()) {
+        if (e.dead || e.under || (e.flailT || 0) > this.clock || dist2(e.x, e.z, f.x, f.z) > (hr + e.r) ** 2) continue;
+        e.flailT = this.clock + FL_AGAIN;
+        const ox = e.x - f.x, oz = e.z - f.z, ol = Math.hypot(ox, oz) || 1;
+        this.hit(e, s.dmg * kk, (ux2 * 0.7 + (ox / ol) * 0.3) * FL_KNOCK * kk, (uz2 * 0.7 + (oz / ol) * 0.3) * FL_KNOCK * kk);
+        struck++;
+        if (kk >= FL_HARD) hard = true;
+        this.particles.burst(e.x, 0.8, e.z, 0xffd27a, 3, 3, 0.1, 0.3, 1);
+      }
+      if (B && B.active && !B.dead && (B.flailT || 0) <= this.clock && dist2(B.x, B.z, f.x, f.z) < (hr + B.r) ** 2) {
+        B.flailT = this.clock + FL_BOSS_GAP;
+        this.hitBoss(s.dmg * kk * FL_BOSS_K);
+        struck++;
+        if (kk >= FL_HARD) hard = true;
+      }
+      if (s.shock && hard && f.shockT <= this.clock) {
+        f.shockT = this.clock + FL_SHOCK_GAP;
+        const R = FL_SHOCK * this.stats.area;
+        for (const e of this.query(f.x, f.z, R + 0.6).slice()) {
+          if (e.dead || e.under || dist2(e.x, e.z, f.x, f.z) > (R + e.r) ** 2) continue;
+          const ox = e.x - f.x, oz = e.z - f.z, ol = Math.hypot(ox, oz) || 1;
+          this.hit(e, s.shock, (ox / ol) * 5, (oz / ol) * 5);
+        }
+        if (B && B.active && !B.dead && dist2(B.x, B.z, f.x, f.z) < (R + B.r) ** 2) this.hitBoss(s.shock * FL_BOSS_K);
+        this.rings.spawn(f.x, f.z, R, 0xffb040, 0.35);
+        this.particles.burst(f.x, 0.6, f.z, 0xffa040, 12, 5, 0.12, 0.45, 2);
+        this.app.sfx.play('flailshock');
+      }
+      if (sp > FL_VREF && Math.random() < 0.6) this.particles.burst(f.x, 0.7, f.z, s.shock ? 0xff8a30 : 0xffd27a, 1, 0.6, 0.1, 0.35, 0.5);
+    }
+    if (struck) this.app.sfx.play('flailhit');
+    this.src = null;
+  }
+  // the stars: each a golden star of three crossed spikes tumbling as it flies, a chain of links from the hero's hand
+  // sagging a little, and a warm glow on the ground under it (Venus Ascendant: bigger, red-gold and burning)
+  drawFlails() {
+    const Bf = this.flailB, Bl = this.flailLinkB, Bg = this.flailGlowB, W = this.weapons.flail, P = this.player;
+    Bf.begin();
+    Bl.begin();
+    Bg.begin();
+    if (W && this.flails.length && !P.dead && !this.silent) {
+      const s = WEAPONS.flail.stats(W), hr = s.hr * this.stats.area, hot = !!s.shock;
+      for (let i = 0; i < this.flails.length; i++) {
+        const f = this.flails[i], sp = Math.hypot(f.vx, f.vz), turn = this.clock * (3 + sp * 0.4) + i, y = 0.75;
+        let j = 0;
+        for (let k = 0; k < 3; k++) {
+          const w = hr * 0.3, l = hr * 1.25;
+          j = Bf.push(f.x, y, f.z, turn + k * 1.05, k === 0 ? l : w, k === 1 ? l : w, k === 2 ? l : w, turn * 0.7 + k, 0.4 * k);
+          if (j >= 0) Bf.color(j, hot ? 1.25 : 1.15, hot ? 0.42 : 0.72, hot ? 0.08 : 0.12);
+        }
+        j = Bg.push(f.x, 0.06, f.z, 0, hr * 1.3);
+        if (j >= 0) Bg.color(j, hot ? 0.3 : 0.22, hot ? 0.1 : 0.15, 0.02);
+        for (let k = 1; k <= FL_LINKS; k++) {
+          const t = k / (FL_LINKS + 1), sag = Math.sin(t * Math.PI) * 0.25;
+          j = Bl.push(P.x + (f.x - P.x) * t, 1 + (y - 1) * t - sag, P.z + (f.z - P.z) * t, t * 3 + i);
+          if (j >= 0) Bl.color(j, 0.62, 0.48, 0.22);
+        }
+      }
+    }
+    Bf.end();
+    Bl.end();
+    Bg.end();
+  }
   // Shard Burst: k splinters cast evenly round (x, z) (as many as there is room for in the air), each flying out rng;
   // skip: the foe (or the boss) the burst came from, which its own splinters pass by
   shardBurst(x, z, gen, big, s, skip) {
@@ -4179,6 +4348,7 @@ export class Mission {
     this.updateDevils(dt);
     this.updateMoons(dt);
     this.updateShards(dt);
+    this.updateFlails(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -9285,6 +9455,7 @@ export class Mission {
     this.drawDevils();
     this.drawMoons();
     this.drawShards();
+    this.drawFlails();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
