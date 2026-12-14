@@ -215,6 +215,12 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // (a boss by LS_BOSS_K of it) and marks it LS_MARK s: a marked foe takes its vuln times the damage of the hero's other
 // weapons (with the Eclipse power, the larger of the two, not both); the New Moon slows them by LS_SLOW; the moon floats
 // LS_Y up, LS_DOTS motes of moonlight drift in each shadow
+// Shard Burst (Maldek): a shard flies at the nearest foe within SB_REACH (at the boss one time in three, when it is near)
+// at SB_SPD; it and every splinter fly SB_SPD; a foe killed while the hero carries the weapon bursts into splinters (the
+// kill waits in a queue of SB_QUEUE, the oldest let go, while SB_MAX shards are in the air); a splinter's kill bursts
+// again with SB_FALL of its damage, SB_GEN bursts deep at most; a shard hits a boss for SB_BOSS_K (a splinter SB_SPLIT_K of that); World Breaker's elites
+// and brutes burst into SB_BIG; a shard touches a foe within SB_HIT of its body
+const SB_REACH = 12, SB_SPD = 18, SB_FALL = 0.6, SB_GEN = 2, SB_MAX = 70, SB_QUEUE = 24, SB_BOSS_K = 0.3, SB_SPLIT_K = 0.4, SB_BIG = 12, SB_HIT = 0.3;
 const LS_LOOK = 10, LS_AIM = 0.8, LS_SPD = 4.5, LS_TICK = 0.5, LS_BOSS_K = 0.8, LS_MARK = 0.6, LS_SLOW = 0.4, LS_Y = 2.6, LS_MAX = 3, LS_DOTS = 16;
 const DD_LOOK = 7, DD_LEASH = 10, DD_POD = 6, DD_TICK = 0.35, DD_BOSS_K = 0.8, DD_HOLD = 1.6, DD_SPIN = 5, DD_FLING = 9, DD_FLING_K = 1.5, DD_AGAIN = 1, DD_LAND = 1.6, DD_REST = 0.6, DD_MAX = 4, DD_RINGS = 7, DD_DUST = 24;
 const RG_ECC = 0.65, RG_LOOK = 12, RG_TURN = 0.7, RG_AGAIN = 0.5, RG_KNOCK = 9, RG_BOSS_K = 0.7, RG_BOSS_GAP = 0.45, RG_SLAM = 3.2, RG_DOTS = 28;
@@ -760,6 +766,12 @@ export class Mission {
     // planets: no new shader), their shadows on the ground (see-through, as the dust devils' rings), the pale rim of each
     // shadow and the halo round each moon (as the planets' glow), and the motes of moonlight
     this.moons = [];
+    // Shard Burst: the shards in the air (each: where, its way, how far it has gone, its damage, its burst's depth),
+    // the kills waiting to burst; the shards drawn as long splinters of pale violet crystal (as the planets' dots)
+    this.shards = [];
+    this.sbQueue = [];
+    this.sbGen = 0;
+    this.shardB = add(new Batch(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), (SB_MAX + 8) * 2, true));
     const ddGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     this.devilRingB = add(new Batch(ddGeo(new THREE.TorusGeometry(1, 0.08, 5, 28).rotateX(Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false }), DD_MAX * DD_RINGS, true));
     this.devilDustB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), DD_MAX * DD_DUST, true));
@@ -2062,6 +2074,8 @@ export class Mission {
       this.gates.length = 0;
       if (this.devils.length) this.devilsEnd();
       this.moons.length = 0;
+      this.shards.length = 0;
+      this.sbQueue.length = 0;
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2565,6 +2579,27 @@ export class Mission {
       }
       if (this.moons.length > s.n) this.moons.length = s.n;
     } else if (this.moons.length) this.moons.length = 0;
+    // Shard Burst: n shards at the nearest foe (one in three at the boss, when it is near)
+    if (W.sburst) {
+      const s = WEAPONS.sburst.stats(W.sburst);
+      this.timers.sburst = (this.timers.sburst ?? 0.5) - dt;
+      if (this.timers.sburst <= 0) {
+        const B = this.boss, boss = B && B.active && !B.dead && dist2(B.x, B.z, P.x, P.z) < SB_REACH * SB_REACH;
+        const near = this.query(P.x, P.z, SB_REACH).filter((e) => !e.dead && !e.under).sort((p, q) => dist2(p.x, p.z, P.x, P.z) - dist2(q.x, q.z, P.x, P.z));
+        if (near.length || boss) {
+          this.timers.sburst = s.cd * cdm;
+          for (let i = 0; i < s.n; i++) {
+            const t = boss && (this.sbTurn = ((this.sbTurn || 0) + 1) % 3) === 0 ? B : near[i % Math.max(1, near.length)] || B;
+            const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1;
+            this.shards.push({ x: P.x, z: P.z, vx: (dx / d) * SB_SPD, vz: (dz / d) * SB_SPD, d: 0, range: SB_REACH + 2, dmg: s.seed, gen: 0, seed: true, pierce: 0, skip: null });
+          }
+          this.app.sfx.play('shard');
+        } else this.timers.sburst = 0.2;
+      }
+    } else if (this.shards.length || this.sbQueue.length) {
+      this.shards.length = 0;
+      this.sbQueue.length = 0;
+    }
     this.updateArms(dt, cdm);
   }
 
@@ -2943,6 +2978,80 @@ export class Mission {
     Bg.end();
   }
 
+  // Shard Burst: k splinters cast evenly round (x, z) (as many as there is room for in the air), each flying out rng;
+  // skip: the foe (or the boss) the burst came from, which its own splinters pass by
+  shardBurst(x, z, gen, big, s, skip) {
+    let k = big && s.big ? SB_BIG : s.k;
+    k = Math.min(k, SB_MAX - this.shards.length);
+    if (k <= 0) return;
+    const a0 = Math.random() * TAU, dmg = s.dmg * SB_FALL ** Math.max(0, gen - 1), rng = s.rng * this.stats.area;
+    for (let i = 0; i < k; i++) {
+      const a = a0 + (i / k) * TAU;
+      this.shards.push({ x, z, vx: Math.cos(a) * SB_SPD, vz: Math.sin(a) * SB_SPD, d: 0, range: rng, dmg, gen, seed: false, pierce: s.pierce || 0, skip });
+    }
+    this.particles.burst(x, 0.8, z, 0xb59bff, 4, 3, 0.08, 0.3, 1);
+    this.app.sfx.play('shardburst');
+  }
+  // the shards fly; each hits the first foe it meets (World Breaker's go through one); a seed bursts where it strikes; the
+  // kills waiting burst while there is room in the air
+  updateShards(dt) {
+    const W = this.weapons.sburst;
+    if (!W) return;
+    const s = WEAPONS.sburst.stats(W), B = this.boss, bossOn = B && B.active && !B.dead;
+    this.src = 'sburst';
+    while (this.sbQueue.length && this.shards.length < SB_MAX) {
+      const q = this.sbQueue.shift();
+      this.shardBurst(q.x, q.z, Math.max(1, q.gen), q.big, s, null);
+    }
+    for (const sh of this.shards) {
+      const step = SB_SPD * dt, n = Math.max(1, Math.ceil(step / 0.45));
+      for (let k = 0; k < n && !sh.done; k++) {
+        sh.x += (sh.vx * dt) / n;
+        sh.z += (sh.vz * dt) / n;
+        let hit = null;
+        for (const e of this.query(sh.x, sh.z, 1.6)) {
+          if (e.dead || e.under || e === sh.skip || dist2(e.x, e.z, sh.x, sh.z) > (e.r + SB_HIT) ** 2) continue;
+          hit = e;
+          break;
+        }
+        if (hit) {
+          this.sbGen = sh.gen;
+          sh.skip = hit;
+          this.hit(hit, sh.dmg, (sh.vx / SB_SPD) * 3, (sh.vz / SB_SPD) * 3);
+          if (sh.seed) this.shardBurst(hit.x, hit.z, 1, false, s, hit);
+          if (sh.pierce > 0) sh.pierce--;
+          else sh.done = true;
+        } else if (bossOn && sh.skip !== B && dist2(B.x, B.z, sh.x, sh.z) < (B.r + SB_HIT) ** 2) {
+          this.sbGen = sh.gen;
+          sh.skip = B;
+          this.hitBoss(sh.dmg * SB_BOSS_K * (sh.seed ? 1 : SB_SPLIT_K));
+          if (sh.seed) this.shardBurst(sh.x, sh.z, 1, false, s, B);
+          if (sh.pierce > 0) sh.pierce--;
+          else sh.done = true;
+        }
+      }
+      sh.d += step;
+      if (sh.d >= sh.range) sh.done = true;
+    }
+    this.sbGen = 0;
+    this.src = null;
+    if (this.shards.some((sh) => sh.done)) this.shards = this.shards.filter((sh) => !sh.done);
+  }
+  // the shards: long splinters of pale violet crystal along their way, a fainter one trailing (a seed bigger and brighter)
+  drawShards() {
+    const Bs = this.shardB;
+    Bs.begin();
+    if (this.weapons.sburst && this.shards.length && !this.player.dead && !this.silent) {
+      for (const sh of this.shards) {
+        const ry = Math.atan2(sh.vx, sh.vz), w = sh.seed ? 0.15 : 0.09, l = sh.seed ? 0.6 : 0.38, f = Math.max(0.4, 1 - sh.d / sh.range);
+        let j = Bs.push(sh.x, 0.8, sh.z, ry, w, w, l);
+        if (j >= 0) Bs.color(j, (sh.seed ? 1.4 : 0.95) * f, (sh.seed ? 1.2 : 0.74) * f, (sh.seed ? 1.7 : 1.45) * f);
+        j = Bs.push(sh.x - sh.vx * 0.035, 0.8, sh.z - sh.vz * 0.035, ry, w * 0.6, w * 0.6, l * 1.3);
+        if (j >= 0) Bs.color(j, 0.45 * f, 0.35 * f, 0.7 * f);
+      }
+    }
+    Bs.end();
+  }
   // Moon Shadow: the moons drift over the thickest crowds near the hero; each sting marks the foes in the shadow
   updateMoons(dt) {
     if (!this.moons.length) return;
@@ -4069,6 +4178,7 @@ export class Mission {
     this.updateGates(dt);
     this.updateDevils(dt);
     this.updateMoons(dt);
+    this.updateShards(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -6193,6 +6303,14 @@ export class Mission {
     e.dead = true;
     if (this.special && this.special.onKill) this.special.onKill(e);
     if (this.twist && this.twist.onKill) this.twist.onKill(e);
+    // (Shard Burst: the fallen foe bursts into splinters; a splinter's kill one deeper)
+    if (this.weapons.sburst && drops && this.phase === 'play' && !e.fixed) {
+      const gen = this.src === 'sburst' ? this.sbGen + 1 : 0;
+      if (gen <= SB_GEN) {
+        if (this.sbQueue.length >= SB_QUEUE) this.sbQueue.shift();
+        this.sbQueue.push({ x: e.x, z: e.z, gen, big: !!(e.elite || e.r >= 0.8) });
+      }
+    }
     if (this.trait === 'resonance' && this.phase === 'play') this.chordNote();
     if (this.trait === 'mending' && this.phase === 'play') this.mendOnKill();
     this.note('e', e.type);
@@ -8052,8 +8170,8 @@ export class Mission {
       if (l >= PASSIVES[id].max || this.banished.has('p' + id) || (!l && pCount >= 4)) continue;
       // (Sustain only once something lasts: strings, spires, wells or a comet's tail)
       if (id === 'sustain' && !l && !(this.weapons.harp || this.weapons.spire || this.weapons.gravity || this.weapons.comet)) continue;
-      // (Mass only once the hero swings a rogue planet: its one partner)
-      if (id === 'mass' && !l && !this.weapons.rogue) continue;
+      // (Mass only once the hero swings a rogue planet or carries Maldek's shards: its partners)
+      if (id === 'mass' && !l && !(this.weapons.rogue || this.weapons.sburst)) continue;
       // passives that unlock an evolution for an owned weapon are offered more often
       const helps = Object.keys(this.weapons).some((w) => WEAPONS[w].evo.with === id && this.weapons[w] >= 3);
       pool.push({ kind: 'p', id, cur: l, w: helps && !l ? 1.6 : 0.8 });
@@ -9166,6 +9284,7 @@ export class Mission {
     this.drawRogue();
     this.drawDevils();
     this.drawMoons();
+    this.drawShards();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();

@@ -793,13 +793,14 @@ export const WEAPON_BARS = {
   rogue: [[29,0.9],[43,1.2],[65,1.2],[125,2.9],[163,3.9],[315,5.3]],
   devil: [[169,18.3],[181,19.6],[226,16.9],[320,24.1],[352,24.6],[493,30.6]],
   lunar: [[122,16.3],[144,19.1],[200,17.1],[256,22.1],[287,22.4],[378,19.8]],
+  sburst: [[76,4.1],[84,5.1],[123,4.5],[231,8.7],[256,10.7],[366,14.4]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6, devil: 7 + s.r, lunar: 5 + s.r }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6, devil: 7 + s.r, lunar: 5 + s.r, sburst: 10 }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -1036,10 +1037,22 @@ export const WEAPONS = {
       ? { n: 2, dmg: 18, r: 3.3, vuln: 1.5, slow: true }
       : { n: [1, 1, 1, 2, 2][l - 1], dmg: [7, 7, 11, 11, 12][l - 1], r: [2.2, 2.6, 2.6, 2.6, 2.9][l - 1], vuln: [1.25, 1.25, 1.3, 1.3, 1.35][l - 1] }),
   },
+  // Maldek's shards (Maldek): a shard (seed) flies at the nearest foe each cd s (n at once) and bursts on it into k
+  // splinters (dmg each) that fly out rng, each hitting the first foe it meets; every foe killed while the hero carries
+  // it bursts the same way (a splinter's kill bursts again, weaker, a few times deep). World Breaker (with Mass): the
+  // splinters go through a foe (pierce), and a fallen elite or brute bursts into a ring of twelve (big)
+  sburst: {
+    name: 'Shard Burst', icon: '✸', color: '#b9a6ff', max: 5,
+    desc: ['A shard of Maldek flies at the nearest foe and bursts on it. Every foe you kill bursts into shards that hit the foes around it.', 'More shards in every burst.', '+50% damage.', 'Two shards fly at once.', 'Bigger bursts that fly further.'],
+    evo: { with: 'mass', name: 'World Breaker', icon: '✹', desc: 'The shards go through foes, and every elite or brute you fell bursts into a ring of twelve.' },
+    stats: (l) => (l >= 6
+      ? { n: 2, seed: 80, dmg: 14, k: 6, cd: 0.8, rng: 6.5, pierce: 1, big: true }
+      : { n: [1, 1, 1, 2, 2][l - 1], seed: [40, 40, 60, 60, 60][l - 1], dmg: [8, 8, 12, 12, 12][l - 1], k: [3, 4, 4, 4, 5][l - 1], cd: 0.8, rng: [5, 5, 5, 5, 6.5][l - 1] }),
+  },
 };
 
 // the weapon a passive evolves: of the weapons it partners, the one this hero holds highest that has not evolved yet,
-// else the first (each passive partners two, but Mass one)
+// else the first (each passive partners two or three)
 export function partnerWeapon(pid, weapons) {
   const ids = Object.keys(WEAPONS).filter((k) => WEAPONS[k].evo.with === pid);
   const lv = (k) => {
