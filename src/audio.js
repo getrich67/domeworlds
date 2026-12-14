@@ -286,7 +286,7 @@ export class Sfx {
   play(name, n = 0) {
     if (!this.ctx || this.muted) return;
     const now = performance.now();
-    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140, grind: 160, moon: 150, gateopen: 300, gatethrow: 110, rogue: 600, crush: 120, rogueslam: 300 }[name] || 0;
+    const gap = { shoot: 70, hit: 45, kill: 35, pickup: 40, zap: 80, pulse: 120, crystal: 60, crit: 60, tick: 30, pluck: 90, surf: 150, splash: 120, prism: 200, comet: 260, cflare: 140, bloom: 220, spread: 110, crown: 110, icehit: 90, shatter: 140, grind: 160, moon: 150, gateopen: 300, gatethrow: 110, rogue: 600, crush: 120, rogueslam: 300, devil: 900, fling: 140 }[name] || 0;
     if (gap && now - (this.last[name] || 0) < gap) return;
     const prev = this.last[name] || 0;
     this.last[name] = now;
@@ -340,6 +340,9 @@ export class Sfx {
       case 'rogue': this.tone('sine', 70, 45, 0.35, 0.06); this.noise(0.3, 0.03, 400, 120); break;
       case 'crush': this.tone('square', 110, 50, 0.12, 0.03); this.noise(0.08, 0.04, 600, 200); break;
       case 'rogueslam': this.tone('sine', 80, 30, 0.4, 0.08); this.noise(0.3, 0.06, 500, 100); break;
+      // (a dust devil rising: a swelling rush of wind; a foe flung out of it: a quick whoosh)
+      case 'devil': this.noise(0.7, 0.035, 900, 250); this.tone('sine', 120, 180, 0.6, 0.02); break;
+      case 'fling': this.noise(0.14, 0.03, 1800, 500); break;
       // (a star-gate opening: a rising shimmer; a foe thrown through: a falling whoosh and a soft crack)
       case 'gateopen': this.tone('sine', 300, 900, 0.3, 0.04); this.tone('triangle', 600, 1500, 0.25, 0.02); break;
       case 'gatethrow': this.tone('sine', 900, 200, 0.18, 0.05); this.noise(0.1, 0.03, 2000, 600); break;

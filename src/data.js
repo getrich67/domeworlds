@@ -791,13 +791,14 @@ export const WEAPON_BARS = {
   rings: [[92,14.5],[122,18.6],[163,17.2],[229,24.3],[265,25.1],[440,23.3]],
   warpgate: [[124,3.9],[169,5.3],[217,4.8],[336,7.5],[393,8.9],[460,9.8]],
   rogue: [[29,0.9],[43,1.2],[65,1.2],[125,2.9],[163,3.9],[315,5.3]],
+  devil: [[169,18.3],[181,19.6],[226,16.9],[320,24.1],[352,24.6],[493,30.6]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
   const W = WEAPONS[id];
   if (!W || !lv) return 0;
   const s = W.stats(lv);
-  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6 }[id] || 8;
+  return { bolt: 17, halo: (s.r || 2) + 0.5, pulse: s.r, arc: 12, spire: 11, spear: s.len, chakram: s.range, meteor: 15, frost: s.r, mine: s.r, wisp: 20, gravity: 13, harp: 8 + s.len * 0.2, wave: s.range, prism: s.range, comet: s.w + 2 * s.life, bloom: s.range, crown: s.range, rings: s.r * (s.n > 1 ? 1.45 : 1) + s.w / 2, warpgate: 9, rogue: s.a * 1.6, devil: 7 + s.r }[id] || 8;
 }
 // the three bars for a weapon going from level `now` to `next` (0 to 1 each): damage and rate as a
 // share of the best of all weapons at the next level, reach as a share of 20 units
@@ -1010,6 +1011,18 @@ export const WEAPONS = {
     stats: (l) => (l >= 6
       ? { n: 2, dmg: 80, pr: 1.5, a: 7.4, per: 2.7, slam: 60 }
       : { n: [1, 1, 1, 2, 2][l - 1], dmg: [34, 34, 51, 51, 51][l - 1], pr: [0.8, 1.1, 1.1, 1.1, 1.1][l - 1], a: [6, 6, 6, 6, 7.2][l - 1], per: [3.4, 3.4, 3.4, 3.4, 2.8][l - 1] }),
+  },
+  // the dust devil (Mars): a whirlwind (r wide) rises in the thickest crowd near the hero and wanders through it at spd,
+  // stinging every foe in it (dmg, a few times a second); it catches up to cap foes and whirls them round, then flings
+  // them out (hurt again); it lasts life s, and the next rises at once; n devils. The Great Dust Storm (with Swift Wind):
+  // three red whirlwinds, and every foe they fling hurts the foes where it lands (storm)
+  devil: {
+    name: 'Dust Devil', icon: '⟲', color: '#d98a5a', max: 5,
+    desc: ['A dust devil rises in the thickest crowd near you and wanders through it, whirling the foes it catches round and round, then flinging them out.', 'A wider devil that holds more foes.', '+50% damage.', 'A second devil rises.', 'Faster, wider devils that last longer.'],
+    evo: { with: 'swift', name: 'Great Dust Storm', icon: '≋', desc: 'Three red whirlwinds, and every foe they fling hurts the foes where it lands.' },
+    stats: (l) => (l >= 6
+      ? { n: 3, dmg: 15, r: 2.3, cap: 9, life: 7, spd: 4.4, storm: true }
+      : { n: [1, 1, 1, 2, 2][l - 1], dmg: [8, 8, 12, 12, 13][l - 1], r: [1.7, 2, 2, 2, 2.2][l - 1], cap: [5, 7, 7, 7, 7][l - 1], life: [5, 5, 5, 5, 7][l - 1], spd: [3.2, 3.2, 3.2, 3.2, 4.2][l - 1] }),
   },
 };
 

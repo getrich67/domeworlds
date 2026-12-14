@@ -205,6 +205,12 @@ const CT_STEP = 0.6, CT_STILL = 0.25, CT_MAX = 80, CT_TICK = 0.4, CT_SCAN = 0.1,
 // Rogue Planet (Nibiru): the orbit's eccentricity RG_ECC; its far end turns toward the thickest crowd within RG_LOOK at
 // RG_TURN radians a second; a foe is crushed at most each RG_AGAIN s and hurled at RG_KNOCK, a boss hit by RG_BOSS_K of
 // it at most each RG_BOSS_GAP s; The Destroyer's slam reaches RG_SLAM; RG_DOTS faint dots mark the orbit's path
+// Dust Devil (Mars): a devil heads for the thickest crowd within DD_LOOK of it (or of the hero), never more than DD_LEASH
+// from the hero, and keeps DD_POD from a rescue pod; it stings every foe in it each DD_TICK s, a boss by DD_BOSS_K of it;
+// a foe it holds rides round it DD_HOLD s at DD_SPIN radians a second, then is flung at DD_FLING and hurt by DD_FLING_K of
+// the sting (not caught again for DD_AGAIN s); the Great Dust Storm's flung foe hurts the foes within DD_LAND of where it
+// lands; a devil gone, the next rises DD_REST s later; DD_RINGS rings make its funnel, DD_DUST motes whirl round it
+const DD_LOOK = 7, DD_LEASH = 10, DD_POD = 6, DD_TICK = 0.35, DD_BOSS_K = 0.8, DD_HOLD = 1.6, DD_SPIN = 5, DD_FLING = 9, DD_FLING_K = 1.5, DD_AGAIN = 1, DD_LAND = 1.6, DD_REST = 0.6, DD_MAX = 4, DD_RINGS = 7, DD_DUST = 24;
 const RG_ECC = 0.65, RG_LOOK = 12, RG_TURN = 0.7, RG_AGAIN = 0.5, RG_KNOCK = 9, RG_BOSS_K = 0.7, RG_BOSS_GAP = 0.45, RG_SLAM = 3.2, RG_DOTS = 28;
 const GT_REACH = 9, GT_EXIT_R = 12, GT_APART = 6, GT_SAFE = 5, GT_BOSS_R = 16, GT_AGAIN = 1.5, GT_LAND = 1.2, GT_SPLASH = 1.8, GT_SPLASH_K = 0.6, GT_BOSS_K = 0.9, GT_BOSS_GAP = 0.35, GT_FADE = 0.35, GT_GULP = 0.1, GT_MAX = 12;
 const SR_TICK = 0.4, SR_BOSS_TICK = 0.3, SR_PUSH = 0.6, SR_Y = 0.8, SR_CHUNK = 0.5, SR_ROCKS = 80, SR_DUST = 2, SR_OUTER = 1.45, SR_MOON_CD = 0.45, SR_HEAL = 3;
@@ -741,6 +747,13 @@ export class Mission {
     // Rogue Planet: how far round the orbit (the mean anomaly), the orbit's far end and where it turns to, each planet's
     // last place; the planets (faceted iron, mottled face by face; lit as the swarm: no new shader), their burning bands,
     // the glow under them and the dots of the path
+    // Dust Devil: the devils (each: where it is, where it heads, its life, the foes it holds); their funnels (rings of
+    // dust, see-through as the planets' glow: no new shader), the dust whirling round them, and the shadow on the ground (as the planets' glow)
+    this.devils = [];
+    const ddGeo = (g) => g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
+    this.devilRingB = add(new Batch(ddGeo(new THREE.TorusGeometry(1, 0.08, 5, 28).rotateX(Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false }), DD_MAX * DD_RINGS, true));
+    this.devilDustB = add(new Batch(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), DD_MAX * DD_DUST, true));
+    this.devilGlowB = add(new Batch(new THREE.RingGeometry(0.3, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), DD_MAX, true));
     this.rogueM = 0;
     this.rogueAx = 0;
     this.rogueLook = 0;
@@ -2033,6 +2046,7 @@ export class Mission {
       this.bloomStop();
       this.crownShots.length = 0;
       this.gates.length = 0;
+      if (this.devils.length) this.devilsEnd();
       return;
     }
     const W = this.weapons, cdm = this.stats.cd * (this.powers.overdrive > 0 ? 0.5 : 1) * (1 - 0.15 * (this.adren || 0));
@@ -2511,6 +2525,21 @@ export class Mission {
       if (crushed) this.app.sfx.play('crush');
       this.src = null;
     } else if (this.rogueLast.length) this.rogueLast.length = 0;
+    // Dust Devil: a devil rises in the thickest crowd near (up to n at once; the next DD_REST s after one ends)
+    if (W.devil) {
+      const s = WEAPONS.devil.stats(W.devil);
+      this.timers.devil = (this.timers.devil ?? 0.5) - dt;
+      if (this.timers.devil <= 0 && this.devils.length < s.n) {
+        const t = this.devilTarget(P.x, P.z, null);
+        if (t) {
+          this.timers.devil = DD_REST * cdm;
+          const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, 6 / d);
+          const q = this.devilKeep(P.x + dx * k, P.z + dz * k, P);
+          this.devils.push({ x: q.x, z: q.z, tx: t.x, tz: t.z, t: 0, life: s.life * this.stats.dur, aimT: 0.7, tickT: 0, held: [], spin: Math.random() * TAU });
+          this.app.sfx.play('devil');
+        } else this.timers.devil = 0.3;
+      }
+    } else if (this.devils.length) this.devilsEnd();
     this.updateArms(dt, cdm);
   }
 
@@ -2889,6 +2918,181 @@ export class Mission {
     Bg.end();
   }
 
+  // Dust Devil: the thickest crowd within DD_LOOK of (x, z), away from the other devils (a few foes sampled; the boss
+  // when it is near and no crowd is)
+  devilTarget(x, z, self) {
+    const near = this.query(x, z, DD_LOOK).slice(), B = this.boss;
+    let best = null, bc = -1;
+    for (let k = 0; k < 8 && near.length; k++) {
+      const e = near[Math.floor(Math.random() * near.length)];
+      if (e.dead || e.under) continue;
+      let c = this.query(e.x, e.z, 2.5).length;
+      for (const o of this.devils) if (o !== self && dist2(o.x, o.z, e.x, e.z) < 9) c *= 0.3;
+      if (c > bc) {
+        bc = c;
+        best = e;
+      }
+    }
+    if (!best && B && B.active && !B.dead && dist2(B.x, B.z, x, z) < (DD_LOOK + 3) ** 2) best = B;
+    return best ? { x: best.x, z: best.z } : null;
+  }
+  // a devil's place kept inside the arena, out of the rocks, near the hero and away from the rescue pods
+  devilKeep(x, z, P) {
+    const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
+    if (d > DD_LEASH) {
+      x = P.x + (dx / d) * DD_LEASH;
+      z = P.z + (dz / d) * DD_LEASH;
+    }
+    for (const p of (this.twists && this.twists.pods) || []) {
+      const px = x - p.x, pz = z - p.z, pd = Math.hypot(px, pz) || 1;
+      if (pd < DD_POD) {
+        x = p.x + (px / pd) * DD_POD;
+        z = p.z + (pz / pd) * DD_POD;
+      }
+    }
+    return this.gateClamp(x, z, P, false);
+  }
+  // a foe the devil may pick up (it stings the rest, but leaves them where they stand: rooted foes, a pod's guards,
+  // a runner, the Lab's dummies)
+  devilCan(e) {
+    return !(e.dead || e.under || e.fixed || !e.speed || e.guardOf || e.runner || e.devil || (e.devilT || 0) > this.clock);
+  }
+  // a foe flung out of the devil: outward and along its whirl, hurt as it goes (the Great Dust Storm: and where it lands)
+  devilFling(d, h, s, hurt) {
+    const e = h.e;
+    e.devil = null;
+    e.lift = 0;
+    e.devilT = this.clock + DD_AGAIN;
+    if (e.dead) return;
+    const ox = e.x - d.x, oz = e.z - d.z, ol = Math.hypot(ox, oz) || 1, ux = ox / ol, uz = oz / ol;
+    const fx = ux * 0.7 - uz * 0.7, fz = uz * 0.7 + ux * 0.7;
+    if (!hurt) return;
+    this.hit(e, s.dmg * DD_FLING_K, fx * DD_FLING, fz * DD_FLING);
+    if (s.storm) {
+      const lx = e.x + fx * 2.2, lz = e.z + fz * 2.2;
+      for (const o of this.query(lx, lz, DD_LAND + 0.6).slice()) {
+        if (o === e || o.dead || o.under || dist2(o.x, o.z, lx, lz) > (DD_LAND + o.r) ** 2) continue;
+        this.hit(o, s.dmg, fx * 3, fz * 3);
+      }
+      this.particles.burst(lx, 0.4, lz, 0xd8743e, 6, 3, 0.12, 0.4, 1);
+    }
+    this.app.sfx.play('fling');
+  }
+  // every devil gone at once (the weapon gone, the hero down): the foes it held set down where they are
+  devilsEnd() {
+    for (const d of this.devils) for (const h of d.held) this.devilFling(d, h, null, false);
+    this.devils.length = 0;
+  }
+  // the devils wander through the crowd: stinging all in them, whirling the foes they hold, flinging them out
+  updateDevils(dt) {
+    if (!this.devils.length) return;
+    const W = this.weapons.devil, P = this.player, B = this.boss;
+    if (!W) return this.devilsEnd();
+    const s = WEAPONS.devil.stats(W), r = s.r * this.stats.area;
+    this.src = 'devil';
+    for (const d of this.devils) {
+      d.t += dt;
+      d.spin += DD_SPIN * dt;
+      // heads for the thickest crowd near it, or near the hero; back to the hero when it strays
+      d.aimT -= dt;
+      if (d.aimT <= 0) {
+        d.aimT = 0.7;
+        const t = this.devilTarget(d.x, d.z, d) || this.devilTarget(P.x, P.z, d);
+        if (t) {
+          d.tx = t.x;
+          d.tz = t.z;
+        } else {
+          d.tx = P.x;
+          d.tz = P.z;
+        }
+      }
+      const dx = d.tx - d.x, dz = d.tz - d.z, dl = Math.hypot(dx, dz);
+      if (dl > 0.2) {
+        const step = Math.min(dl, s.spd * dt);
+        d.x += (dx / dl) * step + Math.sin(d.t * 1.7 + d.spin * 0.1) * 0.6 * dt;
+        d.z += (dz / dl) * step + Math.cos(d.t * 1.3) * 0.6 * dt;
+      }
+      const q = this.devilKeep(d.x, d.z, P);
+      d.x = q.x;
+      d.z = q.z;
+      // catches the foes it may lift
+      if (d.t < d.life) {
+        for (const e of this.query(d.x, d.z, r + 0.6)) {
+          if (d.held.length >= s.cap) break;
+          if (!this.devilCan(e) || dist2(e.x, e.z, d.x, d.z) > (r + e.r) ** 2) continue;
+          e.devil = d;
+          d.held.push({ e, a: Math.atan2(e.z - d.z, e.x - d.x), rr: Math.hypot(e.x - d.x, e.z - d.z), t: 0 });
+        }
+      }
+      // the foes it holds ride round it, lifted, and are flung out in time
+      for (let i = d.held.length - 1; i >= 0; i--) {
+        const h = d.held[i], e = h.e;
+        if (e.dead || e.devil !== d) {
+          d.held.splice(i, 1);
+          if (e.devil === d) e.devil = null;
+          e.lift = 0;
+          continue;
+        }
+        h.t += dt;
+        h.a += DD_SPIN * dt;
+        h.rr += (r * 0.55 - h.rr) * Math.min(1, dt * 4);
+        e.x = d.x + Math.cos(h.a) * h.rr;
+        e.z = d.z + Math.sin(h.a) * h.rr;
+        e.kx = e.kz = 0;
+        e.yaw += DD_SPIN * 1.5 * dt;
+        e.lift = Math.min(1.2, h.t * 2) * (0.8 + 0.2 * Math.sin(h.a * 2));
+        if (h.t >= DD_HOLD || d.t >= d.life) {
+          d.held.splice(i, 1);
+          this.devilFling(d, h, s, true);
+        }
+      }
+      // stings every foe in it, and the boss
+      d.tickT -= dt;
+      if (d.tickT <= 0 && d.t < d.life) {
+        d.tickT = DD_TICK;
+        for (const e of this.query(d.x, d.z, r + 0.6).slice()) {
+          if (e.dead || e.under || dist2(e.x, e.z, d.x, d.z) > (r + e.r) ** 2) continue;
+          this.hit(e, s.dmg, 0, 0);
+        }
+        if (B && B.active && !B.dead && dist2(B.x, B.z, d.x, d.z) < (r + B.r) ** 2) this.hitBoss(s.dmg * DD_BOSS_K);
+      }
+      if (Math.random() < 0.35) this.particles.burst(d.x + rand(-r, r) * 0.6, 0.2, d.z + rand(-r, r) * 0.6, s.storm ? 0xc8602e : 0xc99a6a, 1, 1.2, 0.1, 0.6, 1.5);
+      if (d.t >= d.life + 0.4) d.done = true;
+    }
+    this.src = null;
+    if (this.devils.some((d) => d.done)) this.devils = this.devils.filter((d) => !d.done);
+  }
+  // the devils: a leaning funnel of turning rings, dust whirling up it, and a dark patch on the ground below (the Great
+  // Dust Storm's red); a devil grows as it rises and shrinks away at its end
+  drawDevils() {
+    const Br = this.devilRingB, Bd = this.devilDustB, Bg = this.devilGlowB, W = this.weapons.devil;
+    Br.begin();
+    Bd.begin();
+    Bg.begin();
+    if (W && this.devils.length && !this.player.dead && !this.silent) {
+      const s = WEAPONS.devil.stats(W), r = s.r * this.stats.area, red = !!s.storm;
+      for (const d of this.devils) {
+        const g = Math.min(1, d.t * 2.5) * Math.max(0, Math.min(1, (d.life + 0.4 - d.t) / 0.4)), R = r * g;
+        if (R < 0.05) continue;
+        for (let k = 0; k < DD_RINGS; k++) {
+          const f = k / (DD_RINGS - 1), y = 0.15 + f * 2.6 * g, rr = R * (0.2 + 0.62 * f * f);
+          const lx = Math.sin(this.clock * 2.3 + k * 0.6 + d.spin * 0.05) * 0.35 * f, lz = Math.cos(this.clock * 1.9 + k * 0.5) * 0.35 * f;
+          const j = Br.push(d.x + lx, y, d.z + lz, d.spin * (1 + f), rr, rr * 0.6, rr, Math.sin(this.clock * 3 + k) * 0.12, 0);
+          if (j >= 0) Br.color(j, red ? 0.95 : 0.85, red ? 0.4 : 0.58, red ? 0.26 : 0.38);
+        }
+        for (let k = 0; k < DD_DUST; k++) {
+          const f = ((k * 0.618 + d.t * 0.45) % 1), a = d.spin * 1.4 + k * 2.4, rr = R * (0.22 + 0.65 * f * f) + 0.15, y = 0.1 + f * 2.7 * g;
+          const j = Bd.push(d.x + Math.cos(a) * rr, y, d.z + Math.sin(a) * rr, a, 1, 1, 1);
+          if (j >= 0) Bd.color(j, red ? 0.85 : 0.8, red ? 0.4 : 0.6, red ? 0.25 : 0.42);
+        }
+        const j = Bg.push(d.x, 0.05, d.z, 0, R * 1.05);
+        if (j >= 0) Bg.color(j, red ? 0.3 : 0.22, red ? 0.1 : 0.14, 0.05);
+      }
+    }
+    Br.end();
+    Bd.end();
+    Bg.end();
+  }
   // Rogue Planet: where planet i is in its orbit (half an orbit apart; Kepler's own swing: fast near the hero, slow far
   // out), and the place at eccentric anomaly E along the orbit (E = π is the far end, along the axis)
   roguePos(s, i) {
@@ -3733,6 +3937,7 @@ export class Mission {
     this.updateBloom(dt);
     this.updateCrown(dt);
     this.updateGates(dt);
+    this.updateDevils(dt);
     this.src = null;
     for (const b of this.beams) {
       if (!b.m.visible) continue;
@@ -8605,7 +8810,7 @@ export class Mission {
       const sp2 = Math.hypot(e.vx, e.vz);
       const pitch = drone ? 0.12 + sp2 * 0.03 : 0.05 + Math.min(0.25, sp2 * 0.05);
       const fixed = !!e.fixed;
-      let by = fixed ? 0 : bob + (e.hop || 0);
+      let by = fixed ? 0 : bob + (e.hop || 0) + (e.lift || 0);
       if (e.dig) by -= e.dig.s === 'under' ? 0.45 : e.dig.s === 'rise' ? 0.45 * (1 - Math.min(1, e.dig.t / 0.7)) : 0;
       const pi = fixed ? 0 : pitch + rk, ro = fixed ? 0 : roll;
       const i = T.body.push(e.x, by, e.z, e.yaw, sxz, sy, sxz, pi, ro);
@@ -8816,6 +9021,7 @@ export class Mission {
     this.drawRings();
     this.drawGates();
     this.drawRogue();
+    this.drawDevils();
     // fire breath: the ground warning while it winds up, then the cone itself
     this.fireB.begin();
     this.fireWarnB.begin();
