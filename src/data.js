@@ -778,7 +778,7 @@ export const WEAPON_BARS = {
   prism: [[71,7.4],[106,9.9],[179,11.6],[203,12.2],[276,16.4],[503,23.9]],
   comet: [[103,27.6],[122,28],[163,25.3],[197,27.1],[270,28.1],[545,26.8]],
   bloom: [[58,26.6],[72,26.7],[113,26.2],[126,25.5],[231,23.9],[390,24.7]],
-  crown: [[150,8.4],[220,11.4],[256,9],[270,9.5],[313,10.8],[481,13.3]],
+  crown: [[160,8.5],[207,10.6],[271,9.7],[277,9.9],[306,10.8],[463,12.7]],
 };
 // how far each weapon reaches (units): its own range, as the battle code aims it
 export function weaponReach(id, lv) {
@@ -961,7 +961,7 @@ export const WEAPONS = {
     evo: { with: 'might', name: 'The Cold Throne', icon: '❅', desc: 'Six great shards crown you, and each one shatters as it strikes, freezing every foe around it.' },
     stats: (l) => (l >= 6
       ? { n: 6, dmg: 50, freeze: 1.4, regrow: 1.1, range: 11, shatter: true }
-      : { n: [2, 3, 3, 3, 4][l - 1], dmg: [26, 28, 40, 42, 42][l - 1], freeze: [0.8, 0.8, 0.8, 1.1, 1.1][l - 1], regrow: [1.6, 1.6, 1.5, 1.3, 1.3][l - 1], range: [9, 9, 9, 9, 10.5][l - 1] }),
+      : { n: [2, 3, 3, 3, 4][l - 1], dmg: [28, 28, 42, 42, 42][l - 1], freeze: [0.8, 0.8, 0.8, 1.1, 1.1][l - 1], regrow: [1.6, 1.6, 1.5, 1.3, 1.3][l - 1], range: [9, 9, 9, 9, 10.5][l - 1] }),
   },
 };
 
