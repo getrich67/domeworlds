@@ -298,7 +298,21 @@ export class UI {
     press($('hDash'), () => app.mission && !app.paused && app.mission.dash());
     press($('hJump'), () => app.mission && !app.paused && app.mission.gather());
     $('pResume').onclick = () => app.pause(false);
-    $('pQuit').onclick = () => app.quitMission();
+    $('pQuit').onclick = () => {
+      // (a first battle, until Giza is won: Leave mission asks once. Esc is the key most new computer players
+      // press, for the opening shot, a hint or the controls card, and the menu it opens has Leave mission
+      // first: in Dec 2026, 14 of 23 new computer players left their first battle from that menu)
+      const m = app.mission, b = $('pQuit');
+      const first = m && m.id === 'E1' && !((app.save.stars.E1 || 0) > 0) && !m.done;
+      if (first && !b.classList.contains('sure')) {
+        b.classList.add('sure');
+        b.textContent = app.isMobile ? 'Leave? Tap again' : 'Leave? Click again';
+        clearTimeout(this.quitT);
+        this.quitT = setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Leave mission'; }, 3000);
+        return;
+      }
+      app.quitMission();
+    };
     $('owSet').onclick = () => this.openSettings();
     $('pDone').onclick = () => $('pause').classList.add('hidden');
     // the ✕ in the corner: Done from the map, Resume in battle
@@ -1470,6 +1484,12 @@ export class UI {
 
   // ------------------------------------------------------------ pause
   showPause(v) {
+    {
+      const b = $('pQuit');
+      clearTimeout(this.quitT);
+      b.classList.remove('sure');
+      b.textContent = 'Leave mission';
+    }
     if (v) {
       this.stillHintAside();
       this.settingsMode(false);
