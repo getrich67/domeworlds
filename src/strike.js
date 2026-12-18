@@ -18,16 +18,18 @@
 //   Everything in its path burns, the hero too (a light burn, so the hero steps out of the path and watches the
 //   swarm burn; without the hold the swarm followed the hero out and few burned). (It was first a burning spot that followed the hero,
 //   not the sweep the user chose, Dec 2026.)
-// On a stage where the hero defends a beacon, the ice and the ring open round the beacon.
+// On a stage where the hero defends a beacon, the ice and the ring open round the beacon. The other worlds' moves
+// (the Moon's orbit, Orion's arrow, Antares' flares and the rest) are classes in moves.js, run through openMv/stepMv.
 // Built from primitives with plain additive basic materials, the kinds the braziers' pools already use, so a strike
 // builds no new shader in the middle of a fight; the beams and the rings are never culled, so the battle's warm-up
 // draws them once while it loads.
 import * as THREE from 'three';
 import { glow, rand, TAU, softDot } from './util.js';
+import { KINDS } from './moves.js';
 
 const WHITE = 0xfff2d6;
 const WAKE = 0.75, LIFT_IN = 0.7, HOLD = 1.0, LIFT_OUT = 0.7, STAGGER = 0.11, BEAM_LIFE = 0.55;
-const BEAMS = 5, POOL = 8;
+const BEAMS = 5, POOL = 8, PLAIN_MV = 3;
 const LURE_T = 6, LURE_T1 = 7.5, LURE_R = 4.3; // (the circle's time to close, the first of a battle longer; its size)
 const ICE_R = 4.6, ICE_W = 22, ICE_T = 9, ICE_T1 = 10.5, ICE_MIN = 1.5; // (size; foe-seconds to break it; its time)
 const HOLD_R = 3.4, HOLD_T = 3, HOLD_MAX = 12, HOLD_MAX1 = 15, HOLD_BEAMS = 8; // (size; seconds in it; its time)
@@ -57,8 +59,8 @@ export const STRIKES = {
   // north wall, the temple columns' capitals, Venus' Sentinel spires, Maldek's ghost fleet (each ship's prow)
   ice: { name: 'GLACIER', title: 'THE GLACIER ANSWERS', tint: 0x8ff0ff, move: 'ice' },
   atlantis: { name: 'TEMPLE', title: 'THE TEMPLE ANSWERS', tint: 0x5fffd8 },
-  cloudcity: { name: 'SENTINELS', title: 'THE SENTINELS ANSWER', tint: 0xff8fa0 },
-  shardbelt: { name: 'GHOST FLEET', title: 'THE GHOST FLEET ANSWERS', tint: 0xc8b8ff },
+  cloudcity: { name: 'SENTINELS', title: 'THE SENTINELS ANSWER', tint: 0xff8fa0, move: 'tether' },
+  shardbelt: { name: 'GHOST FLEET', title: 'THE GHOST FLEET ANSWERS', tint: 0xc8b8ff, move: 'shards' },
   // ---- the maps whose landmark stands still: its tops written here ([x, y, z, size] in the arena's own space,
   // R 38; from each map's decor, Dec 2026). A top must stand at least a quarter as high as it is far, or its beams
   // run flat across the screen (Giza's two side pyramids). Where the map's light is a sky body (a star, a moon, the
@@ -69,40 +71,40 @@ export const STRIKES = {
   olympus: { name: 'OLYMPUS', title: 'OLYMPUS ANSWERS', tint: 0xff8a3a, tops: [[0, 23.6, -95.5, 10], [8.3, 23.6, -97.7, 9], [-8.3, 23.6, -97.7, 9]] },
   canyon: { name: 'MOONS', title: 'PHOBOS AND DEIMOS ANSWER', tint: 0xffc27a, tops: [[-26, 25.1, -65, 9], [17.3, 29.6, -67.8, 8]] },
   // the Moon (moon.js): Earth in its sky
-  farside: { name: 'EARTHLIGHT', title: 'EARTH ANSWERS', tint: 0x8fd0ff, tops: [[-29.6, 26.2, -63.4, 12]] },
+  farside: { name: 'EARTHLIGHT', title: 'EARTH ANSWERS', tint: 0x8fd0ff, move: 'orbit', tops: [[-29.6, 26.2, -63.4, 12]] },
   // Saturn (saturn.js): the Hexagon's storm wall to the north, Saturn's face over Titan, the Council's lights over
   // its benches (Saturn itself lies below the Ring-Court)
   hexstorm: { name: 'THE STORM', title: 'THE HEXAGON STORM ANSWERS', tint: 0xfff0c0, tops: [[-20, 30, -68, 9], [0, 32, -72, 10], [20, 30, -68, 9]] },
   titan: { name: 'SATURN', title: 'SATURN ANSWERS', tint: 0xffcf8a, tops: [[23, 24, -66.1, 12]] },
   ringcourt: { name: 'THE COUNCIL', title: 'THE COUNCIL ANSWERS', tint: 0xdfe6f0, ring: 0x5b3fd9, move: 'hold', tops: [[-41.4, 22, -41.4, 8], [-12, 24, -56, 8], [14, 22, -54, 8]] },
   // Orion (orion.js): the Belt's three blue suns
-  docks: { name: 'THE BELT', title: "ORION'S BELT ANSWERS", tint: 0x9ab8ff, tops: [[-10, 18.4, -69.3, 10], [4.1, 18.9, -69.9, 12], [17.7, 18.7, -67.7, 10]] },
+  docks: { name: 'THE BELT', title: "ORION'S BELT ANSWERS", tint: 0x9ab8ff, move: 'arrow', tops: [[-10, 18.4, -69.3, 10], [4.1, 18.9, -69.9, 12], [17.7, 18.7, -67.7, 10]] },
   // the Pleiades (pleiades.js): the Seven Sisters' brightest three; at the False Court, the false light breaking
-  glassshore: { name: 'THE SISTERS', title: 'THE SEVEN SISTERS ANSWER', tint: 0xbfd6ff, tops: [[-13.7, 24, -68.6, 9], [-7.8, 26.3, -69.6, 9], [-5.6, 20.5, -69.8, 8]] },
+  glassshore: { name: 'THE SISTERS', title: 'THE SEVEN SISTERS ANSWER', tint: 0xbfd6ff, move: 'truelight', tops: [[-13.7, 24, -68.6, 9], [-7.8, 26.3, -69.6, 9], [-5.6, 20.5, -69.8, 8]] },
   mirrorspires: { name: 'THE SISTERS', title: 'THE SEVEN SISTERS ANSWER', tint: 0xbfd6ff, tops: [[16.2, 24.3, -68.1, 9], [20.8, 25.4, -66.8, 9], [22.4, 20.6, -66.3, 8]] },
   falsecourt: { name: 'FALSE LIGHT', title: 'THE FALSE LIGHT BREAKS', tint: 0xdfe8ff, tops: [[0, 27.3, -70, 10], [-6.3, 24.7, -70, 8], [6.3, 24.7, -70, 8]] },
   // Sirius (sirius.js): the drained little star still gives its light; at its own stage, Sirius A
-  stillreef: { name: 'SIRIUS B', title: 'SIRIUS B ANSWERS', tint: 0xbfe4ff, tops: [[17.7, 27.4, -67.8, 12]] },
+  stillreef: { name: 'SIRIUS B', title: 'SIRIUS B ANSWERS', tint: 0xbfe4ff, move: 'tide', tops: [[17.7, 27.4, -67.8, 12]] },
   drowneddocks: { name: 'SIRIUS B', title: 'SIRIUS B ANSWERS', tint: 0xbfe4ff, tops: [[-13.1, 26.2, -68.8, 12]] },
   siriusb: { name: 'SIRIUS A', title: 'SIRIUS A ANSWERS', tint: 0xeaf6ff, tops: [[23, 27.3, -66.1, 14]] },
   // Draco (draco.js): the Frost Gate's twin towers, the frozen spires, the frost crown over the Cold Throne
-  frostgate: { name: 'THE GATE', title: 'THE FROST GATE ANSWERS', tint: 0x7affd8, tops: [[-12, 29, -52, 8], [12, 29, -52, 8]] },
+  frostgate: { name: 'THE GATE', title: 'THE FROST GATE ANSWERS', tint: 0x7affd8, move: 'shatter', tops: [[-12, 29, -52, 8], [12, 29, -52, 8]] },
   scalespire: { name: 'SPIRES', title: 'THE SPIRES ANSWER', tint: 0x7affd8, tops: [[0, 39, -78, 10], [-13.7, 32, -87.7, 9], [25.2, 32, -64.2, 9]] },
   coldthrone: { name: 'FROST CROWN', title: 'THE FROST CROWN ANSWERS', tint: 0xd8f0ff, tops: [[0, 19.5, -50, 8], [-3.5, 16.9, -50, 6], [3.5, 16.9, -50, 6]] },
   // Lyra (lyra.js): the far strings (on each, two thirds up), the Elder Arches' lintels, the Harp of Vega
-  vegashore: { name: 'STRINGS', title: 'THE STRINGS ANSWER', tint: 0xffd8a0, tops: [[-15, 42, -78, 8], [0, 42, -78, 8], [15, 42, -78, 8]] },
+  vegashore: { name: 'STRINGS', title: 'THE STRINGS ANSWER', tint: 0xffd8a0, ring: 0xb0560c, move: 'strings', tops: [[-15, 42, -78, 8], [0, 42, -78, 8], [15, 42, -78, 8]] },
   elderarches: { name: 'ARCHES', title: 'THE ELDER ARCHES ANSWER', tint: 0xffd8a0, tops: [[-12, 23, -50, 8], [0, 23, -50, 9], [12, 23, -50, 8]] },
   harpofvega: { name: 'THE HARP', title: 'THE HARP OF VEGA ANSWERS', tint: 0xffd8a0, tops: [[-21.5, 43, -52, 9], [0, 40.5, -52, 8], [19.7, 33.9, -52, 7]] },
   // Arcturus (arcturus.js): the mending domes (not the fevered ones), the great heart
-  mendsteps: { name: 'DOMES', title: 'THE HEALING DOMES ANSWER', tint: 0x8affd8, tops: [[-14, 29.6, -60, 9], [28, 29.6, -60, 9], [0, 17.6, -60, 7]] },
+  mendsteps: { name: 'DOMES', title: 'THE HEALING DOMES ANSWER', tint: 0x8affd8, move: 'stillness', tops: [[-14, 29.6, -60, 9], [28, 29.6, -60, 9], [0, 17.6, -60, 7]] },
   feverwards: { name: 'DOMES', title: 'THE HEALING DOMES ANSWER', tint: 0x8affd8, tops: [[0, 29.6, -72, 9], [21, 17.6, -72, 7], [-42, 17.6, -72, 7]] },
   healheart: { name: 'THE HEART', title: 'THE HEART ANSWERS', tint: 0x8affd8, tops: [[0, 38, -78, 14]] },
   // Antares (antares.js): its flares (on the line to the star, higher), the fire falls' cliffs, the star's own face
-  emberfields: { name: 'FLARES', title: 'ANTARES ANSWERS', tint: 0xffb04a, tops: [[-20, 34, -66, 9], [-6, 38, -70, 10], [8, 32, -66, 9]] },
+  emberfields: { name: 'FLARES', title: 'ANTARES ANSWERS', tint: 0xffb04a, move: 'embers', tops: [[-20, 34, -66, 9], [-6, 38, -70, 10], [8, 32, -66, 9]] },
   broodfurnace: { name: 'FIRE FALLS', title: 'THE FIRE FALLS ANSWER', tint: 0xff6a1a, tops: [[0, 34, -60, 10], [-43.8, 34, -34.9, 9], [50, 34, -39.9, 9]] },
   heartofantares: { name: 'ANTARES', title: 'ANTARES ANSWERS', tint: 0xffb04a, tops: [[-12, 22, -70, 10], [0, 26, -70, 12], [12, 22, -70, 10]] },
   // Nibiru (nibiru.js): the Ember moon's upper face, the rift turned on the swarm, the Wanderer's crown
-  redwastes: { name: 'EMBER MOON', title: 'THE EMBER MOON ANSWERS', tint: 0xff8c6a, tops: [[-23.1, 22, -66.1, 12]] },
+  redwastes: { name: 'EMBER MOON', title: 'THE EMBER MOON ANSWERS', tint: 0xff8c6a, move: 'embermoon', tops: [[-23.1, 22, -66.1, 12]] },
   riftgate: { name: 'THE RIFT', title: 'THE RIFT TURNS ON THEM', tint: 0xff5a3a, tops: [[10.9, 22.7, -69.1, 12]] },
   throne: { name: 'THE CROWN', title: 'THE CROWN ANSWERS', tint: 0xff7a3a, tops: [[0, 19, -62.4, 8], [-1.8, 19, -62.4, 6], [1.8, 19, -62.4, 6]] }
 };
@@ -140,9 +142,12 @@ export class WorldStrike {
     this.k = 0;
     this.n = 0; // strikes so far this battle
     this.lift = 0; // (read by Mission.updateCamera: 0 the battle view, 1 lifted to the landmark)
-    this.move = P.move === false ? null : MOVES[S.move] ? S.move : null;
+    // (a move from moves.js stays off a stage with a twist of the world's own, whose words would cross it: Nibiru's
+    // Ember-moon light says fight in it, the falling moon says get out from under it)
+    this.move = P.move === false ? null : MOVES[S.move] || (KINDS[S.move] && !m.twist) ? S.move : null;
+    this.M = MOVES[this.move] || (KINDS[this.move] && KINDS[this.move].info) || null; // (the move's words)
     this.atBeacon = !!(m.beacon && AT_BEACON[this.move]);
-    this.rr = this.move ? (this.atBeacon ? AT_BEACON[this.move] : MOVES[this.move].r) : 0; // (the ring's size)
+    this.rr = MOVES[this.move] ? (this.atBeacon ? AT_BEACON[this.move] : MOVES[this.move].r) : 0; // (the ring's size)
     this.nb = BEAMS;
     // the tops, the tallest first ([x, y, z, size]: the size sets the halo)
     // (at most eight; a moving one follows its object, o, at off from it)
@@ -178,7 +183,9 @@ export class WorldStrike {
       this.g.add(h);
       return h;
     });
-    if (this.move === 'gaze') this.buildGaze();
+    this.hit = [];
+    if (KINDS[this.move]) this.mv = new KINDS[this.move](this);
+    else if (this.move === 'gaze') this.buildGaze();
     else if (this.move) this.buildRing();
     m.scene.add(this.g);
     this.buildDom();
@@ -281,6 +288,47 @@ export class WorldStrike {
     }
   }
 
+  // a move from moves.js opens: the tops that will fire are picked now (some strike while it is open)
+  openMv() {
+    const m = this.m, M = this.M, first = this.n === 0;
+    this.state = 4;
+    this.k = 0;
+    this.plain = false;
+    this.caught = 0;
+    this.hit = [];
+    this.pickFrom();
+    this.mv.open(first);
+    m.app.sfx.play('rise');
+    const T = m.app.save.tipsDone || (m.app.save.tipsDone = {});
+    if (!T[this.move]) {
+      T[this.move] = 1;
+      m.app.ui.banner(M.title, M.sub, 3.4);
+    } else if (first) m.app.ui.banner(M.title, M.short, 1.6);
+  }
+
+  // a frame of it: the landmark wakes (its beams where the move says), or the plain strike, or it struck on its own
+  stepMv(dt) {
+    const r = this.mv.step(dt, this.k);
+    if (r === 'wake' || r === 'plain') {
+      this.plain = r === 'plain';
+      this.wake();
+    } else if (r === 'done') {
+      this.state = 3;
+      this.k = 0;
+      this.caughtNote();
+    }
+  }
+
+  // a share of a foe's health (plain foes, elites; the fixed never): true if it went
+  burnFoe(e, foe, elite) {
+    if (e.dead || e.fixed) return false;
+    e.hp -= e.maxHp * (e.elite ? elite : foe);
+    e.flash = 0.1;
+    if (e.hp > 0) return false;
+    this.m.kill(e, true);
+    return true;
+  }
+
   // a frame of the open move: true once it has done its part (the landmark wakes)
   stepMove(dt) {
     const m = this.m, P = m.player;
@@ -313,17 +361,18 @@ export class WorldStrike {
 
   // a foe held by a move (the ice, the gaze): wading, nearly still; its own slow is kept and comes back when the
   // move ends (the game keeps the strongest slow a foe was ever given for every later freeze)
-  holdFoe(e) {
+  holdFoe(e, slow = 0.8, dur = 0.25) {
     const H = this.heldFoes || (this.heldFoes = new Map());
-    if (!H.has(e)) H.set(e, e.slow);
-    e.frozen = Math.max(e.frozen || 0, 0.25);
-    e.slow = Math.max(e.slow || 0, 0.8);
+    const was = H.get(e), s0 = was ? was[0] : e.slow;
+    e.frozen = Math.max(e.frozen || 0, dur);
+    e.slow = Math.max(e.slow || 0, slow);
+    H.set(e, [s0, e.slow]);
   }
 
   releaseFoes() {
     const H = this.heldFoes;
     if (!H || !H.size) return;
-    for (const [e, s0] of H) if (!e.dead && e.slow === 0.8) e.slow = s0;
+    for (const [e, [s0, set]] of H) if (!e.dead && e.slow === set) e.slow = s0;
     H.clear();
   }
 
@@ -410,8 +459,13 @@ export class WorldStrike {
         m.kill(e, true);
       }
     }
-    // the hero in its path: a light burn (the hit's own rest stops it burning every frame)
-    if (Math.abs(P.z - bz) < hw - 0.2) m.damagePlayer(GAZE_HURT * ((m.diff && m.diff.dmg) || 1), "The Face's gaze");
+    // the hero in its path: a light burn (the hit's own rest stops it burning every frame), without the hit's shake
+    // (a shake each 0.45 s while the hero stood in the band jittered the view, felt as lag, Dec 2026)
+    if (Math.abs(P.z - bz) < hw - 0.2) {
+      const sh = m.shake;
+      m.damagePlayer(GAZE_HURT * ((m.diff && m.diff.dmg) || 1), "The Face's gaze");
+      m.shake = sh;
+    }
     // the two eyes' beams, straight down the screen from each eye onto the band
     for (let i = 0; i < this.from.length; i++) {
       const b = this.beams[i], from = this.from[i].p;
@@ -507,7 +561,7 @@ export class WorldStrike {
     this.bar.classList.toggle('off', !on);
     const st = this.state;
     // (the lure and the gaze count their time down; the ice's cracks and the hold's fill count up)
-    const f = st === 4 ? (this.move === 'lure' ? 1 - this.k / this.moveT : this.p) : st === 6 ? 1 - this.k / (this.aimT + GAZE_SWEEP) : st ? 1 : this.c;
+    const f = st === 4 ? (this.mv ? this.mv.meter() : this.move === 'lure' ? 1 - this.k / this.moveT : this.p) : st === 6 ? 1 - this.k / (this.aimT + GAZE_SWEEP) : st ? 1 : this.c;
     const v = Math.round(100 * Math.max(0, Math.min(1, f)));
     if (v !== this.shown) {
       this.shown = v;
@@ -517,7 +571,7 @@ export class WorldStrike {
     if (mode !== this.mode) {
       this.mode = mode;
       this.bar.classList.toggle('full', mode !== '');
-      this.lab.textContent = mode === 'move' ? MOVES[this.move].label : this.S.name + (mode ? ' · STRIKE' : '');
+      this.lab.textContent = mode === 'move' ? this.M.label : this.S.name + (mode ? ' · STRIKE' : '');
     }
   }
 
@@ -545,9 +599,10 @@ export class WorldStrike {
     this.updateBeams(dt);
     const alive = m.phase === 'play' && !m.done && !m.player.dead;
     if (st === 0) {
-      if (this.c >= 1 && alive) this.move && this.move !== 'gaze' ? this.openMove() : this.wake();
+      if (this.c >= 1 && alive && (!this.mv || this.mv.ready())) this.mv ? this.openMv() : this.move && this.move !== 'gaze' ? this.openMove() : this.wake();
     } else if (st === 4) {
       if (!alive) this.reset();
+      else if (this.mv) this.stepMv(dt);
       else if (this.stepMove(dt)) this.wake();
     } else if (st === 1) {
       if (this.move === 'ice') this.freeze(); // (the ice holds them until the light falls)
@@ -576,6 +631,7 @@ export class WorldStrike {
     }
     if (this.ring) this.updateRing();
     if (this.gazeG) this.updateGaze();
+    if (this.mv) this.mv.update(dt);
     this.paint();
   }
 
@@ -587,7 +643,9 @@ export class WorldStrike {
     this.k = 0;
     this.lift = 0;
     this.liftOn = false;
-    this.c = mv === 'lure' || mv === 'ice' ? Math.min(0.5, (this.caught || 0) / 40) : mv === 'hold' && this.held ? 0.25 : 0;
+    this.c = this.mv ? (this.plain ? 0 : this.mv.bonus()) : mv === 'lure' || mv === 'ice' ? Math.min(0.5, (this.caught || 0) / 40) : mv === 'hold' && this.held ? 0.25 : 0;
+    if (this.mv) this.mv.end();
+    this.plain = false;
     this.caught = 0;
     this.held = false;
     this.nb = BEAMS;
@@ -627,11 +685,16 @@ export class WorldStrike {
     this.next = 0;
     this.n++;
     this.hit = [];
-    this.caught = 0;
-    this.nb = this.move === 'hold' && this.held ? HOLD_BEAMS : BEAMS;
+    if (!this.mv) this.caught = 0; // (a move from moves.js counts from its opening)
+    // (a move from moves.js left undone: the landmark answers faintly, three beams, so the move is worth doing)
+    this.nb = this.mv ? (this.plain ? PLAIN_MV : this.mv.beams) : this.move === 'hold' && this.held ? HOLD_BEAMS : BEAMS;
     this.m.shake = Math.max(this.m.shake || 0, 0.25);
-    // the tops that fire: those up the screen (beyond the hero, so the beams come down in sight), the tallest first
-    // (a moving one only while it is over the battle)
+    this.pickFrom();
+  }
+
+  // the tops that fire: those up the screen (beyond the hero, so the beams come down in sight), the tallest first
+  // (a moving one only while it is over the battle)
+  pickFrom() {
     const P = this.m.player, ahead = this.tops.filter((t) => t.p.z < P.z - 6 && (!t.o || Math.abs(t.p.x - P.x) < 55));
     this.from = (ahead.length ? ahead : this.tops).slice(0, 3);
   }
@@ -640,6 +703,10 @@ export class WorldStrike {
   // most others round it, near the hero (round a held ring: eight of them), not on a spot already struck
   target(i) {
     const m = this.m, P = m.player, mv = this.move;
+    if (this.mv && !this.plain) {
+      const t = this.mv.target(i);
+      if (t) return t;
+    }
     if ((mv === 'lure' || mv === 'ice') && this.at) {
       // (round a beacon all five fall round it, none on the beacon itself)
       if (i === 0 && !this.atBeacon) return this.at;
@@ -666,7 +733,15 @@ export class WorldStrike {
   }
 
   beam(i) {
-    const m = this.m, [tx, tz] = this.target(i), from = this.from[i % this.from.length].p;
+    const [tx, tz] = this.target(i);
+    this.beamAt(i, tx, tz);
+    if (this.mv && !this.plain) this.mv.onBeam(i, tx, tz);
+  }
+
+  // a beam (from the pool's i-th) onto (tx, tz): its blast's size and shares, its shake, and quiet (no sound) can be
+  // a move's own
+  beamAt(i, tx, tz, o = {}) {
+    const m = this.m, from = this.from[i % this.from.length].p, rad = o.rad || this.rad;
     this.hit.push([tx, tz]);
     const b = this.beams[i], to = new THREE.Vector3(tx, 0, tz), d = from.clone().sub(to), L = d.length();
     b.position.copy(to);
@@ -675,25 +750,30 @@ export class WorldStrike {
     b.visible = true;
     b.life = BEAM_LIFE;
     // the blast: every foe in it burns (a share of its health: plain foes go, elites are hurt, the fixed stay)
-    for (const e of m.query(tx, tz, this.rad).slice()) {
+    for (const e of m.query(tx, tz, rad).slice()) {
       if (e.dead || e.fixed) continue;
-      e.hp -= e.maxHp * (e.elite ? this.elite : this.foe);
-      e.flash = 0.1;
+      // (a move's own small blast is round; the plain strike's covers the grid's cells round it, as it always has)
+      if (o.rad && Math.hypot(e.x - tx, e.z - tz) > rad + (e.r || 0.5)) continue;
       this.caught++;
-      if (e.hp <= 0) m.kill(e, true);
+      this.burnFoe(e, o.foe ?? this.foe, o.elite ?? this.elite);
     }
-    m.rings.spawn(tx, tz, this.rad, this.tint, 0.5);
-    m.rings.spawn(tx, tz, this.rad * 0.5, this.core, 0.3);
+    m.rings.spawn(tx, tz, rad, this.tint, 0.5);
+    m.rings.spawn(tx, tz, rad * 0.5, this.core, 0.3);
     m.particles.burst(tx, 0.6, tz, this.tint, 22, 7, 0.16, 0.6, 3);
     m.particles.burst(tx, 0.4, tz, this.core, 10, 4, 0.12, 0.4, 2);
     if (this.move === 'ice') m.particles.burst(tx, 0.3, tz, 0xe8fbff, 14, 6, 0.1, 0.5, 2); // (the ice's shards)
-    m.shake = Math.max(m.shake || 0, 0.3);
-    m.app.sfx.play(i % 2 ? 'boom' : 'slam');
+    m.shake = Math.max(m.shake || 0, o.shake ?? 0.3);
+    if (!o.quiet) m.app.sfx.play(i % 2 ? 'boom' : 'slam');
   }
 
   // how many the move caught (the more, the fuller the landmark starts again, for the lure and the ice)
   caughtNote() {
     const n = this.caught || 0, mv = this.move;
+    if (this.mv) {
+      const w = this.plain ? null : this.mv.note(n);
+      if (w) this.m.app.ui.banner(w[0], w[1], 1.4);
+      return;
+    }
     if (n < 3 || (mv === 'hold' && !this.held)) return;
     const sub = mv === 'gaze' ? (n >= 12 ? 'The Face burned them' : 'Leave the swarm in its path') : mv === 'hold' ? 'You held the ring' : n >= 12 ? 'The next strike comes sooner' : 'Lead more of them in';
     this.m.app.ui.banner(n + ' ' + MOVES[mv].word, sub, 1.4);

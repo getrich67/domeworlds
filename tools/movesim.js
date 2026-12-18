@@ -11,8 +11,9 @@ export const errs = [];
 addEventListener('error', (e) => errs.push(String(e.message)));
 const realLoop = () => Object.getPrototypeOf(app()).loop.bind(app());
 
-// one battle: force the landmark full at each time in force; returns each state change [state, t, caught, note]
-// and the most caught by one strike; hurt: the hero takes its hits from the first forced strike on
+// one battle: force the landmark full at each time in force; returns each state change [state, t, caught, note],
+// the most caught by one strike (beam hits) and the kills by each strike; the hero is kept whole (hurt: it takes its
+// hits from the first forced strike on), and moveHurt counts the hits the moves themselves gave it
 export async function sim(id, { secs = 40, force = [20], policy = null, until = null, hurt = false, need = false } = {}) {
   const a = app();
   a.loop = realLoop();
@@ -22,8 +23,23 @@ export async function sim(id, { secs = 40, force = [20], policy = null, until = 
   a.startMission(id, {});
   await new Promise((r) => setTimeout(r, 300));
   a.loop = () => {};
-  const m = a.mission, L = m.landmark, ev = [], caught = [];
+  const m = a.mission, L = m.landmark, ev = [], caught = [], kills = [], moveHurt = {};
   if (need) m.need = 1e9;
+  let kn = 0;
+  if (L) {
+    const bf = L.burnFoe.bind(L);
+    L.burnFoe = (e, f, el) => {
+      const r = bf(e, f, el);
+      if (r) kn++;
+      return r;
+    };
+  }
+  const dp = m.damagePlayer.bind(m);
+  m.damagePlayer = (d, by) => {
+    const P = m.player, can = !(P.invuln > 0) && !P.dead;
+    dp(d, by);
+    if (can && P.invuln > 0 && by && /gaze|ember|false light/i.test(by) && L && L.state) moveHurt[by] = (moveHurt[by] || 0) + 1;
+  };
   const todo = force.slice();
   let last = -1, max = 0, on = false, hp0 = 0;
   const dt = 1 / 30;
@@ -42,7 +58,7 @@ export async function sim(id, { secs = 40, force = [20], policy = null, until = 
     if (L) {
       max = Math.max(max, L.caught || 0);
       if (L.state !== last) {
-        if (last === 3) caught.push(max), (max = 0);
+        if (last === 3) caught.push(max), kills.push(kn + (L.move === 'gaze' ? max : 0)), (max = 0), (kn = 0);
         ev.push([L.state, +m.t.toFixed(1), L.caught || 0, (L.mv && L.mv.note) || (L.held ? 'held' : '')]);
         last = L.state;
       }
@@ -50,8 +66,8 @@ export async function sim(id, { secs = 40, force = [20], policy = null, until = 
     if (until && until(m, L)) break;
     if (s % 30 === 0) await new Promise((r) => setTimeout(r, 0));
   }
-  if (max) caught.push(max);
-  return { id, move: L && L.move, ev, caught, hpLost: Math.round(hp0 - m.hp), t: +m.t.toFixed(1), done: !!m.done, errs: errs.slice() };
+  if (max) caught.push(max), kills.push(kn);
+  return { id, move: L && L.move, ev, caught, kills, moveHurt, hpLost: Math.round(hp0 - m.hp), t: +m.t.toFixed(1), done: !!m.done, errs: errs.slice() };
 }
 
 // draw the moment (the game held, the real loop back) for a picture
