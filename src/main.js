@@ -35,6 +35,11 @@ import { drawChallengeCard } from './chcard.js';
 installTexFix();
 
 const params = new URLSearchParams(location.search);
+// a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: ?play=<stage> opens that stage at
+// load, in place of the first battle, so a new one can be tried (like the hidden panic stage on the Moon); with
+// &strike the world's landmark starts full, so its strike or move comes as the battle begins. (It first opened
+// the stage 2.5 s after load, so a new save began the first battle and then jumped, Dec 2026.)
+const PREVIEW_PLAY = location.hostname.endsWith('.domeworlds.pages.dev') && /^[A-Za-z0-9_]+$/.test(params.get('play') || '') ? params.get('play') : null;
 // a link from the website to a world (?world=pleiades) or one of its stages (&stage=P2): read once, then
 // taken off the address, so a reload or a copied address does not open it again
 const LINK = params.has('world') || params.has('stage') ? { world: params.get('world'), stage: params.get('stage') } : null;
@@ -231,7 +236,12 @@ class App {
     const linkTheme = this.linkTheme();
     // (a friend's challenge: its stage or Daily at once, for a new player too; their first map comes after it)
     if (CH) Tel.ev('chopen');
-    if (CH && !skip && this.startChallenge(CH)) this.bootPending = true;
+    if (PREVIEW_PLAY && MISSIONS[PREVIEW_PLAY]) {
+      this.save.ctlSeen = Math.max(this.save.ctlSeen || 0, 99);
+      this.startMission(PREVIEW_PLAY, {});
+      if (params.has('strike') && this.mission && this.mission.landmark) this.mission.landmark.c = 1;
+      this.bootPending = true;
+    } else if (CH && !skip && this.startChallenge(CH)) this.bootPending = true;
     else if (!this.save.seenIntro && !skip) this.startMission('E1', linkTheme ? { surge: true, def: { ...MISSIONS.E1, theme: linkTheme } } : { surge: true });
     // (a returning player's planet link: that planet's level, straight away)
     else if (!skip && this.link && this.linkPlay()) this.bootPending = true;
@@ -1935,16 +1945,6 @@ class App {
 
 const app = new App();
 // test hook: step the simulation without relying on animation frames
-// (a branch preview, <branch>.domeworlds.pages.dev, starts with an empty save: ?play=<stage> opens a
-// stage straight away there, so a new one can be tried, like the hidden panic stage on the Moon)
-if (location.hostname.endsWith('.domeworlds.pages.dev') && MISSIONS[params.get('play')]) {
-  setTimeout(() => {
-    app.save.ctlSeen = Math.max(app.save.ctlSeen || 0, 99);
-    app.startMission(params.get('play'), {});
-    // (&strike: the world's landmark starts full, so its strike or move comes as the battle begins)
-    if (params.has('strike') && app.mission && app.mission.landmark) app.mission.landmark.c = 1;
-  }, 2500);
-}
 window.__dw = {
   app,
   state: () => app.debugState(),
