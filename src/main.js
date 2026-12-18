@@ -37,7 +37,7 @@ installTexFix();
 const params = new URLSearchParams(location.search);
 // a branch preview (<branch>.domeworlds.pages.dev) starts with an empty save: ?play=<stage> opens that stage at
 // load, in place of the first battle, so a new one can be tried (like the hidden panic stage on the Moon); with
-// &strike the world's landmark starts full, so its strike or move comes as the battle begins. (It first opened
+// &strike the world's landmark fills 4 s in, so its strike or move comes once the battle is up. (It first opened
 // the stage 2.5 s after load, so a new save began the first battle and then jumped, Dec 2026.)
 const PREVIEW_PLAY = location.hostname.endsWith('.domeworlds.pages.dev') && /^[A-Za-z0-9_]+$/.test(params.get('play') || '') ? params.get('play') : null;
 // a link from the website to a world (?world=pleiades) or one of its stages (&stage=P2): read once, then
@@ -239,7 +239,15 @@ class App {
     if (PREVIEW_PLAY && MISSIONS[PREVIEW_PLAY]) {
       this.save.ctlSeen = Math.max(this.save.ctlSeen || 0, 99);
       this.startMission(PREVIEW_PLAY, {});
-      if (params.has('strike') && this.mission && this.mission.landmark) this.mission.landmark.c = 1;
+      // (&strike fills the landmark 4 s into the battle: at once, it woke while the battle was still loading, and
+      // the loading's long frames stuttered its opening; by then the swarm has come in, too)
+      const M = this.mission;
+      const arm = () => {
+        if (this.mission !== M || !M.landmark) return;
+        if (M.phase === 'play' && M.t >= 4) M.landmark.c = 1;
+        else setTimeout(arm, 250);
+      };
+      if (params.has('strike')) arm();
       this.bootPending = true;
     } else if (CH && !skip && this.startChallenge(CH)) this.bootPending = true;
     else if (!this.save.seenIntro && !skip) this.startMission('E1', linkTheme ? { surge: true, def: { ...MISSIONS.E1, theme: linkTheme } } : { surge: true });
