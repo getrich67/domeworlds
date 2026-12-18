@@ -19,6 +19,9 @@ import { SunCore } from './suncore.js';
 import { OUTER, outerInfo } from './outer.js';
 import { TAU, clamp, damp, lerp, rand, glow, fbm, disposeTree, angleLerp, part, mergeParts, wheelFactor, fmtNum, softDot, bakeStatic } from './util.js';
 
+// Fly out: the glide out of the universe (its time, s, and the zoom it reaches)
+const FLY_T = 3.2, FLY_TO = 22;
+
 // the journey's stages as they stood on 2026-12-02, before World VII (see journey())
 const JOURNEY_1 = ['E1', 'E2', 'E3', 'M1', 'M2', 'M3', 'L1', 'L2', 'L3', 'V1', 'V2', 'V3', 'B1', 'B2', 'B3', 'O1', 'O2', 'O3'];
 
@@ -4279,6 +4282,7 @@ export class Overworld {
         const [a2, b2] = [...touches.values()];
         const after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
         this.zoomGoal = this.zoomPan = null;
+        this.fly = null;
         if (before > 10 && after > 10) this.zoom = clamp(this.zoom * (before / after), this.zoomMin(), this.zoomMax());
         return;
       }
@@ -4299,6 +4303,7 @@ export class Overworld {
         const up = this._panUp || (this._panUp = new THREE.Vector3());
         up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
         const d = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(-dx * wpp).addScaledVector(up, dy * wpp);
+        this.fly = null; // (a drag takes over from the glide)
         this.pan.add(d);
         if (this.pan.length() > 3000) this.pan.setLength(3000);
         else this.focus.add(d);
@@ -4401,6 +4406,7 @@ export class Overworld {
         this.app.ui.toast('You are in another dome now. The only way back is the trip home: tap the dome and choose <b>Return home</b>.', 4);
       }
       this.zoomGoal = this.zoomPan = null;
+      this.fly = null;
       this.zoom = clamp(this.zoom * wheelFactor(e), this.zoomMin(), this.zoomMax());
     };
     c.addEventListener('pointerdown', this.onDown);
@@ -4838,17 +4844,34 @@ export class Overworld {
 
   // from anywhere inside, all the way out in one glide: past our dome and the far domes,
   // out of the universe to the Source and every universe beyond it
+  // (one quiet glide, Dec 2026: it used to leave each place with its own warp, a white flash and a ripple of rings
+  // over the map, rebuild the world's map for one frame on the way out of a Heart, then jump most of the way out
+  // in a third of a second; now each place closes without its effects and the zoom eases out over FLY_T)
   flyOut() {
     if (this.trip || this.flight || this.launching || this.atDome !== null) return;
-    if (this.inHeart) this.exitHeart();
+    if (this.inHeart) {
+      if (this.flightView || this.bridgeView || this.coreView) this.exitHeart(); // (their own ways out)
+      else {
+        // (out of a world's Heart: no need to bring the world's map back first)
+        this.inHeart = false;
+        this.heart.dispose();
+        this.heart = null;
+        if (this.worldMap) this.worldMap.heartDive = null;
+      }
+    }
     if (this.inWorld) this.exitWorld(true);
-    if (this.inside) this.exitDome();
+    if (this.inside) {
+      this.exitDome(true);
+      this.dist = 26; // (from close above the dome, as a plain way out starts)
+    }
     this.sel = null;
     this.domeView = null;
     this.app.ui.closeSheet();
     this.app.ui.hideWorldTitle();
-    this.zoomGoal = 22;
-    this.zoomPan = new THREE.Vector3();
+    this.zoomGoal = this.zoomPan = null;
+    this.fly = { k: 0, z0: Math.max(0.5, this.zoom), pan0: this.pan.clone() };
+    this.app.flash(0.3);
+    this.app.sfx.play('whoosh');
     this.app.ui.domeButton(false);
   }
 
@@ -4935,7 +4958,15 @@ export class Overworld {
     if (far !== document.body.classList.contains('scan')) this.app.ui.scanFx(far, far ? this.outer[this.domeView].D.name : '');
     // away in another dome, the view never leaves it
     if (this.atDome !== null && !this.trip && this.domeView !== this.atDome) this.domeView = this.atDome;
-    if (this.zoomGoal !== null) {
+    if (this.fly) {
+      // (eased in and out, and even in scale: the zoom is a ratio, so it glides on its logarithm)
+      const F = this.fly;
+      F.k += dt;
+      const u = Math.min(1, F.k / FLY_T), e = u * u * (3 - 2 * u);
+      this.zoom = Math.exp(Math.log(F.z0) + (Math.log(FLY_TO) - Math.log(F.z0)) * e);
+      this.pan.copy(F.pan0).multiplyScalar(1 - e);
+      if (u >= 1) this.fly = null;
+    } else if (this.zoomGoal !== null) {
       this.zoom = damp(this.zoom, this.zoomGoal, 2.2, dt);
       if (this.zoomPan) this.pan.lerp(this.zoomPan, 1 - Math.exp(-dt * 2.5));
       if (Math.abs(this.zoom - this.zoomGoal) < 0.02 * this.zoomGoal) this.zoomGoal = this.zoomPan = null;
@@ -5311,7 +5342,7 @@ export class Overworld {
       O.label.style.display = vis ? 'block' : 'none';
       if (vis) O.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.vw}px, ${(-v.y * 0.5 + 0.5) * this.vh}px) translate(-50%, -100%)`;
     }
-    const uni = !this.trip && this.domeView === null && !this.sel && this.zoom > 4.5 && this.zoom < 15;
+    const uni = !this.trip && !this.fly && this.domeView === null && !this.sel && this.zoom > 4.5 && this.zoom < 15;
     const place = (el, p, on) => {
       if (on) {
         v.copy(p).project(this.camera);
