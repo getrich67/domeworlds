@@ -32,7 +32,8 @@ const WAKE = 0.75, LIFT_IN = 0.7, HOLD = 1.0, LIFT_OUT = 0.7, STAGGER = 0.11, BE
 const BEAMS = 5, POOL = 8, PLAIN_MV = 3;
 // (a move left undone: three small beams that hurt more than they burn; at full strength they killed about as many
 // as the move done well, so nobody needed to do it; Dec 2026)
-const FAINT = { rad: 3, foe: 0.55, elite: 0.12, shake: 0.15 };
+// (40%: with the hero's own weapons hurting the swarm first, 55% still burned most of what it touched)
+const FAINT = { rad: 2.8, foe: 0.4, elite: 0.1, shake: 0.15 };
 const LURE_T = 6, LURE_T1 = 7.5, LURE_R = 4.3; // (the circle's time to close, the first of a battle longer; its size)
 const ICE_R = 4.6, ICE_W = 22, ICE_T = 9, ICE_T1 = 10.5, ICE_MIN = 1.5; // (size; foe-seconds to break it; its time)
 const HOLD_R = 3.4, HOLD_T = 3, HOLD_MAX = 12, HOLD_MAX1 = 15, HOLD_BEAMS = 8; // (size; seconds in it; its time)

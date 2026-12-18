@@ -293,9 +293,9 @@ class Orbit extends Move {
 // ---------------------------------------------------------------- Orion: the arrow
 // A line runs ahead of the hero the way it runs, drawing like a bow for a few seconds; then it holds still and the
 // Belt's light falls all along it, and a bolt pierces every foe on it. The player aims by running through the swarm.
-// (its beams' blasts are narrow and round: the plain strike's wide ones killed as many with the line aimed anywhere)
-// (and a line through fewer than ARW_MIN foes misses: the faint strike; aimed anywhere it struck as hard)
-const ARW_T = 3, ARW_T1 = 4, ARW_LEN = 22, ARW_W = 1.4, ARW_BLAST = { rad: 2.4 }, ARW_MIN = 4;
+// (a line through fewer than ARW_MIN foes misses: the faint strike; aimed anywhere it struck as hard. Narrow beams
+// as well made an aimed arrow weaker than one run in circles; Dec 2026)
+const ARW_T = 3, ARW_T1 = 4, ARW_LEN = 22, ARW_W = 1.4, ARW_MIN = 4;
 // (on the line when it looses: aimed at the swarm 8-46 foes, run in circles 0-2; Dec 2026)
 
 class Arrow extends Move {
@@ -343,9 +343,6 @@ class Arrow extends Move {
   target(i) {
     const f = ((i + 0.5) / this.beams) * this.len;
     return [this.from[0] + this.dir[0] * f, this.from[1] + this.dir[1] * f];
-  }
-  blast() {
-    return ARW_BLAST;
   }
   // (the test driver: run the way with the most foes in the line's lane)
   play(m, a, go) {
