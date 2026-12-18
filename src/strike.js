@@ -4,29 +4,55 @@
 // the beams come in from the edge of the screen. (The worlds were only a backdrop the battle camera never showed.)
 //
 // Each map's decor records its landmark's tops as it is built (util.markTop, kept in arena.tops); STRIKES below gives
-// each map's landmark its name and colours. A map can ask for the lure (Giza first): when the landmark is full a
-// gold circle opens on the ground near the hero, and the beams fall into it when its ring has closed. The player
-// leads the swarm in (the hero's own light is never hurt), and the more foes it catches the sooner the next one.
+// each map's landmark its name and colours. A map can give its landmark a move of its own, something the player does
+// (each with a time limit, so a player who ignores it still gets the plain strike, and the landmark never goes
+// quiet):
+// - lure (Giza): a gold circle opens on the ground near the hero, and the beams fall into it when its ring has
+//   closed. The player leads the swarm in; the more it catches, the sooner the next one.
+// - ice (the glacier): a patch of thin ice cracks open; foes on it slow almost to a stop and their weight spreads the
+//   cracks; when it breaks (full weight, or its time) the light falls into it.
+// - hold (the Ring-Court): a ring opens; standing in it fills it, and when it is full eight beams fall round it, on
+//   the swarm pressing in. Not filled in time: the plain strike.
+// - gaze (the Face): the eyes open and for a few seconds their gaze, a burning spot, falls just ahead of the hero
+//   and goes where the hero runs, burning hardest while the hero runs: turn and run at the swarm. The hero is never
+//   hurt by it. (It first trailed the hero, and a hero standing still burned five times more than one running;
+//   ahead of the hero, standing still still burned as much as running at them, until running fed it, Dec 2026.)
+// On a stage where the hero defends a beacon, the ice and the ring open round the beacon.
 // Built from primitives with plain additive basic materials, the kinds the braziers' pools already use, so a strike
-// builds no new shader in the middle of a fight; the beams and the circle are never culled, so the battle's warm-up
+// builds no new shader in the middle of a fight; the beams and the rings are never culled, so the battle's warm-up
 // draws them once while it loads.
 import * as THREE from 'three';
 import { glow, rand, TAU, softDot } from './util.js';
 
 const WHITE = 0xfff2d6;
 const WAKE = 0.75, LIFT_IN = 0.7, HOLD = 1.0, LIFT_OUT = 0.7, STAGGER = 0.11, BEAM_LIFE = 0.55;
+const BEAMS = 5, POOL = 8;
 const LURE_T = 6, LURE_T1 = 7.5, LURE_R = 4.3; // (the circle's time to close, the first of a battle longer; its size)
-const BEAMS = 5;
+const ICE_R = 4.6, ICE_W = 22, ICE_T = 9, ICE_T1 = 10.5, ICE_MIN = 1.5; // (size; foe-seconds to break it; its time)
+const HOLD_R = 3.4, HOLD_T = 3, HOLD_MAX = 12, HOLD_MAX1 = 15, HOLD_BEAMS = 8; // (size; seconds in it; its time)
+// round a beacon the ring is wider, so it shows past the beacon's base (the Council's steps reach 3 m, Earth's
+// plinth 2.7 m); the ice's cracks start at the base's edge
+const AT_BEACON = { ice: 5.2, hold: 4.2 }, BASE_R = 2.8;
+const GAZE_R = 2.8, GAZE_T = 5.5, GAZE_AHEAD = 4.2, GAZE_DPS = 4, GAZE_ELITE = 0.4; // (size; time; how far ahead; burn a second)
 const easeIO = (x) => x * x * (3 - 2 * x);
+
+// each move's words: the banner the first time a player meets it (once a save), and the meter's label while it is on
+const MOVES = {
+  lure: { r: LURE_R, sub: 'Lead the swarm into the circle · the light falls when it closes', label: 'LEAD THEM IN', word: 'CAUGHT' },
+  ice: { r: ICE_R, title: 'THE ICE IS THIN', sub: 'Lead the swarm onto the ice · it breaks under them', label: 'LEAD THEM ON', word: 'CAUGHT' },
+  hold: { r: HOLD_R, title: 'THE COUNCIL CALLS', sub: 'Stand in the ring until it fills · the light falls round you', label: 'HOLD THE RING', word: 'CAUGHT' },
+  gaze: { r: GAZE_R, title: 'THE FACE IS WATCHING', sub: 'Its gaze burns just ahead of you · run at the swarm', label: 'RUN AT THEM', word: 'BURNED' }
+};
 
 // each map's landmark (by the theme's decor): name, on the meter; title, the banner the first time a battle's
 // landmark fires; full, the lure's banner; its light's colour (core: the beam's white heart, white unless given;
-// tint: the wide glow, the tips' halos, the meter)
+// tint: the wide glow, the tips' halos, the meter); move, its own move (above); ring, its ring's own colour where
+// the floor is pale
 export const STRIKES = {
-  giza: { name: 'PYRAMIDS', title: 'THE PYRAMIDS ANSWER', full: 'THE PYRAMIDS ARE FULL', tint: 0xffd27a, lure: true },
+  giza: { name: 'PYRAMIDS', title: 'THE PYRAMIDS ANSWER', full: 'THE PYRAMIDS ARE FULL', tint: 0xffd27a, move: 'lure' },
   // ---- the maps whose decor records its own tops (placed at random, or moving): the glacier's tallest spikes by the
   // north wall, the temple columns' capitals, Venus' Sentinel spires, Maldek's ghost fleet (each ship's prow)
-  ice: { name: 'GLACIER', title: 'THE GLACIER ANSWERS', tint: 0x8ff0ff },
+  ice: { name: 'GLACIER', title: 'THE GLACIER ANSWERS', tint: 0x8ff0ff, move: 'ice' },
   atlantis: { name: 'TEMPLE', title: 'THE TEMPLE ANSWERS', tint: 0x5fffd8 },
   cloudcity: { name: 'SENTINELS', title: 'THE SENTINELS ANSWER', tint: 0xff8fa0 },
   shardbelt: { name: 'GHOST FLEET', title: 'THE GHOST FLEET ANSWERS', tint: 0xc8b8ff },
@@ -34,9 +60,9 @@ export const STRIKES = {
   // R 38; from each map's decor, Dec 2026). A top must stand at least a quarter as high as it is far, or its beams
   // run flat across the screen (Giza's two side pyramids). Where the map's light is a sky body (a star, a moon, the
   // rift) the tops sit 70 out along the line to it, on its face as the battle sees it.
-  // Mars (mars.js): the Face's eyes (it lies on the plain north of the arena: its beams come in low, up the screen),
+  // Mars (mars.js): the Face's eyes (it lies on the plain north of the arena: its gaze comes in low, up the screen),
   // the near rim of Olympus' caldera, Phobos and Deimos over the canyon
-  cydonia: { name: 'THE FACE', title: 'THE FACE OPENS ITS EYES', tint: 0xa6ff7a, tops: [[0.6, 3.6, -56.5, 4], [6.7, 3.6, -57.3, 4]] },
+  cydonia: { name: 'THE FACE', title: 'THE FACE OPENS ITS EYES', tint: 0xa6ff7a, move: 'gaze', tops: [[0.6, 3.6, -56.5, 4], [6.7, 3.6, -57.3, 4]] },
   olympus: { name: 'OLYMPUS', title: 'OLYMPUS ANSWERS', tint: 0xff8a3a, tops: [[0, 23.6, -95.5, 10], [8.3, 23.6, -97.7, 9], [-8.3, 23.6, -97.7, 9]] },
   canyon: { name: 'MOONS', title: 'PHOBOS AND DEIMOS ANSWER', tint: 0xffc27a, tops: [[-26, 25.1, -65, 9], [17.3, 29.6, -67.8, 8]] },
   // the Moon (moon.js): Earth in its sky
@@ -45,7 +71,7 @@ export const STRIKES = {
   // its benches (Saturn itself lies below the Ring-Court)
   hexstorm: { name: 'THE STORM', title: 'THE HEXAGON STORM ANSWERS', tint: 0xfff0c0, tops: [[-20, 30, -68, 9], [0, 32, -72, 10], [20, 30, -68, 9]] },
   titan: { name: 'SATURN', title: 'SATURN ANSWERS', tint: 0xffcf8a, tops: [[23, 24, -66.1, 12]] },
-  ringcourt: { name: 'THE COUNCIL', title: 'THE COUNCIL ANSWERS', tint: 0xdfe6f0, tops: [[-41.4, 22, -41.4, 8], [-12, 24, -56, 8], [14, 22, -54, 8]] },
+  ringcourt: { name: 'THE COUNCIL', title: 'THE COUNCIL ANSWERS', tint: 0xdfe6f0, ring: 0x5b3fd9, move: 'hold', tops: [[-41.4, 22, -41.4, 8], [-12, 24, -56, 8], [14, 22, -54, 8]] },
   // Orion (orion.js): the Belt's three blue suns
   docks: { name: 'THE BELT', title: "ORION'S BELT ANSWERS", tint: 0x9ab8ff, tops: [[-10, 18.4, -69.3, 10], [4.1, 18.9, -69.9, 12], [17.7, 18.7, -67.7, 10]] },
   // the Pleiades (pleiades.js): the Seven Sisters' brightest three; at the False Court, the false light breaking
@@ -79,7 +105,7 @@ export const STRIKES = {
 };
 
 // the pace (a stage's own in its def.strike): the gem light for the first strike, each next one needing grow times
-// more up to max; start: part full at the start, so the first comes early
+// more up to max; start: part full at the start, so the first comes early (def.strike.move false: the plain strike)
 const PACE = { start: 0.3, need: 30, grow: 1.3, max: 110 };
 
 // a strike for this battle, or none: only where the map has a landmark, and only in the story's own battles (no
@@ -106,12 +132,15 @@ export class WorldStrike {
     this.foe = P.foe ?? 1; // (a share of a plain foe's health: 1 burns it away)
     this.elite = P.elite ?? 0.35; // (and of an elite's)
     this.c = P.start || 0; // 0..1
-    this.state = 0; // 0 charging, 4 the lure circle open, 1 waking, 2 firing, 3 settling
+    this.state = 0; // 0 charging, 4 the move open, 1 waking, 2 firing, 6 the gaze, 3 settling
     this.cool = 0; // (a rest after a strike, before the light gathers again)
     this.k = 0;
     this.n = 0; // strikes so far this battle
     this.lift = 0; // (read by Mission.updateCamera: 0 the battle view, 1 lifted to the landmark)
-    this.lure = !!S.lure;
+    this.move = P.move === false ? null : MOVES[S.move] ? S.move : null;
+    this.atBeacon = !!(m.beacon && AT_BEACON[this.move]);
+    this.rr = this.move ? (this.atBeacon ? AT_BEACON[this.move] : MOVES[this.move].r) : 0; // (the ring's size)
+    this.nb = BEAMS;
     // the tops, the tallest first ([x, y, z, size]: the size sets the halo)
     // (at most eight; a moving one follows its object, o, at off from it)
     this.tops = tops
@@ -128,7 +157,7 @@ export class WorldStrike {
     this.glowMat = new THREE.MeshBasicMaterial({ color: glow(tint, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const coreGeo = tube(0.1, 0.32), glowGeo = tube(0.45, 1.25);
     this.beams = [];
-    for (let i = 0; i < BEAMS; i++) {
+    for (let i = 0; i < POOL; i++) {
       const b = new THREE.Group();
       b.add(new THREE.Mesh(glowGeo, this.glowMat.clone()), new THREE.Mesh(coreGeo, this.coreMat.clone()));
       for (const o of b.children) o.frustumCulled = false;
@@ -146,36 +175,76 @@ export class WorldStrike {
       this.g.add(h);
       return h;
     });
-    if (this.lure) this.buildLure();
+    if (this.move) this.buildRing();
     m.scene.add(this.g);
     this.buildDom();
   }
 
-  // ---------------------------------------------------------------- the lure circle
-  // flat on the ground: a soft disc, its edge, and a ring closing in from outside it (the time left)
-  buildLure() {
+  // ---------------------------------------------------------------- the move's ring on the ground
+  // flat on the ground: a soft disc, its edge, and a second ring (the lure's closing in from outside, the hold's
+  // filling out from the middle, the gaze's pulse); the ice adds its cracks
+  buildRing() {
     const L = (this.ring = new THREE.Group());
+    // (a map whose floor is pale gives its ring a colour of its own, laid on, not added: added light vanished on the
+    // Ring-Court's white stone)
+    const own = this.S.ring != null, col = own ? this.S.ring : this.tint, blending = own ? THREE.NormalBlending : THREE.AdditiveBlending;
     const mk = (geo, color, op) => {
-      const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending, depthWrite: false }));
       o.rotation.x = -Math.PI / 2;
       o.frustumCulled = false;
       L.add(o);
       return o;
     };
     // (soft: plain colours, no glow past white, so the bloom does not wash it out)
-    this.disc = mk(new THREE.CircleGeometry(1, 40), new THREE.Color(this.tint).multiplyScalar(0.45), 0);
-    this.edge = mk(new THREE.RingGeometry(0.965, 1, 64), new THREE.Color(this.tint), 0);
-    this.closer = mk(new THREE.RingGeometry(0.975, 1, 64), new THREE.Color(this.tint).lerp(new THREE.Color(0xffffff), 0.35), 0);
+    this.disc = mk(new THREE.CircleGeometry(1, 40), new THREE.Color(col).multiplyScalar(own ? 1 : 0.45), 0);
+    this.edge = mk(new THREE.RingGeometry(own ? 0.94 : 0.965, 1, 64), new THREE.Color(col), 0);
+    this.closer = mk(new THREE.RingGeometry(own ? 0.95 : 0.975, 1, 64), new THREE.Color(col).lerp(new THREE.Color(0xffffff), own ? 0.15 : 0.35), 0);
+    if (this.move === 'ice') {
+      // the cracks: nine out from the middle, each of three short strips bent a little from the last, thinning as
+      // they go, each strip showing at its own share of the weight (once the one before it has run its length); a
+      // side crack off each one's middle
+      const cr = new THREE.Group();
+      cr.rotation.x = -Math.PI / 2;
+      cr.position.y = 0.01;
+      this.crackMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const strip = new THREE.PlaneGeometry(1, 0.03).translate(0.5, 0, 0);
+      this.cracks = [];
+      const add = (x, y, a, len, th, g, w) => {
+        const s = new THREE.Mesh(strip, this.crackMat);
+        s.frustumCulled = false;
+        s.position.set(x, y, 0);
+        s.rotation.z = a;
+        s.scale.set(0.001, w, 1);
+        cr.add(s);
+        this.cracks.push({ s, len, th, g });
+      };
+      const r0 = this.atBeacon ? BASE_R / this.rr : 0;
+      for (let i = 0; i < 9; i++) {
+        let a = (i / 9) * TAU + rand(-0.25, 0.25), x = Math.cos(a) * r0, y = Math.sin(a) * r0;
+        const len = (rand(0.7, 1) * (1 - r0)) / 3, th = (i / 9) * 0.55;
+        for (let j = 0; j < 3; j++) {
+          const l = len * rand(0.8, 1.2);
+          add(x, y, a, l, th + j * 0.12, 0.12, 1.4 - j * 0.35);
+          if (j === 1) add(x, y, a + (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1), rand(0.12, 0.25), th + 0.2, 0.15, 0.7);
+          x += Math.cos(a) * l;
+          y += Math.sin(a) * l;
+          a += rand(-0.55, 0.55);
+        }
+      }
+      L.add(cr);
+    }
     L.position.y = 0.07;
-    L.scale.setScalar(LURE_R);
+    L.scale.setScalar(this.rr);
     L.visible = false;
     this.g.add(L);
   }
 
-  // where the circle opens: a few steps ahead of the hero (up the screen, towards the landmark, but below the HUD),
-  // clear of anything solid and inside the floor; the hero's own spot when nothing else fits
-  lureSpot() {
-    const m = this.m, P = m.player, obs = m.obstacles || [], R = 38 - LURE_R - 1;
+  // where the ring opens: round the beacon on a stage that defends one (the ice, the hold); else a few steps ahead of
+  // the hero (up the screen, towards the landmark, but below the HUD), clear of anything solid and inside the floor;
+  // the hero's own spot when nothing else fits
+  spot(r) {
+    const m = this.m, P = m.player, B = m.beacon, obs = m.obstacles || [], R = 38 - r - 1;
+    if (B && (this.move === 'ice' || this.move === 'hold')) return [B.x, B.z];
     for (let i = 0; i < 16; i++) {
       const a = rand(-1.3, 1.3), d = rand(4.8, 6.3), x = P.x + Math.sin(a) * d, z = P.z - Math.cos(a) * d;
       if (Math.hypot(x, z) > R) continue;
@@ -185,35 +254,182 @@ export class WorldStrike {
     return [P.x, P.z];
   }
 
-  openLure() {
-    const m = this.m, [x, z] = this.lureSpot();
+  // the lure, the ice and the hold open their ring before the strike (the gaze comes after the landmark wakes)
+  openMove() {
+    const m = this.m, M = MOVES[this.move], first = this.n === 0;
+    const [x, z] = this.spot(this.rr);
     this.state = 4;
     this.k = 0;
-    this.lureT = this.n === 0 ? LURE_T1 : LURE_T;
+    this.p = 0; // (the ice's cracks, the hold's fill: 0..1)
+    this.w = 0;
+    this.held = false;
+    this.moveT = this.move === 'lure' ? (first ? LURE_T1 : LURE_T) : this.move === 'ice' ? (first ? ICE_T1 : ICE_T) : first ? HOLD_MAX1 : HOLD_MAX;
     this.at = [x, z];
     this.ring.position.x = x;
     this.ring.position.z = z;
     this.ring.visible = true;
-    m.rings.spawn(x, z, LURE_R, this.tint, 0.6);
+    m.rings.spawn(x, z, this.rr, this.tint, 0.6);
     m.app.sfx.play('rise');
     const T = m.app.save.tipsDone || (m.app.save.tipsDone = {});
-    if (!T.lure) {
-      T.lure = 1;
-      m.app.ui.banner(this.S.full || 'THE LIGHT IS READY', 'Lead the swarm into the circle · the light falls when it closes', 3.4);
+    if (!T[this.move]) {
+      T[this.move] = 1;
+      m.app.ui.banner(M.title || this.S.full || 'THE LIGHT IS READY', M.sub, 3.4);
     }
   }
 
-  updateLure(dt) {
-    if (!this.ring || !this.ring.visible) return;
-    const u = this.state === 4 ? Math.min(1, this.k / this.lureT) : 1;
-    const out = this.state === 4 ? 0 : Math.min(1, this.k / 0.4);
-    const beat = 0.5 + 0.5 * Math.sin(this.m.t * (6 + 8 * u));
-    this.disc.material.opacity = (0.06 + 0.05 * beat + 0.1 * u) * (1 - out);
-    this.edge.material.opacity = (0.4 + 0.25 * beat) * (1 - out);
-    // (the closing ring: from twice the circle's size down to its edge)
-    this.closer.scale.setScalar(2 - u);
-    this.closer.material.opacity = (0.25 + 0.4 * u) * (1 - out);
-    if (out >= 1 && this.state !== 4) this.ring.visible = false;
+  // a frame of the open move: true once it has done its part (the landmark wakes)
+  stepMove(dt) {
+    const m = this.m, P = m.player;
+    if (this.move === 'lure') return this.k >= this.moveT;
+    if (this.move === 'ice') {
+      // (every foe on it slows almost to a stop, and its weight spreads the cracks)
+      const n = this.freeze();
+      this.w += (n * dt) / ICE_W;
+      this.p = Math.min(1, Math.max(this.w, this.k / this.moveT));
+      return this.p >= 1 && this.k >= ICE_MIN;
+    }
+    // the hold: the hero inside fills it; full, the light falls round it; out of time, the plain strike
+    this.inRing = Math.hypot(P.x - this.at[0], P.z - this.at[1]) < this.rr + 0.3;
+    if (this.inRing) this.p = Math.min(1, this.p + dt / HOLD_T);
+    if (this.p >= 1) this.held = true;
+    return this.held || this.k >= this.moveT;
+  }
+
+  // the ice holds every foe on it (kept from one frame to the next, so they stay while the landmark wakes)
+  freeze() {
+    let n = 0;
+    for (const e of this.m.query(this.at[0], this.at[1], this.rr)) {
+      if (e.dead || e.fixed) continue;
+      if (Math.hypot(e.x - this.at[0], e.z - this.at[1]) > this.rr) continue;
+      e.frozen = Math.max(e.frozen || 0, 0.25);
+      e.slow = Math.max(e.slow || 0, 0.8);
+      n++;
+    }
+    return n;
+  }
+
+  // ---------------------------------------------------------------- the gaze
+  startGaze() {
+    const m = this.m, P = m.player;
+    this.state = 6;
+    this.k = 0;
+    this.n++;
+    this.caught = 0;
+    this.from = this.tops.slice(0, 2);
+    // (it falls first just ahead of the hero the way the hero runs, or towards the Face)
+    const sp = Math.hypot(P.vx || 0, P.vz || 0);
+    this.dir = sp > 1 ? [P.vx / sp, P.vz / sp] : [0, -1];
+    const [x, z] = this.ahead();
+    this.gz = [x, z];
+    this.ring.position.x = x;
+    this.ring.position.z = z;
+    this.ring.visible = true;
+    this.burnT = 0;
+    m.rings.spawn(x, z, GAZE_R, this.tint, 0.5);
+    m.shake = Math.max(m.shake || 0, 0.25);
+    m.app.sfx.play('slam');
+  }
+
+  // the gaze's spot: just ahead of the hero, the way the hero last ran, inside the floor
+  ahead() {
+    const P = this.m.player, R = 38 - GAZE_R;
+    let x = P.x + this.dir[0] * GAZE_AHEAD, z = P.z + this.dir[1] * GAZE_AHEAD;
+    const d = Math.hypot(x, z);
+    if (d > R) (x *= R / d), (z *= R / d);
+    return [x, z];
+  }
+
+  stepGaze(dt) {
+    const m = this.m, P = m.player, g = this.gz;
+    // (it turns as the hero turns, quickly but not at once, so a turn sweeps it round)
+    const sp = Math.hypot(P.vx || 0, P.vz || 0);
+    if (sp > 1) {
+      const k = 1 - Math.exp(-dt * 9), ux = this.dir[0] + (P.vx / sp - this.dir[0]) * k, uz = this.dir[1] + (P.vz / sp - this.dir[1]) * k, ul = Math.hypot(ux, uz) || 1;
+      this.dir = [ux / ul, uz / ul];
+    }
+    // (running feeds it: barely warm while the hero stands)
+    this.heat = 0.08 + 0.92 * Math.min(1, sp / 4);
+    const [tx, tz] = this.ahead(), f = 1 - Math.exp(-dt * 12);
+    g[0] += (tx - g[0]) * f;
+    g[1] += (tz - g[1]) * f;
+    this.ring.position.x = g[0];
+    this.ring.position.z = g[1];
+    // the burn: plain foes go in a moment, elites slowly, the fixed and the bosses never
+    for (const e of m.query(g[0], g[1], GAZE_R)) {
+      if (e.dead || e.fixed) continue;
+      e.hp -= e.maxHp * (e.elite ? GAZE_ELITE : GAZE_DPS) * this.heat * dt;
+      e.flash = 0.06;
+      if (e.hp <= 0) {
+        this.caught++;
+        m.kill(e, true);
+      }
+    }
+    // the two eyes' beams, held on it (side by side, a little apart)
+    for (let i = 0; i < this.from.length; i++) {
+      const b = this.beams[i], from = this.from[i].p, off = (i - 0.5) * 0.9;
+      const to = this._to || (this._to = new THREE.Vector3());
+      to.set(g[0] + off, 0, g[1]);
+      const dv = this._dv || (this._dv = new THREE.Vector3());
+      dv.copy(from).sub(to);
+      const L = dv.length();
+      b.position.copy(to);
+      b.quaternion.setFromUnitVectors(this._up || (this._up = new THREE.Vector3(0, 1, 0)), dv.normalize());
+      b.scale.set(1, L, 1);
+      b.visible = true;
+      b.life = BEAM_LIFE;
+    }
+    this.burnT -= dt;
+    if (this.burnT <= 0) {
+      this.burnT = 0.12;
+      const a = rand(0, TAU), r = rand(0, GAZE_R);
+      m.particles.burst(g[0] + Math.cos(a) * r, 0.4, g[1] + Math.sin(a) * r, this.tint, 6, 3, 0.12, 0.4, 2);
+    }
+    // (the view comes down from the Face as the gaze starts)
+    if (this.liftOn) {
+      this.lift = 1 - easeIO(Math.min(1, this.k / LIFT_OUT));
+      if (this.k >= LIFT_OUT) (this.liftOn = false), (this.lift = 0);
+    }
+    return this.k >= GAZE_T;
+  }
+
+  updateRing() {
+    const R = this.ring;
+    if (!R || !R.visible) return;
+    const st = this.state, mv = this.move, t = this.m.t;
+    const live = st === 4 || st === 6 || ((mv === 'ice' || (mv === 'hold' && this.held)) && st === 1);
+    const out = live ? 0 : Math.min(1, this.k / 0.4), on = 1 - out;
+    if (mv === 'lure') {
+      const u = st === 4 ? Math.min(1, this.k / this.moveT) : 1;
+      const beat = 0.5 + 0.5 * Math.sin(t * (6 + 8 * u));
+      this.disc.material.opacity = (0.06 + 0.05 * beat + 0.1 * u) * on;
+      this.edge.material.opacity = (0.4 + 0.25 * beat) * on;
+      // (the closing ring: from twice the circle's size down to its edge)
+      this.closer.scale.setScalar(2 - u);
+      this.closer.material.opacity = (0.25 + 0.4 * u) * on;
+    } else if (mv === 'ice') {
+      const u = st === 4 ? this.p : 1, beat = 0.5 + 0.5 * Math.sin(t * (5 + 10 * u));
+      this.disc.material.opacity = (0.13 + 0.1 * u + 0.04 * beat) * on;
+      this.edge.material.opacity = (0.45 + 0.2 * beat) * on;
+      this.closer.material.opacity = 0;
+      for (const c of this.cracks) c.s.scale.x = Math.max(0.001, Math.min(1, (u - c.th) / c.g) * c.len);
+      this.crackMat.opacity = (0.45 + 0.4 * u + (st === 1 ? 0.15 * Math.sin(t * 40) : 0)) * on;
+    } else if (mv === 'hold') {
+      const u = st === 4 ? this.p : 1, inside = st === 4 && this.inRing;
+      const beat = 0.5 + 0.5 * Math.sin(t * (inside ? 5 : 11));
+      this.disc.material.opacity = (0.05 + 0.18 * u + 0.04 * beat) * on;
+      this.edge.material.opacity = (inside ? 0.7 : 0.35 + 0.35 * beat) * on;
+      // (the filling ring: out from the middle to the edge)
+      this.closer.scale.setScalar(Math.max(0.03, u));
+      this.closer.material.opacity = (0.4 + 0.4 * u) * on;
+    } else {
+      const beat = 0.5 + 0.5 * Math.sin(t * 9), f = (t * 1.6) % 1;
+      const h = this.heat ?? 1;
+      this.disc.material.opacity = (0.08 + 0.14 * h + 0.1 * beat) * on;
+      this.edge.material.opacity = (0.3 + 0.35 * h) * on;
+      this.closer.scale.setScalar(1 + 0.35 * f);
+      this.closer.material.opacity = 0.35 * (1 - f) * on;
+    }
+    if (out >= 1) R.visible = false;
   }
 
   // ---------------------------------------------------------------- the meter
@@ -237,16 +453,19 @@ export class WorldStrike {
     if (!this.bar) return;
     const on = this.m.phase === 'play' && !this.m.done;
     this.bar.classList.toggle('off', !on);
-    const v = this.state === 4 ? Math.round(100 * (1 - this.k / this.lureT)) : this.state ? 100 : Math.round(this.c * 100);
+    const st = this.state;
+    // (the lure and the gaze count their time down; the ice's cracks and the hold's fill count up)
+    const f = st === 4 ? (this.move === 'lure' ? 1 - this.k / this.moveT : this.p) : st === 6 ? 1 - this.k / GAZE_T : st ? 1 : this.c;
+    const v = Math.round(100 * Math.max(0, Math.min(1, f)));
     if (v !== this.shown) {
       this.shown = v;
       this.fill.style.width = v + '%';
     }
-    const mode = this.state === 4 ? 'lure' : this.state === 1 || this.state === 2 ? 'full' : '';
+    const mode = st === 4 || st === 6 ? 'move' : st === 1 || st === 2 ? 'full' : '';
     if (mode !== this.mode) {
       this.mode = mode;
       this.bar.classList.toggle('full', mode !== '');
-      this.lab.textContent = mode === 'lure' ? 'LEAD THEM IN' : this.S.name + (mode ? ' · STRIKE' : '');
+      this.lab.textContent = mode === 'move' ? MOVES[this.move].label : this.S.name + (mode ? ' · STRIKE' : '');
     }
   }
 
@@ -260,8 +479,9 @@ export class WorldStrike {
     const m = this.m;
     this.k += dt;
     if (this.cool > 0) this.cool -= dt;
-    // the tips glow with the charge, and blaze when they wake
-    const hot = this.state === 1 || this.state === 2 ? 1 : this.state === 4 ? 0.5 : this.state === 3 ? Math.max(0, 1 - this.k / 0.6) : 0;
+    // the tips glow with the charge, and blaze when they wake (and while the Face's eyes are open)
+    const st = this.state;
+    const hot = st === 1 || st === 2 || st === 6 ? 1 : st === 4 ? 0.5 : st === 3 ? Math.max(0, 1 - this.k / 0.6) : 0;
     this.haloMat.opacity = Math.min(0.9, 0.12 + this.c * 0.4 + hot * 0.4 + (hot ? Math.sin(this.k * 18) * 0.08 : 0));
     const cam = m.camera;
     this.halos.forEach((h, i) => {
@@ -271,45 +491,57 @@ export class WorldStrike {
       h.scale.setScalar(this.tops[i].s * (0.16 + this.c * 0.12 + hot * 0.26));
     });
     this.updateBeams(dt);
-    if (this.lure) this.updateLure(dt);
     const alive = m.phase === 'play' && !m.done && !m.player.dead;
-    if (this.state === 0) {
-      if (this.c >= 1 && alive) this.lure ? this.openLure() : this.wake();
-    } else if (this.state === 4) {
+    if (st === 0) {
+      if (this.c >= 1 && alive) this.move && this.move !== 'gaze' ? this.openMove() : this.wake();
+    } else if (st === 4) {
       if (!alive) this.reset();
-      else if (this.k >= this.lureT) this.wake();
-    } else if (this.state === 1) {
+      else if (this.stepMove(dt)) this.wake();
+    } else if (st === 1) {
+      if (this.move === 'ice') this.freeze(); // (the ice holds them until the light falls)
       // (the first strike of a battle waits for the view to reach the landmark)
       if (this.liftOn) this.lift = easeIO(Math.min(1, this.k / LIFT_IN));
-      if (this.k >= (this.liftOn ? LIFT_IN : WAKE)) this.fire();
-    } else if (this.state === 2) {
-      // the beams, a moment apart
-      while (this.next < BEAMS && this.k >= this.next * STAGGER) this.beam(this.next++);
-      if (this.k >= BEAMS * STAGGER + (this.liftOn ? HOLD : 0.3)) {
+      if (this.k >= (this.liftOn ? LIFT_IN : WAKE)) this.move === 'gaze' ? this.startGaze() : this.fire();
+    } else if (st === 6) {
+      if (!alive || this.stepGaze(dt)) {
         this.state = 3;
         this.k = 0;
-        if (this.lure) this.caughtNote();
+        this.liftOn = false;
+        this.lift = 0;
+        this.caughtNote();
       }
-    } else if (this.state === 3) {
+    } else if (st === 2) {
+      // the beams, a moment apart
+      while (this.next < this.nb && this.k >= this.next * STAGGER) this.beam(this.next++);
+      if (this.k >= this.nb * STAGGER + (this.liftOn ? HOLD : 0.3)) {
+        this.state = 3;
+        this.k = 0;
+        if (this.move) this.caughtNote();
+      }
+    } else if (st === 3) {
       if (this.liftOn) this.lift = 1 - easeIO(Math.min(1, this.k / LIFT_OUT));
       if (this.k >= (this.liftOn ? LIFT_OUT : 0.6)) this.reset();
     }
+    if (this.ring) this.updateRing();
     this.paint();
   }
 
-  // back to charging (after a strike, or a circle the hero did not live to close); a full circle starts the next
-  // charge part full
+  // back to charging (after a strike, or a move the hero did not live to finish); a lure or ice that caught many
+  // starts the next charge part full, and so does a held ring
   reset() {
+    const mv = this.move;
     this.state = 0;
     this.k = 0;
     this.lift = 0;
     this.liftOn = false;
-    this.c = this.lure ? Math.min(0.5, (this.caught || 0) / 40) : 0;
+    this.c = mv === 'lure' || mv === 'ice' ? Math.min(0.5, (this.caught || 0) / 40) : mv === 'hold' && this.held ? 0.25 : 0;
     this.caught = 0;
+    this.held = false;
+    this.nb = BEAMS;
     this.need = Math.min(this.maxNeed, this.need * this.grow);
     // (a rest before the light gathers again: the strike's own gems, picked up at once, filled the next circle
     // a second after the last; measured Dec 2026)
-    this.cool = this.lure ? 8 : 4;
+    this.cool = mv === 'gaze' ? 6 : mv ? 8 : 4;
     if (this.ring) this.ring.visible = false;
   }
 
@@ -320,7 +552,15 @@ export class WorldStrike {
     this.liftOn = this.n === 0 && !m.app.save.noShake; // (the first strike of each battle; not with shake turned off)
     m.app.sfx.play('rise');
     const T = m.app.save.tipsDone || (m.app.save.tipsDone = {});
-    if (this.lure) return; // (the circle had its own words)
+    if (this.move === 'gaze') {
+      const M = MOVES.gaze;
+      if (!T.gaze) {
+        T.gaze = 1;
+        m.app.ui.banner(M.title, M.sub, 3.4);
+      } else if (this.n === 0) m.app.ui.banner(this.S.title, 'Its gaze burns where you run', 1.6);
+      return;
+    }
+    if (this.move) return; // (the ring had its own words)
     if (!T.strike) {
       T.strike = 1;
       m.app.ui.banner(this.S.title, 'The light you gather wakes the world · then it strikes the swarm', 3.2);
@@ -334,6 +574,7 @@ export class WorldStrike {
     this.n++;
     this.hit = [];
     this.caught = 0;
+    this.nb = this.move === 'hold' && this.held ? HOLD_BEAMS : BEAMS;
     this.m.shake = Math.max(this.m.shake || 0, 0.25);
     // the tops that fire: those up the screen (beyond the hero, so the beams come down in sight), the tallest first
     // (a moving one only while it is over the battle)
@@ -341,16 +582,19 @@ export class WorldStrike {
     this.from = (ahead.length ? ahead : this.tops).slice(0, 3);
   }
 
-  // where a beam lands: in the lure's circle (its middle, then round it), or else the foe with the most others round
-  // it, near the hero, not on a spot already struck
+  // where a beam lands: in the lure's circle or on the ice (its middle, then round it); or else the foe with the
+  // most others round it, near the hero (round a held ring: eight of them), not on a spot already struck
   target(i) {
-    const m = this.m, P = m.player;
-    if (this.lure && this.at) {
-      if (i === 0) return this.at;
-      const a = (i / (BEAMS - 1)) * TAU + rand(-0.3, 0.3), r = LURE_R * 0.55;
+    const m = this.m, P = m.player, mv = this.move;
+    if ((mv === 'lure' || mv === 'ice') && this.at) {
+      // (round a beacon all five fall round it, none on the beacon itself)
+      if (i === 0 && !this.atBeacon) return this.at;
+      const a = (i / (this.atBeacon ? BEAMS : BEAMS - 1)) * TAU + rand(-0.3, 0.3), r = this.rr * (this.atBeacon ? 0.74 : 0.55);
       return [this.at[0] + Math.cos(a) * r, this.at[1] + Math.sin(a) * r];
     }
-    const near = m.query(P.x, P.z, 12);
+    // (a held ring's beams first fell in a fixed ring round it, and caught fewer than the plain strike's five)
+    const [cx, cz] = mv === 'hold' && this.held ? this.at : [P.x, P.z];
+    const near = m.query(cx, cz, 12);
     let best = null, bestN = -1;
     for (let j = 0; j < near.length; j += Math.max(1, Math.floor(near.length / 40))) {
       const e = near[j];
@@ -364,7 +608,7 @@ export class WorldStrike {
     }
     if (best) return [best.x, best.z];
     const a = rand(0, TAU), r = rand(4, 8);
-    return [P.x + Math.cos(a) * r, P.z + Math.sin(a) * r];
+    return [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
   }
 
   beam(i) {
@@ -388,15 +632,17 @@ export class WorldStrike {
     m.rings.spawn(tx, tz, this.rad * 0.5, this.core, 0.3);
     m.particles.burst(tx, 0.6, tz, this.tint, 22, 7, 0.16, 0.6, 3);
     m.particles.burst(tx, 0.4, tz, this.core, 10, 4, 0.12, 0.4, 2);
+    if (this.move === 'ice') m.particles.burst(tx, 0.3, tz, 0xe8fbff, 14, 6, 0.1, 0.5, 2); // (the ice's shards)
     m.shake = Math.max(m.shake || 0, 0.3);
     m.app.sfx.play(i % 2 ? 'boom' : 'slam');
   }
 
-  // how many the circle caught (the more, the fuller the landmark starts again)
+  // how many the move caught (the more, the fuller the landmark starts again, for the lure and the ice)
   caughtNote() {
-    const n = this.caught || 0;
-    if (n < 3) return;
-    this.m.app.ui.banner(n + ' CAUGHT', n >= 12 ? 'The next strike comes sooner' : 'Lead more of them in', 1.4);
+    const n = this.caught || 0, mv = this.move;
+    if (n < 3 || (mv === 'hold' && !this.held)) return;
+    const sub = mv === 'gaze' ? (n >= 12 ? 'The Face burned them' : 'Run at the swarm to burn it') : mv === 'hold' ? 'You held the ring' : n >= 12 ? 'The next strike comes sooner' : 'Lead more of them in';
+    this.m.app.ui.banner(n + ' ' + MOVES[mv].word, sub, 1.4);
   }
 
   updateBeams(dt) {
