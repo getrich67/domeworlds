@@ -864,7 +864,7 @@ export const WEAPONS = {
       : { max: [1, 1, 2, 2, 3][l - 1], life: [7, 10, 10, 11, 12][l - 1], cd: [6, 6, 5, 4.5, 4][l - 1], rate: [0.6, 0.6, 0.55, 0.38, 0.34][l - 1], dmg: [9, 9, 10, 11, 15][l - 1] }),
   },
   spear: {
-    name: 'Sun Spear', icon: '⟋', color: '#fff0a0', max: 5,
+    name: 'Sun Spear', icon: '╱', color: '#fff0a0', max: 5,
     desc: ['A beam of sunlight pierces everything in a line.', '+30% damage.', 'Wider beam.', 'Fires more often.', 'A second beam fires behind you.'],
     evo: { with: 'amplify', name: 'Dawn Lance', icon: '✛', desc: 'Four blazing lances sweep around you.' },
     stats: (l) => (l >= 6
@@ -5295,7 +5295,7 @@ export const ARMS = {
   rail: { kind: 'alien', name: 'Rail Lance', icon: '⟿', color: '#9fd0ff', dur: 8, desc: 'A beam through every foe in a line' },
   swarm: { kind: 'alien', name: 'Swarm Launcher', icon: '⁂', color: '#ffb070', dur: 8, desc: 'Salvos of homing rockets that burst' },
   needles: { kind: 'astral', name: 'Star Needles', icon: '✷', color: '#7fe9ff', dur: 8, desc: 'A stream of fine starlight needles at the nearest foes' },
-  sunthread: { kind: 'astral', name: 'Sunthread', icon: '⟋', color: '#ffd36b', dur: 8, desc: 'A thread of sunlight through every foe in a line' },
+  sunthread: { kind: 'astral', name: 'Sunthread', icon: '╱', color: '#ffd36b', dur: 8, desc: 'A thread of sunlight through every foe in a line' },
   comets: { kind: 'astral', name: 'Comet Choir', icon: '☄', color: '#c9a0ff', dur: 8, desc: 'Little comets that seek out foes and burst into stardust' },
 };
 // which arms turn up, by the Settings choice

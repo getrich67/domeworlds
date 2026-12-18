@@ -3399,7 +3399,7 @@ export class UI {
         : C.mail ? '<p class="muted small">✓ You can also sign in with a code sent to your email. <button class="linkbtn" id="mailOpen">Use another email</button></p>'
         : '<p class="muted small">Add your email and you can sign in with a code on any device, even without your passkey. <button class="linkbtn" id="mailOpen">Add email</button></p>';
       return `<p class="muted small">Your progress follows you to every device you sign in on${ago < 0 ? ' · saving…' : ''}.</p>
-        <div class="pacts"><button class="btn small" id="pkSync">⟳ Sync now</button>${addPk ? '<button class="btn small" id="pkAdd">＋ Passkey</button>' : ''}<button class="btn small ghost" id="pkOut">Sign out</button></div>
+        <div class="pacts"><button class="btn small" id="pkSync">⟳ Sync now</button>${addPk ? '<button class="btn small" id="pkAdd">+ Passkey</button>' : ''}<button class="btn small ghost" id="pkOut">Sign out</button></div>
         ${addPk ? '<p class="muted small">A passkey lets this device sign in on its own, with Face ID, Touch ID or its PIN.</p>' : ''}
         ${mail}${msg}<div class="pdanger"><button class="linkbtn" id="pkDel">Delete my account</button></div>`;
     }

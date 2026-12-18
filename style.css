@@ -5,7 +5,16 @@
   --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
 }
 html, body { height: 100%; background: #05060f; color: var(--ink); overflow: hidden; -webkit-tap-highlight-color: transparent; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+/* The symbols in the game's text and icons, from fonts Windows already has. Left to the browser, the first symbol its
+   own font lacks (the Halo card's ◎, Sun Spear's old ⟋, ⚡) sent Windows searching every installed font:
+   a 0.5-1 s freeze, measured at the first level-up of a visit (Dec 2026). Each family covers only its own ranges:
+   symbols from Segoe UI Symbol (as Windows chose before, so they look the same), the colour emoji from Segoe UI
+   Emoji, the rest of the maths from Cambria Math. Elsewhere (iPhone, Mac) the faces do not exist and are skipped.
+   (a new symbol that shows as a colour emoji by default, like ⭐ or ✅, belongs in the emoji range) */
+@font-face { font-family: "DW Symbols"; src: local("Segoe UI Symbol"), local("SegoeUISymbol"); unicode-range: U+2190-23FF, U+2460-26A0, U+26A2-27BF, U+27C0-27FF, U+2900-2BFF, U+1F441, U+1F5BC; }
+@font-face { font-family: "DW Emoji"; src: local("Segoe UI Emoji"), local("SegoeUIEmoji"); unicode-range: U+26A1, U+1F000-1FAFF; }
+@font-face { font-family: "DW Math"; src: local("Cambria Math"), local("CambriaMath"); unicode-range: U+2190-22FF, U+27C0-27EF, U+2980-2AFF; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "DW Symbols", "DW Emoji", "DW Math", sans-serif; }
 #game { position: fixed; inset: 0; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -747,7 +756,7 @@ body.scan .scanfx { display: block; }
 /* the return to the Source */
 .sourceui { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
 .src-white { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fffdf6, #fff4dc 60%, #ffe8c0); }
-.src-line { position: absolute; left: 0; right: 0; top: 40%; padding: 0 20px; text-align: center; opacity: 0; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: clamp(24px, 4.4vw, 46px); letter-spacing: 0.06em; color: #fffaf0; text-shadow: 0 0 30px rgba(255, 220, 160, 0.9), 0 2px 12px rgba(40, 20, 60, 0.6); }
+.src-line { position: absolute; left: 0; right: 0; top: 40%; padding: 0 20px; text-align: center; opacity: 0; font-family: Georgia, 'Times New Roman', 'DW Symbols', 'DW Emoji', serif; font-style: italic; font-weight: 400; font-size: clamp(24px, 4.4vw, 46px); letter-spacing: 0.06em; color: #fffaf0; text-shadow: 0 0 30px rgba(255, 220, 160, 0.9), 0 2px 12px rgba(40, 20, 60, 0.6); }
 .src-line.on { animation: srcLine 4.2s ease-in-out forwards; }
 .sourceui.pro .src-line { top: 20%; }
 @keyframes srcLine { 0% { opacity: 0; transform: translateY(10px); letter-spacing: 0.03em; } 18% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; letter-spacing: 0.14em; } }
@@ -755,7 +764,7 @@ body.scan .scanfx { display: block; }
 .src-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, 92vw); pointer-events: auto; text-align: center; padding: 30px 24px 24px; border-radius: 24px; color: #fffaf0;
   background: linear-gradient(170deg, rgba(255, 248, 230, 0.16), rgba(40, 24, 70, 0.55)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 230, 180, 0.5); box-shadow: 0 0 90px rgba(255, 210, 140, 0.35); animation: pcIn 1.4s ease-out; }
 .src-end small { letter-spacing: 0.42em; font-size: 11px; color: #ffe2b0; }
-.src-end h2 { margin: 10px 0 8px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: clamp(32px, 6vw, 52px); text-shadow: 0 0 26px rgba(255, 220, 160, 0.8); }
+.src-end h2 { margin: 10px 0 8px; font-family: Georgia, 'Times New Roman', 'DW Symbols', 'DW Emoji', serif; font-style: italic; font-weight: 400; font-size: clamp(32px, 6vw, 52px); text-shadow: 0 0 26px rgba(255, 220, 160, 0.8); }
 .src-end p { margin: 0 auto; max-width: 440px; font-size: 14.5px; line-height: 1.55; color: #fff3dd; }
 .src-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0; }
 .src-stats div { padding: 10px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 230, 180, 0.2); }
@@ -774,7 +783,7 @@ body.scan .scanfx { display: block; }
 .teaser.sigline.found span { color: #ffd27a; }
 .placecard.signal { border-color: rgba(255, 210, 122, 0.5); background: linear-gradient(160deg, rgba(255, 210, 122, 0.16), rgba(10, 16, 40, 0.6) 45%), radial-gradient(circle at 100% 0%, rgba(111, 231, 255, 0.2), transparent 55%); }
 .placecard.signal h3 { background-image: linear-gradient(180deg, #fff 30%, #ffd27a); }
-.sig-lore { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 15.5px !important; line-height: 1.5 !important; color: #fff3dd !important; }
+.sig-lore { font-family: Georgia, 'Times New Roman', 'DW Symbols', 'DW Emoji', serif; font-style: italic; font-size: 15.5px !important; line-height: 1.5 !important; color: #fff3dd !important; }
 
 /* ---- the world card: tinted glass, tidy rows, the action bar always in reach ---- */
 .sheet {
@@ -1075,7 +1084,7 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
 .vpanel { position: relative; width: min(392px, 100%); padding: 22px 18px 18px; border-radius: 24px; text-align: center; color: #efe8ff; background: linear-gradient(180deg, rgba(24, 13, 52, 0.78), rgba(8, 4, 22, 0.88)); border: 1px solid rgba(233, 201, 131, 0.32); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
 .vpanel::before { content: ''; position: absolute; inset: 6px; border-radius: 19px; border: 1px solid rgba(233, 201, 131, 0.12); pointer-events: none; }
 .vpanel .vtop { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.36em; color: #c9b27a; }
-.vpanel h2 { margin: 6px 0 8px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: clamp(27px, 7.4vw, 34px); letter-spacing: 0.01em; line-height: 1.1; background: linear-gradient(180deg, #fff8e6 10%, #ecd096 55%, #b89150); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 12px rgba(233, 201, 131, 0.28)); }
+.vpanel h2 { margin: 6px 0 8px; font-family: Georgia, 'Times New Roman', 'DW Symbols', 'DW Emoji', serif; font-style: italic; font-weight: 400; font-size: clamp(27px, 7.4vw, 34px); letter-spacing: 0.01em; line-height: 1.1; background: linear-gradient(180deg, #fff8e6 10%, #ecd096 55%, #b89150); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 12px rgba(233, 201, 131, 0.28)); }
 .vlevel { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #a99cd0; }
 .vlevel b { color: #fff6df; }
 .vlevel i { width: 4px; height: 4px; transform: rotate(45deg); background: #e9c983; opacity: 0.7; }

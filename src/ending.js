@@ -25,7 +25,7 @@ const END_T = 23.5; // when the end card comes up
 const starName = (w) => (w === 'moon' ? 'The Moon' : (WORLDS.find((x) => x.id === w) || { name: w }).name);
 
 const CSS = `
-#ending{position:fixed;inset:0;z-index:9000;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;user-select:none}
+#ending{position:fixed;inset:0;z-index:9000;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,"DW Symbols","DW Emoji","DW Math",sans-serif;overflow:hidden;user-select:none}
 #ending canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ending .en-line{position:absolute;left:6%;right:6%;bottom:13%;text-align:center;font-size:clamp(17px,2.6vw,27px);line-height:1.4;font-weight:600;letter-spacing:.01em;text-shadow:0 2px 14px #000,0 0 30px rgba(0,0,0,.8);opacity:0;transition:opacity .9s}
 #ending .en-skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:8px 16px;font:700 13px/1 inherit;letter-spacing:.12em;cursor:pointer}
