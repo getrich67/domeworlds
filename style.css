@@ -2365,7 +2365,7 @@ details.about > :last-child { margin-bottom: 10px; }
 .lockwhy, .sanctum .moves, .hplookinfo, .rtip, .pc-sec .none, .so-note { font-size: 10.5px; line-height: 1.3; }
 .muted, .sheet-head p, .sheet .req small, .sheet .teaser span { font-size: 11.5px; line-height: 1.38; }
 /* (the world card's one-line story under the title, smaller: Dec 2026) */
-#owSheet .sheet-head p.wlore { font-size: 10.5px; line-height: 1.35; }
+#owSheet .sheet-head p.wlore { font-size: 9.5px; line-height: 1.35; }
 .small { font-size: 11px; }
 .gsec p, .linkcard p, details.about .alore { font-size: 12px; line-height: 1.42; }
 .fact span, .sheet .fact span, .ruler p, .hpdesc, .hprows div { font-size: 11.5px; line-height: 1.38; }
