@@ -126,3 +126,40 @@ export const pol = {
 
 // how many shader programs the renderer holds (a new one in the middle of a battle is a freeze)
 export const programs = () => (app().renderer.info.programs || []).length;
+
+// on a fresh page: the battle loads and draws a while, then the move opens and runs to its end, drawing every
+// frame; the shader programs the move added (none, or the move builds a shader in the middle of a fight)
+export async function shaders(id, pol = pol0) {
+  const a = app();
+  a.loop = realLoop();
+  a.paused = false;
+  Object.assign(a.save, { ctlSeen: 99, autoPick: true, noShake: true });
+  a.input.move = () => ({ x: 0, z: 0 });
+  a.startMission(id, {});
+  await new Promise((r) => setTimeout(r, 600));
+  a.loop = () => {};
+  const m = a.mission, L = m.landmark, R = a.renderer;
+  m.need = 1e9; // (no level-up: a new weapon's first shader is not the move's)
+  const step = () => {
+    if (m.phase === 'play') a.paused = false;
+    m.hp = m.stats.maxHp;
+    a.update(1 / 30);
+    a.render();
+  };
+  for (let s = 0; s < 60; s++) step();
+  const keys = () => R.info.programs.map((p) => p.cacheKey);
+  const before = new Set(keys()), n0 = R.info.programs.length;
+  L.cool = 0;
+  L.c = 1;
+  let seen = false;
+  for (let s = 0; s < 30 * 30; s++) {
+    if (pol) pol(m, L, a);
+    step();
+    if (L.state) seen = true;
+    if (seen && L.state === 0) break;
+    if (s % 30 === 0) await new Promise((r) => setTimeout(r, 0));
+  }
+  const added = R.info.programs.filter((p) => !before.has(p.cacheKey));
+  return { id, move: L.move, before: n0, after: R.info.programs.length, added: added.map((p) => p.cacheKey.slice(0, 160)) };
+}
+const pol0 = (m, L, a) => pol.move(m, L, a);

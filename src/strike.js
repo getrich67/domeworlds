@@ -313,6 +313,8 @@ export class WorldStrike {
       this.plain = r === 'plain';
       this.wake();
     } else if (r === 'done') {
+      // (it struck on its own: it counts as a strike, so the next is not the battle's first)
+      this.n++;
       this.state = 3;
       this.k = 0;
       this.caughtNote();
