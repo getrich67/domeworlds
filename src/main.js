@@ -1941,6 +1941,8 @@ if (location.hostname.endsWith('.domeworlds.pages.dev') && MISSIONS[params.get('
   setTimeout(() => {
     app.save.ctlSeen = Math.max(app.save.ctlSeen || 0, 99);
     app.startMission(params.get('play'), {});
+    // (&strike: the world's landmark starts full, so its strike or move comes as the battle begins)
+    if (params.has('strike') && app.mission && app.mission.landmark) app.mission.landmark.c = 1;
   }, 2500);
 }
 window.__dw = {
