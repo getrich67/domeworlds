@@ -15,7 +15,7 @@ import * as Draco from './draco.js';
 import * as Lyra from './lyra.js';
 import * as Arcturus from './arcturus.js';
 import * as Antares from './antares.js';
-import * as Giza from './giza.js';
+import * as Strike from './strike.js';
 import * as Watch from './watch.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
@@ -940,8 +940,8 @@ export class Mission {
     this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this) || Lyra.makeLyraTwist(this) || Arcturus.makeArcturusTwist(this) || Antares.makeAntaresTwist(this);
     // Antares's flares sweep its story stages (antares.js SolarFlares): the shade behind anything solid is safe
     this.flares = this.def.flare ? new Antares.SolarFlares(this, ARENA_R, this.def.flare) : null;
-    // (the world fighting with you: Giza's pyramids fire on the swarm when the gathered light fills them)
-    this.landmark = this.def.pyramids ? new Giza.PyramidStrike(this, this.def.pyramids) : null;
+    // (the world fighting with you: the map's landmark fires on the swarm when the gathered light fills it; strike.js)
+    this.landmark = Strike.make(this);
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -9775,7 +9775,7 @@ export class Mission {
       }
     }
     // (a world's landmark taking its first shot of the battle: the view lifts to it for a moment, no yaw, so the
-    // controls keep their screen axes; see giza.js)
+    // controls keep their screen axes; see strike.js)
     const LF = this.landmark ? this.landmark.lift : 0;
     if (LF > 0) {
       d *= 1 + 1.15 * LF;

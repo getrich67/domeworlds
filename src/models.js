@@ -1,6 +1,6 @@
 // Every model in the game is built here from primitives: no model or texture files.
 import * as THREE from 'three';
-import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot, KEEP } from './util.js';
+import { part, mergeParts, glow, fbm, clamp, rand, TAU, softDot, KEEP, LANDMARK_TOPS, markTop } from './util.js';
 import { stillCanvas } from './texfix.js';
 // the machines (bosses and ships) are built in ships.js, the teardown way
 export { makeMothership, makeAbductor } from './ships.js';
@@ -3510,6 +3510,7 @@ export function preArena(th, R) {
   setTimeout(step, 0);
 }
 export function buildArena(scene, th, R, avoid = []) {
+  LANDMARK_TOPS.length = 0; // (the decor records its landmark's tops: strike.js)
   const animated = [];
   const size = R * 2 + 110;
   const J = shapeJob(th, R, size);
@@ -3664,7 +3665,7 @@ export function buildArena(scene, th, R, avoid = []) {
   for (const o of scene.children) {
     if (!before.has(o) && o.isMesh && o.material && !o.material.transparent && !o.material.isMeshBasicMaterial) casters.push(o);
   }
-  return { ground, casters, obstacles, update: (dt, t, px, pz) => animated.forEach((f) => f(dt, t, px, pz)) };
+  return { ground, casters, obstacles, tops: LANDMARK_TOPS.slice(), update: (dt, t, px, pz) => animated.forEach((f) => f(dt, t, px, pz)) };
 }
 
 function pyramid(scene, x, z, s, mat, capColor) {
@@ -3742,11 +3743,13 @@ function ruinObelisk() {
   return { geo: mergeParts(parts), glow: mergeParts(glowParts), r: 0.8 };
 }
 
-// (x, z, size) of Giza's pyramids: giza.js fires the pyramid strike from their tips
-export const GIZA_PYRAMIDS = [[-30, -42, 14], [-4, -52, 19], [24, -44, 11], [46, 6, 9], [-48, 12, 10]];
+// (x, z, size) of Giza's pyramids: the three behind the arena are the world strike's (strike.js); the two at the
+// sides are too low, their beams ran flat across the screen
+const GIZA_PYRAMIDS = [[-30, -42, 14], [-4, -52, 19], [24, -44, 11], [46, 6, 9], [-48, 12, 10]];
 function decorGiza(scene, R, obs, avoid) {
   const sand = new THREE.MeshLambertMaterial({ color: 0xc2a06a });
   for (const [x, z, s] of GIZA_PYRAMIDS) pyramid(scene, x, z, s, sand, 0xffd27a);
+  for (const [x, z, s] of GIZA_PYRAMIDS.slice(0, 3)) markTop(x, s * 0.95 - 0.2, z, s);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
   const gmat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const kinds = [ruinColumn, ruinColumn, ruinColumn, ruinBlocks, ruinBlocks, ruinBlocks, ruinObelisk, ruinObelisk, ruinColumn, ruinBlocks];

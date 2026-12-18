@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 
 export const TAU = Math.PI * 2;
+// the points a world's strike fires from (strike.js): each map's decor records its landmark's tops here as it is
+// built ([x, y, z, size], size for the glow over it); models.buildArena clears the list first and hands the battle a
+// copy (arena.tops)
+export const LANDMARK_TOPS = [];
+export function markTop(x, y, z, size = 10) {
+  LANDMARK_TOPS.push([x, y, z, size]);
+}
 let _dot = null;
 export function softDot() {
   if (_dot) return _dot;
