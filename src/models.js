@@ -3742,13 +3742,11 @@ function ruinObelisk() {
   return { geo: mergeParts(parts), glow: mergeParts(glowParts), r: 0.8 };
 }
 
+// (x, z, size) of Giza's pyramids: giza.js fires the pyramid strike from their tips
+export const GIZA_PYRAMIDS = [[-30, -42, 14], [-4, -52, 19], [24, -44, 11], [46, 6, 9], [-48, 12, 10]];
 function decorGiza(scene, R, obs, avoid) {
   const sand = new THREE.MeshLambertMaterial({ color: 0xc2a06a });
-  pyramid(scene, -30, -42, 14, sand, 0xffd27a);
-  pyramid(scene, -4, -52, 19, sand, 0xffd27a);
-  pyramid(scene, 24, -44, 11, sand, 0xffd27a);
-  pyramid(scene, 46, 6, 9, sand, 0xffd27a);
-  pyramid(scene, -48, 12, 10, sand, 0xffd27a);
+  for (const [x, z, s] of GIZA_PYRAMIDS) pyramid(scene, x, z, s, sand, 0xffd27a);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
   const gmat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const kinds = [ruinColumn, ruinColumn, ruinColumn, ruinBlocks, ruinBlocks, ruinBlocks, ruinObelisk, ruinObelisk, ruinColumn, ruinBlocks];

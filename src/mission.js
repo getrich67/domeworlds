@@ -15,6 +15,7 @@ import * as Draco from './draco.js';
 import * as Lyra from './lyra.js';
 import * as Arcturus from './arcturus.js';
 import * as Antares from './antares.js';
+import * as Giza from './giza.js';
 import * as Watch from './watch.js';
 import { makeSolHeart } from './heartboss.js';
 import * as Astral from './astral.js';
@@ -939,6 +940,8 @@ export class Mission {
     this.twist = makeTwist(this) || VenusSky.makeVenusTwist(this) || MaldekSky.makeMaldekTwist(this) || OrionSky.makeOrionTwist(this) || SaturnSky.makeSaturnTwist(this) || Nibiru.makeNibiruTwist(this) || Pleiades.makePleiadesTwist(this) || Sirius.makeSiriusTwist(this) || Watch.makeWatchTwist(this) || Draco.makeDracoTwist(this) || Lyra.makeLyraTwist(this) || Arcturus.makeArcturusTwist(this) || Antares.makeAntaresTwist(this);
     // Antares's flares sweep its story stages (antares.js SolarFlares): the shade behind anything solid is safe
     this.flares = this.def.flare ? new Antares.SolarFlares(this, ARENA_R, this.def.flare) : null;
+    // (the world fighting with you: Giza's pyramids fire on the swarm when the gathered light fills them)
+    this.landmark = this.def.pyramids ? new Giza.PyramidStrike(this, this.def.pyramids) : null;
     // now and then a star falls: it opens the Astral Vault (vault.js)
     this.vault = Vault.eligible(this) ? new Vault.AstralVault(this, ARENA_R) : null;
   }
@@ -1412,6 +1415,7 @@ export class Mission {
     if (this.harpT > 0) this.updateHarp(dt);
     if (this.feverQ && this.feverQ.length) this.updateFever(dt);
     if (this.flares) this.flares.update(dt);
+    if (this.landmark) this.landmark.update(dt);
     if (this.moonfallList) this.updateMoonfall(dt);
     if (this.eclipseT > 0) this.updateEclipse(dt);
     if (this.echoes) this.updateEchoes(dt);
@@ -8282,6 +8286,7 @@ export class Mission {
 
   gainXp(v) {
     if (this.phase !== 'play') return;
+    if (this.landmark) this.landmark.charge(v);
     this.xp += v * this.stats.xp * this.xpMul;
     while (this.xp >= this.need) {
       this.xp -= this.need;
@@ -9769,6 +9774,15 @@ export class Mission {
         this.app.ui.cine(false);
       }
     }
+    // (a world's landmark taking its first shot of the battle: the view lifts to it for a moment, no yaw, so the
+    // controls keep their screen axes; see giza.js)
+    const LF = this.landmark ? this.landmark.lift : 0;
+    if (LF > 0) {
+      d *= 1 + 1.15 * LF;
+      pitch = lerp(pitch, 0.4, LF);
+      tgtz -= 7 * LF;
+      lookY = lerp(lookY, 4, LF);
+    }
     this.camTarget.x = damp(this.camTarget.x, tgtx, follow, rdt);
     this.camTarget.z = damp(this.camTarget.z, tgtz, follow, rdt);
     // trauma shake: smooth, squared, with a little roll
@@ -9932,6 +9946,7 @@ export class Mission {
     if (this.vault) this.vault.dispose();
     if (this.twist && this.twist.dispose) this.twist.dispose();
     if (this.flares) this.flares.dispose();
+    if (this.landmark) this.landmark.dispose();
     // (a stage left while a Star's Bargain was still offered, by quitting: its card goes with it)
     const offer = document.getElementById('starOffer');
     if (offer) offer.classList.remove('on');

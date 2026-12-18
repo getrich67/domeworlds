@@ -1762,6 +1762,10 @@ export const MISSIONS = {
     // the opening shot, until the stage is first won: low across the plateau to the pyramids and the
     // moon, then up and in to the battle (see Mission.updateCamera); without it the view drops from above
     reveal: { dur: 4.2, hold: 0.9, dist: 3.4, pitch: 0.16, north: 30, lookY: 9 },
+    // the world fights with you: the gems' light fills the pyramids, then their tips strike the swarm (giza.js)
+    // (half full at the start, so the first strike comes about 15 s into the fight, while the first minute is
+    // still deciding whether a new player stays; then every 10-15 s. Measured on a PC run, Dec 2026)
+    pyramids: { start: 0.5, need: 16, grow: 1.45, max: 140 },
     obj: { type: 'survive', time: 150, boss: 'warlord' }, goal: 'Survive 2:30, then defeat the Warlord',
     mini: { at: 75, kind: 'warlord' },
     waves: [

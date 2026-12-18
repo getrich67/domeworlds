@@ -210,6 +210,15 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 .results { position: relative; overflow-x: hidden; }
 /* (a first battle: no Reroll, Banish, Skip or Auto yet; see showLevelUp) */
 #lvlup.first .lvl-tools { display: none; }
+/* Giza's pyramid meter (giza.js): fills with the gems' light, gold like the pyramid tips */
+.giza-charge { align-self: center; width: min(40vw, 180px); text-align: center; pointer-events: none; transition: opacity 0.3s; }
+.giza-charge.off { opacity: 0; }
+.giza-charge small { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.28em; color: #ffd27a; margin-bottom: 3px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.giza-charge i { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.giza-charge b { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #c8903a, #ffe7a8); transition: width 0.25s linear; }
+.giza-charge.full b { animation: gizaFull 0.25s ease-in-out infinite alternate; }
+@keyframes gizaFull { to { filter: brightness(1.8); } }
+@media (prefers-reduced-motion: reduce) { .giza-charge.full b { animation: none; } }
 /* (a first battle: Leave mission asks once; see pQuit in ui.js) */
 #ui #pQuit.sure { color: #ffc2a8; border-color: rgba(255, 150, 110, 0.6); }
 .remblem { width: 64px; height: 64px; margin: -6px auto 6px; border-radius: 50%; display: grid; place-items: center; }
