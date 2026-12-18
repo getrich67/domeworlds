@@ -4,7 +4,7 @@
 // an inner group, an update and a gilded mantle that breaks away at half health; the Sentinel
 // towers of the second stage burn again when the hero stands in their light.
 import * as THREE from 'three';
-import { part, mergeParts, glow, rand, TAU, clamp, softDot } from './util.js';
+import { part, mergeParts, glow, rand, TAU, clamp, softDot, markTop } from './util.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
 
 const G = {
@@ -422,7 +422,7 @@ function sentinelSpire() {
     part(G.cone(0.36, 0.9, 4), COPPER, [0, 0.5 + h + 0.45, 0], [0, q, 0]),
   ]);
   const glowGeo = mergeParts([part(G.oct(0.3), glow(ROSE, 2.6), [0, 0.5 + h + 1.3, 0], [0, 0, 0], [1, 1.7, 1])]);
-  return { geo, glow: glowGeo, r: 1.1 };
+  return { geo, glow: glowGeo, r: 1.1, top: h + 1.8 };
 }
 function domeHall() {
   const r = rand(2.2, 3.0), top = 0.35 + r * 0.7;
@@ -522,6 +522,7 @@ export function decorCloudcity(scene, R, obs, avoid, { freeSpot, placeProp }) {
     const p = make();
     const spot = freeSpot(R, obs, avoid, 9, p.r);
     if (spot) placeProp(scene, obs, p.geo, p.glow, solid, gmat, spot[0], spot[1], rand(0, TAU), p.r);
+    if (spot && make === sentinelSpire) markTop(spot[0], p.top, spot[1], 5); // (their rose crystals: the strike, strike.js)
   }
   // inlays in the paving: copper circles with a rose star of five points in each
   const inl = [];

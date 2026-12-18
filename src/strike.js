@@ -23,7 +23,59 @@ const easeIO = (x) => x * x * (3 - 2 * x);
 // landmark fires; full, the lure's banner; its light's colour (core: the beam's white heart, white unless given;
 // tint: the wide glow, the tips' halos, the meter)
 export const STRIKES = {
-  giza: { name: 'PYRAMIDS', title: 'THE PYRAMIDS ANSWER', full: 'THE PYRAMIDS ARE FULL', tint: 0xffd27a, lure: true }
+  giza: { name: 'PYRAMIDS', title: 'THE PYRAMIDS ANSWER', full: 'THE PYRAMIDS ARE FULL', tint: 0xffd27a, lure: true },
+  // ---- the maps whose decor records its own tops (placed at random, or moving): the glacier's tallest spikes by the
+  // north wall, the temple columns' capitals, Venus' Sentinel spires, Maldek's ghost fleet (each ship's prow)
+  ice: { name: 'GLACIER', title: 'THE GLACIER ANSWERS', tint: 0x8ff0ff },
+  atlantis: { name: 'TEMPLE', title: 'THE TEMPLE ANSWERS', tint: 0x5fffd8 },
+  cloudcity: { name: 'SENTINELS', title: 'THE SENTINELS ANSWER', tint: 0xff8fa0 },
+  shardbelt: { name: 'GHOST FLEET', title: 'THE GHOST FLEET ANSWERS', tint: 0xc8b8ff },
+  // ---- the maps whose landmark stands still: its tops written here ([x, y, z, size] in the arena's own space,
+  // R 38; from each map's decor, Dec 2026). A top must stand at least a quarter as high as it is far, or its beams
+  // run flat across the screen (Giza's two side pyramids). Where the map's light is a sky body (a star, a moon, the
+  // rift) the tops sit 70 out along the line to it, on its face as the battle sees it.
+  // Mars (mars.js): the Face's eyes (it lies on the plain north of the arena: its beams come in low, up the screen),
+  // the near rim of Olympus' caldera, Phobos and Deimos over the canyon
+  cydonia: { name: 'THE FACE', title: 'THE FACE OPENS ITS EYES', tint: 0xa6ff7a, tops: [[0.6, 3.6, -56.5, 4], [6.7, 3.6, -57.3, 4]] },
+  olympus: { name: 'OLYMPUS', title: 'OLYMPUS ANSWERS', tint: 0xff8a3a, tops: [[0, 23.6, -95.5, 10], [8.3, 23.6, -97.7, 9], [-8.3, 23.6, -97.7, 9]] },
+  canyon: { name: 'MOONS', title: 'PHOBOS AND DEIMOS ANSWER', tint: 0xffc27a, tops: [[-26, 25.1, -65, 9], [17.3, 29.6, -67.8, 8]] },
+  // the Moon (moon.js): Earth in its sky
+  farside: { name: 'EARTHLIGHT', title: 'EARTH ANSWERS', tint: 0x8fd0ff, tops: [[-29.6, 26.2, -63.4, 12]] },
+  // Saturn (saturn.js): the Hexagon's storm wall to the north, Saturn's face over Titan, the Council's lights over
+  // its benches (Saturn itself lies below the Ring-Court)
+  hexstorm: { name: 'THE STORM', title: 'THE HEXAGON STORM ANSWERS', tint: 0xfff0c0, tops: [[-20, 30, -68, 9], [0, 32, -72, 10], [20, 30, -68, 9]] },
+  titan: { name: 'SATURN', title: 'SATURN ANSWERS', tint: 0xffcf8a, tops: [[23, 24, -66.1, 12]] },
+  ringcourt: { name: 'THE COUNCIL', title: 'THE COUNCIL ANSWERS', tint: 0xdfe6f0, tops: [[-41.4, 22, -41.4, 8], [-12, 24, -56, 8], [14, 22, -54, 8]] },
+  // Orion (orion.js): the Belt's three blue suns
+  docks: { name: 'THE BELT', title: "ORION'S BELT ANSWERS", tint: 0x9ab8ff, tops: [[-10, 18.4, -69.3, 10], [4.1, 18.9, -69.9, 12], [17.7, 18.7, -67.7, 10]] },
+  // the Pleiades (pleiades.js): the Seven Sisters' brightest three; at the False Court, the false light breaking
+  glassshore: { name: 'THE SISTERS', title: 'THE SEVEN SISTERS ANSWER', tint: 0xbfd6ff, tops: [[-13.7, 24, -68.6, 9], [-7.8, 26.3, -69.6, 9], [-5.6, 20.5, -69.8, 8]] },
+  mirrorspires: { name: 'THE SISTERS', title: 'THE SEVEN SISTERS ANSWER', tint: 0xbfd6ff, tops: [[16.2, 24.3, -68.1, 9], [20.8, 25.4, -66.8, 9], [22.4, 20.6, -66.3, 8]] },
+  falsecourt: { name: 'FALSE LIGHT', title: 'THE FALSE LIGHT BREAKS', tint: 0xdfe8ff, tops: [[0, 27.3, -70, 10], [-6.3, 24.7, -70, 8], [6.3, 24.7, -70, 8]] },
+  // Sirius (sirius.js): the drained little star still gives its light; at its own stage, Sirius A
+  stillreef: { name: 'SIRIUS B', title: 'SIRIUS B ANSWERS', tint: 0xbfe4ff, tops: [[17.7, 27.4, -67.8, 12]] },
+  drowneddocks: { name: 'SIRIUS B', title: 'SIRIUS B ANSWERS', tint: 0xbfe4ff, tops: [[-13.1, 26.2, -68.8, 12]] },
+  siriusb: { name: 'SIRIUS A', title: 'SIRIUS A ANSWERS', tint: 0xeaf6ff, tops: [[23, 27.3, -66.1, 14]] },
+  // Draco (draco.js): the Frost Gate's twin towers, the frozen spires, the frost crown over the Cold Throne
+  frostgate: { name: 'THE GATE', title: 'THE FROST GATE ANSWERS', tint: 0x7affd8, tops: [[-12, 29, -52, 8], [12, 29, -52, 8]] },
+  scalespire: { name: 'SPIRES', title: 'THE SPIRES ANSWER', tint: 0x7affd8, tops: [[0, 39, -78, 10], [-13.7, 32, -87.7, 9], [25.2, 32, -64.2, 9]] },
+  coldthrone: { name: 'FROST CROWN', title: 'THE FROST CROWN ANSWERS', tint: 0xd8f0ff, tops: [[0, 19.5, -50, 8], [-3.5, 16.9, -50, 6], [3.5, 16.9, -50, 6]] },
+  // Lyra (lyra.js): the far strings (on each, two thirds up), the Elder Arches' lintels, the Harp of Vega
+  vegashore: { name: 'STRINGS', title: 'THE STRINGS ANSWER', tint: 0xffd8a0, tops: [[-15, 42, -78, 8], [0, 42, -78, 8], [15, 42, -78, 8]] },
+  elderarches: { name: 'ARCHES', title: 'THE ELDER ARCHES ANSWER', tint: 0xffd8a0, tops: [[-12, 23, -50, 8], [0, 23, -50, 9], [12, 23, -50, 8]] },
+  harpofvega: { name: 'THE HARP', title: 'THE HARP OF VEGA ANSWERS', tint: 0xffd8a0, tops: [[-21.5, 43, -52, 9], [0, 40.5, -52, 8], [19.7, 33.9, -52, 7]] },
+  // Arcturus (arcturus.js): the mending domes (not the fevered ones), the great heart
+  mendsteps: { name: 'DOMES', title: 'THE HEALING DOMES ANSWER', tint: 0x8affd8, tops: [[-14, 29.6, -60, 9], [28, 29.6, -60, 9], [0, 17.6, -60, 7]] },
+  feverwards: { name: 'DOMES', title: 'THE HEALING DOMES ANSWER', tint: 0x8affd8, tops: [[0, 29.6, -72, 9], [21, 17.6, -72, 7], [-42, 17.6, -72, 7]] },
+  healheart: { name: 'THE HEART', title: 'THE HEART ANSWERS', tint: 0x8affd8, tops: [[0, 38, -78, 14]] },
+  // Antares (antares.js): its flares (on the line to the star, higher), the fire falls' cliffs, the star's own face
+  emberfields: { name: 'FLARES', title: 'ANTARES ANSWERS', tint: 0xffb04a, tops: [[-20, 34, -66, 9], [-6, 38, -70, 10], [8, 32, -66, 9]] },
+  broodfurnace: { name: 'FIRE FALLS', title: 'THE FIRE FALLS ANSWER', tint: 0xff6a1a, tops: [[0, 34, -60, 10], [-43.8, 34, -34.9, 9], [50, 34, -39.9, 9]] },
+  heartofantares: { name: 'ANTARES', title: 'ANTARES ANSWERS', tint: 0xffb04a, tops: [[-12, 22, -70, 10], [0, 26, -70, 12], [12, 22, -70, 10]] },
+  // Nibiru (nibiru.js): the Ember moon's upper face, the rift turned on the swarm, the Wanderer's crown
+  redwastes: { name: 'EMBER MOON', title: 'THE EMBER MOON ANSWERS', tint: 0xff8c6a, tops: [[-23.1, 22, -66.1, 12]] },
+  riftgate: { name: 'THE RIFT', title: 'THE RIFT TURNS ON THEM', tint: 0xff5a3a, tops: [[10.9, 22.7, -69.1, 12]] },
+  throne: { name: 'THE CROWN', title: 'THE CROWN ANSWERS', tint: 0xff7a3a, tops: [[0, 19, -62.4, 8], [-1.8, 19, -62.4, 6], [1.8, 19, -62.4, 6]] }
 };
 
 // the pace (a stage's own in its def.strike): the gem light for the first strike, each next one needing grow times
@@ -35,15 +87,16 @@ const PACE = { start: 0.3, need: 30, grow: 1.3, max: 110 };
 // look, or the star, memory, panic and plasma stages, which have their own rules)
 export function make(m) {
   const th = m.theme, S = th && STRIKES[th.decor];
-  if (!S || !m.arena || !m.arena.tops || !m.arena.tops.length) return null;
+  const tops = m.arena && m.arena.tops && m.arena.tops.length ? m.arena.tops : S && S.tops;
+  if (!S || !tops || !tops.length) return null;
   const o = m.opts || {};
   if (m.def.mode || o.room || o.challenge || o.lab || o.preview) return null;
   if (/^(memory|panic|plasma|astral|moon)_|^astral$/.test(m.def.theme || '')) return null;
-  return new WorldStrike(m, S, { ...PACE, ...(m.def.strike || {}) });
+  return new WorldStrike(m, S, tops, { ...PACE, ...(m.def.strike || {}) });
 }
 
 export class WorldStrike {
-  constructor(m, S, P) {
+  constructor(m, S, tops, P) {
     this.m = m;
     this.S = S;
     this.need = P.need;
@@ -60,7 +113,11 @@ export class WorldStrike {
     this.lift = 0; // (read by Mission.updateCamera: 0 the battle view, 1 lifted to the landmark)
     this.lure = !!S.lure;
     // the tops, the tallest first ([x, y, z, size]: the size sets the halo)
-    this.tops = m.arena.tops.map(([x, y, z, s]) => ({ p: new THREE.Vector3(x, y, z), s: s || 10 })).sort((a, b) => b.p.y - a.p.y);
+    // (at most eight; a moving one follows its object, o, at off from it)
+    this.tops = tops
+      .map(([x, y, z, s, o, off]) => ({ p: new THREE.Vector3(x, y, z), s: s || 10, o: o || null, off: off ? new THREE.Vector3(...off) : null }))
+      .sort((a, b) => b.p.y - a.p.y)
+      .slice(0, 8);
     const tint = S.tint ?? 0xffd27a, core = S.core ?? WHITE;
     this.tint = tint;
     this.core = core;
@@ -208,6 +265,8 @@ export class WorldStrike {
     this.haloMat.opacity = Math.min(0.9, 0.12 + this.c * 0.4 + hot * 0.4 + (hot ? Math.sin(this.k * 18) * 0.08 : 0));
     const cam = m.camera;
     this.halos.forEach((h, i) => {
+      const t = this.tops[i];
+      if (t.o) h.position.copy(t.p.copy(t.o.position).add(t.off));
       h.quaternion.copy(cam.quaternion);
       h.scale.setScalar(this.tops[i].s * (0.16 + this.c * 0.12 + hot * 0.26));
     });
@@ -277,7 +336,8 @@ export class WorldStrike {
     this.caught = 0;
     this.m.shake = Math.max(this.m.shake || 0, 0.25);
     // the tops that fire: those up the screen (beyond the hero, so the beams come down in sight), the tallest first
-    const P = this.m.player, ahead = this.tops.filter((t) => t.p.z < P.z - 6);
+    // (a moving one only while it is over the battle)
+    const P = this.m.player, ahead = this.tops.filter((t) => t.p.z < P.z - 6 && (!t.o || Math.abs(t.p.x - P.x) < 55));
     this.from = (ahead.length ? ahead : this.tops).slice(0, 3);
   }
 

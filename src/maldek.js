@@ -6,7 +6,7 @@
 // break away at half health; the echoes of the second stage are pooled lights the hero stands beside
 // to set free.
 import * as THREE from 'three';
-import { part, mergeParts, glow, rand, TAU, clamp, softDot } from './util.js';
+import { part, mergeParts, glow, rand, TAU, clamp, softDot, markTop } from './util.js';
 import { outline, lathe, flyAway, piece, pbr } from './ships.js';
 
 const G = {
@@ -555,6 +555,9 @@ export function decorShardbelt(scene, R, obs, avoid, { freeSpot, placeProp }) {
     m.scale.setScalar(2.6 - i * 0.3);
     scene.add(m);
     fleet.push({ m, off: i * 26, y: 34 + i * 4, z: -60 - i * 14 });
+    // (each ship's prow lantern: the ghost fleet's strike, strike.js; it follows the ship)
+    const k = 2.6 - i * 0.3;
+    markTop(0, 34 + i * 4, -60 - i * 14, 6, m, [3.9 * k, 0.6 * k, 0]);
   }
   anim.push((dt, t) => {
     for (const f of fleet) {

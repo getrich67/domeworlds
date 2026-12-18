@@ -3,10 +3,10 @@ import * as THREE from 'three';
 export const TAU = Math.PI * 2;
 // the points a world's strike fires from (strike.js): each map's decor records its landmark's tops here as it is
 // built ([x, y, z, size], size for the glow over it); models.buildArena clears the list first and hands the battle a
-// copy (arena.tops)
+// copy (arena.tops). A landmark that moves (Maldek's ghost fleet) gives its object and the top's offset from it.
 export const LANDMARK_TOPS = [];
-export function markTop(x, y, z, size = 10) {
-  LANDMARK_TOPS.push([x, y, z, size]);
+export function markTop(x, y, z, size = 10, obj = null, off = null) {
+  LANDMARK_TOPS.push([x, y, z, size, obj, off]);
 }
 let _dot = null;
 export function softDot() {

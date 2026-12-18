@@ -4048,6 +4048,8 @@ function decorIce(scene, R, obs, avoid) {
     const s = new THREE.Mesh(G.oct(1), ice);
     s.scale.set(rand(0.6, 1.4), h, rand(0.6, 1.4));
     s.position.set(Math.cos(a) * r, h * 0.4, Math.sin(a) * r);
+    // (the tallest near the north wall are the glacier's strike: strike.js)
+    if (h > 7.2 && r < R + 25 && Math.sin(a) * r < -R && Math.abs(Math.cos(a) * r) < 35) markTop(Math.cos(a) * r, h * 1.4, Math.sin(a) * r, h);
     s.rotation.set(rand(-0.3, 0.3), Math.random() * 3, rand(-0.3, 0.3));
     scene.add(s);
   }
@@ -4096,8 +4098,9 @@ function decorAtlantis(scene, R, obs, avoid) {
     const r = 22;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4)) continue;
-    const p = marbleColumn(i % 3 === 0 ? rand(1.2, 2.4) : rand(4, 5.5));
+    const ch = i % 3 === 0 ? rand(1.2, 2.4) : rand(4, 5.5), p = marbleColumn(ch);
     placeProp(scene, obs, p.geo, p.glow, mmat, gmat, x, z, rand(0, TAU), p.r);
+    if (i % 3) markTop(x, ch + 0.6, z, 4); // (the tall ones' capitals: the temple's strike, strike.js)
   }
   for (let i = 0; i < 26; i++) {
     const a = Math.random() * TAU, r = rand(R + 4, R + 40);
