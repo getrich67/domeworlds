@@ -1214,6 +1214,8 @@ button.cry.ruby { font: inherit; font-weight: 800; font-size: 14px; color: #fff;
   #rBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #rBtns .btn { min-width: 0; padding: 11px 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #rBtns .btn.primary { grid-column: 1 / -1; }
+  /* (narrower sides than the other dialogs' buttons, whose rule above is stronger, so "⚔ Challenge a friend" fits on a 360 px phone) */
+  #ui #rBtns .btn { padding-left: 4px; padding-right: 4px; }
   #rBtns .btn:only-child, #rBtns .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
 
