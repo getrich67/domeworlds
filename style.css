@@ -205,7 +205,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
 @keyframes streak { 0% { opacity: 0; transform: scale(2) rotate(-4deg); } 12% { opacity: 1; transform: scale(1) rotate(-4deg); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(0.95) rotate(-4deg) translateY(-10px); } }
 
 /* results */
-.results { position: relative; }
+/* (overflow-x: the goal badges slam in from 2.6 times their size, wider than the panel for a moment: that must not
+   give the panel a sideways scrollbar while they land; it still scrolls up and down) */
+.results { position: relative; overflow-x: hidden; }
 .remblem { width: 64px; height: 64px; margin: -6px auto 6px; border-radius: 50%; display: grid; place-items: center; }
 .remblem i { font-style: normal; font-size: 40px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; padding-bottom: 2px; box-sizing: border-box; color: #050a14; background: radial-gradient(circle at 40% 35%, #fff, var(--c) 55%, #0a1430); box-shadow: 0 0 30px var(--c); animation: emb 0.6s cubic-bezier(.3, 1.6, .5, 1); }
 .remblem.lose i { filter: grayscale(0.7) brightness(0.7); box-shadow: 0 0 20px rgba(255, 84, 112, 0.5); }
