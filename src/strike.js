@@ -305,11 +305,26 @@ export class WorldStrike {
     for (const e of this.m.query(this.at[0], this.at[1], this.rr)) {
       if (e.dead || e.fixed) continue;
       if (Math.hypot(e.x - this.at[0], e.z - this.at[1]) > this.rr) continue;
-      e.frozen = Math.max(e.frozen || 0, 0.25);
-      e.slow = Math.max(e.slow || 0, 0.8);
+      this.holdFoe(e);
       n++;
     }
     return n;
+  }
+
+  // a foe held by a move (the ice, the gaze): wading, nearly still; its own slow is kept and comes back when the
+  // move ends (the game keeps the strongest slow a foe was ever given for every later freeze)
+  holdFoe(e) {
+    const H = this.heldFoes || (this.heldFoes = new Map());
+    if (!H.has(e)) H.set(e, e.slow);
+    e.frozen = Math.max(e.frozen || 0, 0.25);
+    e.slow = Math.max(e.slow || 0, 0.8);
+  }
+
+  releaseFoes() {
+    const H = this.heldFoes;
+    if (!H || !H.size) return;
+    for (const [e, s0] of H) if (!e.dead && e.slow === 0.8) e.slow = s0;
+    H.clear();
   }
 
   // ---------------------------------------------------------------- the gaze
@@ -374,8 +389,7 @@ export class WorldStrike {
     // (the Face's stare holds every foe in the stripe, so the hero can leave them in its path)
     for (const e of m.enemies) {
       if (e.dead || e.fixed || e.z < this.z0 || e.z > this.z1) continue;
-      e.frozen = Math.max(e.frozen || 0, 0.25);
-      e.slow = Math.max(e.slow || 0, 0.8);
+      this.holdFoe(e);
     }
     if (s < 0) return false;
     if (!this.band.visible) {
@@ -582,6 +596,7 @@ export class WorldStrike {
     // a second after the last; measured Dec 2026)
     this.cool = mv === 'gaze' ? 6 : mv ? 8 : 4;
     if (this.ring) this.ring.visible = false;
+    this.releaseFoes();
   }
 
   wake() {
@@ -633,7 +648,7 @@ export class WorldStrike {
     }
     // (a held ring's beams first fell in a fixed ring round it, and caught fewer than the plain strike's five)
     const [cx, cz] = mv === 'hold' && this.held ? this.at : [P.x, P.z];
-    const near = m.query(cx, cz, 12);
+    const near = m.query(cx, cz, 12).slice(); // (m.query hands back one shared list, refilled by the next query)
     let best = null, bestN = -1;
     for (let j = 0; j < near.length; j += Math.max(1, Math.floor(near.length / 40))) {
       const e = near[j];
@@ -660,7 +675,7 @@ export class WorldStrike {
     b.visible = true;
     b.life = BEAM_LIFE;
     // the blast: every foe in it burns (a share of its health: plain foes go, elites are hurt, the fixed stay)
-    for (const e of m.query(tx, tz, this.rad)) {
+    for (const e of m.query(tx, tz, this.rad).slice()) {
       if (e.dead || e.fixed) continue;
       e.hp -= e.maxHp * (e.elite ? this.elite : this.foe);
       e.flash = 0.1;
@@ -698,6 +713,7 @@ export class WorldStrike {
   }
 
   dispose() {
+    this.releaseFoes();
     this.m.scene.remove(this.g);
     const done = new Set();
     this.g.traverse((o) => {
