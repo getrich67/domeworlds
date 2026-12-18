@@ -288,7 +288,10 @@ class Orbit extends Move {
 // ---------------------------------------------------------------- Orion: the arrow
 // A line runs ahead of the hero the way it runs, drawing like a bow for a few seconds; then it holds still and the
 // Belt's light falls all along it, and a bolt pierces every foe on it. The player aims by running through the swarm.
-const ARW_T = 3, ARW_T1 = 4, ARW_LEN = 22, ARW_W = 1.4;
+// (its beams' blasts are narrow and round: the plain strike's wide ones killed as many with the line aimed anywhere)
+// (and a line through fewer than ARW_MIN foes misses: the faint strike; aimed anywhere it struck as hard)
+const ARW_T = 3, ARW_T1 = 4, ARW_LEN = 22, ARW_W = 1.4, ARW_BLAST = { rad: 2.4 }, ARW_MIN = 4;
+// (on the line when it looses: aimed at the swarm 8-46 foes, run in circles 0-2; Dec 2026)
 
 class Arrow extends Move {
   static info = { title: "THE BELT DRAWS ITS BOW", sub: 'Run the way you want it to fly · the arrow falls along your line', short: 'Aim it through them', label: 'AIM THE ARROW' };
@@ -323,11 +326,33 @@ class Arrow extends Move {
     this.aim(dt);
     if (k < this.T) return null;
     this.locked = true;
-    return 'wake';
+    return this.inLane() >= ARW_MIN ? 'wake' : 'plain';
+  }
+  // how many foes the line runs through now
+  inLane() {
+    const [ax, az] = this.from, bx = ax + this.dir[0] * this.len, bz = az + this.dir[1] * this.len;
+    let n = 0;
+    for (const e of this.m.query((ax + bx) / 2, (az + bz) / 2, this.len / 2 + 2)) if (!e.dead && !e.fixed && toSeg(e.x, e.z, ax, az, bx, bz)[0] < ARW_W + 1 + (e.r || 0.5)) n++;
+    return n;
   }
   target(i) {
     const f = ((i + 0.5) / this.beams) * this.len;
     return [this.from[0] + this.dir[0] * f, this.from[1] + this.dir[1] * f];
+  }
+  blast() {
+    return ARW_BLAST;
+  }
+  // (the test driver: run the way with the most foes in the line's lane)
+  play(m, a, go) {
+    const P = m.player, near = m.query(P.x, P.z, ARW_LEN).slice();
+    let best = 0, bx = this.dir[0], bz = this.dir[1];
+    for (let j = 0; j < 16; j++) {
+      const dx = Math.cos((j / 16) * TAU), dz = Math.sin((j / 16) * TAU);
+      let n = 0;
+      for (const e of near) if (!e.dead && toSeg(e.x, e.z, P.x, P.z, P.x + dx * ARW_LEN, P.z + dz * ARW_LEN)[0] < ARW_W + 1) n++;
+      if (n > best) (best = n), (bx = dx), (bz = dz);
+    }
+    go(a, bx, bz);
   }
   // the first beam looses the bolt: every foe on the line is pierced
   onBeam(i) {
@@ -352,7 +377,7 @@ class Arrow extends Move {
   }
   update(dt) {
     const ws = this.ws, st = ws.state;
-    const on = st === 4 || st === 1 || (st === 2 && ws.k < 0.6);
+    const on = (st === 4 || st === 1 || (st === 2 && ws.k < 0.6)) && !ws.plain;
     if (this.bolt > 0) this.bolt -= dt;
     if (!on && !(this.bolt > 0)) {
       this.line.visible = this.drawn.visible = this.head.visible = false;
@@ -461,7 +486,9 @@ class Embers extends Move {
 // ---------------------------------------------------------------- Maldek: the shards
 // Three shards of the broken world fall round the hero; touching all three in time joins them with light, and
 // everything inside the three (and on its edges) burns, then the fleet's beams fall on the shards and the middle.
-const SHD_T = 10, SHD_T1 = 12, SHD_TOUCH = 1.6, SHD_EDGE = 1.2;
+// (the edges burn a wide band: the swarm the hero led from shard to shard trails along them; at 1.2 m it burned
+// hardly more than the faint strike; Dec 2026)
+const SHD_T = 10, SHD_T1 = 12, SHD_TOUCH = 1.6, SHD_EDGE = 2.4;
 
 class Shards extends Move {
   static info = { title: 'THE SHARDS FALL', sub: 'Touch all three shards · their light joins round the swarm', short: 'Touch all three', label: 'TOUCH THE SHARDS' };
@@ -592,7 +619,8 @@ class Shards extends Move {
 // ---------------------------------------------------------------- Venus: the tether
 // A Sentinel's post lights near the hero; touching it ties a line of light from the post to the hero for a few
 // seconds, and every foe the line crosses burns: the hero swings it round the post through the swarm.
-const TET_T = 8, TET_T1 = 10, TET_ON = 5, TET_W = 0.9, TET_DPS = 3, TET_ELITE = 0.3, TET_TOUCH = 1.6;
+// (wider and hotter than first built: done, it burned hardly more than the faint strike; Dec 2026)
+const TET_T = 8, TET_T1 = 10, TET_ON = 6, TET_W = 1.3, TET_DPS = 6, TET_ELITE = 0.4, TET_TOUCH = 1.6;
 
 class Tether extends Move {
   static info = { title: 'THE SENTINEL OFFERS ITS LIGHT', sub: 'Touch the post · its light follows you, swing it through the swarm', short: 'Touch the post', label: 'TOUCH THE POST' };
@@ -770,8 +798,11 @@ class TrueLight extends Move {
 
 // ---------------------------------------------------------------- Sirius: the tide
 // The tide gathers round the hero (a wide ring that follows it); when it turns, every foe inside is pulled in to
-// a ring round the hero and held there, and Sirius' light falls on that ring. The player gets among the swarm.
-const TID_T = 3, TID_T1 = 4, TID_R = 9, TID_TO = 2.6, TID_PULL = 0.45, TID_HOLD = 1.6;
+// a ring round the hero and held there, and Sirius' light falls on that ring. The player gets among the swarm: the
+// tide rises only while TID_MIN foes are within TID_NEAR of the hero (at first it turned on a timer, and a hero
+// running from the swarm got as much; Dec 2026). Not risen in time: the faint strike.
+const TID_T = 6, TID_T1 = 7, TID_R = 9, TID_TO = 2.6, TID_PULL = 0.45, TID_HOLD = 1.6, TID_NEAR = 4, TID_MIN = 8, TID_FILL = 1.6;
+// (a hero running from the swarm has 2-5 foes within 4 m, one in among them dozens; measured with level-ups on)
 
 class Tide extends Move {
   static info = { title: 'THE TIDE RETURNS', sub: 'Get among the swarm · the tide pulls them to you, and the star strikes', short: 'Get among them', label: 'GET AMONG THEM' };
@@ -785,6 +816,7 @@ class Tide extends Move {
   }
   open(first) {
     this.T = first ? TID_T1 : TID_T;
+    this.fill = 0;
     this.pull = -1;
     this.taken = [];
     this.edge.visible = this.wave.visible = this.disc.visible = true;
@@ -793,7 +825,10 @@ class Tide extends Move {
     const m = this.m, P = m.player;
     if (this.pull < 0) {
       this.at = [P.x, P.z];
-      if (k < this.T) return null;
+      let n = 0;
+      for (const e of m.query(P.x, P.z, TID_NEAR)) if (!e.dead && !e.fixed && Math.hypot(e.x - P.x, e.z - P.z) < TID_NEAR) n++;
+      this.fill = n >= TID_MIN ? this.fill + dt / TID_FILL : Math.max(0, this.fill - dt / (TID_FILL * 3));
+      if (this.fill < 1) return k >= this.T ? 'plain' : null;
       // the tide turns: every foe inside is taken towards the hero
       this.pull = 0;
       this.taken = [];
@@ -828,7 +863,7 @@ class Tide extends Move {
     return [this.at[0] + Math.cos(a) * TID_TO, this.at[1] + Math.sin(a) * TID_TO];
   }
   meter() {
-    return this.pull < 0 ? this.ws.k / this.T : 1;
+    return this.pull < 0 ? Math.min(1, this.fill) : 1;
   }
   bonus() {
     return Math.min(0.5, (this.ws.caught || 0) / 40);
@@ -839,9 +874,9 @@ class Tide extends Move {
   update() {
     const ws = this.ws, st = ws.state, t = this.m.t;
     if (!this.edge.visible) return;
-    const live = st === 4 || st === 1 || st === 2, fade = live ? 1 : Math.max(0, 1 - ws.k / 0.4);
+    const live = (st === 4 || st === 1 || st === 2) && !ws.plain, fade = live ? 1 : Math.max(0, 1 - ws.k / 0.4);
     const [x, z] = this.at || [this.m.player.x, this.m.player.z];
-    const u = st === 4 && this.pull < 0 ? Math.min(1, ws.k / this.T) : 1, beat = 0.5 + 0.5 * Math.sin(t * (4 + 8 * u));
+    const u = st === 4 && this.pull < 0 ? Math.min(1, this.fill) : 1, beat = 0.5 + 0.5 * Math.sin(t * (4 + 8 * u));
     const r = this.pull < 0 ? TID_R : TID_R + (TID_TO - TID_R) * Math.min(1, this.pull / TID_PULL);
     for (const o of [this.edge, this.wave, this.disc]) o.position.set(x, 0.06, z);
     this.edge.scale.setScalar(TID_R);
@@ -863,7 +898,9 @@ class Tide extends Move {
 // ---------------------------------------------------------------- Draco: the shatter
 // The Gate's frost freezes every foe near the hero solid; while they stand frozen, the hero shatters each one it
 // runs into. When the frost lets go, the Gate's beams fall on what is left.
-const SHT_R = 10, SHT_T = 5, SHT_T1 = 6, SHT_REACH = 1.1;
+// (the Gate's beams only for a hero who shattered SHT_MIN: at first they fell anyway, and a hero who ran off got as
+// many; Dec 2026)
+const SHT_R = 10, SHT_T = 5, SHT_T1 = 6, SHT_REACH = 1.1, SHT_MIN = 5;
 
 class Shatter extends Move {
   static info = { title: 'THE FROST GATE OPENS', sub: 'The swarm near you freezes solid · run into them to shatter them', short: 'Shatter them', label: 'SHATTER THEM' };
@@ -904,7 +941,8 @@ class Shatter extends Move {
       if (this.snd <= 0) (this.snd = 0.08), m.app.sfx.play('shard');
     }
     this.ice = this.ice.filter((e) => !e.dead && !this.cracked.has(e));
-    return k >= this.T || !this.ice.length ? 'wake' : null;
+    if (!this.ice.length) return 'wake';
+    return k >= this.T ? (this.ws.caught >= SHT_MIN ? 'wake' : 'plain') : null;
   }
   meter() {
     return 1 - this.ws.k / this.T;

@@ -30,6 +30,9 @@ import { KINDS } from './moves.js';
 const WHITE = 0xfff2d6;
 const WAKE = 0.75, LIFT_IN = 0.7, HOLD = 1.0, LIFT_OUT = 0.7, STAGGER = 0.11, BEAM_LIFE = 0.55;
 const BEAMS = 5, POOL = 8, PLAIN_MV = 3;
+// (a move left undone: three small beams that hurt more than they burn; at full strength they killed about as many
+// as the move done well, so nobody needed to do it; Dec 2026)
+const FAINT = { rad: 3, foe: 0.55, elite: 0.12, shake: 0.15 };
 const LURE_T = 6, LURE_T1 = 7.5, LURE_R = 4.3; // (the circle's time to close, the first of a battle longer; its size)
 const ICE_R = 4.6, ICE_W = 22, ICE_T = 9, ICE_T1 = 10.5, ICE_MIN = 1.5; // (size; foe-seconds to break it; its time)
 const HOLD_R = 3.4, HOLD_T = 3, HOLD_MAX = 12, HOLD_MAX1 = 15, HOLD_BEAMS = 8; // (size; seconds in it; its time)
@@ -690,8 +693,13 @@ export class WorldStrike {
     if (!this.mv) this.caught = 0; // (a move from moves.js counts from its opening)
     // (a move from moves.js left undone: the landmark answers faintly, three beams, so the move is worth doing)
     this.nb = this.mv ? (this.plain ? PLAIN_MV : this.mv.beams) : this.move === 'hold' && this.held ? HOLD_BEAMS : BEAMS;
-    this.m.shake = Math.max(this.m.shake || 0, 0.25);
+    this.m.shake = Math.max(this.m.shake || 0, this.mv && this.plain ? 0.12 : 0.25);
     this.pickFrom();
+    // (the first undone move of a battle says so, and what it wanted)
+    if (this.mv && this.plain && !this.toldFaint) {
+      this.toldFaint = true;
+      this.m.app.ui.banner('THE LIGHT IS FAINT', this.M.short, 1.6);
+    }
   }
 
   // the tops that fire: those up the screen (beyond the hero, so the beams come down in sight), the tallest first
@@ -736,7 +744,7 @@ export class WorldStrike {
 
   beam(i) {
     const [tx, tz] = this.target(i);
-    this.beamAt(i, tx, tz);
+    this.beamAt(i, tx, tz, this.mv ? (this.plain ? FAINT : this.mv.blast && this.mv.blast(i)) : undefined);
     if (this.mv && !this.plain) this.mv.onBeam(i, tx, tz);
   }
 

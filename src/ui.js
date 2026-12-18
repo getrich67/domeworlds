@@ -917,6 +917,12 @@ export class UI {
     const b = $('banner');
     b.classList.toggle('big', !!big);
     b.classList.remove('on');
+    // (a small banner sits where the toast does: the newer message wins, so a tip never shows through a strike's
+    // words; Dec 2026)
+    if (!big) {
+      const t = $('toast');
+      if (t && t.classList.contains('on')) clearTimeout(this.toastTimer), t.classList.remove('on');
+    }
     this.fit($('bTitle'));
     void b.offsetWidth;
     b.classList.add('on');

@@ -59,7 +59,7 @@ export async function sim(id, { secs = 40, force = [20], policy = null, until = 
       max = Math.max(max, L.caught || 0);
       if (L.state !== last) {
         if (last === 3) caught.push(max), kills.push(kn + (L.move === 'gaze' ? max : 0)), (max = 0), (kn = 0);
-        ev.push([L.state, +m.t.toFixed(1), L.caught || 0, (L.mv && L.mv.note) || (L.held ? 'held' : '')]);
+        ev.push([L.state, +m.t.toFixed(1), L.caught || 0, L.plain ? 'plain' : L.held ? 'held' : '']);
         last = L.state;
       }
     }
@@ -117,6 +117,17 @@ export const pol = {
     }
     go(a, n ? sx : 0, n ? sz : 0);
   },
+  // away from the swarm near the hero (how most play when they ignore a move)
+  flee: (m, L, a) => {
+    const P = m.player;
+    let sx = 0, sz = 0;
+    for (const e of m.query(P.x, P.z, 10).slice()) if (!e.dead) (sx += e.x - P.x), (sz += e.z - P.z);
+    // (and back towards the middle near the edge)
+    const c = Math.hypot(P.x, P.z) > 26 ? 3 : 0;
+    go(a, -sx - (c * P.x) / 10, -sz - (c * P.z) / 10);
+  },
+  // to and fro across the arena, east and west (a move left undone: no loop, nothing touched on purpose)
+  pace: (m, L, a) => go(a, Math.sin(m.t * 0.9) > 0 ? 1 : -1, 0),
   // the move's own way to play it (each move's play(m, a), when it has one)
   move: (m, L, a) => {
     if (L && L.mv && L.state === 4 && L.mv.play) L.mv.play(m, a, go);
