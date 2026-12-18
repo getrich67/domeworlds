@@ -4043,8 +4043,10 @@ function decorIce(scene, R, obs, avoid) {
     if (spot) placeProp(scene, obs, p.geo, p.glow, imat, gmat, spot[0], spot[1], rand(0, TAU), p.r);
   }
   for (let i = 0; i < 70; i++) {
-    const a = Math.random() * TAU, r = rand(R + 3, R + 45);
-    const h = rand(2, 9);
+    // (the first three always tall by the north wall: the glacier's strike needs them)
+    const north = i < 3;
+    const a = north ? -Math.PI / 2 + rand(-0.45, 0.45) : Math.random() * TAU, r = north ? rand(R + 5, R + 18) : rand(R + 3, R + 45);
+    const h = north ? rand(7.4, 9) : rand(2, 9);
     const s = new THREE.Mesh(G.oct(1), ice);
     s.scale.set(rand(0.6, 1.4), h, rand(0.6, 1.4));
     s.position.set(Math.cos(a) * r, h * 0.4, Math.sin(a) * r);
