@@ -175,6 +175,7 @@ class App {
     this.perfN = 0;
     this.perfSum = 0;
     this.dprScale = 1; // the adaptive resolution (phones, and computers once Medium is still slow)
+    this.slowRuns = 0; // (computers: slow readings in a row)
     this.highWins = this.highGood = 0; // (smooth stretches in battle toward High, and on it: phones)
 
     this.mode = 'boot';
@@ -337,8 +338,8 @@ class App {
   }
   // Automatic quality. On phones the internal resolution adapts first (every 1.5 s: below
   // 50 fps it steps down, down to 60%; with room to spare it climbs back), and only when the
-  // lowest resolution is still slow does the glow switch off. Computers (every 3 s, below 50 fps) step
-  // High to Medium, then the resolution down to 72%, then the glow off.
+  // lowest resolution is still slow does the glow switch off. Computers (twice running under 50 fps, read
+  // every 3 s) step High to Medium, then the resolution to 86%, then the glow off.
   perf(dt) {
     if (!this.autoQuality || (this.mode === 'mission' && this.paused) || document.hidden) return;
     // The Astral Vault (its wormhole in and out, its board) is not the battle: its frames never count,
@@ -361,6 +362,7 @@ class App {
     this.perfT += dt;
     if (this.perfT >= (this.isMobile ? 1.5 : 3)) {
       const fps = this.perfN / this.perfSum;
+      if (!this.isMobile && fps >= 50) this.slowRuns = 0; // (computers step down only after two slow readings running)
       if (this.isMobile) {
         if (fps < 50) {
           this.goodWins = 0;
@@ -405,23 +407,28 @@ class App {
             }
           }
         }
-      } else if (fps < 50) {
-        // (a computer under 50 fps: in Dec 2026 most computers ran their battles at 30 to 50, which the old
-        // line at 38 never caught. High to Medium first (no shadows, 1.5x at most), then the resolution down
-        // to 72%, and the glow off only after that, since the glow is most of the look)
+      } else if (fps < 50 && ++this.slowRuns < 2) {
+        // (one slow reading is not enough: a start-up hitch or two can pull 3 s under 50 on a good computer)
         this.fastWins = 0;
+      } else if (fps < 50) {
+        // (a computer under 50 fps twice running: in Dec 2026 most computers ran their battles at 30 to 50,
+        // which the old line at 38 never caught. High to Medium first (no shadows, 1.5x at most), then the
+        // resolution to 86%, then the glow off at full sharpness, and only then 86% again: the glow and a
+        // sharp picture are most of the look. No step builds a shader: the worst frame of one was 64 ms)
+        this.fastWins = 0;
+        this.slowRuns = 0;
         this.slowAt = this.slowAt || {};
         this.perfHold = performance.now() + 1500; // (the step's own hitch is not the next reading)
         if (this.quality === 'high') {
           this.slowAt.high = (this.slowAt.high || 0) + 1;
           this.setQuality('medium');
-        } else if (this.dprScale > 0.75) {
+        } else if (this.dprScale > 0.9) {
           this.slowAt.res = (this.slowAt.res || 0) + 1;
-          this.dprScale = Math.max(0.72, this.dprScale - 0.14);
+          this.dprScale = 0.86;
           this.resize();
         } else if (this.quality === 'medium') {
           this.slowAt.medium = (this.slowAt.medium || 0) + 1;
-          this.dprScale = 0.86;
+          this.dprScale = 1;
           this.setQuality('low');
         }
       } else if (fps > 55 && this.dprScale < 1 && this.mode !== 'mission' && ((this.slowAt && this.slowAt.res) || 0) < 2) {

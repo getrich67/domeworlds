@@ -3885,7 +3885,7 @@ function nightLamps(scene, R, obs, avoid, inner = 0) {
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4.5)) continue;
     if (obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.6)) continue;
-    spots.push([x, z]);
+    spots.push([x, z, true]);
   }
   const N = 12;
   for (let i = 0; i < N; i++) {
@@ -3901,13 +3901,14 @@ function nightLamps(scene, R, obs, avoid, inner = 0) {
     if (s) spots.push(s);
   }
   const parts = [];
-  for (const [x, z] of spots) {
+  for (const [x, z, ring] of spots) {
     parts.push(part(G.cyl(0.26, 0.4, 0.2, 8), 0x4a3c2c, [x, 0.1, z]));
     parts.push(part(G.cyl(0.2, 0.28, 0.85, 8), 0x6e5a40, [x, 0.62, z]));
     parts.push(part(G.cyl(0.52, 0.26, 0.32, 12), 0x7a4a22, [x, 1.2, z]));
     parts.push(part(G.torus(0.52, 0.045, 4, 20), 0xc89a4a, [x, 1.36, z], [Math.PI / 2, 0, 0]));
     parts.push(part(G.sphere(0.38, 10, 6), 0x2a1408, [x, 1.3, z], [0, 0, 0], [1, 0.35, 1]));
-    obs.push({ x, z, r: 0.55 });
+    // (the inner ring stands where a new player circles: walk-through, so nobody snags on one)
+    if (!ring) obs.push({ x, z, r: 0.55 });
   }
   const stands = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.2, emissive: 0x2a1004 }));
   scene.add(stands);
