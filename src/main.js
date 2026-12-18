@@ -174,7 +174,7 @@ class App {
     this.perfT = 0;
     this.perfN = 0;
     this.perfSum = 0;
-    this.dprScale = 1; // the adaptive resolution (phones)
+    this.dprScale = 1; // the adaptive resolution (phones, and computers once Medium is still slow)
     this.highWins = this.highGood = 0; // (smooth stretches in battle toward High, and on it: phones)
 
     this.mode = 'boot';
@@ -337,7 +337,8 @@ class App {
   }
   // Automatic quality. On phones the internal resolution adapts first (every 1.5 s: below
   // 50 fps it steps down, down to 60%; with room to spare it climbs back), and only when the
-  // lowest resolution is still slow does the glow switch off. Computers step the level down.
+  // lowest resolution is still slow does the glow switch off. Computers (every 3 s, below 50 fps) step
+  // High to Medium, then the resolution down to 72%, then the glow off.
   perf(dt) {
     if (!this.autoQuality || (this.mode === 'mission' && this.paused) || document.hidden) return;
     // The Astral Vault (its wormhole in and out, its board) is not the battle: its frames never count,
@@ -404,12 +405,33 @@ class App {
             }
           }
         }
-      } else if (fps < 38) {
+      } else if (fps < 50) {
+        // (a computer under 50 fps: in Dec 2026 most computers ran their battles at 30 to 50, which the old
+        // line at 38 never caught. High to Medium first (no shadows, 1.5x at most), then the resolution down
+        // to 72%, and the glow off only after that, since the glow is most of the look)
         this.fastWins = 0;
         this.slowAt = this.slowAt || {};
-        this.slowAt[this.quality] = (this.slowAt[this.quality] || 0) + 1;
-        if (this.quality === 'high') this.setQuality('medium');
-        else if (this.quality === 'medium') this.setQuality('low');
+        this.perfHold = performance.now() + 1500; // (the step's own hitch is not the next reading)
+        if (this.quality === 'high') {
+          this.slowAt.high = (this.slowAt.high || 0) + 1;
+          this.setQuality('medium');
+        } else if (this.dprScale > 0.75) {
+          this.slowAt.res = (this.slowAt.res || 0) + 1;
+          this.dprScale = Math.max(0.72, this.dprScale - 0.14);
+          this.resize();
+        } else if (this.quality === 'medium') {
+          this.slowAt.medium = (this.slowAt.medium || 0) + 1;
+          this.dprScale = 0.86;
+          this.setQuality('low');
+        }
+      } else if (fps > 55 && this.dprScale < 1 && this.mode !== 'mission' && ((this.slowAt && this.slowAt.res) || 0) < 2) {
+        // (smooth away from battle, a window that was only covered for a while: full sharpness back first)
+        this.fastWins = (this.fastWins || 0) + 1;
+        if (this.fastWins >= 4) {
+          this.fastWins = 0;
+          this.dprScale = 1;
+          this.resize();
+        }
       } else if (fps > 55 && this.quality !== 'high' && this.mode !== 'mission') {
         // a computer that was only busy for a while (a window behind others, another heavy tab)
         // climbs back after a smooth stretch, unless the level above has been slow twice
@@ -643,12 +665,17 @@ class App {
   }
   onKey(code) {
     if (this.mode !== 'mission') return;
+    // (the controls card in a first battle says "press any key to close", and Esc is the key most computer
+    // players press for that: it only closes the card, and no longer opens the pause menu, whose first
+    // button is Leave mission (Dec 2026: 14 of 23 new computer players left their first battle from that menu)
+    const cc = document.getElementById('ctlCard');
+    if (cc && cc.classList.contains('on') && (code === 'Escape' || code === 'KeyP')) return;
     const lv = document.getElementById('lvlup');
     if (!lv.classList.contains('hidden')) {
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[code];
       const cards = lv.querySelectorAll('.card');
       if (n !== undefined && cards[n]) cards[n].click();
-      if (code === 'KeyR') document.getElementById('lvReroll').click();
+      if (code === 'KeyR' && !lv.classList.contains('first')) document.getElementById('lvReroll').click();
       return;
     }
     const ch = document.getElementById('chest');
@@ -734,12 +761,18 @@ class App {
     const S = this.save;
     if (!((S.stars.E1 || 0) > 0) || this.welcomedNow || S.login.day === utcDay()) return;
     clearTimeout(this.giftT);
-    this.giftT = setTimeout(() => {
+    const tryShow = () => {
       if (this.mode !== 'overworld' || S.login.day === utcDay()) return;
+      // (not over the story film or the Source: it waits until the map is back)
+      if (this.overworld && this.overworld.inSource) {
+        this.giftT = setTimeout(tryShow, 1500);
+        return;
+      }
       // (not over another window: it waits for the next visit)
       if (document.querySelector('#ui .layer.modal:not(.hidden)')) return;
       this.ui.showDailyGift();
-    }, 2200);
+    };
+    this.giftT = setTimeout(tryShow, 2200);
   }
   claimDailyGift() {
     const S = this.save, day = utcDay();

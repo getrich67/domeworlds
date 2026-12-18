@@ -384,8 +384,10 @@ export class Mission {
     this.slow = 0;
     this.slowScale = 1;
     this.realDt = 0;
-    // the mission opens with the camera swooping down from high above
-    this.cine = { kind: 'intro', t: 0, dur: 1.8 };
+    // the mission opens with the camera swooping down from high above (or, on a stage with a view of its
+    // own, until it is first won, across to its landmarks and in: def.reveal)
+    this.reveal = this.def.reveal && !((app.save.stars[this.def.id] || 0) > 0) ? this.def.reveal : null;
+    this.cine = { kind: 'intro', t: 0, dur: this.reveal ? this.reveal.dur : 1.8 };
     this.viewScale = { close: 0.86, normal: 1, wide: 1.15 }[app.save.view] || 1;
     this.blink = 0;
     this.vacuum = false;
@@ -9702,7 +9704,16 @@ export class Mission {
     if (C) {
       C.t += rdt;
       const k = C.dur ? Math.min(1, C.t / C.dur) : 0;
-      if (C.kind === 'intro') {
+      if (C.kind === 'intro' && this.reveal) {
+        // from low across the plateau (the landmarks to the north, the moon above them) up and in to the
+        // battle view, eased at both ends; still no yaw, so the controls keep their screen axes
+        // (held still a moment first, while the loading screen fades and the eye finds the pyramids)
+        const RV = this.reveal, u = clamp((C.t - (RV.hold || 0)) / (C.dur - (RV.hold || 0)), 0, 1), e = u * u * (3 - 2 * u);
+        d *= lerp(RV.dist, 1, e);
+        pitch = lerp(RV.pitch, pitch, e);
+        tgtz -= RV.north * (1 - e);
+        lookY = lerp(RV.lookY, lookY, e);
+      } else if (C.kind === 'intro') {
         // from high above the arena down into the action (no yaw: controls stay on screen axes)
         const e = easeOut(k);
         d *= lerp(2.3, 1, e);

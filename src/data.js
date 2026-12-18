@@ -1245,7 +1245,9 @@ export const THEMES = {
   giza: {
     sky: 0x02040c, fog: 0x050918, fogNear: 30, fogFar: 92,
     ground: [0x6e5638, 0xa88a5c], accent: 0x6fe7ff,
-    hemi: [0x7088d8, 0x1c140a, 0.8], sun: [0xa8c0ff, 1.1], decor: 'giza', night: true,
+    // (brighter moonlight and a ring of braziers nearer the middle since Dec 2026: the battle view showed
+    // a dark, flat floor next to the map's worlds; see lampRing in models.js nightLamps)
+    hemi: [0x7088d8, 0x1c140a, 1.0], sun: [0xa8c0ff, 1.35], decor: 'giza', night: true, lampRing: 6,
   },
   // midwinter at the old stones (the Longest Night): moonlit snow in mid blues, so heroes and foes read on it
   midwinter: {
@@ -1509,7 +1511,7 @@ export const THEMES = {
 };
 // a world's memory, inside its star: its own ground drained to silver (the star's rule brings the
 // colour back as the lost souls are led out)
-THEMES.memory_earth = { ...THEMES.giza, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, memoryOf: 'giza', pad: 50 };
+THEMES.memory_earth = { ...THEMES.giza, lampRing: 0, sky: 0x03040a, fog: 0x0a0c14, hemi: [0x9aa6c4, 0x101218, 0.8], sun: [0xc8d2e6, 0.95], memory: true, memoryOf: 'giza', pad: 50 };
 // inside Mars' sun (small, far and cooler than Earth's) and its two moons (silver mirrors, Phobos with
 // a rust tint and Deimos dim)
 // (Maldek's sun: a warm gold over violet, shards of the dead world burning in it)
@@ -1541,7 +1543,7 @@ THEMES.memory_mars = { ...THEMES.cydonia, sky: 0x07060a, fog: 0x141216, hemi: [0
 // the Moon's far side in the dark, for its panic stage (the dark itself is panic.js's mask)
 THEMES.panic_moon = { ...THEMES.farside, sky: 0x010103, fog: 0x030308, hemi: [0x5a6078, 0x050608, 0.5], sun: [0x7a80a0, 0.35], pad: 44 };
 // (and every other world's, from its first stage's ground, darkened: Venus' stays a hot amber fog)
-THEMES.panic_earth = { ...THEMES.giza, sky: 0x030201, fog: 0x0a0604, hemi: [0x806a50, 0x0a0604, 0.5], sun: [0xa08a60, 0.35], pad: 44 };
+THEMES.panic_earth = { ...THEMES.giza, lampRing: 0, sky: 0x030201, fog: 0x0a0604, hemi: [0x806a50, 0x0a0604, 0.5], sun: [0xa08a60, 0.35], pad: 44 };
 THEMES.panic_mars = { ...THEMES.cydonia, sky: 0x060201, fog: 0x100604, hemi: [0x8a5a48, 0x0a0402, 0.5], sun: [0xa06a50, 0.35], pad: 44 };
 THEMES.panic_venus = { ...THEMES.cloudcity, sky: 0x2a1a08, fog: 0x5a3c18, hemi: [0xc8a070, 0x2a1808, 0.6], sun: [0xd0a060, 0.4], pad: 44 };
 THEMES.panic_maldek = { ...THEMES.shardbelt, sky: 0x020106, fog: 0x08040e, hemi: [0x6a5a88, 0x06040a, 0.5], sun: [0x8a7aa8, 0.35], pad: 44 };
@@ -1757,6 +1759,9 @@ export const MISSIONS = {
   E1: {
     id: 'E1', world: 'earth', num: 1, tier: 1, name: 'Giza at Night', theme: 'giza', hpMul: 1.0,
     brief: 'The Draco are landing at the pyramids. Hold the plateau.',
+    // the opening shot, until the stage is first won: low across the plateau to the pyramids and the
+    // moon, then up and in to the battle (see Mission.updateCamera); without it the view drops from above
+    reveal: { dur: 4.2, hold: 0.9, dist: 3.4, pitch: 0.16, north: 30, lookY: 9 },
     obj: { type: 'survive', time: 150, boss: 'warlord' }, goal: 'Survive 2:30, then defeat the Warlord',
     mini: { at: 75, kind: 'warlord' },
     waves: [

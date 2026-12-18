@@ -187,9 +187,10 @@ function groundRow(decor, y, data) {
       const n = nField[o + x], m = mField[o + x];
       let v;
       if (decor === 'giza') {
-        // wind ripples in the sand + grains
-        const rip = Math.sin(((x + n * 90) / S) * Math.PI * 2 * 12) * 0.5 + 0.5;
-        v = 0.9 + rip * 0.06 * (0.4 + n) + (m - 0.5) * 0.2;
+        // wind ripples in the sand + grains (sharp moonlit crests since Dec 2026: the old soft ripple read as
+        // a flat brown smudge from the battle camera)
+        const rip = Math.pow(Math.sin(((x + n * 90) / S) * Math.PI * 2 * 12) * 0.5 + 0.5, 3);
+        v = 0.86 + rip * 0.2 * (0.45 + n) + (m - 0.5) * 0.18;
       } else if (decor === 'ice') {
         // frost with thin cracks
         const crack = Math.abs(n - 0.5) < 0.006 ? -0.1 : 0;
@@ -3616,7 +3617,7 @@ export function buildArena(scene, th, R, avoid = []) {
   const obstacles = [];
   if (th.decor === 'giza') decorGiza(scene, R, obstacles, avoid);
   if (th.night) {
-    animated.push(nightLamps(scene, R, obstacles, avoid));
+    animated.push(nightLamps(scene, R, obstacles, avoid, th.lampRing || 0));
     animated.push(searchlights(scene, R));
   }
   if (th.decor === 'plasma') animated.push(decorPlasma(scene, R, th));
@@ -3875,8 +3876,17 @@ function decorBlackSun(scene, R) {
 // Braziers burn round the arena: stone pedestals and bronze bowls (one mesh for them all), flames
 // that flicker (three layers of points, one draw each), and a warm pool of light on the sand
 // under each (one mesh). No real lights: the pools are painted light, cheap on any phone.
-function nightLamps(scene, R, obs, avoid) {
+function nightLamps(scene, R, obs, avoid, inner = 0) {
   const spots = [];
+  // (a theme's lampRing: that many more in a ring nearer the middle, where the fight is, so their firelight
+  // is on screen in battle and not only round the wall)
+  for (let i = 0; i < inner; i++) {
+    const a = (i / inner) * TAU + 0.45, r = R * 0.4;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4.5)) continue;
+    if (obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.6)) continue;
+    spots.push([x, z]);
+  }
   const N = 12;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * TAU + 0.13, r = R - 2.6;

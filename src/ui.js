@@ -1116,6 +1116,10 @@ export class UI {
   // ------------------------------------------------------------ level up
   showLevelUp(choices, h, m) {
     this.banishMode = false;
+    // (a first battle, before Giza has ever been won: plain cards, a name, what it does and its numbers;
+    // the bars, evolution recipes and tips, and the Reroll, Banish, Skip and Auto row come once it is won)
+    const first = m.id === 'E1' && !((this.app.save.stars.E1 || 0) > 0);
+    $('lvlup').classList.toggle('first', first);
     this.stillHintAside();
     const draw = (list) => {
       const wrap = $('cards');
@@ -1139,8 +1143,8 @@ export class UI {
             <div class="cmeta">${isNew ? '<em class="newtag">NEW</em>' : ''}<em class="ctype">${type}</em>${this.pips(c)}</div>
             ${isNew || c.kind === 'evo' ? `<small>${info.desc}</small>` : ''}
             <div class="cstats">${stats}</div>
-            ${this.wbarsHTML(c)}
-            ${this.evoChip(c, m)}${info.hint}${this.synChip(c, m)}${info.bonus}
+            ${first ? '' : this.wbarsHTML(c)}
+            ${first ? '' : this.evoChip(c, m) + info.hint + this.synChip(c, m)}${info.bonus}
           </div>`;
         btn.onclick = () => {
           if (this.banishMode) {
