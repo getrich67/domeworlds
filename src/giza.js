@@ -40,6 +40,9 @@ export class PyramidStrike {
     this.beams = FIRE.map(() => {
       const b = new THREE.Group();
       b.add(new THREE.Mesh(glowGeo, this.glowMat.clone()), new THREE.Mesh(coreGeo, this.coreMat.clone()));
+      // (never culled, so the battle's warm-up draws them once, out of sight: their first drawing, at the first strike,
+      // held the browser's graphics for about 0.1 s, a small freeze just as the pyramids fired; measured Dec 2026)
+      for (const o of b.children) o.frustumCulled = false;
       b.visible = false;
       b.life = 0;
       this.g.add(b);
