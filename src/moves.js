@@ -104,13 +104,16 @@ class Move {
   // instead (one fell off the screen; at 4.2 m they sat cut in half on the real iPhone's edge)
   spots(n, d0, d1) {
     const m = this.m, P = m.player, obs = m.obstacles || [], out = [], a0 = rand(-0.5, 0.5);
-    const side = innerWidth / innerHeight < 0.8 ? 3.2 : 99;
+    const tall = innerWidth / innerHeight < 0.8, side = tall ? 3.2 : 99;
     for (let i = 0; i < n; i++) {
       let best = null;
       for (let j = 0; j < 14 && !best; j++) {
         const a = a0 + (i / n) * TAU + rand(-0.35, 0.35), d = rand(d0, d1) * (j > 8 ? 0.7 : 1);
-        const sx = Math.max(-side, Math.min(side, Math.sin(a) * d)), up = Math.cos(a) >= -0.2 ? 1 : -1;
-        const x = P.x + sx, z = P.z - (Math.abs(sx) < Math.abs(Math.sin(a) * d) ? up * Math.sqrt(d * d - sx * sx) : Math.cos(a) * d);
+        let sx = Math.max(-side, Math.min(side, Math.sin(a) * d)), up = Math.cos(a) >= -0.2 ? 1 : -1;
+        let dz = -(Math.abs(sx) < Math.abs(Math.sin(a) * d) ? up * Math.sqrt(d * d - sx * sx) : Math.cos(a) * d);
+        // (below the hero the phone shows less floor, and its corners hold the dash and ultimate buttons)
+        if (tall && dz > 0) (sx = Math.max(-2.2, Math.min(2.2, sx))), (dz = Math.min(dz, 4.8));
+        const x = P.x + sx, z = P.z + dz;
         if (Math.hypot(x, z) > R - 3 || obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.4)) continue;
         best = [x, z];
       }
