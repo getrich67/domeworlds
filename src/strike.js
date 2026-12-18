@@ -13,10 +13,11 @@
 //   cracks; when it breaks (full weight, or its time) the light falls into it.
 // - hold (the Ring-Court): a ring opens; standing in it fills it, and when it is full eight beams fall round it, on
 //   the swarm pressing in. Not filled in time: the plain strike.
-// - gaze (the Face): the eyes open and for a few seconds their gaze, a burning spot, falls just ahead of the hero
-//   and goes where the hero runs, burning hardest while the hero runs: turn and run at the swarm. The hero is never
-//   hurt by it. (It first trailed the hero, and a hero standing still burned five times more than one running;
-//   ahead of the hero, standing still still burned as much as running at them, until running fed it, Dec 2026.)
+// - gaze (the Face): the eyes open and mark a stripe across the arena round the hero, and every foe in it is held
+//   there, slowed almost to a stop; then their gaze, a burning band, sweeps down it from the Face's side.
+//   Everything in its path burns, the hero too (a light burn, so the hero steps out of the path and watches the
+//   swarm burn; without the hold the swarm followed the hero out and few burned). (It was first a burning spot that followed the hero,
+//   not the sweep the user chose, Dec 2026.)
 // On a stage where the hero defends a beacon, the ice and the ring open round the beacon.
 // Built from primitives with plain additive basic materials, the kinds the braziers' pools already use, so a strike
 // builds no new shader in the middle of a fight; the beams and the rings are never culled, so the battle's warm-up
@@ -33,7 +34,9 @@ const HOLD_R = 3.4, HOLD_T = 3, HOLD_MAX = 12, HOLD_MAX1 = 15, HOLD_BEAMS = 8; /
 // round a beacon the ring is wider, so it shows past the beacon's base (the Council's steps reach 3 m, Earth's
 // plinth 2.7 m); the ice's cracks start at the base's edge
 const AT_BEACON = { ice: 5.2, hold: 4.2 }, BASE_R = 2.8;
-const GAZE_R = 2.8, GAZE_T = 5.5, GAZE_AHEAD = 4.2, GAZE_DPS = 4, GAZE_ELITE = 0.4; // (size; time; how far ahead; burn a second)
+// (the gaze: the marked stripe's depth and the band's; the marking's time, the first of a battle longer; the sweep's
+// time; the burn a second, a share of a foe's health; the hero's burn, each hit)
+const GAZE_D = 12, GAZE_W = 3.4, GAZE_AIM = 1.6, GAZE_AIM1 = 2.4, GAZE_SWEEP = 2.6, GAZE_DPS = 4, GAZE_ELITE = 0.4, GAZE_HURT = 9;
 const easeIO = (x) => x * x * (3 - 2 * x);
 
 // each move's words: the banner the first time a player meets it (once a save), and the meter's label while it is on
@@ -41,7 +44,7 @@ const MOVES = {
   lure: { r: LURE_R, sub: 'Lead the swarm into the circle · the light falls when it closes', label: 'LEAD THEM IN', word: 'CAUGHT' },
   ice: { r: ICE_R, title: 'THE ICE IS THIN', sub: 'Lead the swarm onto the ice · it breaks under them', label: 'LEAD THEM ON', word: 'CAUGHT' },
   hold: { r: HOLD_R, title: 'THE COUNCIL CALLS', sub: 'Stand in the ring until it fills · the light falls round you', label: 'HOLD THE RING', word: 'CAUGHT' },
-  gaze: { r: GAZE_R, title: 'THE FACE IS WATCHING', sub: 'Its gaze burns just ahead of you · run at the swarm', label: 'RUN AT THEM', word: 'BURNED' }
+  gaze: { r: 0, title: 'THE FACE IS WATCHING', sub: 'Step out of the marked path · its gaze burns the swarm', label: 'STEP OUT OF ITS PATH', word: 'BURNED' }
 };
 
 // each map's landmark (by the theme's decor): name, on the meter; title, the banner the first time a battle's
@@ -175,14 +178,15 @@ export class WorldStrike {
       this.g.add(h);
       return h;
     });
-    if (this.move) this.buildRing();
+    if (this.move === 'gaze') this.buildGaze();
+    else if (this.move) this.buildRing();
     m.scene.add(this.g);
     this.buildDom();
   }
 
   // ---------------------------------------------------------------- the move's ring on the ground
   // flat on the ground: a soft disc, its edge, and a second ring (the lure's closing in from outside, the hold's
-  // filling out from the middle, the gaze's pulse); the ice adds its cracks
+  // filling out from the middle); the ice adds its cracks
   buildRing() {
     const L = (this.ring = new THREE.Group());
     // (a map whose floor is pale gives its ring a colour of its own, laid on, not added: added light vanished on the
@@ -309,66 +313,96 @@ export class WorldStrike {
   }
 
   // ---------------------------------------------------------------- the gaze
+  // flat on the ground, across the arena: the marked stripe (a faint fill and its two edges), and the band that
+  // sweeps down it (a wide glow and a bright middle)
+  buildGaze() {
+    const G = (this.gazeG = new THREE.Group()), geo = new THREE.PlaneGeometry(1, 1), tint = new THREE.Color(this.tint);
+    const mk = (color, y) => {
+      const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      o.rotation.x = -Math.PI / 2;
+      o.position.y = y;
+      o.frustumCulled = false;
+      G.add(o);
+      return o;
+    };
+    // (soft: plain colours, no glow past white, so the bloom does not wash it out)
+    this.zone = mk(tint.clone().multiplyScalar(0.5), 0.05);
+    this.zoneN = mk(tint, 0.06);
+    this.zoneS = mk(tint, 0.06);
+    this.band = mk(tint.clone().multiplyScalar(0.85), 0.07);
+    this.bandCore = mk(tint.clone().lerp(new THREE.Color(0xffffff), 0.6), 0.08);
+    G.visible = false;
+    this.g.add(G);
+  }
+
+  // a strip across the arena at z, as wide as the floor there
+  across(o, z, depth) {
+    o.position.z = z;
+    o.scale.set(2 * Math.sqrt(Math.max(4, 38 * 38 - z * z)), depth, 1);
+  }
+
   startGaze() {
-    const m = this.m, P = m.player;
+    const m = this.m, P = m.player, half = GAZE_D / 2;
     this.state = 6;
     this.k = 0;
     this.n++;
     this.caught = 0;
     this.from = this.tops.slice(0, 2);
-    // (it falls first just ahead of the hero the way the hero runs, or towards the Face)
-    const sp = Math.hypot(P.vx || 0, P.vz || 0);
-    this.dir = sp > 1 ? [P.vx / sp, P.vz / sp] : [0, -1];
-    const [x, z] = this.ahead();
-    this.gz = [x, z];
-    this.ring.position.x = x;
-    this.ring.position.z = z;
-    this.ring.visible = true;
+    this.aimT = this.n === 1 ? GAZE_AIM1 : GAZE_AIM;
+    // (the stripe the gaze will sweep: across the arena, the hero in its middle; the sweep comes from the north,
+    // the Face's side, down the screen)
+    const zc = Math.max(-38 + half + 1, Math.min(38 - half - 1, P.z));
+    this.z0 = zc - half;
+    this.z1 = zc + half;
+    this.bz = this.z0;
+    this.across(this.zone, zc, GAZE_D);
+    this.across(this.zoneN, this.z0, 0.22);
+    this.across(this.zoneS, this.z1, 0.22);
+    this.band.visible = this.bandCore.visible = false;
+    this.gazeG.visible = true;
     this.burnT = 0;
-    m.rings.spawn(x, z, GAZE_R, this.tint, 0.5);
-    m.shake = Math.max(m.shake || 0, 0.25);
-    m.app.sfx.play('slam');
-  }
-
-  // the gaze's spot: just ahead of the hero, the way the hero last ran, inside the floor
-  ahead() {
-    const P = this.m.player, R = 38 - GAZE_R;
-    let x = P.x + this.dir[0] * GAZE_AHEAD, z = P.z + this.dir[1] * GAZE_AHEAD;
-    const d = Math.hypot(x, z);
-    if (d > R) (x *= R / d), (z *= R / d);
-    return [x, z];
+    m.app.sfx.play('rise');
   }
 
   stepGaze(dt) {
-    const m = this.m, P = m.player, g = this.gz;
-    // (it turns as the hero turns, quickly but not at once, so a turn sweeps it round)
-    const sp = Math.hypot(P.vx || 0, P.vz || 0);
-    if (sp > 1) {
-      const k = 1 - Math.exp(-dt * 9), ux = this.dir[0] + (P.vx / sp - this.dir[0]) * k, uz = this.dir[1] + (P.vz / sp - this.dir[1]) * k, ul = Math.hypot(ux, uz) || 1;
-      this.dir = [ux / ul, uz / ul];
+    const m = this.m, P = m.player, s = (this.k - this.aimT) / GAZE_SWEEP;
+    // (the view comes down from the Face while the path is marked)
+    if (this.liftOn) {
+      this.lift = 1 - easeIO(Math.min(1, this.k / LIFT_OUT));
+      if (this.k >= LIFT_OUT) (this.liftOn = false), (this.lift = 0);
     }
-    // (running feeds it: barely warm while the hero stands)
-    this.heat = 0.08 + 0.92 * Math.min(1, sp / 4);
-    const [tx, tz] = this.ahead(), f = 1 - Math.exp(-dt * 12);
-    g[0] += (tx - g[0]) * f;
-    g[1] += (tz - g[1]) * f;
-    this.ring.position.x = g[0];
-    this.ring.position.z = g[1];
+    // (the Face's stare holds every foe in the stripe, so the hero can leave them in its path)
+    for (const e of m.enemies) {
+      if (e.dead || e.fixed || e.z < this.z0 || e.z > this.z1) continue;
+      e.frozen = Math.max(e.frozen || 0, 0.25);
+      e.slow = Math.max(e.slow || 0, 0.8);
+    }
+    if (s < 0) return false;
+    if (!this.band.visible) {
+      this.band.visible = this.bandCore.visible = true;
+      m.shake = Math.max(m.shake || 0, 0.25);
+      m.app.sfx.play('slam');
+    }
+    const bz = (this.bz = this.z0 + (this.z1 - this.z0) * Math.min(1, s)), hw = GAZE_W / 2;
+    this.across(this.band, bz, GAZE_W);
+    this.across(this.bandCore, bz, GAZE_W * 0.22);
     // the burn: plain foes go in a moment, elites slowly, the fixed and the bosses never
-    for (const e of m.query(g[0], g[1], GAZE_R)) {
-      if (e.dead || e.fixed) continue;
-      e.hp -= e.maxHp * (e.elite ? GAZE_ELITE : GAZE_DPS) * this.heat * dt;
+    for (const e of m.enemies) {
+      if (e.dead || e.fixed || Math.abs(e.z - bz) > hw) continue;
+      e.hp -= e.maxHp * (e.elite ? GAZE_ELITE : GAZE_DPS) * dt;
       e.flash = 0.06;
       if (e.hp <= 0) {
         this.caught++;
         m.kill(e, true);
       }
     }
-    // the two eyes' beams, held on it (side by side, a little apart)
+    // the hero in its path: a light burn (the hit's own rest stops it burning every frame)
+    if (Math.abs(P.z - bz) < hw - 0.2) m.damagePlayer(GAZE_HURT * ((m.diff && m.diff.dmg) || 1), "The Face's gaze");
+    // the two eyes' beams, straight down the screen from each eye onto the band
     for (let i = 0; i < this.from.length; i++) {
-      const b = this.beams[i], from = this.from[i].p, off = (i - 0.5) * 0.9;
+      const b = this.beams[i], from = this.from[i].p;
       const to = this._to || (this._to = new THREE.Vector3());
-      to.set(g[0] + off, 0, g[1]);
+      to.set(Math.max(-30, Math.min(30, from.x)), 0, bz);
       const dv = this._dv || (this._dv = new THREE.Vector3());
       dv.copy(from).sub(to);
       const L = dv.length();
@@ -378,25 +412,36 @@ export class WorldStrike {
       b.visible = true;
       b.life = BEAM_LIFE;
     }
+    // (sparks along the band, more near the hero, where it is seen)
     this.burnT -= dt;
     if (this.burnT <= 0) {
-      this.burnT = 0.12;
-      const a = rand(0, TAU), r = rand(0, GAZE_R);
-      m.particles.burst(g[0] + Math.cos(a) * r, 0.4, g[1] + Math.sin(a) * r, this.tint, 6, 3, 0.12, 0.4, 2);
+      this.burnT = 0.06;
+      const w = Math.sqrt(Math.max(4, 38 * 38 - bz * bz)), x = Math.random() < 0.6 ? P.x + rand(-9, 9) : rand(-w, w);
+      m.particles.burst(Math.max(-w, Math.min(w, x)), 0.4, bz + rand(-hw, hw) * 0.6, this.tint, 6, 3, 0.12, 0.4, 2);
     }
-    // (the view comes down from the Face as the gaze starts)
-    if (this.liftOn) {
-      this.lift = 1 - easeIO(Math.min(1, this.k / LIFT_OUT));
-      if (this.k >= LIFT_OUT) (this.liftOn = false), (this.lift = 0);
-    }
-    return this.k >= GAZE_T;
+    return s >= 1;
+  }
+
+  updateGaze() {
+    const G = this.gazeG;
+    if (!G || !G.visible) return;
+    const st = this.state, live = st === 6, t = this.m.t;
+    const out = live ? 0 : Math.min(1, this.k / 0.4), on = 1 - out;
+    const aiming = live && this.k < this.aimT, u = aiming ? this.k / this.aimT : 1;
+    // (the marked edges beat faster as the sweep comes)
+    const beat = 0.5 + 0.5 * Math.sin(t * (aiming ? 8 + 14 * u : 6));
+    this.zone.material.opacity = (aiming ? 0.08 + 0.07 * beat : 0.05) * on;
+    this.zoneN.material.opacity = this.zoneS.material.opacity = (aiming ? 0.45 + 0.45 * beat : 0.3) * on;
+    this.band.material.opacity = 0.34 * on;
+    this.bandCore.material.opacity = 0.6 * on;
+    if (out >= 1) G.visible = false;
   }
 
   updateRing() {
     const R = this.ring;
     if (!R || !R.visible) return;
     const st = this.state, mv = this.move, t = this.m.t;
-    const live = st === 4 || st === 6 || ((mv === 'ice' || (mv === 'hold' && this.held)) && st === 1);
+    const live = st === 4 || ((mv === 'ice' || (mv === 'hold' && this.held)) && st === 1);
     const out = live ? 0 : Math.min(1, this.k / 0.4), on = 1 - out;
     if (mv === 'lure') {
       const u = st === 4 ? Math.min(1, this.k / this.moveT) : 1;
@@ -413,7 +458,7 @@ export class WorldStrike {
       this.closer.material.opacity = 0;
       for (const c of this.cracks) c.s.scale.x = Math.max(0.001, Math.min(1, (u - c.th) / c.g) * c.len);
       this.crackMat.opacity = (0.45 + 0.4 * u + (st === 1 ? 0.15 * Math.sin(t * 40) : 0)) * on;
-    } else if (mv === 'hold') {
+    } else {
       const u = st === 4 ? this.p : 1, inside = st === 4 && this.inRing;
       const beat = 0.5 + 0.5 * Math.sin(t * (inside ? 5 : 11));
       this.disc.material.opacity = (0.05 + 0.18 * u + 0.04 * beat) * on;
@@ -421,13 +466,6 @@ export class WorldStrike {
       // (the filling ring: out from the middle to the edge)
       this.closer.scale.setScalar(Math.max(0.03, u));
       this.closer.material.opacity = (0.4 + 0.4 * u) * on;
-    } else {
-      const beat = 0.5 + 0.5 * Math.sin(t * 9), f = (t * 1.6) % 1;
-      const h = this.heat ?? 1;
-      this.disc.material.opacity = (0.08 + 0.14 * h + 0.1 * beat) * on;
-      this.edge.material.opacity = (0.3 + 0.35 * h) * on;
-      this.closer.scale.setScalar(1 + 0.35 * f);
-      this.closer.material.opacity = 0.35 * (1 - f) * on;
     }
     if (out >= 1) R.visible = false;
   }
@@ -455,7 +493,7 @@ export class WorldStrike {
     this.bar.classList.toggle('off', !on);
     const st = this.state;
     // (the lure and the gaze count their time down; the ice's cracks and the hold's fill count up)
-    const f = st === 4 ? (this.move === 'lure' ? 1 - this.k / this.moveT : this.p) : st === 6 ? 1 - this.k / GAZE_T : st ? 1 : this.c;
+    const f = st === 4 ? (this.move === 'lure' ? 1 - this.k / this.moveT : this.p) : st === 6 ? 1 - this.k / (this.aimT + GAZE_SWEEP) : st ? 1 : this.c;
     const v = Math.round(100 * Math.max(0, Math.min(1, f)));
     if (v !== this.shown) {
       this.shown = v;
@@ -523,6 +561,7 @@ export class WorldStrike {
       if (this.k >= (this.liftOn ? LIFT_OUT : 0.6)) this.reset();
     }
     if (this.ring) this.updateRing();
+    if (this.gazeG) this.updateGaze();
     this.paint();
   }
 
@@ -557,7 +596,7 @@ export class WorldStrike {
       if (!T.gaze) {
         T.gaze = 1;
         m.app.ui.banner(M.title, M.sub, 3.4);
-      } else if (this.n === 0) m.app.ui.banner(this.S.title, 'Its gaze burns where you run', 1.6);
+      } else if (this.n === 0) m.app.ui.banner(this.S.title, 'Step out of its path', 1.6);
       return;
     }
     if (this.move) return; // (the ring had its own words)
@@ -641,7 +680,7 @@ export class WorldStrike {
   caughtNote() {
     const n = this.caught || 0, mv = this.move;
     if (n < 3 || (mv === 'hold' && !this.held)) return;
-    const sub = mv === 'gaze' ? (n >= 12 ? 'The Face burned them' : 'Run at the swarm to burn it') : mv === 'hold' ? 'You held the ring' : n >= 12 ? 'The next strike comes sooner' : 'Lead more of them in';
+    const sub = mv === 'gaze' ? (n >= 12 ? 'The Face burned them' : 'Leave the swarm in its path') : mv === 'hold' ? 'You held the ring' : n >= 12 ? 'The next strike comes sooner' : 'Lead more of them in';
     this.m.app.ui.banner(n + ' ' + MOVES[mv].word, sub, 1.4);
   }
 
