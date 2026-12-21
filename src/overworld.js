@@ -4614,6 +4614,7 @@ export class Overworld {
     if (this.inSource) return;
     this.source = new SourceRealm(this, NOISE_GLSL, { preview: preview || !this.journey().done });
     this.source.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.warmSource();
     this.inSource = true;
     if (this.heart && this.heart.gateLabel) this.heart.gateLabel.style.display = 'none';
     this.app.ui.closeSheet();
@@ -4633,6 +4634,7 @@ export class Overworld {
     if (this.inSource) return;
     this.source = new SourceRealm(this, NOISE_GLSL, { prologue: true });
     this.source.resize(this.vw || innerWidth, this.vh || innerHeight);
+    this.warmSource();
     this.inSource = true;
     this.prologueDone = done;
     this.app.ui.closeSheet();
@@ -4939,6 +4941,20 @@ export class Overworld {
     if (!this.inner) this.makeInner(true);
     else this.inner.buildMore(4);
     holdPerf(this.app);
+  }
+
+  // The Source's shaders started in the background as it opens, the hidden ones too: the prologue's worlds come out
+  // of it 5 s in, and their first showing built their shaders then (a 0.2-0.5 s stop on a computer, Dec 2026). Only
+  // where shaders can be built in the background (else the first showing builds them, as before).
+  warmSource() {
+    const r = this.app.renderer, prev = r.getRenderTarget();
+    try {
+      if (!r.getContext().getExtension('KHR_parallel_shader_compile')) return;
+      r.setRenderTarget(this.app.composer.readBuffer);
+      r.compileAsync(this.source.scene, this.source.camera).catch(() => {});
+    } catch (e) { /* (built on first showing instead) */ } finally {
+      r.setRenderTarget(prev);
+    }
   }
 
   // While the Source is shown before the globe was ever drawn (the prologue, right after a new player's first
