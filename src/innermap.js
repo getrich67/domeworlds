@@ -4,11 +4,11 @@
 // Drag to pan, wheel or pinch to zoom; zoom far out and you fly back out to the globe.
 import * as THREE from 'three';
 import { WORLDS, MISSIONS } from './data.js';
-import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor } from './util.js';
+import { TAU, clamp, damp, lerp, glow, fbm, wheelFactor, disposeTree } from './util.js';
 import { part, mergeParts } from './util.js';
 import { makeLightShip } from './ships.js';
 import { shipLook } from './shiplook.js';
-import { makeLightPathBatch } from './lightpath.js';
+import { makeLightPathBatch, prepLightPath } from './lightpath.js';
 
 const S = 12; // world positions spread 12× wider than on the globe
 const LAND = 9; // and every world is 9× bigger
@@ -28,19 +28,21 @@ function mulberry32(a) {
 }
 // merge geometries that carry their own vertex colours into one
 function mergeColored(geos) {
-  const P = [], N = [], C = [];
-  for (const g0 of geos) {
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    P.push(...g.attributes.position.array);
-    N.push(...g.attributes.normal.array);
-    C.push(...g.attributes.color.array);
-    g.dispose();
-    g0.dispose();
-  }
+  // (joined end to end as typed arrays: spread into plain lists first, it took tens of ms)
+  const flat = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  const total = flat.reduce((s, g) => s + g.attributes.position.array.length, 0);
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  for (const name of ['position', 'normal', 'color']) {
+    const arr = new Float32Array(total);
+    let off = 0;
+    for (const g of flat) {
+      arr.set(g.attributes[name].array, off);
+      off += g.attributes[name].array.length;
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+  }
+  for (const g of flat) g.dispose();
+  for (const g of geos) g.dispose();
   out.computeBoundingSphere();
   return out;
 }
@@ -109,7 +111,7 @@ function rockGeometry() {
 }
 
 export class InnerMap {
-  constructor(ow, deps) {
+  constructor(ow, deps, later = false) {
     this.ow = ow;
     this.app = ow.app;
     this.deps = deps;
@@ -132,11 +134,38 @@ export class InnerMap {
     this.labels = [];
     this.pointers = new Map();
     this.raycaster = new THREE.Raycaster();
-    this.build();
+    // The build is a list of small steps. The map runs them a few at a time while it sits idle
+    // (overworld.js stepInner), so the first "Enter the dome" no longer stops the game while all of
+    // it is made at once (Dec 2026: half a second on a computer, more on a phone, and its 20 shaders
+    // after that). Built at once here unless asked for later.
+    this.steps = this.build();
+    if (!later) this.finish();
+  }
+
+  get ready() {
+    return !this.steps;
+  }
+
+  // more of the build, for about ms milliseconds (one step at the least): true once all of it is built
+  buildMore(ms) {
+    const t0 = performance.now();
+    while (this.steps) {
+      const s = this.steps.next();
+      if (s.done) this.steps = null;
+      else if (s.value === 'wait' || performance.now() - t0 >= ms) break; // ('wait': for the next frame at least)
+    }
+    return !this.steps;
+  }
+
+  // whatever is left of the build, at once (the dome entered before the map had the time)
+  finish() {
+    this.hurry = true; // (no waiting on the shaders, and no drawing ahead: the first frame does both)
+    while (this.steps) if (this.steps.next().done) this.steps = null;
   }
 
   // ------------------------------------------------------------ building the inside
-  build() {
+  // (a generator: each yield is a place where the build can wait for the next frame)
+  *build() {
     const sc = this.scene, { NOISE_GLSL } = this.deps;
     sc.add(new THREE.HemisphereLight(0xdcecff, 0x2c3e4c, 1.05));
     const sun = new THREE.DirectionalLight(0xfff1d6, 2.1);
@@ -183,6 +212,7 @@ export class InnerMap {
     const day = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({ color: glow(0xfff0c0, 3), fog: false }));
     day.position.set(0, DOME_H * 0.93, 0);
     sc.add(day);
+    yield;
 
     // the great sea. Every coast is drawn once, at the start, into a picture of the shallows (see
     // bakeShore): the sea reads it to paint its lagoons and the surf along every shore, and reads a
@@ -236,18 +266,95 @@ export class InnerMap {
     rim.rotation.x = Math.PI / 2;
     sc.add(rim);
 
-    for (const w of WORLDS) if (!w.under && !w.onEarth) this.lands.push(this.makeLand(w));
-    this.buildIsles();
+    yield;
+    for (const w of WORLDS) {
+      if (w.under || w.onEarth) continue;
+      this.lands.push(this.makeLand(w));
+      yield;
+    }
+    yield* this.buildIsles();
+    yield;
     this.buildProps();
+    yield;
     this.buildPins();
-    this.bakeShore();
-    this.buildRoutes();
+    yield* this.bakeShore();
+    yield* this.buildRoutes();
+    yield;
 
     // the player's light-ship, big enough to see at this scale
     const L = makeLightShip(shipLook(this.ow.app.save));
     L.ship.scale.setScalar(9);
     sc.add(L.ship);
     this.ship = L.ship;
+    this.shipBody = L.body;
+    yield;
+    const wait = this.warmShaders();
+    if (wait) {
+      let done = false;
+      wait.then(() => (done = true), () => (done = true));
+      while (!done && !this.hurry) yield 'wait';
+    }
+    // then every part drawn once, a few each frame, into the map's own picture (drawn over before it
+    // is shown): the first frame inside still had to send every shape to the graphics chip and start
+    // each shader, a stop of its own (58 ms on a computer)
+    // (four shapes a step; a group, the bridges or the ship, is a step of its own)
+    const steps = [[]];
+    for (const o of this.scene.children) {
+      if (o.isLight) continue;
+      const last = steps[steps.length - 1];
+      if (o.isGroup) steps.push([o], []);
+      else if (last.length < 4) last.push(o);
+      else steps.push([o]);
+    }
+    for (const list of steps) {
+      if (this.hurry) break;
+      if (!list.length) continue;
+      this.predraw(list);
+      yield;
+    }
+  }
+
+  predraw(list) {
+    const r = this.app.renderer, prev = r.getRenderTarget(), vis = new Map(), cull = new Map(), on = new Set(list);
+    for (const o of this.scene.children) {
+      if (o.isLight) continue;
+      vis.set(o, o.visible);
+      o.visible = o.visible && on.has(o);
+    }
+    for (const o of list) o.traverse((q) => (cull.set(q, q.frustumCulled), (q.frustumCulled = false)));
+    try {
+      r.setRenderTarget(this.app.composer.readBuffer);
+      r.render(this.scene, this.camera);
+    } catch (e) { /* (drawn on the first look inside instead) */ }
+    r.setRenderTarget(prev);
+    for (const [o, v] of vis) o.visible = v;
+    for (const [q, c] of cull) q.frustumCulled = c;
+  }
+
+  // its shaders, built ahead for the picture the map is really drawn into (the composer's, as a
+  // battle's warm-up does, mission.js warmUp: built for the screen they would not match)
+  warmShaders() {
+    const r = this.app.renderer, prev = r.getRenderTarget();
+    let wait = null;
+    try {
+      r.setRenderTarget(this.app.composer.readBuffer);
+      if (r.getContext().getExtension('KHR_parallel_shader_compile')) wait = r.compileAsync(this.scene, this.camera);
+      else r.compile(this.scene, this.camera);
+    } catch (e) { /* (the first look inside builds what is missing) */ }
+    r.setRenderTarget(prev);
+    return wait;
+  }
+
+  // a new look for the light-ship (the Hangar): its body made again in place, as on the map above
+  applyShipLook() {
+    if (!this.ship) return;
+    const L = makeLightShip(shipLook(this.app.save));
+    this.ship.remove(this.shipBody);
+    this.shipBody.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    this.ship.add(L.body);
     this.shipBody = L.body;
   }
 
@@ -358,6 +465,7 @@ export class InnerMap {
     // a big name label
     const el = document.createElement('div');
     el.className = 'wlabel inner' + (w.open ? ' open' : '') + (w.next ? ' next' : '');
+    el.style.display = 'none'; // (shown by updateLabels once inside: built ahead, it would sit on the globe)
     el.innerHTML = `<b>${w.name}</b><small>${this.ow.subLabel(w)}</small>`;
     this.ow.labels.appendChild(el);
     land.label = el;
@@ -408,7 +516,7 @@ export class InnerMap {
   }
 
   // uncharted isles between the named worlds: the many lands still to come
-  buildIsles() {
+  *buildIsles() {
     const r = mulberry32(178);
     const geos = [];
     const pal = [0x2a5a7a, 0xb8b09a, 0x5d7a5c, 0x4c6150, 0x9aa69e].map((h) => new THREE.Color(h));
@@ -419,6 +527,7 @@ export class InnerMap {
       if (this.isles.some((I) => Math.hypot(x - I.x, z - I.z) < I.r + rad + 10)) continue;
       this.isles.push({ x, z, r: rad });
       geos.push(this.terrain(rad, x, z, pal, r() * 50, 28, 7));
+      if (geos.length % 8 === 0) yield;
     }
     // one mesh for all of them (they keep their own vertex colours)
     const merged = mergeColored(geos);
@@ -531,13 +640,25 @@ export class InnerMap {
   // The picture of the shallows, made once: every land's ground is drawn from straight above as
   // white on black (white where it stands above the sea), then blurred twice: a little (green: the
   // surf hugs the very shore) and a lot (blue: the lagoons spread out round it).
-  bakeShore() {
+  *bakeShore() {
     const r = this.app.renderer, N = 512;
     const mk = () => new THREE.WebGLRenderTarget(N, N, { depthBuffer: false });
     const A = mk(), B = mk(), C = mk();
-    const prev = { rt: r.getRenderTarget(), auto: r.autoClear, col: r.getClearColor(new THREE.Color()), a: r.getClearAlpha() };
-    r.autoClear = true;
-    r.setClearColor(0x000000, 1);
+    this.shoreRT = B;
+    this._bakeTmp = [A, C];
+    // (the renderer's own settings are put back at every step: the map is drawn in between)
+    let prev;
+    const hold = () => {
+      prev = { rt: r.getRenderTarget(), auto: r.autoClear, col: r.getClearColor(new THREE.Color()), a: r.getClearAlpha() };
+      r.autoClear = true;
+      r.setClearColor(0x000000, 1);
+    };
+    const free = () => {
+      r.setRenderTarget(prev.rt);
+      r.autoClear = prev.auto;
+      r.setClearColor(prev.col, prev.a);
+    };
+    hold();
     // the lands from above (the camera's up is north, -z, so the picture's v runs against z)
     const top = new THREE.OrthographicCamera(-INNER_R, INNER_R, INNER_R, -INNER_R, 1, 1000);
     top.position.set(0, 500, 0);
@@ -553,6 +674,9 @@ export class InnerMap {
     for (const t of this.terrains) lands.add(new THREE.Mesh(t.geometry, mask));
     r.setRenderTarget(A);
     r.render(lands, top);
+    free();
+    yield;
+    hold();
     // the blurs and the final picture, each drawn across the whole target
     const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadScene = new THREE.Scene();
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -576,6 +700,9 @@ export class InnerMap {
     pass(B, C, 0, 0.8);
     pass(A, B, 2.6, 0); // a lot: the lagoons
     pass(B, A, 0, 2.6);
+    free();
+    yield;
+    hold();
     const join = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, uniforms: { uN: { value: C.texture }, uW: { value: A.texture } }, vertexShader: VQ,
       fragmentShader: 'uniform sampler2D uN; uniform sampler2D uW; varying vec2 vUv; void main(){ gl_FragColor = vec4(0.0, texture2D(uN, vUv).r, texture2D(uW, vUv).r, 1.0); }',
@@ -583,12 +710,10 @@ export class InnerMap {
     quad.material = join;
     r.setRenderTarget(B);
     r.render(quadScene, quadCam);
-    r.setRenderTarget(prev.rt);
-    r.autoClear = prev.auto;
-    r.setClearColor(prev.col, prev.a);
+    free();
     for (const x of [A, C]) x.dispose();
+    this._bakeTmp = null;
     for (const x of [mask, blur, join, quad.geometry]) x.dispose();
-    this.shoreRT = B;
     this.seaMat.uniforms.uShore.value = B.texture;
   }
 
@@ -622,7 +747,7 @@ export class InnerMap {
   // bridges of light between the worlds: from shore to shore they arch over the sea, pulses and
   // sparks running along them, a ring of light where they touch the land
   // (all of them drawn together: five draw calls, not six for every bridge; see makeLightPathBatch)
-  buildRoutes() {
+  *buildRoutes() {
     const items = [];
     const byId = (id) => this.lands.find((L) => L.w.id === id);
     for (const [a, b] of this.deps.ROUTES) {
@@ -647,7 +772,11 @@ export class InnerMap {
           comets: open ? 3 : 1, spark: 4.2, speed: 22, anchorR: 3.4, segments: 120, pulse: 26,
         },
       });
+      // (each bridge's tubes made now, a few bridges a step: the batch then only joins them)
+      prepLightPath(curve, items[items.length - 1].o);
+      if (items.length % 4 === 0) yield;
     }
+    yield;
     this.routeBatch = makeLightPathBatch(items);
     this.scene.add(this.routeBatch.group);
   }
@@ -924,8 +1053,13 @@ export class InnerMap {
     }
   }
 
+  // (every map now makes one ahead, so all of it is freed with the map, half built or not; its own
+  // shaders are kept, as disposeTree keeps them, for the next map's)
   dispose() {
+    this.steps = null;
     for (const el of this.labels) el.remove();
     if (this.shoreRT) this.shoreRT.dispose();
+    if (this._bakeTmp) for (const x of this._bakeTmp) x.dispose();
+    disposeTree(this.scene);
   }
 }

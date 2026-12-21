@@ -4696,6 +4696,7 @@ export class Overworld {
     this.ship.add(L.body);
     this.shipBody = L.body;
     this.engine = L.engine;
+    if (this.inner) this.inner.applyShipLook();
     this.trailRGB = undefined;
     this.trailPrism = undefined;
   }
@@ -4729,6 +4730,11 @@ export class Overworld {
   // first boarding (it is drawn into a small target nobody sees)
   prewarmBridge() {
     if (this._bridge || this.disposed) return;
+    // (after the dome's inside, while that is still being made: one at a time)
+    if (this.inner && !this.inner.ready) {
+      this._bridgeWarm = setTimeout(() => this.prewarmBridge(), 1500);
+      return;
+    }
     this.loadBridge().then((B) => {
       if (this.disposed || this.inHeart) return;
       // (compileAsync builds the shaders without holding up the map where the browser can do it
@@ -4879,10 +4885,8 @@ export class Overworld {
   // Inside, the world is a vast map (innermap.js); outside, it is a small globe in space.
   enterDome(instant = false) {
     if (this.inside || this.trip || this.flight || this.atDome !== null) return;
-    if (!this.inner) {
-      this.inner = new InnerMap(this, { PAL, ROUTES, NOISE_GLSL, swirlMaterial, flowMaterial });
-      this.inner.resize(this.vw || innerWidth, this.vh || innerHeight);
-    }
+    if (!this.inner) this.makeInner(false);
+    else this.inner.finish(); // (whatever the idle map had not made yet)
     this.inside = true;
     this.app.insideDome = true;
     this.sel = null;
@@ -4896,6 +4900,21 @@ export class Overworld {
       this.app.sfx.play('warp');
     }
     this.app.ui.domeButton(true);
+  }
+
+  makeInner(later) {
+    this.inner = new InnerMap(this, { PAL, ROUTES, NOISE_GLSL, swirlMaterial, flowMaterial }, later);
+    this.inner.resize(this.vw || innerWidth, this.vh || innerHeight);
+  }
+
+  // The dome's inside, made ahead a little each frame while the globe sits still, from a moment
+  // after the map appears: the first "Enter the dome" was a stop while all of it was made, then
+  // its shaders (Dec 2026, an iPhone player). A finger on the globe, a flight or a trip pauses it.
+  stepInner() {
+    if (this.inner && this.inner.ready) return;
+    if (this.t < 2.5 || this.dragging || this.trip || this.flight || this.launching || this.fly || this.atDome !== null) return;
+    if (!this.inner) this.makeInner(true);
+    else this.inner.buildMore(4);
   }
 
   exitDome(instant = false) {
@@ -4951,6 +4970,7 @@ export class Overworld {
       this.inner.update(dt);
       return;
     }
+    this.stepInner();
     const t = this.t, beat = heartbeat(t);
     // a far dome seen from home stays at long range, seen through the scanner
     const far = this.farView() && !this.trip;
@@ -5535,6 +5555,8 @@ export class Overworld {
 
   refreshLabels() {
     for (const isl of this.islands) isl.label.querySelector('small').textContent = this.subLabel(isl.w);
+    // (the dome's inside too: made ahead, or before a battle, its names still show the stars won since)
+    if (this.inner) for (const L of this.inner.lands) L.label.querySelector('small').textContent = this.subLabel(L.w);
   }
 
   dispose() {

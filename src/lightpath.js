@@ -15,25 +15,41 @@ const VERT_HALO = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 // and pulse travel as vertex attributes). The main map has fourteen routes: 98 draw calls become 5,
 // and a phone's processor spends most of its frame on draw calls there.
 // items: [{ curve, o }] with the same o as makeLightPath (core and halo on, anchors on).
+// a path as the batch keeps it, its two tubes, and the values every vertex of its tubes carries
+function pathRec(curve, o) {
+  return { curve, o, col: new THREE.Color(o.color ?? 0x6fe7ff), a: o.alpha ?? 1, w: o.width ?? 0.5, seg: o.segments ?? 96, L: curve.getLength(), gap: o.pulse ?? 18 };
+}
+const coreTube = (R) => (R.o.core === false ? null : new THREE.TubeGeometry(R.curve, R.seg, R.w, 8, false));
+const haloTube = (R) => ((R.o.halo ?? 3.2) > 0 ? new THREE.TubeGeometry(R.curve, Math.max(24, R.seg >> 1), R.w * (R.o.halo ?? 3.2), 12, false) : null);
+const perPath = (R) => ({ aC: [R.col.r, R.col.g, R.col.b], aA: R.a, aLen: R.L, aGap: R.gap });
+// one path's piece of a joined geometry: every vertex told the values in add, unindexed
+function tagged(geo, add) {
+  if (!geo) return null;
+  const n = geo.attributes.position.count;
+  for (const [name, val] of Object.entries(add)) {
+    const v = Array.isArray(val) ? val : [val], arr = new Float32Array(n * v.length);
+    for (let k = 0; k < n; k++) arr.set(v, k * v.length);
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, v.length));
+  }
+  return geo.index ? geo.toNonIndexed() : geo;
+}
+
+// One path's two pieces made ahead and kept on its o, for makeLightPathBatch only to join (the
+// dome's inside makes them a few paths at a time while the map is idle, innermap.js buildRoutes)
+export function prepLightPath(curve, o) {
+  const R = pathRec(curve, o);
+  o._core = tagged(coreTube(R), perPath(R));
+  o._halo = tagged(haloTube(R), perPath(R));
+}
+
 export function makeLightPathBatch(items) {
   const g = new THREE.Group();
-  const routes = items.map(({ curve, o = {} }) => {
-    const col = new THREE.Color(o.color ?? 0x6fe7ff);
-    return { curve, o, col, a: o.alpha ?? 1, w: o.width ?? 0.5, seg: o.segments ?? 96, L: curve.getLength(), gap: o.pulse ?? 18 };
-  });
+  const routes = items.map(({ curve, o = {} }) => pathRec(curve, o));
   // one geometry from many, each vertex told its route's colour, alpha, length and pulse gap
-  const merge = (make, extra) => {
-    const parts = routes.map((R, i) => {
-      const geo = make(R);
-      if (!geo) return null;
-      const n = geo.attributes.position.count, add = extra(R, i);
-      for (const [name, val] of Object.entries(add)) {
-        const v = Array.isArray(val) ? val : [val], arr = new Float32Array(n * v.length);
-        for (let k = 0; k < n; k++) arr.set(v, k * v.length);
-        geo.setAttribute(name, new THREE.BufferAttribute(arr, v.length));
-      }
-      return geo.index ? geo.toNonIndexed() : geo;
-    }).filter(Boolean);
+  // (a piece made ahead, prepLightPath, is taken as it is)
+  const merge = (make, extra, key) => {
+    const parts = routes.map((R, i) => R.o[key] || tagged(make(R), extra(R, i))).filter(Boolean);
+    for (const R of routes) if (R.o[key]) R.o[key] = null;
     const out = new THREE.BufferGeometry();
     for (const name of Object.keys(parts[0].attributes)) {
       const size = parts[0].attributes[name].itemSize, total = parts.reduce((s, p) => s + p.attributes[name].count, 0);
@@ -49,7 +65,7 @@ export function makeLightPathBatch(items) {
     out.computeBoundingSphere();
     return out;
   };
-  const per = (R) => ({ aC: [R.col.r, R.col.g, R.col.b], aA: R.a, aLen: R.L, aGap: R.gap });
+  const per = perPath;
   const uTime = { value: 0 };
   const coreMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uTime },
@@ -66,7 +82,7 @@ export function makeLightPathBatch(items) {
         gl_FragColor = vec4(c, (0.5 + fine * 0.12 + pulse * 0.45) * ends * vA);
       }`,
   });
-  const core = new THREE.Mesh(merge((R) => (R.o.core === false ? null : new THREE.TubeGeometry(R.curve, R.seg, R.w, 8, false)), per), coreMat);
+  const core = new THREE.Mesh(merge(coreTube, per, '_core'), coreMat);
   const haloMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uTime },
     vertexShader: `attribute vec3 aC; attribute float aA; attribute float aLen;
@@ -81,7 +97,7 @@ export function makeLightPathBatch(items) {
         gl_FragColor = vec4(vC * 1.3, f * 0.3 * shimmer * ends * vA);
       }`,
   });
-  const halo = new THREE.Mesh(merge((R) => ((R.o.halo ?? 3.2) > 0 ? new THREE.TubeGeometry(R.curve, Math.max(24, R.seg >> 1), R.w * (R.o.halo ?? 3.2), 12, false) : null), per), haloMat);
+  const halo = new THREE.Mesh(merge(haloTube, per, '_halo'), haloMat);
   g.add(halo, core);
 
   // the sparks: one set of points for each spark size, positions and colours written every frame
