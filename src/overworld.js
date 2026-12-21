@@ -4909,12 +4909,18 @@ export class Overworld {
 
   // The dome's inside, made ahead a little each frame while the globe sits still, from a moment
   // after the map appears: the first "Enter the dome" was a stop while all of it was made, then
-  // its shaders (Dec 2026, an iPhone player). A finger on the globe, a flight or a trip pauses it.
+  // its shaders (Dec 2026, an iPhone player). A finger on the globe, the spin after a flick, a glide
+  // to a world, a flight or a trip pauses it.
   stepInner() {
     if (this.inner && this.inner.ready) return;
-    if (this.t < 2.5 || this.dragging || this.trip || this.flight || this.launching || this.fly || this.atDome !== null) return;
+    if (this.t < 2.5 || this.dragging || Math.abs(this.yawVel) > 0.05 || this.zoomGoal !== null || this.trip || this.flight || this.launching || this.fly || this.atDome !== null) return;
     if (!this.inner) this.makeInner(true);
     else this.inner.buildMore(4);
+    // (its frames are not the map's own: the automatic quality leaves them out, or a phone's
+    // sharpness, or its High setting, could step down for good on a slow moment of the build)
+    const a = this.app;
+    a.perfT = a.perfSum = a.perfN = 0;
+    a.perfHold = performance.now() + 600;
   }
 
   exitDome(instant = false) {

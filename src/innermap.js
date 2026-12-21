@@ -55,6 +55,8 @@ const smooth = (a, b, x) => {
 // their ripples and wisps from it: one texture read costs a phone a fraction of the noise sums
 // the sea used to work out for every pixel, every frame.
 let _noiseTex = null;
+// (the three shaders that bake the shallows, made once and kept: disposed, every new map built them again)
+const _bake = {};
 export function noiseTexture(N = 128) {
   if (_noiseTex) return _noiseTex;
   const hash = (x, y, s) => {
@@ -664,12 +666,12 @@ export class InnerMap {
     top.position.set(0, 500, 0);
     top.up.set(0, 0, -1);
     top.lookAt(0, 0, 0);
-    const mask = new THREE.ShaderMaterial({
+    const mask = _bake.mask || (_bake.mask = new THREE.ShaderMaterial({
       blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying float vY; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y; gl_Position = projectionMatrix * viewMatrix * wp; }',
       fragmentShader: 'varying float vY; void main(){ float m = smoothstep(-0.08, 0.08, vY); gl_FragColor = vec4(m, m, m, 1.0); }',
-    });
+    }));
     const lands = new THREE.Scene();
     for (const t of this.terrains) lands.add(new THREE.Mesh(t.geometry, mask));
     r.setRenderTarget(A);
@@ -682,13 +684,13 @@ export class InnerMap {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     quadScene.add(quad);
     const VQ = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-    const blur = new THREE.ShaderMaterial({
+    const blur = _bake.blur || (_bake.blur = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, uniforms: { uTex: { value: null }, uDir: { value: new THREE.Vector2() } }, vertexShader: VQ,
       fragmentShader: `uniform sampler2D uTex; uniform vec2 uDir; varying vec2 vUv;
         void main(){ float s = 0.0, tw = 0.0;
           for (int i = -8; i <= 8; i++) { float w = exp(-float(i * i) / 24.0); s += texture2D(uTex, vUv + uDir * float(i)).r * w; tw += w; }
           s /= tw; gl_FragColor = vec4(s, s, s, 1.0); }`,
-    });
+    }));
     quad.material = blur;
     const pass = (src, dst, dx, dy) => {
       blur.uniforms.uTex.value = src.texture;
@@ -703,17 +705,20 @@ export class InnerMap {
     free();
     yield;
     hold();
-    const join = new THREE.ShaderMaterial({
-      depthTest: false, depthWrite: false, uniforms: { uN: { value: C.texture }, uW: { value: A.texture } }, vertexShader: VQ,
+    const join = _bake.join || (_bake.join = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { uN: { value: null }, uW: { value: null } }, vertexShader: VQ,
       fragmentShader: 'uniform sampler2D uN; uniform sampler2D uW; varying vec2 vUv; void main(){ gl_FragColor = vec4(0.0, texture2D(uN, vUv).r, texture2D(uW, vUv).r, 1.0); }',
-    });
+    }));
+    join.uniforms.uN.value = C.texture;
+    join.uniforms.uW.value = A.texture;
     quad.material = join;
     r.setRenderTarget(B);
     r.render(quadScene, quadCam);
     free();
     for (const x of [A, C]) x.dispose();
     this._bakeTmp = null;
-    for (const x of [mask, blur, join, quad.geometry]) x.dispose();
+    quad.geometry.dispose();
+    join.uniforms.uN.value = join.uniforms.uW.value = blur.uniforms.uTex.value = null;
     this.seaMat.uniforms.uShore.value = B.texture;
   }
 
