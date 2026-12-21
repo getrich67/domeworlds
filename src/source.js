@@ -2,7 +2,7 @@
 // is not a battle: your light rises out of Sol and goes home. Every world's thread of light flows
 // into the Source, a few words appear, and the journey ends with what you did on the way.
 import * as THREE from 'three';
-import { TAU, clamp, damp, glow } from './util.js';
+import { TAU, clamp, damp, glow, disposeTree } from './util.js';
 import { WORLDS } from './data.js';
 import { heartbeat } from './solheart.js';
 
@@ -369,11 +369,10 @@ export class SourceRealm {
     return { preview: this.preview, stars, crystals: S.crystals, domes: S.landed.length, runs: S.runs };
   }
 
+  // (its own shaders are kept, as disposeTree keeps them: disposed, the next visit to the Source, a Fly out or a
+  // new map's prologue, built all three again)
   dispose() {
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
+    disposeTree(this.scene);
     this.tex.dispose();
   }
 }

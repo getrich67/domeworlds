@@ -7,7 +7,7 @@ import { GateRun, GATE } from './gate.js';
 const LAND_REWARD = 120; // crystals for the first landing in each dome
 import { makeLightShip, makeTrafficHull } from './ships.js';
 import { shipLook } from './shiplook.js';
-import { InnerMap } from './innermap.js';
+import { InnerMap, warmScene } from './innermap.js';
 import { makeLightPath, makeLightPathBatch } from './lightpath.js';
 import { WorldMap, earthMapCanvas, earthSky, lemXZ, earthSiteXZ, MAP_HALF } from './worldmap.js';
 import { makeSourceOrb } from './sourceorb.js';
@@ -923,6 +923,19 @@ function dracoShell(uniforms) {
         gl_FragColor = vec4(col, a);
       }`,
   });
+}
+
+// What the dome's inside is made from that can change: which worlds are open or next, and the ship's look
+// (its stars are written again when it is taken: InnerMap.adopt)
+function innerSig(app) {
+  return WORLDS.map((w) => (w.open ? 1 : 0) + (w.next ? 2 : 0)).join('') + '|' + JSON.stringify(shipLook(app.save));
+}
+
+// (frames spent making something ahead are not the map's own: the automatic quality leaves them out, or a phone's
+// sharpness, or its High setting, could step down for good on a slow moment of the work)
+function holdPerf(a) {
+  a.perfT = a.perfSum = a.perfN = 0;
+  a.perfHold = performance.now() + 600;
 }
 
 export class Overworld {
@@ -4902,8 +4915,17 @@ export class Overworld {
     this.app.ui.domeButton(true);
   }
 
+  // (the last map's, if it was finished and shows the same worlds: see dispose)
   makeInner(later) {
-    this.inner = new InnerMap(this, { PAL, ROUTES, NOISE_GLSL, swirlMaterial, flowMaterial }, later);
+    const sp = this.app.spareInner;
+    this.app.spareInner = null;
+    if (sp && sp.sig === innerSig(this.app)) {
+      this.inner = sp.inner;
+      this.inner.adopt(this);
+    } else {
+      if (sp) sp.inner.dispose();
+      this.inner = new InnerMap(this, { PAL, ROUTES, NOISE_GLSL, swirlMaterial, flowMaterial }, later);
+    }
     this.inner.resize(this.vw || innerWidth, this.vh || innerHeight);
   }
 
@@ -4916,11 +4938,28 @@ export class Overworld {
     if (this.t < 2.5 || this.dragging || Math.abs(this.yawVel) > 0.05 || this.zoomGoal !== null || this.trip || this.flight || this.launching || this.fly || this.atDome !== null) return;
     if (!this.inner) this.makeInner(true);
     else this.inner.buildMore(4);
-    // (its frames are not the map's own: the automatic quality leaves them out, or a phone's
-    // sharpness, or its High setting, could step down for good on a slow moment of the build)
-    const a = this.app;
-    a.perfT = a.perfSum = a.perfN = 0;
-    a.perfHold = performance.now() + 600;
+    holdPerf(this.app);
+  }
+
+  // While the Source is shown before the globe was ever drawn (the prologue, right after a new player's first
+  // battle), the globe behind it is made ready a little each frame (innermap.js warmScene): leaving the prologue drew
+  // it for the first time, 47 shaders in one frame (0.47 s on a computer, Dec 2026).
+  stepGlobeWarm(dt) {
+    if (this._globeSeen || this._globeReady) return;
+    this._srcT = (this._srcT || 0) + dt;
+    if (this._srcT < 1.5) return;
+    if (!this._globeSteps) this._globeSteps = warmScene(this.app, this.scene, this.camera, () => this._globeSeen || this.disposed);
+    const t0 = performance.now();
+    for (;;) {
+      const s = this._globeSteps.next();
+      if (s.done) {
+        this._globeReady = true;
+        this._globeSteps = null;
+        break;
+      }
+      if (s.value === 'wait' || performance.now() - t0 >= 4) break;
+    }
+    holdPerf(this.app);
   }
 
   exitDome(instant = false) {
@@ -4962,6 +5001,7 @@ export class Overworld {
     this._subWas = sub;
     if (this.inSource) {
       this.source.update(dt);
+      this.stepGlobeWarm(dt);
       return;
     }
     if (this.inHeart) {
@@ -4976,6 +5016,7 @@ export class Overworld {
       this.inner.update(dt);
       return;
     }
+    this._globeSeen = true;
     this.stepInner();
     const t = this.t, beat = heartbeat(t);
     // a far dome seen from home stays at long range, seen through the scanner
@@ -5572,7 +5613,14 @@ export class Overworld {
     c.removeEventListener('pointerup', this.onUp);
     c.removeEventListener('pointercancel', this.onUp);
     c.removeEventListener('wheel', this.onWheel);
-    if (this.inner) this.inner.dispose();
+    // a finished inside goes to the next map, which takes it if it shows the same worlds (makeInner): coming back
+    // from a battle into the dome on a new map then makes none (Dec 2026)
+    if (this.inner && this.inner.ready) {
+      this.inner.detach();
+      if (this.app.spareInner) this.app.spareInner.inner.dispose();
+      this.app.spareInner = { inner: this.inner, sig: innerSig(this.app) };
+    } else if (this.inner) this.inner.dispose();
+    this.inner = null;
     if (this.gate) this.gate.dispose();
     this.gate = null;
     this.disposed = true;

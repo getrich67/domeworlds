@@ -112,6 +112,83 @@ function rockGeometry() {
   return g;
 }
 
+// A scene made ready before it is first shown, one part a step (a shape with all it holds; a group is taken apart).
+// Its shaders are built for the composer's picture (the one the game really draws into: built for the screen they would
+// not match, as mission.js warmUp found), then every part is drawn once, so its shapes are on the graphics chip and each
+// shader has started (the first frame of the dome's inside still cost 58 ms on a computer without that). Part by part,
+// so no one frame does it all (the globe's shaders started in one go took 87 ms on a computer).
+// A generator: each yield is a place to wait for the next frame ('wait': nothing to do until the shaders are built).
+// stop() true: no more waiting or drawing ahead (the scene is about to be shown anyway). Used for the dome's inside
+// and for the globe behind the prologue (overworld.js stepGlobeWarm).
+export function* warmScene(app, scene, camera, stop) {
+  const r = app.renderer, parts = partsOf(scene.children, []);
+  const par = !!r.getContext().getExtension('KHR_parallel_shader_compile'), waits = [];
+  for (const o of parts) {
+    if (stop()) return;
+    const prev = r.getRenderTarget();
+    // (a part that carries a light is taken out of the scene for the moment: left in, its light would count twice)
+    let lit = false;
+    o.traverse((q) => (lit = lit || !!q.isLight));
+    const host = o.parent.children, at = lit ? host.indexOf(o) : -1;
+    if (at >= 0) host.splice(at, 1);
+    try {
+      r.setRenderTarget(app.composer.readBuffer);
+      if (par) waits.push(r.compileAsync(o, camera, scene));
+      else r.compile(o, camera, scene);
+    } catch (e) { /* (the first look builds what is missing) */ }
+    if (at >= 0) host.splice(at, 0, o);
+    r.setRenderTarget(prev);
+    yield;
+  }
+  if (waits.length) {
+    let done = false;
+    Promise.all(waits).then(() => (done = true), () => (done = true));
+    while (!done && !stop()) yield 'wait';
+  }
+  for (const o of parts) {
+    if (stop()) return;
+    drawAhead(app, scene, camera, [o]);
+    yield;
+  }
+}
+
+// the parts of a scene, for warmScene: a group (no shape of its own) holding more than one thing is taken apart, so
+// no one part is a whole island at once (an island's first drawing took up to 67 ms on a computer)
+function partsOf(list, out) {
+  for (const o of list) {
+    if (o.isLight) continue;
+    if (!o.geometry && o.children.length > 1) partsOf(o.children, out);
+    else out.push(o);
+  }
+  return out;
+}
+
+// Some parts of a scene drawn, into the composer's picture (drawn over before it is shown). The camera sees only a
+// layer of its own for it, which those parts and every light are put on for the moment: every light still counts,
+// so each shader is built for the lights the scene really has (hiding the rest would hide a light inside a group too).
+const AHEAD = 31;
+function drawAhead(app, scene, camera, list) {
+  const r = app.renderer, prev = r.getRenderTarget(), was = [], cam = camera.layers.mask;
+  const on = (o) => {
+    was.push([o, o.layers.mask, o.frustumCulled]);
+    o.layers.enable(AHEAD);
+    o.frustumCulled = false;
+  };
+  scene.traverse((o) => o.isLight && on(o));
+  for (const o of list) o.traverse((q) => !q.isLight && on(q));
+  camera.layers.set(AHEAD);
+  try {
+    r.setRenderTarget(app.composer.readBuffer);
+    r.render(scene, camera);
+  } catch (e) { /* (drawn on the first look instead) */ }
+  r.setRenderTarget(prev);
+  camera.layers.mask = cam;
+  for (const [o, m, c] of was) {
+    o.layers.mask = m;
+    o.frustumCulled = c;
+  }
+}
+
 export class InnerMap {
   constructor(ow, deps, later = false) {
     this.ow = ow;
@@ -290,61 +367,7 @@ export class InnerMap {
     this.ship = L.ship;
     this.shipBody = L.body;
     yield;
-    const wait = this.warmShaders();
-    if (wait) {
-      let done = false;
-      wait.then(() => (done = true), () => (done = true));
-      while (!done && !this.hurry) yield 'wait';
-    }
-    // then every part drawn once, a few each frame, into the map's own picture (drawn over before it
-    // is shown): the first frame inside still had to send every shape to the graphics chip and start
-    // each shader, a stop of its own (58 ms on a computer)
-    // (four shapes a step; a group, the bridges or the ship, is a step of its own)
-    const steps = [[]];
-    for (const o of this.scene.children) {
-      if (o.isLight) continue;
-      const last = steps[steps.length - 1];
-      if (o.isGroup) steps.push([o], []);
-      else if (last.length < 4) last.push(o);
-      else steps.push([o]);
-    }
-    for (const list of steps) {
-      if (this.hurry) break;
-      if (!list.length) continue;
-      this.predraw(list);
-      yield;
-    }
-  }
-
-  predraw(list) {
-    const r = this.app.renderer, prev = r.getRenderTarget(), vis = new Map(), cull = new Map(), on = new Set(list);
-    for (const o of this.scene.children) {
-      if (o.isLight) continue;
-      vis.set(o, o.visible);
-      o.visible = o.visible && on.has(o);
-    }
-    for (const o of list) o.traverse((q) => (cull.set(q, q.frustumCulled), (q.frustumCulled = false)));
-    try {
-      r.setRenderTarget(this.app.composer.readBuffer);
-      r.render(this.scene, this.camera);
-    } catch (e) { /* (drawn on the first look inside instead) */ }
-    r.setRenderTarget(prev);
-    for (const [o, v] of vis) o.visible = v;
-    for (const [q, c] of cull) q.frustumCulled = c;
-  }
-
-  // its shaders, built ahead for the picture the map is really drawn into (the composer's, as a
-  // battle's warm-up does, mission.js warmUp: built for the screen they would not match)
-  warmShaders() {
-    const r = this.app.renderer, prev = r.getRenderTarget();
-    let wait = null;
-    try {
-      r.setRenderTarget(this.app.composer.readBuffer);
-      if (r.getContext().getExtension('KHR_parallel_shader_compile')) wait = r.compileAsync(this.scene, this.camera);
-      else r.compile(this.scene, this.camera);
-    } catch (e) { /* (the first look inside builds what is missing) */ }
-    r.setRenderTarget(prev);
-    return wait;
+    yield* warmScene(this.app, this.scene, this.camera, () => this.hurry);
   }
 
   // a new look for the light-ship (the Hangar): its body made again in place, as on the map above
@@ -1055,6 +1078,28 @@ export class InnerMap {
         if (sel !== el._sel) el.classList.toggle('sel', (el._sel = sel));
         if (far !== el._far) el.classList.toggle('small', (el._far = far));
       }
+    }
+  }
+
+  // Passed on to the next map (overworld.js makeInner), when the worlds it shows are the same: its names come off
+  // this map's labels, then go on the new one's, everything else as it was (Dec 2026: coming back from a battle into
+  // the dome on a new map built all of it at once)
+  detach() {
+    this.leave();
+    for (const el of this.labels) el.remove();
+  }
+
+  adopt(ow) {
+    this.ow = ow;
+    this.active = false;
+    this.launching = null;
+    this.sel = null;
+    this.pointers.clear();
+    this.spin.y = this.spin.p = 0;
+    for (const L of this.lands) {
+      L.label.style.display = 'none';
+      L.label.querySelector('small').textContent = ow.subLabel(L.w);
+      ow.labels.appendChild(L.label);
     }
   }
 
